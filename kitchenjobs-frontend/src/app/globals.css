@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+:root {
+  --font-heading: var(--font-heading);
+  --font-body: var(--font-body);
+}
+
+.heading-font {
+  font-family: var(--font-heading);
+}
+
+.body-font {
+  font-family: var(--font-body);
+}
