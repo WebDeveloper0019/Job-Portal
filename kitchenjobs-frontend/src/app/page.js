@@ -1,16 +1,25 @@
-import Footer from '@/components/common/Footer/Footer'
-import Navbar from "@/components/common/Navbar/Navbar";
+
+import PopularCategories from '@/components/home/categories/PopularCategories';
+import TopHiringCompanies from '@/components/home/companies/TopHiringCompanies';
+import CTASection from '@/components/home/CTA/CTASection';
+import FeaturedJobs from '@/components/home/featured-jobs/FeaturedJobs';
 import HeroSection from '@/components/home/Hero/HeroSection'
-import Herosection2 from '@/components/home/Hero/herosection2'
+import SuccessStories from '@/components/home/SuccessStories/SuccessStories';
+import WhyKitchenJobs from '@/components/home/WhyKitchenJobs/WhyKitchenJobs';
 import React from 'react'
 
 const page = () => {
   return (
     <div>
-      <Navbar />
-      <HeroSection /> 
-      {/* <Herosection2 /> */}
-      <Footer />
+      
+      <HeroSection />   
+      <PopularCategories />
+      <FeaturedJobs />
+      <TopHiringCompanies />
+      <WhyKitchenJobs />
+      <SuccessStories />
+      <CTASection />
+      
     </div>
   )
 }
