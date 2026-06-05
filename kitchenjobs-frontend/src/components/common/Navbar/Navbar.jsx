@@ -8,30 +8,21 @@ export default function Navbar() {
   return (
     <header
       className="
-        sticky
-        top-0
-        z-[100]
-        border-b
-        border-orange-100
-        bg-white/80
-        backdrop-blur-xl
+        sticky top-0 z-[100]
+        w-full
+        border-b border-orange-100
+        bg-white/80 backdrop-blur-xl
+        overflow-visible
       "
     >
       <div
         className="
-          max-w-7xl
-          mx-auto
-          px-4
-          sm:px-6
-          lg:px-8
+          mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
         "
       >
         <div
           className="
-            h-20
-            flex
-            items-center
-            justify-between
+           flex h-20 items-center justify-between overflow-visible
           "
         >
           {/* Logo */}
