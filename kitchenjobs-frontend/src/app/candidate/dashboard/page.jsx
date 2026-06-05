@@ -1,122 +1,164 @@
+import Image from "next/image";
+import Link from "next/link";
 import {
+  ArrowRight,
   BriefcaseBusiness,
-  Bookmark,
-  Eye,
-  UserCheck,
+  Building2,
+  FileText,
+  MapPin,
+  Search,
+  Sparkles,
+  Star,
+  UserRound,
 } from "lucide-react";
 
-const stats = [
+const recommendedJobs = [
   {
-    title: "Applied Jobs",
-    value: "0",
-    icon: BriefcaseBusiness,
+    title: "Commis Chef",
+    company: "The Grand Kitchen",
+    location: "Delhi",
+    rating: "4.1",
+    logo: "/images/dashboard/company-logo-1.png",
   },
   {
-    title: "Saved Jobs",
-    value: "0",
-    icon: Bookmark,
+    title: "Sous Chef",
+    company: "Urban Spice Hotels",
+    location: "Gurugram",
+    rating: "4.0",
+    logo: "/images/dashboard/company-logo-2.png",
   },
   {
-    title: "Profile Views",
-    value: "0",
-    icon: Eye,
+    title: "Bakery Assistant",
+    company: "Fresh Oven Cafe",
+    location: "Noida",
+    rating: "3.8",
+    logo: "/images/dashboard/company-logo-3.png",
+  },
+];
+
+const topCompanies = [
+  {
+    name: "Taj Hotels",
+    rating: "4.2",
+    reviews: "8.5k+ reviews",
+    logo: "/images/dashboard/company-logo-1.png",
   },
   {
-    title: "Profile Complete",
-    value: "35%",
-    icon: UserCheck,
+    name: "Oberoi Group",
+    rating: "4.3",
+    reviews: "6.2k+ reviews",
+    logo: "/images/dashboard/company-logo-2.png",
+  },
+  {
+    name: "Barbeque Nation",
+    rating: "4.0",
+    reviews: "4.8k+ reviews",
+    logo: "/images/dashboard/company-logo-3.png",
+  },
+];
+
+const blogs = [
+  {
+    title: "How to prepare for a chef interview",
+    image: "/images/dashboard/interview.jpg",
+  },
+  {
+    title: "Resume tips for hospitality jobs",
+    image: "/images/dashboard/resume-tips.jpg",
+  },
+  {
+    title: "Skills every kitchen candidate needs",
+    image: "/images/dashboard/career-guide.jpg",
   },
 ];
 
 export default function CandidateDashboardPage() {
   return (
-    <div className="space-y-6">
-      <section className="rounded-[24px] border border-orange-100 bg-white p-6 shadow-sm">
-        <h2 className="text-2xl font-bold tracking-tight text-[#1F2937]">
-          Dashboard Overview
-        </h2>
+    <div className="space-y-8 mt-8">
+      {/* Welcome Section */}
+   <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white px-8 lg:px-12 py-10 shadow-sm min-h-[520px]">
+  {/* Background Glow */}
+  <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-orange-100/60 blur-3xl" />
+  <div className="absolute bottom-0 left-1/3 h-44 w-44 rounded-full bg-orange-50 blur-3xl" />
 
-        <p className="mt-2 text-sm text-gray-500">
-          Track your job applications, saved jobs, and profile progress.
-        </p>
-      </section>
+  <div className="relative z-10 grid items-center gap-12 lg:grid-cols-2">
+    
+    {/* Left Content */}
+    <div className="max-w-xl">
+      <span className="inline-flex body-font items-center rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
+        Welcome Back 👋
+      </span>
 
-      <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => {
-          const Icon = item.icon;
+      <h1 className="mt-5 heading-font text-4xl lg:text-5xl font-bold leading-tight text-[#1F2937]">
+        Find Your Next
+        <span className="block text-[#F97316]">
+          Kitchen Job
+        </span>
+      </h1>
 
-          return (
-            <div
-              key={item.title}
-              className="rounded-[22px] border border-orange-100 bg-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_50px_rgba(249,115,22,0.12)]"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
-                  <Icon size={22} />
-                </div>
+      <p className="mt-4 mb-4 text-[15px] body-font leading-7 text-gray-500">
+        Discover hospitality jobs, internships, and top companies
+        that match your skills and career goals.
+      </p>
 
-                <span className="text-2xl font-bold text-[#1F2937]">
-                  {item.value}
-                </span>
-              </div>
+      {/* Search */}
+      <div className="mt-7 body-font flex items-center rounded-2xl border border-orange-100 bg-white px-5 py-4 shadow-sm">
+        <Search
+          size={20}
+          className="mr-3 shrink-0   text-gray-400"
+        />
 
-              <p className="mt-4 text-sm font-medium text-gray-500">
-                {item.title}
-              </p>
-            </div>
-          );
-        })}
-      </section>
+        <input
+          type="text"
+          placeholder="Search chef, hotel, restaurant jobs..."
+          className="w-full bg-transparent text-sm text-gray-700 outline-none"
+        />
 
-      <section className="grid gap-6 xl:grid-cols-3">
-        <div className="rounded-[24px] border border-orange-100 bg-white p-6 shadow-sm xl:col-span-2">
-          <h3 className="text-lg font-bold text-[#1F2937]">
-            Recent Applications
-          </h3>
+        <Link
+          href="/jobs"
+          className="hidden sm:inline-flex rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
+        >
+          Search
+        </Link>
+      </div>
 
-          <div className="mt-5 rounded-2xl border border-dashed border-orange-100 bg-[#FFFCFA] p-8 text-center">
-            <p className="text-sm font-medium text-gray-600">
-              You have not applied to any jobs yet.
-            </p>
+      {/* Buttons */}
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href="/candidate/profile"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white hover:bg-orange-600"
+        >
+          <UserRound size={17} />
+          Complete Profile
+        </Link>
 
-            <p className="mt-2 text-sm text-gray-400">
-              Start applying and your applications will appear here.
-            </p>
-          </div>
-        </div>
+        <Link
+          href="/jobs"
+          className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+        >
+          <BriefcaseBusiness size={17} />
+          Browse Jobs
+        </Link>
+      </div>
+    </div>
 
-        <div className="rounded-[24px] border border-orange-100 bg-white p-6 shadow-sm">
-          <h3 className="text-lg font-bold text-[#1F2937]">
-            Profile Completion
-          </h3>
+    {/* Right Illustration */}
+    <div className="hidden lg:flex justify-center">
+      <Image
+        src="/images/dashboard/job-search-illustration.png"
+        alt="Kitchen Jobs"
+        width={420}
+        height={420}
+        priority
+        className="h-auto w-full max-w-[420px] object-contain"
+      />
+    </div>
+  </div>
+</section>
 
-          <div className="mt-5">
-            <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="font-medium text-gray-600">
-                Progress
-              </span>
-              <span className="font-bold text-[#F97316]">
-                35%
-              </span>
-            </div>
+     
 
-            <div className="h-3 overflow-hidden rounded-full bg-orange-50">
-              <div className="h-full w-[35%] rounded-full bg-[#F97316]" />
-            </div>
-
-            <p className="mt-4 text-sm text-gray-500">
-              Complete your profile to get better job recommendations.
-            </p>
-
-            <a
-              href="/candidate/profile"
-              className="mt-5 inline-flex h-11 w-full items-center justify-center rounded-xl bg-orange-50 text-sm font-semibold text-[#F97316] transition-all hover:bg-orange-100"
-            >
-              Complete Profile
-            </a>
-          </div>
-        </div>
-      </section>
+      
     </div>
   );
 }

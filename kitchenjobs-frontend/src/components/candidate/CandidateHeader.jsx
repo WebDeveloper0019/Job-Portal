@@ -16,6 +16,7 @@ import {
   X,
   Bell,
 } from "lucide-react";
+
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
 import Dropdown from "../common/Navbar/dropdowns/Dropdown";
@@ -75,39 +76,30 @@ export default function CandidateHeader() {
             </Link>
 
             <nav className="hidden items-center gap-4 heading-font lg:flex xl:gap-7">
-              <CategoryMegaMenu     
-                    title="Jobs"
-                    menuData={JOBS_MENU}
-                    rightTitle="Popular Roles"
-                    rightKey="featured"
-                    browseText="Browse All Jobs"
-                    browseHref="/jobs"
-                    secondaryText="View Hiring Companies"
-                    secondaryHref="/companies"
-                    leftWidth="w-[240px]"
-                  />
-
-               <MegaMenu
-                    title="Internships"
-                    menuData={INTERNSHIP_MENU}
-                    rightTitle="Popular Internships"
-                    rightKey="internships"
-                    browseText="Browse All Internships"
-                    browseHref="/internships"
-                    leftWidth="w-[280px]"
-                  />
-
-              <Dropdown
-                title="Companies"
-                links={companyLinks}
-                width="w-72"
+              <CategoryMegaMenu
+                title="Jobs"
+                menuData={JOBS_MENU}
+                rightTitle="Popular Roles"
+                rightKey="featured"
+                browseText="Browse All Jobs"
+                browseHref="/jobs"
+                secondaryText="View Hiring Companies"
+                secondaryHref="/companies"
+                leftWidth="w-[240px]"
               />
 
-              <Dropdown
-                title="Resources"
-                links={resourceLinks}
-                width="w-64"
+              <MegaMenu
+                title="Internships"
+                menuData={INTERNSHIP_MENU}
+                rightTitle="Popular Internships"
+                rightKey="internships"
+                browseText="Browse All Internships"
+                browseHref="/internships"
+                leftWidth="w-[280px]"
               />
+
+              <Dropdown title="Companies" links={companyLinks} width="w-72" />
+              <Dropdown title="Resources" links={resourceLinks} width="w-64" />
             </nav>
 
             <div className="flex items-center gap-3">
@@ -116,102 +108,164 @@ export default function CandidateHeader() {
                 <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#F97316]" />
               </button>
 
-              <Link
-                href="/candidate/profile"
-                className="hidden items-center gap-2 rounded-xl bg-[#F97316] px-5 py-2.5 font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:bg-orange-600 lg:flex"
-              >
-                <UserRound size={18} />
-                Profile
-              </Link>
+             <button
+  type="button"
+  onClick={() => setOpen(true)}
+  className="
+    group
+    flex
+    h-12
+    items-center
+    gap-3
+    rounded-2xl
+    border
+    border-orange-100
+    bg-white
+    px-3
+    shadow-sm
+    transition-all
+    duration-300
+    hover:-translate-y-0.5
+    hover:border-orange-200
+    hover:shadow-lg
+    hover:shadow-orange-100
+    active:scale-[0.98]
+  "
+>
+  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-md shadow-orange-200">
+    <UserRound size={18} />
+  </div>
 
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-gray-700 shadow-sm transition-all hover:bg-orange-50 hover:text-[#F97316]"
-              >
-                <Menu size={22} />
-              </button>
+  <div className="hidden text-left sm:block">
+    <p className="text-sm font-bold leading-none text-[#1F2937]">
+      Candidate
+    </p>
+    <p className="mt-1 text-xs leading-none text-gray-500">
+      Profile menu
+    </p>
+  </div>
+
+  <Menu
+    size={20}
+    className="text-gray-500 transition group-hover:text-[#F97316]"
+  />
+</button>
             </div>
           </div>
         </div>
       </header>
 
-      {open && (
-        <div className="fixed inset-0 z-[9999]">
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="absolute inset-0 bg-black/40"
-          />
+     <div
+  className={`
+    fixed inset-0 z-[9999]
+    transition-all duration-500 ease-out
+    ${open ? "visible opacity-100" : "invisible opacity-0"}
+  `}
+>
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className={`
+            absolute inset-0 bg-black/40 backdrop-blur-[2px]
+            transition-opacity duration-300
+            ${open ? "opacity-100" : "opacity-0"}
+          `}
+        />
 
-          <aside className="absolute right-0 top-0 h-full w-[320px] bg-white p-6 shadow-2xl">
-            <div className="mb-6 flex items-center justify-between">
+        <aside
+          className={`
+            absolute right-0 top-0 h-full w-[340px] max-w-[88vw]
+            bg-white
+            p-6
+            shadow-2xl
+            transition-transform duration-300 ease-out
+            ${open ? "translate-x-0" : "translate-x-full"}
+          `}
+        >
+          <div className="mb-6 flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-[#1F2937]">
+                Candidate Menu
+              </h2>
+              <p className="text-sm text-gray-500">
+                Manage your job journey
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F97316] transition hover:bg-orange-100"
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <div className="mb-6 rounded-3xl bg-gradient-to-br from-orange-50 to-white p-5 border border-orange-100">
+            <div className="flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F97316] text-white shadow-lg shadow-orange-200">
+                <UserRound size={22} />
+              </div>
+
               <div>
-                <h2 className="text-lg font-bold text-[#1F2937]">
-                  Candidate Menu
-                </h2>
-                <p className="text-sm text-gray-500">
-                  Manage your job journey
+                <p className="text-sm font-bold text-[#1F2937]">
+                  Candidate
+                </p>
+                <p className="text-xs text-gray-500">
+                  Complete your profile
                 </p>
               </div>
-
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F97316]"
-              >
-                <X size={20} />
-              </button>
             </div>
 
-            <div className="mb-6 rounded-2xl bg-orange-50 p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#F97316] text-white">
-                  <UserRound size={20} />
-                </div>
-
-                <div>
-                  <p className="text-sm font-bold text-[#1F2937]">
-                    Candidate
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    Complete your profile
-                  </p>
-                </div>
+            <div className="mt-5">
+              <div className="mb-2 flex justify-between text-xs">
+                <span className="text-gray-500">Profile strength</span>
+                <span className="font-bold text-[#F97316]">35%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-orange-100">
+                <div className="h-full w-[35%] rounded-full bg-[#F97316]" />
               </div>
             </div>
 
-            <nav className="space-y-2">
-              {drawerLinks.map((item) => {
-                const Icon = item.icon;
-                const isActive =
-                  pathname === item.href || pathname.startsWith(`${item.href}/`);
+            <Link
+              href="/candidate/profile"
+              onClick={() => setOpen(false)}
+              className="mt-4 flex h-10 items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white transition hover:bg-orange-600"
+            >
+              View Profile
+            </Link>
+          </div>
 
-                return (
-                  <Link
-                    key={item.name}
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
-                      isActive
-                        ? "bg-orange-50 text-[#F97316]"
-                        : "text-gray-700 hover:bg-orange-50 hover:text-[#F97316]"
-                    }`}
-                  >
-                    <Icon size={18} />
-                    {item.name}
-                  </Link>
-                );
-              })}
-            </nav>
+          <nav className="space-y-2">
+            {drawerLinks.map((item) => {
+              const Icon = item.icon;
+              const isActive =
+                pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-            <button className="mt-8 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-500 hover:bg-red-50">
-              <LogOut size={18} />
-              Logout
-            </button>
-          </aside>
-        </div>
-      )}
+              return (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
+                    isActive
+                      ? "bg-orange-50 text-[#F97316]"
+                      : "text-gray-700 hover:bg-orange-50 hover:text-[#F97316]"
+                  }`}
+                >
+                  <Icon size={18} />
+                  {item.name}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <button className="mt-8 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-500 transition hover:bg-red-50">
+            <LogOut size={18} />
+            Logout
+          </button>
+        </aside>
+      </div>
     </>
   );
 }

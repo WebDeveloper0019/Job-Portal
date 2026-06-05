@@ -21,7 +21,7 @@ export default function CategoryMegaMenu({
 
   return (
     <div className="relative group">
-      <button className="flex items-center gap-1 text-[15px] font-medium text-gray-700 hover:text-[#F97316] transition-colors">
+      <button className="flex items-center  cursor-pointer gap-1 text-[15px] font-medium text-gray-700 hover:text-[#F97316] transition-colors">
         {title}
 
         <ChevronDown
@@ -76,7 +76,7 @@ export default function CategoryMegaMenu({
                 <Link
                   key={label}
                   href={href}
-                  className="flex items-center text-sm body-font font-medium text-gray-700 gap-3 p-4 rounded-2xl hover:bg-orange-50 transition"
+                  className="flex cursor-pointer items-center text-sm body-font font-medium text-gray-700 gap-3 p-4 rounded-2xl hover:bg-orange-50 transition"
                 >
                   {RoleIcon && (
                     <RoleIcon
@@ -94,7 +94,7 @@ export default function CategoryMegaMenu({
           <div className="mt-6 pt-6 border-t flex items-center justify-between">
             <Link
               href={browseHref}
-              className="text-[#F97316] font-semibold"
+              className="text-[#F97316] cursor-pointer font-semibold"
             >
               {browseText} →
             </Link>
@@ -102,7 +102,7 @@ export default function CategoryMegaMenu({
             {secondaryText && secondaryHref && (
               <Link
                 href={secondaryHref}
-                className="text-sm text-gray-500 hover:text-gray-700"
+                className="text-sm text-gray-500 cursor-pointer hover:text-gray-700"
               >
                 {secondaryText}
               </Link>
