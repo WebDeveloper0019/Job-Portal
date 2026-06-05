@@ -49,7 +49,7 @@ export default function MobileNav() {
           fixed
           inset-0
           z-[999]
-
+lg:hidden
           transition-all
           duration-300
 

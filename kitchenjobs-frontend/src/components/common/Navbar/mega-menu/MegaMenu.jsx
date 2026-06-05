@@ -18,12 +18,12 @@ export default function MegaMenu({
   );
 
   return (
-    <div className="relative group">
+    <div className="relative  group">
       <button
         className="
           flex
           items-center
-          gap-1
+          gap-1 cursor-pointer
           text-gray-700
           hover:text-[#F97316]
           transition

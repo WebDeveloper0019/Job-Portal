@@ -12,7 +12,7 @@ export default function Dropdown({
     <div className="relative group">
       <button
         type="button"
-        className="
+        className=" cursor-pointer
           flex items-center gap-1
           text-[15px] font-medium
           text-gray-700 hover:text-[#F97316]
