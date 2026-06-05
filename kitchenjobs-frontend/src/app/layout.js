@@ -1,11 +1,10 @@
-import Navbar from "@/components/common/Navbar/Navbar";
 import "./globals.css";
 
 import {
   plusJakarta,
   inter,
 } from "@/lib/fonts";
-import Footer from "@/components/common/Footer/Footer";
+import NavigationWrapper from "@/components/common/NavigationWrapper";
 
 
 
@@ -20,11 +19,9 @@ export default function RootLayout({
           ${inter.variable}
         `}
       >
-        <Navbar />
-
-        {children}
-
-        <Footer />
+       
+          <NavigationWrapper>{children}</NavigationWrapper>
+      
       </body>
     </html>
   );

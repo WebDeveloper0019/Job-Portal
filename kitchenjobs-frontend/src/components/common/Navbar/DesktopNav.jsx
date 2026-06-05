@@ -1,17 +1,68 @@
 import Link from "next/link";
-
-import JobsMegaMenu from "./mega-menu/JobsMegaMenu";
-import InternshipMegaMenu from "./mega-menu/InternshipMegaMenu";
-
 import {
   ChevronDown,
   BriefcaseBusiness,
   Building2,
   BookOpen,
 } from "lucide-react";
-import ResourcesDropdown from "./dropdowns/ResourcesDropdown";
-import EmployersDropdown from "./dropdowns/EmployersDropdown";
+import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
+import { JOBS_MENU } from "@/constants/jobsMegaMenu";
+import CategoryMegaMenu from "./mega-menu/CategoryMegaMenu";
+import MegaMenu from "./mega-menu/MegaMenu";
+import Dropdown from "./dropdowns/Dropdown";
 
+
+
+const resourceLinks = [
+   {
+    name: "Career Guide",
+    href: "/career-guide",
+  },
+  {
+    name: "Resume Tips",
+    href: "/resume-tips",
+  },
+  {
+    name: "Interview Tips",
+    href: "/interview-tips",
+  },
+  {
+    name: "Success Stories",
+    href: "/success-stories",
+  },
+  {
+    name: "Blog",
+    href: "/blog",
+  },
+  {
+    name: "Contact Us",
+    href: "/contact",
+  },
+];
+
+
+const employerLinks = [
+  {
+    name: "Post a Job",
+    href: "/post-job",
+  },
+  {
+    name: "Search Candidates",
+    href: "/search-candidates",
+  },
+  {
+    name: "Recruiter Dashboard",
+    href: "/recruiter/dashboard",
+  },
+  {
+    name: "Pricing",
+    href: "/pricing",
+  },
+  {
+    name: "Employer Guide",
+    href: "/employer-guide",
+  },
+];
 export default function DesktopNav() {
   return (
     <nav className="hidden heading-font lg:flex items-center">
@@ -20,9 +71,27 @@ export default function DesktopNav() {
 
       <div className="flex items-center gap-4 xl:gap-7">
 
-        <JobsMegaMenu />
+        <CategoryMegaMenu
+      title="Jobs"
+      menuData={JOBS_MENU}
+      rightTitle="Popular Roles"
+      rightKey="featured"
+      browseText="Browse All Jobs"
+      browseHref="/jobs"
+      secondaryText="View Hiring Companies"
+      secondaryHref="/companies"
+      leftWidth="w-[240px]"
+    />
 
-        <InternshipMegaMenu />
+        <MegaMenu
+      title="Internships"
+      menuData={INTERNSHIP_MENU}
+      rightTitle="Popular Internships"
+      rightKey="internships"
+      browseText="Browse All Internships"
+      browseHref="/internships"
+      leftWidth="w-[280px]"
+    />
 
         {/* Companies */}
 
@@ -51,12 +120,18 @@ export default function DesktopNav() {
         {/* Resources */}
 
       
-        <ResourcesDropdown />
+        <Dropdown
+  title="Resources"
+  links={resourceLinks}
+/>
 
         {/* Employers */}
 
       
-        <EmployersDropdown />
+       <Dropdown
+  title="For Employers"
+  links={employerLinks}
+/>
 
       </div>
 
