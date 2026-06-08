@@ -1,11 +1,330 @@
-import React from 'react'
+import {
+  Bell,
+  Eye,
+  LockKeyhole,
+  LogOut,
+  Mail,
+  Phone,
+  ShieldCheck,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 
-const page = () => {
+const notificationSettings = [
+  {
+    title: "Job Alerts",
+    text: "Get notified when matching hospitality jobs are posted.",
+    enabled: true,
+  },
+  {
+    title: "Application Updates",
+    text: "Receive updates when recruiters review your applications.",
+    enabled: true,
+  },
+  {
+    title: "Interview Reminders",
+    text: "Get reminders before scheduled interviews.",
+    enabled: true,
+  },
+  {
+    title: "Marketing Emails",
+    text: "Receive product updates and career tips.",
+    enabled: false,
+  },
+];
+
+const privacySettings = [
+  {
+    title: "Profile Visible to Recruiters",
+    text: "Allow recruiters to discover your candidate profile.",
+    enabled: true,
+  },
+  {
+    title: "Show Resume to Companies",
+    text: "Let hiring companies view your uploaded resume.",
+    enabled: true,
+  },
+  {
+    title: "Allow Recruiter Messages",
+    text: "Receive messages from verified employers.",
+    enabled: true,
+  },
+];
+
+export default function CandidateSettingsPage() {
   return (
-    <div>
-      hello
-    </div>
-  )
-}
+    <div className="space-y-8">
+      {/* Header */}
+      <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
+        <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
 
-export default page
+        <div className="relative z-10">
+          <p className="text-sm font-semibold text-[#F97316]">
+            Candidate Settings
+          </p>
+
+          <h1 className="mt-2 heading-font text-3xl font-bold text-[#1F2937]">
+            Account Settings
+          </h1>
+
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
+            Manage your account, privacy, notifications and security preferences.
+          </p>
+        </div>
+      </section>
+
+      {/* Account Settings */}
+      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
+            <UserRound size={22} />
+          </div>
+
+          <div>
+            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              Account Information
+            </h2>
+            <p className="text-sm text-gray-500">
+              Update your basic account details.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+            <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Full Name
+            </label>
+            <div className="mt-2 flex items-center gap-2">
+              <UserRound size={17} className="text-gray-400" />
+              <input
+                type="text"
+                defaultValue="Rahul Sharma"
+                className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+            <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Email Address
+            </label>
+            <div className="mt-2 flex items-center gap-2">
+              <Mail size={17} className="text-gray-400" />
+              <input
+                type="email"
+                defaultValue="rahul@example.com"
+                className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+            <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Phone Number
+            </label>
+            <div className="mt-2 flex items-center gap-2">
+              <Phone size={17} className="text-gray-400" />
+              <input
+                type="text"
+                defaultValue="+91 98765 43210"
+                className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+            <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+              Current Role
+            </label>
+            <div className="mt-2 flex items-center gap-2">
+              <ShieldCheck size={17} className="text-gray-400" />
+              <input
+                type="text"
+                defaultValue="Commis Chef"
+                className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
+              />
+            </div>
+          </div>
+        </div>
+
+        <button className="mt-6 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600">
+          Save Changes
+        </button>
+      </section>
+
+      {/* Security */}
+      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
+            <LockKeyhole size={22} />
+          </div>
+
+          <div>
+            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              Security
+            </h2>
+            <p className="text-sm text-gray-500">
+              Keep your candidate account secure.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+            <h3 className="font-bold text-[#1F2937]">
+              Change Password
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              Update your password regularly to keep your account safe.
+            </p>
+            <button className="mt-5 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50">
+              Update Password
+            </button>
+          </div>
+
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+            <h3 className="font-bold text-[#1F2937]">
+              Login Sessions
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              You are currently logged in on this device.
+            </p>
+            <button className="mt-5 inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50">
+              <LogOut size={16} />
+              Manage Sessions
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Notifications */}
+      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
+            <Bell size={22} />
+          </div>
+
+          <div>
+            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              Notifications
+            </h2>
+            <p className="text-sm text-gray-500">
+              Choose what updates you want to receive.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {notificationSettings.map((item) => (
+            <div
+              key={item.title}
+              className="flex items-center justify-between gap-4 rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5"
+            >
+              <div>
+                <h3 className="font-bold text-[#1F2937]">
+                  {item.title}
+                </h3>
+                <p className="mt-1 text-sm text-gray-500">
+                  {item.text}
+                </p>
+              </div>
+
+              <button
+                className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+                  item.enabled ? "bg-[#F97316]" : "bg-gray-200"
+                }`}
+              >
+                <span
+                  className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
+                    item.enabled ? "left-6" : "left-1"
+                  }`}
+                />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Privacy */}
+      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
+            <Eye size={22} />
+          </div>
+
+          <div>
+            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              Privacy
+            </h2>
+            <p className="text-sm text-gray-500">
+              Control how recruiters and companies see your profile.
+            </p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {privacySettings.map((item) => (
+            <div
+              key={item.title}
+              className="flex items-center justify-between gap-4 rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5"
+            >
+              <div>
+                <h3 className="font-bold text-[#1F2937]">
+                  {item.title}
+                </h3>
+                <p className="mt-1 text-sm text-gray-500">
+                  {item.text}
+                </p>
+              </div>
+
+              <button
+                className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+                  item.enabled ? "bg-[#F97316]" : "bg-gray-200"
+                }`}
+              >
+                <span
+                  className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
+                    item.enabled ? "left-6" : "left-1"
+                  }`}
+                />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Danger Zone */}
+      <section className="rounded-[30px] border border-red-100 bg-white p-6 shadow-sm">
+        <div className="mb-6 flex items-center gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+            <Trash2 size={22} />
+          </div>
+
+          <div>
+            <h2 className="heading-font text-xl font-bold text-red-600">
+              Danger Zone
+            </h2>
+            <p className="text-sm text-gray-500">
+              These actions are permanent and should be used carefully.
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-red-100 bg-red-50 p-5">
+          <h3 className="font-bold text-red-600">
+            Delete Account
+          </h3>
+          <p className="mt-2 text-sm leading-6 text-gray-500">
+            Permanently delete your account, applications, resume and profile
+            information from KitchenJobs.
+          </p>
+
+          <button className="mt-5 rounded-xl bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600">
+            Delete Account
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
