@@ -8,7 +8,7 @@ export default function NavigationWrapper({ children }) {
   const pathname = usePathname();
 
   const isCandidateRoute = pathname.startsWith("/candidate");
-  const isEmployerRoute = pathname.startsWith("/employer");
+  const isEmployerRoute = pathname.startsWith("/recruiter");
   const isAdminRoute = pathname.startsWith("/admin");
 
   const isDashboardRoute =
