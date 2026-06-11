@@ -1,0 +1,313 @@
+"use client";
+
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { useSidebar } from "../context/SidebarContext";
+import {
+  LayoutDashboard,
+  BriefcaseBusiness,
+  ClipboardList,
+  Users,
+  CalendarDays,
+  Building2,
+  BarChart3,
+  CreditCard,
+  Settings,
+  ChevronDown,
+  MoreHorizontal,
+} from "lucide-react";
+import SidebarWidget from "./SidebarWidget";
+
+const navItems = [
+  {
+    icon: <LayoutDashboard size={20} />,
+    name: "Dashboard",
+    path: "/admin/dashboard",
+  },
+  {
+    icon: <BriefcaseBusiness size={20} />,
+    name: "Calendar",
+    path: "/admin/calendar",
+  },
+  {
+    icon: <ClipboardList size={20} />,
+    name: "User Profile",
+    path: "/admin/profile",
+  },
+  {
+    icon: <Users size={20} />,
+    name: "Forms",     
+    path: "/admin/form-elements",
+  },
+
+
+  {
+    name: "Tables",
+    icon: <CalendarDays size={20} />,
+    path: "/admin/basic-tables",
+  },
+  {
+    name: "Pages",
+    icon: <CalendarDays size={20} />,
+    subItems: [
+      { name: "Blank Page", path: "/admin/blank", pro: false },
+      { name: "404 Error", path: "/admin/error-404", pro: false },
+    ],
+  }
+];
+
+const othersItems = [
+  {
+    icon: <Building2 size={20} />,
+    name: "Charts",
+    subItems: [
+      { name: "Line Chart", path: "/admin/line-chart", pro: false },
+      { name: "Bar Chart", path: "/admin/bar-chart", pro: false },
+    ],
+  },
+  {
+    icon: <BarChart3 size={20} />,
+    name: "UI Elements",
+    subItems: [
+      { name: "Alerts", path: "/admin/alerts", pro: false },
+      { name: "Avatar", path: "/admin/avatars", pro: false },
+      { name: "Badge", path: "/admin/badge", pro: false },
+      { name: "Buttons", path: "/admin/buttons", pro: false },
+      { name: "Images", path: "/admin/images", pro: false },
+      { name: "Videos", path: "/admin/videos", pro: false },
+    ],
+  },
+  {
+    icon: <CreditCard size={20} />,
+    name: "Authentication",
+    subItems: [
+      { name: "Sign In", path: "/admin/signin", pro: false },
+      { name: "Sign Up", path: "/admin/signup", pro: false },
+    ],
+  }
+];
+
+
+
+
+const AppSidebar = () => {
+  const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
+  const pathname = usePathname();
+
+  const [openSubmenu, setOpenSubmenu] = useState(null);
+  const [subMenuHeight, setSubMenuHeight] = useState({});
+  const subMenuRefs = useRef({});
+
+  const isActive = useCallback((path) => path === pathname, [pathname]);
+
+  const handleSubmenuToggle = (index, menuType) => {
+    setOpenSubmenu((prev) =>
+      prev?.type === menuType && prev?.index === index
+        ? null
+        : { type: menuType, index }
+    );
+  };
+
+  const renderMenuItems = (items, menuType) => (
+    <ul className="flex flex-col gap-4">
+      {items.map((nav, index) => (
+        <li key={nav.name}>
+          {nav.subItems ? (
+            <button
+              type="button"
+              onClick={() => handleSubmenuToggle(index, menuType)}
+              className={`menu-item group ${
+                openSubmenu?.type === menuType && openSubmenu?.index === index
+                  ? "menu-item-active"
+                  : "menu-item-inactive"
+              } cursor-pointer ${
+                !isExpanded && !isHovered
+                  ? "lg:justify-center"
+                  : "lg:justify-start"
+              }`}
+            >
+              <span>{nav.icon}</span>
+
+              {(isExpanded || isHovered || isMobileOpen) && (
+                <span className="menu-item-text">{nav.name}</span>
+              )}
+
+              {(isExpanded || isHovered || isMobileOpen) && (
+                <ChevronDown
+                  size={18}
+                  className={`ml-auto transition-transform duration-200 ${
+                    openSubmenu?.type === menuType &&
+                    openSubmenu?.index === index
+                      ? "rotate-180 text-orange-500"
+                      : ""
+                  }`}
+                />
+              )}
+            </button>
+          ) : (
+            nav.path && (
+              <Link
+                href={nav.path}
+                className={`menu-item group ${
+                  isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
+                }`}
+              >
+                <span>{nav.icon}</span>
+
+                {(isExpanded || isHovered || isMobileOpen) && (
+                  <span className="menu-item-text">{nav.name}</span>
+                )}
+              </Link>
+            )
+          )}
+
+          {nav.subItems && (isExpanded || isHovered || isMobileOpen) && (
+            <div
+              ref={(el) => {
+                subMenuRefs.current[`${menuType}-${index}`] = el;
+              }}
+              className="overflow-hidden transition-all duration-300"
+              style={{
+                height:
+                  openSubmenu?.type === menuType && openSubmenu?.index === index
+                    ? `${subMenuHeight[`${menuType}-${index}`]}px`
+                    : "0px",
+              }}
+            >
+              <ul className="ml-9 mt-2 space-y-1">
+                {nav.subItems.map((subItem) => (
+                  <li key={subItem.name}>
+                    <Link
+                      href={subItem.path}
+                      className={`menu-dropdown-item ${
+                        isActive(subItem.path)
+                          ? "menu-dropdown-item-active"
+                          : "menu-dropdown-item-inactive"
+                      }`}
+                    >
+                      {subItem.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+
+  useEffect(() => {
+    let submenuMatched = false;
+
+    ["main", "others"].forEach((menuType) => {
+      const items = menuType === "main" ? navItems : othersItems;
+
+      items.forEach((nav, index) => {
+        nav.subItems?.forEach((subItem) => {
+          if (isActive(subItem.path)) {
+            setOpenSubmenu({ type: menuType, index });
+            submenuMatched = true;
+          }
+        });
+      });
+    });
+
+    if (!submenuMatched) setOpenSubmenu(null);
+  }, [pathname, isActive]);
+
+  useEffect(() => {
+    if (openSubmenu !== null) {
+      const key = `${openSubmenu.type}-${openSubmenu.index}`;
+
+      if (subMenuRefs.current[key]) {
+        setSubMenuHeight((prev) => ({
+          ...prev,
+          [key]: subMenuRefs.current[key]?.scrollHeight || 0,
+        }));
+      }
+    }
+  }, [openSubmenu]);
+
+  return (
+    <aside
+      className={`fixed left-0 top-0 z-50 mt-16 flex h-screen flex-col border-r border-gray-200 bg-white px-5 text-gray-900 transition-all duration-300 ease-in-out dark:border-gray-800 dark:bg-gray-900 lg:mt-0 ${
+        isExpanded || isMobileOpen || isHovered ? "w-[290px]" : "w-[90px]"
+      } ${isMobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+      onMouseEnter={() => !isExpanded && setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      <div
+        className={`flex py-8 ${
+          !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
+        }`}
+      >
+        <Link href="/recruiter/dashboard">
+          {isExpanded || isHovered || isMobileOpen ? (
+            <Image
+              src="/images/logo/logo.svg"
+              alt="KitchenJobs Logo"
+              width={150}
+              height={40}
+            />
+          ) : (
+            <Image
+              src="/images/logo/logo-icon.svg"
+              alt="KitchenJobs Logo"
+              width={32}
+              height={32}
+            />
+          )}
+        </Link>
+      </div>
+
+      <div className="no-scrollbar flex flex-col overflow-y-auto duration-300 ease-linear">
+        <nav className="mb-6">
+          <div className="flex flex-col gap-4">
+            <div>
+              <h2
+                className={`mb-4 flex text-xs uppercase leading-[20px] text-gray-400 ${
+                  !isExpanded && !isHovered
+                    ? "lg:justify-center"
+                    : "justify-start"
+                }`}
+              >
+                {isExpanded || isHovered || isMobileOpen ? (
+                  "Recruiter"
+                ) : (
+                  <MoreHorizontal size={20} />
+                )}
+              </h2>
+
+              {renderMenuItems(navItems, "main")}
+            </div>
+
+            <div>
+              <h2
+                className={`mb-4 flex text-xs uppercase leading-[20px] text-gray-400 ${
+                  !isExpanded && !isHovered
+                    ? "lg:justify-center"
+                    : "justify-start"
+                }`}
+              >
+                {isExpanded || isHovered || isMobileOpen ? (
+                  "Account"
+                ) : (
+                  <MoreHorizontal size={20} />
+                )}
+              </h2>
+
+              {renderMenuItems(othersItems, "others")}
+            </div>
+          </div>
+        </nav>
+
+        {isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null}
+      </div>
+    </aside>
+  );
+};
+
+export default AppSidebar;
