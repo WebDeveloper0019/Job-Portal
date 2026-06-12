@@ -240,7 +240,7 @@ const AppSidebar = () => {
       onMouseLeave={() => setIsHovered(false)}
     >
       <div
-        className={`flex py-8 ${
+        className={`flex pt-8 pb-4 ${
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
@@ -249,7 +249,7 @@ const AppSidebar = () => {
             <Image
               src="/images/logo/logo.svg"
               alt="KitchenJobs Logo"
-              width={150}
+              width={200}
               height={40}
             />
           ) : (

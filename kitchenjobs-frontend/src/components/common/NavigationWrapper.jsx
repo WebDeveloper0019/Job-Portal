@@ -9,10 +9,11 @@ export default function NavigationWrapper({ children }) {
 
   const isCandidateRoute = pathname.startsWith("/candidate");
   const isEmployerRoute = pathname.startsWith("/recruiter");
+  const isEmployersRoute = pathname.startsWith("/recruiters");
   const isAdminRoute = pathname.startsWith("/admin");
 
   const isDashboardRoute =
-    isCandidateRoute || isEmployerRoute || isAdminRoute;
+    isCandidateRoute || isEmployersRoute || isEmployerRoute || isAdminRoute;
 
   return (
     <>

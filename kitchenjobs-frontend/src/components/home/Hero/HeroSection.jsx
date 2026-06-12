@@ -6,9 +6,11 @@ import {
   MapPin,
   ChefHat,
   BriefcaseBusiness,
+  UserRound,
+  Building2,
 } from "lucide-react";
 
-export default function herosection2() {
+export default function HeroSection() {
   return (
     <section
       className="
@@ -368,55 +370,21 @@ export default function herosection2() {
 
             {/* CTA */}
 
-            <div
-              className="
-                flex
-                flex-wrap
-heading-font
-                gap-4
-
-
-                mt-8
-              "
-            >
+              <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                href="/jobs"
-                className="
-                  px-6
-                  py-3
-
-                  rounded-2xl
-
-                  bg-[#F97316]
-                  text-white
-
-                  font-semibold
-                "
+                href="/register"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
               >
-                Find Jobs
+                <UserRound size={17} />
+                Register as Candidate
               </Link>
 
               <Link
-                href="/post-job"
-                className="
-                  px-6
-                  py-3
-
-                  rounded-2xl
-
-                  border
-                  border-orange-200
-
-                  flex
-                  items-center
-                  gap-2
-
-                  font-semibold
-                "
+                href="/recruiters"
+                className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
               >
-                <BriefcaseBusiness size={18} />
-
-                Post a Job
+                <Building2 size={17} />
+                Hire Talent
               </Link>
             </div>
           </div>
