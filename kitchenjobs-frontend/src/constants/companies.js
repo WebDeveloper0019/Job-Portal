@@ -1,14 +1,15 @@
 export const TOP_COMPANIES = [
   {
-    id: 1,
-    name: "Taj Hotels",
-    industry: "Luxury Hotels",
-    jobs: 120,
-    location: "Mumbai",
-    logo: "T",
-    slug: "taj-hotels",
-  },
-
+  id: 1,
+  name: "Taj Hotels",
+  slug: "taj-hotels",
+  industry: "Luxury Hotels",
+  jobs: 24,
+  location: "Delhi NCR",
+  logo: "T",
+  rating: "4.5",
+  image: "/images/brand/brand-01.svg",
+},
   {
     id: 2,
     name: "Marriott",
@@ -17,6 +18,7 @@ export const TOP_COMPANIES = [
     location: "Delhi",
     logo: "M",
     slug: "marriott",
+    image: "/images/brand/brand-01.svg",
   },
 
   {
@@ -27,6 +29,7 @@ export const TOP_COMPANIES = [
     location: "Bangalore",
     logo: "I",
     slug: "itc-hotels",
+    image: "/images/brand/brand-01.svg",
   },
 
   {
@@ -37,6 +40,7 @@ export const TOP_COMPANIES = [
     location: "Pune",
     logo: "S",
     slug: "starbucks",
+    image: "/images/brand/brand-01.svg",
   },
 
   {
@@ -47,6 +51,7 @@ export const TOP_COMPANIES = [
     location: "Hyderabad",
     logo: "B",
     slug: "barbeque-nation",
+    image: "/images/brand/brand-01.svg",
   },
 
   {
@@ -57,5 +62,6 @@ export const TOP_COMPANIES = [
     location: "Mumbai",
     logo: "T",
     slug: "theobroma",
+    image: "/images/brand/brand-01.svg",
   },
 ];
