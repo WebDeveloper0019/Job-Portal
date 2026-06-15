@@ -18,7 +18,7 @@ export default function RecruiterNavbar() {
     >
       <div
         className="
-          mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
+          mx-auto max-w-[1536px] max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
         "
       >
         <div

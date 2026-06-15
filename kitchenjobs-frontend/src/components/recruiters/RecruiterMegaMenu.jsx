@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown, Sparkles } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+
 export default function RecruiterMegaMenu({
   title,
   promoTitle,
@@ -17,82 +18,31 @@ export default function RecruiterMegaMenu({
 
   if (!section) return null;
 
+  const items = section.items || [];
+  const featured = section.featured || [];
+
   return (
     <div className="group relative">
       <button
-        className="
-          flex
-          items-center
-          gap-1
-
-          text-[15px]
-          font-semibold
-
-          text-gray-700
-
-          transition
-          hover:text-[#F97316]
-        "
+        type="button"
+        className="flex items-center gap-1 text-[15px] font-semibold text-gray-700 transition hover:text-[#F97316]"
       >
         {title}
-        <ChevronDown size={16} />
+        <ChevronDown
+          size={16}
+          className="transition duration-200 group-hover:rotate-180"
+        />
       </button>
 
-      <div
-        className="
-          invisible
-          absolute
-          left-1/2
-          top-full
+      <div className="invisible absolute left-1/2 top-full z-[999] mt-5 w-[920px] -translate-x-1/2 translate-y-2 rounded-[28px] border border-orange-100 bg-white opacity-0 shadow-[0_30px_90px_rgba(15,23,42,0.12)] transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="grid grid-cols-[300px_1fr_260px] overflow-hidden rounded-[28px]">
+          <div className="relative overflow-hidden border-r border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-7">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-bold text-[#F97316] shadow-sm">
+              <Sparkles size={14} />
+              Recruiter tools
+            </div>
 
-          z-[999]
-
-          mt-5
-
-          w-[850px]
-
-          -translate-x-1/2
-
-          rounded-[30px]
-
-          border
-          border-orange-100
-
-          bg-white
-
-          opacity-0
-
-          shadow-[0_30px_80px_rgba(0,0,0,0.08)]
-
-          transition-all
-          duration-200
-
-          group-hover:visible
-          group-hover:opacity-100
-        "
-      >
-        <div className="grid grid-cols-[280px_1fr_280px]">
-          {/* Left Promo */}
-
-          <div
-            className="
-              relative
-
-              overflow-hidden
-
-              rounded-l-[30px]
-
-              border-r
-              border-orange-100
-
-              bg-gradient-to-b
-              from-orange-50
-              to-white
-
-              p-7
-            "
-          >
-            <h3 className="text-[34px] font-bold leading-tight text-[#1F2937]">
+            <h3 className="text-[30px] font-bold leading-tight text-[#1F2937]">
               {promoTitle}
             </h3>
 
@@ -102,27 +52,16 @@ export default function RecruiterMegaMenu({
 
             <Link
               href={promoHref}
-              className="
-                mt-5
-                inline-flex
-
-                items-center
-                gap-2
-
-                text-sm
-                font-bold
-
-                text-[#F97316]
-              "
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-4 py-3 text-sm font-bold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
             >
               {promoCta}
-              <ArrowRight size={15} />
+              <ArrowRight size={16} />
             </Link>
 
-            <div className="mt-8">
+            <div className="mt-7 rounded-2xl bg-white/70 p-3">
               <Image
                 src="/images/recruiter-mega-menu.png"
-                alt="Recruiters"
+                alt="Recruiter hiring dashboard preview"
                 width={260}
                 height={220}
                 className="h-auto w-full object-contain"
@@ -130,37 +69,39 @@ export default function RecruiterMegaMenu({
             </div>
           </div>
 
-          {/* Center */}
-
           <div className="p-7">
-            <p className="mb-6 text-xs font-bold uppercase tracking-wider text-gray-400">
-              {leftTitle}
-            </p>
+            <div className="mb-6 flex items-center justify-between">
+              <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
+                {leftTitle}
+              </p>
+              <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
+                Popular
+              </span>
+            </div>
 
-            <div className="space-y-5">
-              {section.items.map((item) => {
+            <div className="grid gap-2">
+              {items.map((item) => {
                 const Icon = item.icon;
 
                 return (
                   <Link
                     key={item.label}
                     href={item.href}
-                    className="block"
+                    className="group/item rounded-2xl p-3 transition hover:bg-orange-50"
                   >
                     <div className="flex gap-3">
                       {Icon && (
-                        <Icon
-                          size={18}
-                          className="mt-1 text-[#F97316]"
-                        />
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-100 text-[#F97316] transition group-hover/item:bg-[#F97316] group-hover/item:text-white">
+                          <Icon size={18} />
+                        </span>
                       )}
 
                       <div>
-                        <h4 className="font-bold text-[#1F2937]">
+                        <h4 className="font-bold text-[#1F2937] transition group-hover/item:text-[#F97316]">
                           {item.label}
                         </h4>
 
-                        <p className="mt-1 text-sm text-gray-500">
+                        <p className="mt-1 line-clamp-2 text-sm leading-5 text-gray-500">
                           {item.description}
                         </p>
                       </div>
@@ -171,32 +112,41 @@ export default function RecruiterMegaMenu({
             </div>
           </div>
 
-          {/* Right */}
-
-          <div className="border-l border-orange-100 p-7">
+          <div className="border-l border-orange-100 bg-gray-50/50 p-7">
             <p className="mb-6 text-xs font-bold uppercase tracking-wider text-gray-400">
               {rightTitle}
             </p>
 
-            <div className="space-y-5">
-              {section.featured.map((item) => (
+            <div className="space-y-2">
+              {featured.map((item) => (
                 <Link
                   key={item.label}
                   href={item.href}
-                  className="
-                    block
-
-                    font-bold
-
-                    text-[#1F2937]
-
-                    transition
-                    hover:text-[#F97316]
-                  "
+                  className="flex items-center justify-between rounded-xl px-3 py-3 text-sm font-bold text-[#1F2937] transition hover:bg-white hover:text-[#F97316] hover:shadow-sm"
                 >
-                  {item.label}
+                  <span>{item.label}</span>
+                  <ArrowRight
+                    size={15}
+                    className="opacity-0 transition group-hover:opacity-100"
+                  />
                 </Link>
               ))}
+            </div>
+
+            <div className="mt-7 rounded-2xl border border-orange-100 bg-white p-4">
+              <p className="text-sm font-bold text-gray-900">
+                Need help choosing?
+              </p>
+              <p className="mt-1 text-xs leading-5 text-gray-500">
+                Compare hiring plans and pick the right setup for your team.
+              </p>
+
+              <Link
+                href="/contact"
+                className="mt-4 inline-flex text-sm font-bold text-[#F97316]"
+              >
+                Talk to sales
+              </Link>
             </div>
           </div>
         </div>
