@@ -6,7 +6,7 @@ export default function RecruitersLayout({ children }) {
     <div className="min-h-screen">
       <RecruiterNavbar />
 
-      <main className="mx-auto max-w-[1536px] p-4 md:p-6">
+      <main className="mx-auto max-w-[1536px] ">
         {children}
       </main>
 
