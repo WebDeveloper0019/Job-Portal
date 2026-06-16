@@ -32,13 +32,9 @@ const resourceLinks = [
 const profileLinks = [
   { name: "Dashboard", href: "/recruiter/dashboard", icon: LayoutDashboard },
   { name: "Manage Job Posts", href: "/recruiter/dashboard", icon: BriefcaseBusiness },
-  { name: "Applications", href: "/recruiter/applications", icon: FileText },
   { name: "Edit Profile", href: "/recruiter/profile/edit", icon: UserCog },
-  { name: "Company Profile", href: "/recruiter/profile", icon: User },
-  { name: "Team Members", href: "/recruiter/team", icon: Users },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },
-  { name: "Verification", href: "/recruiter/verification", icon: ShieldCheck },
 ];
 
 export default function RecruiterHeader() {
@@ -46,7 +42,7 @@ export default function RecruiterHeader() {
   const profileRef = useRef(null);
 
   // Replace this with your real auth value.
-  const isRecruiterLoggedIn = true;
+  const isRecruiterLoggedIn = false;
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -65,8 +61,8 @@ export default function RecruiterHeader() {
         title="Hiring Solutions"
         promoTitle="Hire hospitality talent faster"
         promoText="Post jobs, discover candidates and manage recruitment from one platform."
-        promoCta="Post Job Free"
-        promoHref="/recruiter/register"
+        promoCta="Explore Solutions"
+        promoHref="/recruiter#solutions"
         menuData={HIRING_SOLUTIONS_MENU}
         leftTitle="By Products"
         rightTitle="By Business Type"
@@ -105,18 +101,17 @@ export default function RecruiterHeader() {
       <div className="ml-6 flex items-center gap-3">
         {!isRecruiterLoggedIn ? (
           <>
-            <Link
-              href="/recruiter/login"
-              className="rounded-xl px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-orange-50"
+           <Link
+              href="/recruiter/billing"
+              className="rounded-xl border border-orange-200 bg-white px-5 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
             >
-              Login
+              View Plans
             </Link>
-
             <Link
-              href="/recruiter/register"
-              className="rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+              href="/recruiter#solutions"
+              className="rounded-xl border border-orange-200 bg-white px-5 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
             >
-              Post Job Free
+              Explore Solutions
             </Link>
           </>
         ) : (

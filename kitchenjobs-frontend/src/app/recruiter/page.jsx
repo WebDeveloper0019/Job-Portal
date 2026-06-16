@@ -6,19 +6,16 @@ import {
   BriefcaseBusiness,
   CalendarCheck,
   FileSearch,
-  Hotel,
   ShieldCheck,
   Sparkles,
-  UserCheck,
-  UsersRound, ChevronLeft, ChevronRight
+  UsersRound,
 } from "lucide-react";
 
 import SectionHeading from "@/components/recruiters/SectionHeading";
 import FeatureCard from "@/components/recruiters/FeatureCard";
-import StatCard from "@/components/recruiters/StatCard";
-import TestimonialCard from "@/components/recruiters/TestimonialCard";
 import FaqItem from "@/components/recruiters/FaqItem";
 import TestimonialSlider from "@/components/recruiters/TestimonialSlider";
+import RecruiterHeroAuthCard from "@/components/recruiters/RecruiterHeroAuthCard";
 const solutions = [
   {
     title: "Post Jobs in Minutes",
@@ -181,7 +178,7 @@ export default function RecruitersLandingPage() {
    <div>
       {/* Hero */}
       <section className="relative overflow-hidden bg-[#F6FBFF]">
-        <div className="absolute -right-24 top-20 h-72 w-72 rounded-full bg-orange-100/80 blur-3xl" />
+        <div className="absolute -right-24 top-20 h-72 w-72 rounded-full  blur-3xl" />
         <div className="absolute left-10 top-40 h-72 w-72 rounded-full bg-blue-100/60 blur-3xl" />
 
         <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_520px] lg:px-8 lg:py-20">
@@ -191,7 +188,7 @@ export default function RecruitersLandingPage() {
               Hospitality Hiring Made Simple
             </span>
 
-            <h2 className="mt-6 heading-font text-4xl font-bold leading-tight text-[#1F2937] sm:text-5xl lg:text-6xl">
+            <h2 className="mt-6 heading-font text-3xl font-bold leading-tight text-[#1F2937] sm:text-5xl lg:text-5xl">
               Hire hospitality talent faster.
               <span className="block text-[#F97316]">Find the right staff.</span>
             </h2>
@@ -236,70 +233,9 @@ export default function RecruitersLandingPage() {
             </div>
           </div>
 
-          {/* Hero Mockup */}
-          <div className="relative z-10 hidden lg:block">
-            <div className="rounded-[34px] border border-orange-100 bg-white p-5 shadow-[0_30px_100px_rgba(15,23,42,0.12)]">
-              <div className="mb-5 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-semibold text-gray-400">
-                    Hiring for
-                  </p>
-                  <h3 className="heading-font text-xl font-bold text-[#1F2937]">
-                    Sous Chef
-                  </h3>
-                </div>
-
-                <span className="rounded-full bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-600">
-                  98% Match
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  ["47", "Applications"],
-                  ["18", "Shortlisted"],
-                  ["6", "Interviews"],
-                ].map(([value, label]) => (
-                  <div
-                    key={label}
-                    className="rounded-2xl bg-[#F6FBFF] p-4 text-center"
-                  >
-                    <p className="text-xl font-bold text-[#1F2937]">{value}</p>
-                    <p className="mt-1 text-xs text-gray-500">{label}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {[
-                  ["Rahul Sharma", "2 yrs exp • Delhi", "96%"],
-                  ["Aman Verma", "4 yrs exp • Noida", "92%"],
-                  ["Karan Singh", "3 yrs exp • Gurugram", "89%"],
-                  ["Mohit Arora", "1 yr exp • Delhi", "84%"],
-                ].map(([name, meta, match]) => (
-                  <div
-                    key={name}
-                    className="flex items-center justify-between rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F97316]">
-                        <UserCheck size={18} />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-[#1F2937]">
-                          {name}
-                        </p>
-                        <p className="text-xs text-gray-500">{meta}</p>
-                      </div>
-                    </div>
-
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-600">
-                      {match}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* Hero Login Card */}
+          <div className="relative z-10 flex justify-center lg:justify-end">
+            <RecruiterHeroAuthCard />
           </div>
         </div>
       </section>
@@ -339,7 +275,7 @@ export default function RecruitersLandingPage() {
       </h2>
 
       <p className="mx-auto mt-4 max-w-2xl text-gray-500">
-        Whether you're hiring one chef or building teams across multiple locations,
+        Whether you&apos;re hiring one chef or building teams across multiple locations,
         KitchenJobs helps hospitality businesses find the right talent faster.
       </p>
     </div>
