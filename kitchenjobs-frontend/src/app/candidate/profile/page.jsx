@@ -32,8 +32,8 @@ export default function CandidateProfilePage() {
 
         <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200">
-              <UserRound size={30} />
+            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200">
+              <UserRound size={30}  />
             </div>
 
             <div>
@@ -45,9 +45,7 @@ export default function CandidateProfilePage() {
                 Rahul Sharma
               </h1>
 
-              <p className="mt-2 text-sm text-gray-500">
-                Commis Chef • Delhi • 2 years experience
-              </p>
+              
             </div>
           </div>
 
