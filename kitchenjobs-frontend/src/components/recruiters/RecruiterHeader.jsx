@@ -42,7 +42,7 @@ export default function RecruiterHeader() {
   const profileRef = useRef(null);
 
   // Replace this with your real auth value.
-  const isRecruiterLoggedIn = false;
+  const isRecruiterLoggedIn = true;
 
   useEffect(() => {
     function handleClickOutside(event) {
