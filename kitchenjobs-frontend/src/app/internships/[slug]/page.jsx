@@ -6,11 +6,15 @@ import {
   Building2,
   CalendarDays,
   CheckCircle2,
-  Clock3,
   GraduationCap,
+  Clock3,
+  Facebook,
+  Globe2,
+  Instagram,
+  Linkedin,
   MapPin,
   Share2,
-  Star,
+  LinkIcon ,
   Wallet,
 } from "lucide-react";
 
@@ -23,10 +27,37 @@ const internship = {
   type: "Internship",
   posted: "2 days ago",
   openings: "6 Openings",
-  rating: "4.2",
-  reviews: "8.5k reviews",
+  
+  
   logo: "/images/dashboard/company-logo1.svg",
   skills: ["Food Preparation", "Kitchen Hygiene", "Basic Cooking", "Teamwork"],
+  socialLinks: [
+  {
+    name: "Website",
+    href: "#",
+    icon: Globe2,
+  },
+  {
+    name: "LinkedIn",
+    href: "#",
+    icon: Linkedin,
+  },
+  {
+    name: "Instagram",
+    href: "#",
+    icon: Instagram,
+  },
+  {
+    name: "Facebook",
+    href: "#",
+    icon: Facebook,
+  },
+  {
+    name: "Twitter",
+    href: "#",
+    icon: LinkIcon ,
+  },
+],
 };
 
 export default function InternshipDetailsPage() {
@@ -204,21 +235,32 @@ export default function InternshipDetailsPage() {
               </p>
             </section>
 
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-              <h3 className="heading-font text-lg font-bold text-[#1F2937]">
-                Company Rating
-              </h3>
+           <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+  <h3 className="heading-font text-lg font-bold text-[#1F2937]">
+    Company Social Media
+  </h3>
 
-              <div className="mt-4 flex items-center gap-2">
-                <Star size={18} className="fill-[#F97316] text-[#F97316]" />
-                <span className="text-lg font-bold text-[#1F2937]">
-                  {internship.rating}
-                </span>
-                <span className="text-sm text-gray-500">
-                  ({internship.reviews})
-                </span>
-              </div>
-            </section>
+  <p className="mt-2 text-sm leading-6 text-gray-500">
+    Follow {internship.company} for hiring updates, company culture and career opportunities.
+  </p>
+
+  <div className="mt-5 grid grid-cols-2 gap-3">
+    {internship.socialLinks.map((item) => {
+      const Icon = item.icon || LinkIcon;
+
+      return (
+        <Link
+          key={item.name}
+          href={item.href}
+          className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-orange-50 hover:text-[#F97316]"
+        >
+          <Icon size={17} className="text-[#F97316]" />
+          {item.name}
+        </Link>
+      );
+    })}
+  </div>
+</section>
 
             <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
               <GraduationCap size={24} className="text-[#F97316]" />

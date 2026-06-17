@@ -8,7 +8,7 @@ export default function Navbar() {
   return (
     <header
       className="
-        sticky top-0 z-[100]
+        sticky top-0 z-[9999]
         w-full
         border-b border-orange-100
         bg-white/80 backdrop-blur-xl

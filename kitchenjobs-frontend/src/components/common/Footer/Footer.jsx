@@ -144,9 +144,7 @@ export default function Footer() {
                 Blog
               </Link>
 
-              <Link href="/success-stories" className="block text-gray-400 hover:text-orange-400">
-                Success Stories
-              </Link>
+             
             </div>
           </div>
 

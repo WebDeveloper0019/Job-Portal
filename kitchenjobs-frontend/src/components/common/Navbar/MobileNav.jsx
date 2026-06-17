@@ -11,12 +11,79 @@ import {
   ChefHat,
 } from "lucide-react";
 
+import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
+import { JOBS_MENU } from "@/constants/jobsMegaMenu";
+
+const resourceLinks = [
+  { name: "Career Guide", href: "/career-guide" },
+  { name: "Resume Tips", href: "/resume-tips" },
+  { name: "Interview Tips", href: "/interview-tips" },
+  { name: "Success Stories", href: "/success-stories" },
+  { name: "Blog", href: "/blog" },
+  { name: "Contact Us", href: "/contact" },
+];
+
+const employerLinks = [
+  { name: "Hire Talent", href: "/recruiters" },
+  { name: "How It Works", href: "/recruiters#how-it-works" },
+  { name: "Hiring Solutions", href: "/recruiters#solutions" },
+  { name: "Recruiter FAQs", href: "/recruiters#faq" },
+  { name: "Contact Sales", href: "/contact" },
+];
+
+function getItemName(item) {
+  return item?.name || item?.title || item?.label || "Menu Item";
+}
+
+function getItemHref(item) {
+  return item?.href || item?.link || item?.url || "#";
+}
+
+function getMegaMenuLinks(menuData, rightKey) {
+  if (!Array.isArray(menuData)) return [];
+
+  return menuData.flatMap((item) => {
+    const links = [];
+
+    if (item?.href || item?.link || item?.url) {
+      links.push(item);
+    }
+
+    if (Array.isArray(item?.items)) {
+      links.push(...item.items);
+    }
+
+    if (Array.isArray(item?.links)) {
+      links.push(...item.links);
+    }
+
+    if (Array.isArray(item?.children)) {
+      links.push(...item.children);
+    }
+
+    if (Array.isArray(item?.[rightKey])) {
+      links.push(...item[rightKey]);
+    }
+
+    return links;
+  });
+}
+
 export default function MobileNav() {
   const [open, setOpen] = useState(false);
 
   const [jobsOpen, setJobsOpen] = useState(false);
-  const [internshipOpen, setInternshipOpen] =
-    useState(false);
+  const [internshipOpen, setInternshipOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
+  const [employersOpen, setEmployersOpen] = useState(false);
+
+  const jobsLinks = getMegaMenuLinks(JOBS_MENU, "featured");
+  const internshipLinks = getMegaMenuLinks(
+    INTERNSHIP_MENU,
+    "internships"
+  );
+
+  const closeMenu = () => setOpen(false);
 
   return (
     <>
@@ -110,23 +177,18 @@ lg:hidden
               </span>
             </div>
 
-            <button
-              onClick={() => setOpen(false)}
-            >
+            <button onClick={() => setOpen(false)}>
               <X size={24} />
             </button>
           </div>
 
           {/* Menu */}
 
-          <div className="p-5">
-
+          <div className="p-5 bg-white">
             {/* Jobs */}
 
             <button
-              onClick={() =>
-                setJobsOpen(!jobsOpen)
-              }
+              onClick={() => setJobsOpen(!jobsOpen)}
               className="
                 w-full
 
@@ -156,20 +218,22 @@ lg:hidden
                   pb-4
                 "
               >
-                <Link href="#">
-                  Chef Jobs
+                {jobsLinks.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={getItemHref(item)}
+                    onClick={closeMenu}
+                  >
+                    {getItemName(item)}
+                  </Link>
+                ))}
+
+                <Link href="/jobs" onClick={closeMenu}>
+                  Browse All Jobs
                 </Link>
 
-                <Link href="#">
-                  Cook Jobs
-                </Link>
-
-                <Link href="#">
-                  Bakery Jobs
-                </Link>
-
-                <Link href="#">
-                  Hotel Jobs
+                <Link href="/companies" onClick={closeMenu}>
+                  View Hiring Companies
                 </Link>
               </div>
             )}
@@ -178,9 +242,7 @@ lg:hidden
 
             <button
               onClick={() =>
-                setInternshipOpen(
-                  !internshipOpen
-                )
+                setInternshipOpen(!internshipOpen)
               }
               className="
                 w-full
@@ -211,22 +273,25 @@ lg:hidden
                   pb-4
                 "
               >
-                <Link href="#">
-                  Kitchen Internship
-                </Link>
+                {internshipLinks.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={getItemHref(item)}
+                    onClick={closeMenu}
+                  >
+                    {getItemName(item)}
+                  </Link>
+                ))}
 
-                <Link href="#">
-                  Hotel Internship
-                </Link>
-
-                <Link href="#">
-                  Bakery Internship
+                <Link href="/internships" onClick={closeMenu}>
+                  Browse All Internships
                 </Link>
               </div>
             )}
 
             <Link
               href="/companies"
+              onClick={closeMenu}
               className="
                 block
                 py-4
@@ -235,30 +300,105 @@ lg:hidden
               Companies
             </Link>
 
-            <Link
-              href="/resources"
+            {/* Resources */}
+
+            <button
+              onClick={() =>
+                setResourcesOpen(!resourcesOpen)
+              }
               className="
-                block
+                w-full
+
+                flex
+                items-center
+                justify-between
+
                 py-4
               "
             >
               Resources
-            </Link>
 
-            <Link
-              href="/employers"
+              {resourcesOpen ? (
+                <ChevronUp size={18} />
+              ) : (
+                <ChevronDown size={18} />
+              )}
+            </button>
+
+            {resourcesOpen && (
+              <div
+                className="
+                  ml-4
+                  flex
+                  flex-col
+                  gap-3
+                  pb-4
+                "
+              >
+                {resourceLinks.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={item.href}
+                    onClick={closeMenu}
+                  >
+                    {item.name}
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            {/* For Employers */}
+
+            <button
+              onClick={() =>
+                setEmployersOpen(!employersOpen)
+              }
               className="
-                block
+                w-full
+
+                flex
+                items-center
+                justify-between
+
                 py-4
               "
             >
               For Employers
-            </Link>
+
+              {employersOpen ? (
+                <ChevronUp size={18} />
+              ) : (
+                <ChevronDown size={18} />
+              )}
+            </button>
+
+            {employersOpen && (
+              <div
+                className="
+                  ml-4
+                  flex
+                  flex-col
+                  gap-3
+                  pb-4
+                "
+              >
+                {employerLinks.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={item.href}
+                    onClick={closeMenu}
+                  >
+                    {item.name}
+                  </Link>
+                ))}
+              </div>
+            )}
 
             <hr className="my-5" />
 
             <Link
               href="/login"
+              onClick={closeMenu}
               className="
                 block
                 py-3
@@ -269,6 +409,7 @@ lg:hidden
 
             <Link
               href="/register"
+              onClick={closeMenu}
               className="
                 block
                 py-3
@@ -278,7 +419,8 @@ lg:hidden
             </Link>
 
             <Link
-              href="/post-job"
+              href="/recruiters"
+              onClick={closeMenu}
               className="
                 mt-5
 
@@ -301,9 +443,8 @@ lg:hidden
                 shadow-orange-200
               "
             >
-              Post a Job
+              Hire Talent
             </Link>
-
           </div>
         </div>
       </div>

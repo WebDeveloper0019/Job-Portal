@@ -28,7 +28,9 @@ export default function DesktopNav() {
   return (
     <nav className="hidden heading-font items-center lg:flex">
       <div className="flex items-center gap-4 xl:gap-7">
+        
         <CategoryMegaMenu
+          
           title="Jobs"
           menuData={JOBS_MENU}
           rightTitle="Popular Roles"
@@ -79,7 +81,7 @@ export default function DesktopNav() {
         </Link>
 
         <Link
-          href="/recruiters"
+          href="/recruiter"
           className="flex items-center justify-center rounded-xl bg-[#F97316] px-6 py-3 font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300"
         >
           Hire Talent

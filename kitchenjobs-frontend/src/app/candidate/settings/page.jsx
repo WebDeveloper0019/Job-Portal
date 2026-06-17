@@ -16,21 +16,13 @@ const notificationSettings = [
     text: "Get notified when matching hospitality jobs are posted.",
     enabled: true,
   },
-  {
-    title: "Application Updates",
-    text: "Receive updates when recruiters review your applications.",
-    enabled: true,
-  },
+  
   {
     title: "Interview Reminders",
     text: "Get reminders before scheduled interviews.",
     enabled: true,
   },
-  {
-    title: "Marketing Emails",
-    text: "Receive product updates and career tips.",
-    enabled: false,
-  },
+ 
 ];
 
 const privacySettings = [
@@ -39,16 +31,8 @@ const privacySettings = [
     text: "Allow recruiters to discover your candidate profile.",
     enabled: true,
   },
-  {
-    title: "Show Resume to Companies",
-    text: "Let hiring companies view your uploaded resume.",
-    enabled: true,
-  },
-  {
-    title: "Allow Recruiter Messages",
-    text: "Receive messages from verified employers.",
-    enabled: true,
-  },
+  
+ 
 ];
 
 export default function CandidateSettingsPage() {
