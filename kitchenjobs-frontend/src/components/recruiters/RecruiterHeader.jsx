@@ -18,7 +18,10 @@ import {
 } from "lucide-react";
 import RecruiterMegaMenu from "./RecruiterMegaMenu";
 import { HIRING_SOLUTIONS_MENU } from "@/constants/hiringSolutionsMenu";
-import { HIRE_BY_ROLE_MENU } from "@/constants/hireByRoleMenu";
+import { HIRING_SOLUTIONS_MENU as HIRE_BY_ROLE_MENU } from "@/constants/hireByRoleMenu";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { logout } from "@/redux/slices/authSlice";
+import { apiFetch } from "@/lib/apiClient";
 
 const resourceLinks = [
   { name: "Hiring Guide", href: "/employer-guide" },
@@ -40,9 +43,27 @@ const profileLinks = [
 export default function RecruiterHeader() {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileRef = useRef(null);
+  const dispatch = useAppDispatch();
+  const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const isRecruiterLoggedIn = isAuthenticated && user?.role === "recruiter";
+  const displayName = user?.name || "Recruiter";
+  const displayEmail = user?.email || "Manage hiring, profile and job posts";
+  const avatarInitial = displayName.charAt(0).toUpperCase();
 
-  // Replace this with your real auth value.
-  const isRecruiterLoggedIn = true;
+  const handleLogout = async () => {
+    try {
+      await apiFetch("/auth/logout", {
+        method: "POST",
+      });
+    } catch {
+      // Local cleanup still runs if the network request fails.
+    }
+
+    localStorage.removeItem("kitchenjobs_user");
+    localStorage.removeItem("kitchenjobs_access_token");
+    dispatch(logout());
+    setIsProfileOpen(false);
+  };
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -108,7 +129,7 @@ export default function RecruiterHeader() {
               View Plans
             </Link>
             <Link
-              href="/recruiter#solutions"
+              href="/recruiter/solutions"
               className="rounded-xl border border-orange-200 bg-white px-5 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
             >
               Explore Solutions
@@ -131,8 +152,8 @@ export default function RecruiterHeader() {
                 onClick={() => setIsProfileOpen((value) => !value)}
                 className="flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-2 py-2 transition hover:border-orange-200 hover:bg-orange-50"
               >
-                <span className="grid h-9 w-9 place-items-center rounded-full bg-orange-100 text-[#F97316]">
-                  <User size={19} />
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-orange-100 text-sm font-bold text-[#F97316]">
+                  {avatarInitial || <User size={19} />}
                 </span>
 
                 <ChevronDown
@@ -147,10 +168,10 @@ export default function RecruiterHeader() {
                 <div className="absolute right-0 top-full z-[1000] mt-3 w-72 overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-xl">
                   <div className="border-b border-gray-100 px-4 py-4">
                     <p className="text-sm font-semibold text-gray-900">
-                      Recruiter Account
+                      {displayName}
                     </p>
                     <p className="mt-1 text-xs text-gray-500">
-                      Manage hiring, profile and job posts
+                      {displayEmail}
                     </p>
                   </div>
 
@@ -175,6 +196,7 @@ export default function RecruiterHeader() {
                   <div className="border-t border-gray-100 p-2">
                     <button
                       type="button"
+                      onClick={handleLogout}
                       className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-red-600 transition hover:bg-red-50"
                     >
                       <LogOut size={18} />

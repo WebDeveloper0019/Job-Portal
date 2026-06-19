@@ -2,8 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Building2, ChefHat, Mail, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Building2, ChefHat, Eye, EyeOff, Mail, UserRound } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
+import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import { apiFetch } from "@/lib/apiClient";
+import { useAppDispatch } from "@/redux/hooks";
+import { setCredentials } from "@/redux/slices/authSlice";
 
 const tabs = [
   { id: "login", label: "Login" },
@@ -17,13 +22,100 @@ const salesPurposes = [
 
 const inputClass =
   "h-12 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 text-sm text-gray-800 shadow-sm outline-none transition-all placeholder:text-gray-400 hover:border-orange-200 hover:bg-white focus:border-[#F97316] focus:bg-white focus:ring-8 focus:ring-orange-50";
+const errorInputClass = "border-red-300 focus:border-red-500 focus:ring-red-100";
+const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+
+const persistAuth = ({ user }) => {
+  localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
+  localStorage.removeItem("kitchenjobs_access_token");
+};
 
 export default function RecruiterHeroAuthCard() {
+  const router = useRouter();
+  const dispatch = useAppDispatch();
   const [activeTab, setActiveTab] = useState("login");
   const [salesPurpose, setSalesPurpose] = useState("company");
+  const [loginForm, setLoginForm] = useState({
+    email: "",
+    password: "",
+  });
+  const [loginErrors, setLoginErrors] = useState({});
+  const [loginError, setLoginError] = useState("");
+  const [isLoginSubmitting, setIsLoginSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
+    role: "recruiter",
+  });
 
-  const handleGoogleLogin = () => {
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/api/auth/google`;
+  const handleLoginChange = (event) => {
+    const { name, value } = event.target;
+    setLoginForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+    setLoginErrors((current) => ({
+      ...current,
+      [name]: "",
+    }));
+    setLoginError("");
+  };
+
+  const getLoginInputClass = (fieldName, extra = "") =>
+    `${inputClass} ${loginErrors[fieldName] ? errorInputClass : ""} ${extra}`;
+
+  const validateLoginForm = () => {
+    const errors = {};
+    const email = loginForm.email.trim();
+
+    if (!email) {
+      errors.email = "Email is required.";
+    } else if (!emailPattern.test(email)) {
+      errors.email = "Enter a valid email address.";
+    }
+
+    if (!loginForm.password) {
+      errors.password = "Password is required.";
+    } else if (loginForm.password.length < 8) {
+      errors.password = "Password must be at least 8 characters.";
+    } else if (loginForm.password.length > 72) {
+      errors.password = "Password cannot exceed 72 characters.";
+    }
+
+    setLoginErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleLoginSubmit = async (event) => {
+    event.preventDefault();
+    if (!validateLoginForm()) return;
+
+    setIsLoginSubmitting(true);
+    setLoginError("");
+
+    try {
+      const response = await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: loginForm.email.trim().toLowerCase(),
+          password: loginForm.password,
+          role: "recruiter",
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to login.");
+      }
+
+      dispatch(setCredentials(result.data));
+      persistAuth(result.data);
+      router.push("/recruiter/dashboard");
+    } catch (error) {
+      setLoginError(error.message);
+    } finally {
+      setIsLoginSubmitting(false);
+    }
   };
 
   return (
@@ -54,7 +146,7 @@ export default function RecruiterHeroAuthCard() {
           <div>
            
 
-            <form className="space-y-5">
+            <form onSubmit={handleLoginSubmit} className="space-y-5">
               <div>
                 <label
                   htmlFor="recruiter-email"
@@ -71,10 +163,17 @@ export default function RecruiterHeroAuthCard() {
                     type="email"
                     id="recruiter-email"
                     name="email"
+                    value={loginForm.email}
+                    onChange={handleLoginChange}
                     placeholder="Enter work email"
-                    className={`${inputClass} pl-11`}
+                    className={getLoginInputClass("email", "pl-11")}
                   />
                 </div>
+                {loginErrors.email && (
+                  <p className="mt-1 text-xs font-medium text-red-500">
+                    {loginErrors.email}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -93,20 +192,44 @@ export default function RecruiterHeroAuthCard() {
                   </Link>
                 </div>
 
-                <input
-                  type="password"
-                  id="recruiter-password"
-                  name="password"
-                  placeholder="Enter password"
-                  className={inputClass}
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    id="recruiter-password"
+                    name="password"
+                    value={loginForm.password}
+                    onChange={handleLoginChange}
+                    placeholder="Enter password"
+                    className={getLoginInputClass("password", "pr-12")}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((value) => !value)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+                {loginErrors.password && (
+                  <p className="mt-1 text-xs font-medium text-red-500">
+                    {loginErrors.password}
+                  </p>
+                )}
               </div>
+
+              {loginError && (
+                <p className="rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-600">
+                  {loginError}
+                </p>
+              )}
 
               <button
                 type="submit"
+                disabled={isLoginSubmitting}
                 className="h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
               >
-                Login
+                {isLoginSubmitting ? "Please wait..." : "Login"}
               </button>
             </form>
 
@@ -118,12 +241,29 @@ export default function RecruiterHeroAuthCard() {
 
             <button
               type="button"
-              onClick={handleGoogleLogin}
+              onClick={startGoogleAuth}
+              disabled={isGoogleLoading}
               className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md active:scale-[0.98]"
             >
               <FcGoogle size={22} />
-              Continue with Google
+              {isGoogleLoading ? "Connecting..." : "Continue with Google"}
             </button>
+
+            {googleError && (
+              <p className="mt-3 text-center text-xs font-medium text-red-500">
+                {googleError}
+              </p>
+            )}
+
+            <p className="mt-5 text-center text-sm text-gray-600">
+              New to KitchenJobs hiring?{" "}
+              <Link
+                href="/recruiter/register"
+                className="font-bold text-[#F97316] hover:underline"
+              >
+                Create recruiter account
+              </Link>
+            </p>
           </div>
         ) : (
           <div>

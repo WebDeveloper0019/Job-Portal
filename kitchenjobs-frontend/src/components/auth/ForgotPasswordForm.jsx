@@ -4,14 +4,16 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ChefHat } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
+import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+
+const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const ForgotPasswordForm = () => {
   const [email, setEmail] = useState("");
   const [formError, setFormError] = useState("");
-
-  const handleGoogleLogin = () => {
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/api/auth/google`;
-  };
+  const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
+    role: "candidate",
+  });
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -21,8 +23,8 @@ const ForgotPasswordForm = () => {
       return;
     }
 
-    if (!/\S+@\S+\.\S+/.test(email)) {
-      setFormError("Please enter a valid email.");
+    if (!emailPattern.test(email.trim())) {
+      setFormError("Please enter a valid email address.");
       return;
     }
 
@@ -127,12 +129,19 @@ const ForgotPasswordForm = () => {
 
         <button
           type="button"
-          onClick={handleGoogleLogin}
+          onClick={startGoogleAuth}
+          disabled={isGoogleLoading}
           className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md active:scale-[0.98]"
         >
           <FcGoogle size={22} />
-          Continue with Google
+          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
         </button>
+
+        {googleError && (
+          <p className="mt-3 text-center text-xs font-medium text-red-500">
+            {googleError}
+          </p>
+        )}
 
         <p className="mt-6 text-center text-sm text-gray-600">
           Remember your password?

@@ -1,6 +1,13 @@
+"use client";
+
+import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BriefcaseBusiness,
+  CalendarDays,
+  Camera,
+  Check,
   FileText,
   GraduationCap,
   MapPin,
@@ -10,53 +17,458 @@ import {
   Sparkles,
   Upload,
   UserRound,
+  X,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { updateAuthUser } from "@/redux/slices/authSlice";
 
 const profileItems = [
   { label: "Basic Details", done: true },
   { label: "Job Preferences", done: true },
-  { label: "Skills", done: false },
+  { label: "Skills", done: true },
   { label: "Experience", done: false },
   { label: "Education", done: false },
   { label: "Resume", done: false },
 ];
 
-const skills = ["Indian Cuisine", "Tandoor", "Food Safety", "Kitchen Operations"];
+const fallbackSkills = [
+  "Indian Cuisine",
+  "Tandoor",
+  "Food Safety",
+  "Kitchen Operations",
+];
+
+const defaultProfile = {
+  name: "",
+  email: "",
+  phone: "",
+  city: "",
+  dateOfBirth: "",
+  avatar: "",
+  preferredRole: "Commis Chef",
+  preferredLocation: "Delhi NCR",
+  expectedSalary: "Rs. 25k/month",
+  jobType: "Full Time",
+  currentRole: "Commis Chef",
+  experience: "2 Years",
+  education: "Diploma",
+  educationEntries: [
+    {
+      id: "education-1",
+      level: "diploma",
+      course: "Diploma in Culinary Arts",
+      institute: "Delhi Institute of Hotel Management",
+      city: "Delhi",
+      startYear: "2022",
+      endYear: "2023",
+    },
+  ],
+  skills: fallbackSkills,
+};
+
+const normalizeJobType = (jobType = "") => {
+  const normalized = String(jobType).toLowerCase().replace(/[\s-]+/g, "_");
+  const allowedTypes = ["full_time", "part_time", "internship", "contract", "temporary"];
+
+  return allowedTypes.includes(normalized) ? normalized : "full_time";
+};
+
+const parseExperienceMonths = (experience = "") => {
+  const value = String(experience).match(/\d+/)?.[0];
+  if (!value) return 0;
+
+  return Number(value) * 12;
+};
+
+const createEducationEntry = () => ({
+  id: `education-${Date.now()}`,
+  level: "certification",
+  course: "",
+  institute: "",
+  city: "",
+  startYear: "",
+  endYear: "",
+});
+
+const normalizeEducationEntries = (entries = []) =>
+  entries
+    .filter((entry) => entry.course || entry.institute)
+    .map((entry) => ({
+      level: entry.level || "other",
+      course: entry.course || "",
+      institute: entry.institute || "",
+      city: entry.city || "",
+      startYear: entry.startYear ? Number(entry.startYear) : undefined,
+      endYear: entry.endYear ? Number(entry.endYear) : undefined,
+    }));
 
 export default function CandidateProfilePage() {
+  const dispatch = useAppDispatch();
+  const { hasHydrated, user } = useAppSelector((state) => state.auth);
+  const [isEditingBasic, setIsEditingBasic] = useState(false);
+  const [isEditingPrefs, setIsEditingPrefs] = useState(false);
+  const [isEditingSkills, setIsEditingSkills] = useState(false);
+  const [isEditingExperience, setIsEditingExperience] = useState(false);
+  const [isEditingEducation, setIsEditingEducation] = useState(false);
+  const [avatarError, setAvatarError] = useState("");
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [skillInput, setSkillInput] = useState("");
+  const [formData, setFormData] = useState(defaultProfile);
+  const avatarInputRef = useRef(null);
+
+  const isAuthReady = hasHydrated;
+  const candidateAvatar = isAuthReady
+    ? formData.avatar || user?.avatar || user?.profileImage || user?.photoURL
+    : null;
+
+  useEffect(() => {
+    if (!isAuthReady) return;
+
+    setFormData({
+      ...defaultProfile,
+      name:
+        user?.name ||
+        user?.fullName ||
+        user?.username ||
+        user?.email?.split("@")[0] ||
+        "",
+      email: user?.email || "",
+      phone: user?.phone || user?.mobile || "",
+      city: user?.city || user?.location || "",
+      dateOfBirth: user?.dateOfBirth
+        ? String(user.dateOfBirth).slice(0, 10)
+        : "",
+      avatar: user?.avatar || user?.profileImage || user?.photoURL || "",
+      preferredRole: user?.preferredRole || defaultProfile.preferredRole,
+      preferredLocation:
+        user?.preferredLocation || defaultProfile.preferredLocation,
+      expectedSalary: user?.expectedSalary || defaultProfile.expectedSalary,
+      jobType: user?.jobType || defaultProfile.jobType,
+      currentRole:
+        user?.headline || user?.profileTitle || defaultProfile.currentRole,
+      experience: user?.experience || defaultProfile.experience,
+      education: Array.isArray(user?.education)
+        ? user.education[0]?.course || defaultProfile.education
+        : user?.education || defaultProfile.education,
+      educationEntries: Array.isArray(user?.education) && user.education.length
+        ? user.education.map((item, index) => ({
+            id: item._id || `education-${index}`,
+            level: item.level || "other",
+            course: item.course || "",
+            institute: item.institute || "",
+            city: item.city || "",
+            startYear: item.startYear ? String(item.startYear) : "",
+            endYear: item.endYear ? String(item.endYear) : "",
+          }))
+        : defaultProfile.educationEntries,
+      skills: Array.isArray(user?.skills) && user.skills.length
+        ? user.skills
+        : fallbackSkills,
+    });
+  }, [isAuthReady, user]);
+
+  const initials = useMemo(
+    () =>
+      (formData.name || "Candidate")
+        .split(" ")
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase(),
+    [formData.name]
+  );
+
+  const persistProfile = (nextData = formData) => {
+    const nextUser = {
+      ...(user || {}),
+      name: nextData.name,
+      email: nextData.email,
+      phone: nextData.phone,
+      city: nextData.city,
+      location: nextData.city,
+      dateOfBirth: nextData.dateOfBirth,
+      avatar: nextData.avatar,
+      preferredRole: nextData.preferredRole,
+      preferredLocation: nextData.preferredLocation,
+      expectedSalary: nextData.expectedSalary,
+      jobType: nextData.jobType,
+      headline: nextData.currentRole,
+      experience: nextData.experience,
+      education: nextData.educationEntries,
+      skills: nextData.skills,
+    };
+
+    dispatch(updateAuthUser(nextUser));
+    localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
+
+    apiFetch("/candidate/me", {
+      method: "PATCH",
+      body: JSON.stringify({
+        headline: nextData.currentRole,
+        currentCity: nextData.city,
+        dateOfBirth: nextData.dateOfBirth || null,
+        totalExperienceMonths: parseExperienceMonths(nextData.experience),
+        skills: nextData.skills,
+        education: normalizeEducationEntries(nextData.educationEntries),
+        jobPreferences: {
+          preferredRoles: nextData.preferredRole
+            ? [nextData.preferredRole]
+            : [],
+          preferredLocations: nextData.preferredLocation
+            ? [nextData.preferredLocation]
+            : [],
+          jobTypes: [normalizeJobType(nextData.jobType)],
+        },
+      }),
+    }).catch(() => {});
+  };
+
+  const updateField = (field, value) => {
+    setFormData((current) => ({ ...current, [field]: value }));
+  };
+
+  const handleSaveBasic = () => {
+    persistProfile();
+    setIsEditingBasic(false);
+  };
+
+  const handleSavePrefs = () => {
+    persistProfile();
+    setIsEditingPrefs(false);
+  };
+
+  const handleSaveExperience = () => {
+    persistProfile();
+    setIsEditingExperience(false);
+  };
+
+  const handleSaveEducation = () => {
+    persistProfile();
+    setIsEditingEducation(false);
+  };
+
+  const addSkill = () => {
+    const skill = skillInput.trim();
+    if (!skill) return;
+
+    const exists = formData.skills.some(
+      (item) => item.toLowerCase() === skill.toLowerCase()
+    );
+    if (exists) {
+      setSkillInput("");
+      return;
+    }
+
+    const nextData = {
+      ...formData,
+      skills: [...formData.skills, skill],
+    };
+
+    setFormData(nextData);
+    persistProfile(nextData);
+    setSkillInput("");
+  };
+
+  const removeSkill = (skill) => {
+    const nextData = {
+      ...formData,
+      skills: formData.skills.filter((item) => item !== skill),
+    };
+
+    setFormData(nextData);
+    persistProfile(nextData);
+  };
+
+  const addEducationEntry = () => {
+    setFormData((current) => ({
+      ...current,
+      educationEntries: [...current.educationEntries, createEducationEntry()],
+    }));
+    setIsEditingEducation(true);
+  };
+
+  const updateEducationEntry = (id, field, value) => {
+    setFormData((current) => ({
+      ...current,
+      educationEntries: current.educationEntries.map((entry) =>
+        entry.id === id ? { ...entry, [field]: value } : entry
+      ),
+    }));
+  };
+
+  const removeEducationEntry = (id) => {
+    const nextEntries = formData.educationEntries.filter(
+      (entry) => entry.id !== id
+    );
+    const nextData = {
+      ...formData,
+      educationEntries: nextEntries.length ? nextEntries : [createEducationEntry()],
+    };
+
+    setFormData(nextData);
+    persistProfile(nextData);
+  };
+
+  const handleAvatarChange = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    setAvatarError("");
+
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setAvatarError("Only JPG, PNG or WEBP images are allowed.");
+      return;
+    }
+
+    if (file.size > 300 * 1024) {
+      setAvatarError("Profile image must be 300KB or less.");
+      return;
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    const optimisticData = { ...formData, avatar: previewUrl };
+    setFormData(optimisticData);
+    setIsUploadingAvatar(true);
+
+    try {
+      const uploadData = new FormData();
+      uploadData.append("avatar", file);
+
+      const response = await apiFetch("/candidate/avatar/upload", {
+        method: "POST",
+        body: uploadData,
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to upload profile image.");
+      }
+
+      const avatar = result.data?.avatar;
+      const nextData = { ...formData, avatar };
+      const nextUser = { ...(user || {}), avatar };
+
+      setFormData(nextData);
+      dispatch(updateAuthUser(nextUser));
+      localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
+    } catch (error) {
+      setFormData((current) => ({
+        ...current,
+        avatar: user?.avatar || user?.profileImage || user?.photoURL || "",
+      }));
+      setAvatarError(error.message || "Unable to upload profile image.");
+    } finally {
+      URL.revokeObjectURL(previewUrl);
+      setIsUploadingAvatar(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
-      {/* Header */}
-      <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
-        <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
-
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-start gap-4">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200">
-              <UserRound size={30}  />
-            </div>
-
-            <div>
-              <p className="text-sm font-semibold text-[#F97316]">
-                Candidate Profile
-              </p>
-
-              <h1 className="mt-1 heading-font text-3xl font-bold text-[#1F2937]">
-                Rahul Sharma
-              </h1>
-
-              
-            </div>
+      <section className="overflow-hidden rounded-[34px] border border-orange-100 bg-white shadow-sm">
+        <div className="relative min-h-40 bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] px-6 py-7 lg:px-8">
+          <div className="absolute right-8 top-6 hidden rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur md:inline-flex">
+            Candidate Profile
           </div>
+          <div className="absolute -bottom-12 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
+          <div className="absolute -left-12 top-8 h-32 w-32 rounded-full bg-orange-300/20 blur-2xl" />
+        </div>
 
-          <button className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600">
-            <Pencil size={17} />
-            Edit Profile
-          </button>
+        <div className="relative px-6 pb-7 lg:px-8">
+          <div className="-mt-16 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-[28px] border-4 border-white bg-gradient-to-br from-[#F97316] to-[#EA580C] text-2xl font-black text-white shadow-xl shadow-orange-100">
+                {!isAuthReady ? (
+                  <span className="block h-full w-full animate-pulse bg-white/20" />
+                ) : candidateAvatar ? (
+                  <Image
+                    src={candidateAvatar}
+                    alt={formData.name || "Candidate"}
+                    fill
+                    sizes="112px"
+                    className="object-cover"
+                  />
+                ) : (
+                  <span className="grid h-full w-full place-items-center">
+                    {initials || <UserRound size={38} />}
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-white text-[#F97316] shadow-lg transition hover:scale-105"
+                  aria-label="Change profile image"
+                >
+                  {isUploadingAvatar ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-200 border-t-[#F97316]" />
+                  ) : (
+                    <Camera size={18} />
+                  )}
+                </button>
+              </div>
+
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={handleAvatarChange}
+              />
+
+              <div className="pb-1">
+                <h1 className="heading-font text-3xl font-black tracking-tight text-[#111827]">
+                  {isAuthReady ? (
+                    formData.name || "Candidate"
+                  ) : (
+                    <span className="block h-8 w-48 animate-pulse rounded-full bg-orange-100" />
+                  )}
+                </h1>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#F97316]">
+                    <BriefcaseBusiness size={14} />
+                    {formData.currentRole || "Job seeker"}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-600">
+                    <MapPin size={14} />
+                    {formData.city || formData.preferredLocation || "Location not added"}
+                  </span>
+                  {formData.dateOfBirth && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                      <CalendarDays size={14} />
+                      DOB added
+                    </span>
+                  )}
+                </div>
+
+                {avatarError && (
+                  <p className="mt-2 text-xs font-semibold text-red-500">
+                    {avatarError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setIsEditingBasic(true);
+                setIsEditingPrefs(true);
+                setIsEditingSkills(true);
+              }}
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F97316] px-6 text-sm font-bold text-white shadow-lg shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-orange-600"
+            >
+              <Pencil size={17} />
+              Edit Profile
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Profile Strength */}
       <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
         <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:items-center">
           <div>
@@ -85,11 +497,12 @@ export default function CandidateProfilePage() {
                   }`}
                 >
                   <p
-                    className={`text-sm font-bold ${
+                    className={`flex items-center gap-2 text-sm font-bold ${
                       item.done ? "text-emerald-700" : "text-[#F97316]"
                     }`}
                   >
-                    {item.done ? "✓" : "○"} {item.label}
+                    {item.done ? <Check size={15} /> : <Plus size={15} />}
+                    {item.label}
                   </p>
                 </div>
               ))}
@@ -125,121 +538,221 @@ export default function CandidateProfilePage() {
         </div>
       </section>
 
-      {/* Main Profile Sections */}
       <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
-          {/* Basic Details */}
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                Basic Details
-              </h2>
-              <button className="text-sm font-semibold text-[#F97316]">
-                Edit
-              </button>
-            </div>
-
+          <EditableCard
+            title="Basic Details"
+            isEditing={isEditingBasic}
+            onEdit={() => setIsEditingBasic(true)}
+            onCancel={() => setIsEditingBasic(false)}
+            onSave={handleSaveBasic}
+          >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Info label="Full Name" value="Rahul Sharma" />
-              <Info label="Email" value="rahul@example.com" />
-              <Info label="Phone" value="+91 98765 43210" />
-              <Info label="Current City" value="Delhi" />
+              <EditableInfo
+                label="Full Name"
+                value={formData.name}
+                editable={isEditingBasic}
+                placeholder="Enter full name"
+                onChange={(value) => updateField("name", value)}
+              />
+              <EditableInfo
+                label="Email"
+                value={formData.email}
+                editable={isEditingBasic}
+                placeholder="Enter email"
+                type="email"
+                onChange={(value) => updateField("email", value)}
+              />
+              <EditableInfo
+                label="Phone"
+                value={formData.phone}
+                editable={isEditingBasic}
+                placeholder="Enter phone number"
+                onChange={(value) => updateField("phone", value)}
+              />
+              <EditableInfo
+                label="Current City"
+                value={formData.city}
+                editable={isEditingBasic}
+                placeholder="Enter current city"
+                onChange={(value) => updateField("city", value)}
+              />
+              <EditableInfo
+                label="Date of Birth"
+                value={formData.dateOfBirth}
+                editable={isEditingBasic}
+                placeholder="Optional"
+                type="date"
+                onChange={(value) => updateField("dateOfBirth", value)}
+              />
             </div>
-          </div>
+          </EditableCard>
 
-          {/* Job Preferences */}
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                Job Preferences
-              </h2>
-              <button className="text-sm font-semibold text-[#F97316]">
-                Edit
-              </button>
-            </div>
-
+          <EditableCard
+            title="Job Preferences"
+            isEditing={isEditingPrefs}
+            onEdit={() => setIsEditingPrefs(true)}
+            onCancel={() => setIsEditingPrefs(false)}
+            onSave={handleSavePrefs}
+          >
             <div className="grid gap-4 sm:grid-cols-2">
-              <Info label="Preferred Role" value="Commis Chef" />
-              <Info label="Preferred Location" value="Delhi NCR" />
-              <Info label="Expected Salary" value="₹25k/month" />
-              <Info label="Job Type" value="Full Time" />
+              <EditableInfo
+                label="Preferred Role"
+                value={formData.preferredRole}
+                editable={isEditingPrefs}
+                onChange={(value) => updateField("preferredRole", value)}
+              />
+              <EditableInfo
+                label="Preferred Location"
+                value={formData.preferredLocation}
+                editable={isEditingPrefs}
+                onChange={(value) => updateField("preferredLocation", value)}
+              />
+              <EditableInfo
+                label="Expected Salary"
+                value={formData.expectedSalary}
+                editable={isEditingPrefs}
+                onChange={(value) => updateField("expectedSalary", value)}
+              />
+              <EditableInfo
+                label="Job Type"
+                value={formData.jobType}
+                editable={isEditingPrefs}
+                onChange={(value) => updateField("jobType", value)}
+              />
             </div>
-          </div>
+          </EditableCard>
 
-          {/* Skills */}
           <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
             <div className="mb-5 flex items-center justify-between">
               <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 Skills
               </h2>
-              <button className="inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]">
-                <Plus size={16} />
-                Add Skill
+              <button
+                type="button"
+                onClick={() => setIsEditingSkills((value) => !value)}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]"
+              >
+                {isEditingSkills ? <X size={16} /> : <Plus size={16} />}
+                {isEditingSkills ? "Done" : "Add Skill"}
               </button>
             </div>
 
+            {isEditingSkills && (
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="text"
+                  value={skillInput}
+                  onChange={(event) => setSkillInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      addSkill();
+                    }
+                  }}
+                  placeholder="e.g. Bakery, Continental, Inventory"
+                  className="h-12 flex-1 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 text-sm font-semibold text-[#1F2937] outline-none focus:border-[#F97316]"
+                />
+                <button
+                  type="button"
+                  onClick={addSkill}
+                  className="h-12 rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                >
+                  Add
+                </button>
+              </div>
+            )}
+
             <div className="flex flex-wrap gap-3">
-              {skills.map((skill) => (
+              {formData.skills.map((skill) => (
                 <span
                   key={skill}
-                  className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]"
+                  className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]"
                 >
                   {skill}
+                  {isEditingSkills && (
+                    <button
+                      type="button"
+                      onClick={() => removeSkill(skill)}
+                      className="rounded-full text-orange-400 transition hover:text-red-500"
+                      aria-label={`Remove ${skill}`}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                 </span>
               ))}
             </div>
           </div>
 
-          {/* Experience */}
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                Work Experience
-              </h2>
-              <button className="inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]">
-                <Plus size={16} />
-                Add
-              </button>
+          <StaticSection
+            title="Work Experience"
+            isEditing={isEditingExperience}
+            onEdit={() => setIsEditingExperience(true)}
+            onCancel={() => setIsEditingExperience(false)}
+            onSave={handleSaveExperience}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <EditableInfo
+                label="Current Role"
+                value={formData.currentRole}
+                editable={isEditingExperience}
+                onChange={(value) => updateField("currentRole", value)}
+              />
+              <EditableInfo
+                label="Experience"
+                value={formData.experience}
+                editable={isEditingExperience}
+                onChange={(value) => updateField("experience", value)}
+              />
             </div>
-
-            <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+            <div className="mt-4 rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
               <h3 className="font-bold text-[#1F2937]">
-                Commis Chef
+                {formData.currentRole || "Current Role"}
               </h3>
               <p className="mt-1 text-sm text-gray-500">
-                The Grand Kitchen • Jan 2024 - Present
+                The Grand Kitchen - Jan 2024 - Present
               </p>
               <p className="mt-3 text-sm leading-6 text-gray-500">
                 Assisted in daily kitchen preparation, inventory handling,
                 hygiene maintenance and live order execution.
               </p>
             </div>
-          </div>
+          </StaticSection>
 
-          {/* Education */}
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                Education
-              </h2>
-              <button className="inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]">
-                <Plus size={16} />
-                Add
-              </button>
-            </div>
+          {/* <StaticSection
+            title="Education"
+            isEditing={isEditingEducation}
+            onEdit={() => setIsEditingEducation(true)}
+            onCancel={() => setIsEditingEducation(false)}
+            onSave={handleSaveEducation}
+          >
+            <div className="space-y-4">
+              {formData.educationEntries.map((entry, index) => (
+                <EducationEntryCard
+                  key={entry.id}
+                  entry={entry}
+                  index={index}
+                  isEditing={isEditingEducation}
+                  onChange={updateEducationEntry}
+                  onRemove={removeEducationEntry}
+                />
+              ))}
 
-            <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
-              <h3 className="font-bold text-[#1F2937]">
-                Diploma in Culinary Arts
-              </h3>
-              <p className="mt-1 text-sm text-gray-500">
-                Delhi Institute of Hotel Management • 2023
-              </p>
+              {isEditingEducation && (
+                <button
+                  type="button"
+                  onClick={addEducationEntry}
+                  className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-orange-200 bg-orange-50 text-sm font-bold text-[#F97316] transition hover:bg-orange-100"
+                >
+                  <Plus size={17} />
+                  Add certificate, diploma or degree
+                </button>
+              )}
             </div>
-          </div>
+          </StaticSection> */}
         </div>
 
-        {/* Right Sidebar */}
         <aside className="space-y-6">
           <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
             <h2 className="heading-font text-xl font-bold text-[#1F2937]">
@@ -255,9 +768,12 @@ export default function CandidateProfilePage() {
                 Upload your latest resume to apply faster.
               </p>
 
-              <button className="mt-5 inline-flex rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white">
+              <Link
+                href="/candidate/resume"
+                className="mt-5 inline-flex rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white"
+              >
                 Upload Resume
-              </button>
+              </Link>
             </div>
           </div>
 
@@ -267,9 +783,21 @@ export default function CandidateProfilePage() {
             </h2>
 
             <div className="mt-5 space-y-4">
-              <Summary icon={BriefcaseBusiness} label="Experience" value="2 Years" />
-              <Summary icon={MapPin} label="Location" value="Delhi NCR" />
-              <Summary icon={GraduationCap} label="Education" value="Diploma" />
+              <Summary
+                icon={BriefcaseBusiness}
+                label="Experience"
+                value={formData.experience}
+              />
+              <Summary
+                icon={MapPin}
+                label="Location"
+                value={formData.preferredLocation || formData.city || "Not added"}
+              />
+              <Summary
+                icon={GraduationCap}
+                label="Education"
+                value={formData.education}
+              />
             </div>
           </div>
         </aside>
@@ -278,13 +806,130 @@ export default function CandidateProfilePage() {
   );
 }
 
-function Info({ label, value }) {
+function EditableCard({ title, children, isEditing, onEdit, onCancel, onSave }) {
   return (
-    <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+    <div className="rounded-[30px] border border-gray-100 bg-white p-6 shadow-sm transition hover:border-orange-100">
+      <div className="mb-5 flex items-center justify-between gap-3">
+        <div>
+          <h2 className="heading-font text-xl font-black text-[#111827]">
+            {title}
+          </h2>
+          <p className="mt-1 text-xs font-medium text-gray-500">
+            {isEditing ? "Update details and save changes" : "Click edit to update this section"}
+          </p>
+        </div>
+        {isEditing ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-500 transition hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={onSave}
+              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600"
+            >
+              Save
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="rounded-xl bg-orange-50 px-4 py-2 text-sm font-bold text-[#F97316] transition hover:bg-orange-100"
+          >
+            Edit
+          </button>
+        )}
+      </div>
+
+      {children}
+    </div>
+  );
+}
+
+function EditableInfo({
+  label,
+  value,
+  editable,
+  onChange,
+  placeholder = "Not added",
+  type = "text",
+}) {
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-[#FAFAFA] p-4 transition focus-within:border-orange-200 focus-within:bg-white">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
         {label}
       </p>
-      <p className="mt-2 text-sm font-bold text-[#1F2937]">{value}</p>
+      {editable ? (
+        <input
+          type={type}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
+        />
+      ) : (
+        <p className="mt-2 text-sm font-bold text-[#111827]">
+          {value || "Not added"}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function StaticSection({
+  title,
+  children,
+  isEditing,
+  onEdit,
+  onCancel,
+  onSave,
+}) {
+  return (
+    <div className="rounded-[30px] border border-gray-100 bg-white p-6 shadow-sm transition hover:border-orange-100">
+      <div className="mb-5 flex items-center justify-between">
+        <div>
+          <h2 className="heading-font text-xl font-black text-[#111827]">
+            {title}
+          </h2>
+          <p className="mt-1 text-xs font-medium text-gray-500">
+            {isEditing ? "Update and save this section" : "Keep this profile section current"}
+          </p>
+        </div>
+        {isEditing ? (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-500 transition hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={onSave}
+              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600"
+            >
+              Save
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onEdit}
+            className="inline-flex items-center gap-1 rounded-xl bg-orange-50 px-4 py-2 text-sm font-bold text-[#F97316] transition hover:bg-orange-100"
+          >
+            <Pencil size={16} />
+            Edit
+          </button>
+        )}
+      </div>
+
+      {children}
     </div>
   );
 }

@@ -7,15 +7,13 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
-  Facebook,
   Globe2,
-  Instagram,
-  Linkedin,
   MapPin,
   Share2,
   LinkIcon,
   Wallet,
 } from "lucide-react";
+import { FaFacebookF, FaInstagram, FaLinkedinIn } from "react-icons/fa";
 
 const job = {
   title: "Sous Chef",
@@ -38,17 +36,17 @@ const job = {
   {
     name: "LinkedIn",
     href: "#",
-    icon: Linkedin,
+    icon: FaLinkedinIn,
   },
   {
     name: "Instagram",
     href: "#",
-    icon: Instagram,
+    icon: FaInstagram,
   },
   {
     name: "Facebook",
     href: "#",
-    icon: Facebook,
+    icon: FaFacebookF,
   },
   {
     name: "Twitter",

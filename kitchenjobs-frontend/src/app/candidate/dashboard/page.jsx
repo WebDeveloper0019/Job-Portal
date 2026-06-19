@@ -22,7 +22,7 @@ const recommendedJobs = [
     company: "The Grand Kitchen",
     location: "Delhi",
     type: "Full Time",
-    salary: "₹18k - ₹25k",
+    salary: "Rs. 18k - Rs. 25k",
     rating: "4.1",
     logo: "/images/dashboard/company-logo1.svg",
   },
@@ -31,7 +31,7 @@ const recommendedJobs = [
     company: "Urban Spice Hotels",
     location: "Gurugram",
     type: "Full Time",
-    salary: "₹35k - ₹50k",
+    salary: "Rs. 35k - Rs. 50k",
     rating: "4.0",
     logo: "/images/dashboard/company-logo1.svg",
   },
@@ -40,7 +40,7 @@ const recommendedJobs = [
     company: "Fresh Oven Cafe",
     location: "Noida",
     type: "Internship",
-    salary: "₹8k - ₹12k",
+    salary: "Rs. 8k - Rs. 12k",
     rating: "3.8",
     logo: "/images/dashboard/company-logo1.svg",
   },
@@ -49,7 +49,7 @@ const recommendedJobs = [
     company: "Royal Spice Kitchen",
     location: "Delhi",
     type: "Full Time",
-    salary: "₹25k - ₹38k",
+    salary: "Rs. 25k - Rs. 38k",
     rating: "4.2",
     logo: "/images/dashboard/company-logo1.svg",
   },
@@ -58,7 +58,7 @@ const recommendedJobs = [
     company: "Blue Plate Cafe",
     location: "Mumbai",
     type: "Full Time",
-    salary: "₹22k - ₹35k",
+    salary: "Rs. 22k - Rs. 35k",
     rating: "4.0",
     logo: "/images/dashboard/company-logo1.svg",
   },
@@ -67,7 +67,7 @@ const recommendedJobs = [
     company: "Quick Bowl Cloud Kitchen",
     location: "Bengaluru",
     type: "Full Time",
-    salary: "₹14k - ₹18k",
+    salary: "Rs. 14k - Rs. 18k",
     rating: "3.9",
     logo: "/images/dashboard/company-logo1.svg",
   },
@@ -126,7 +126,6 @@ export default function CandidateDashboardPage() {
 
   return (
     <div className="mt-2 space-y-8">
-      {/* Welcome Section */}
       <section className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-orange-100 bg-white px-8 py-10 shadow-sm lg:px-12">
         <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-orange-100/60 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 h-44 w-44 rounded-full bg-orange-50 blur-3xl" />
@@ -134,7 +133,7 @@ export default function CandidateDashboardPage() {
         <div className="relative z-10 grid items-center gap-12 lg:grid-cols-2">
           <div className="max-w-xl">
             <span className="inline-flex body-font items-center rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
-              Welcome Back 👋
+              Welcome Back
             </span>
 
             <h1 className="mt-5 heading-font text-4xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
@@ -196,7 +195,6 @@ export default function CandidateDashboardPage() {
         </div>
       </section>
 
-      {/* Recommended Jobs */}
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
@@ -294,7 +292,6 @@ export default function CandidateDashboardPage() {
         </div>
       </section>
 
-      {/* Top Companies Hiring */}
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
@@ -376,71 +373,70 @@ export default function CandidateDashboardPage() {
         </div>
       </section>
 
-
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
-  <div className="mb-6">
-    <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-      Career Insights
-    </h2>
+        <div className="mb-6">
+          <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            Career Insights
+          </h2>
 
-    <p className="mt-1 text-sm text-gray-500">
-      Grow your hospitality career with expert guidance
-    </p>
-  </div>
+          <p className="mt-1 text-sm text-gray-500">
+            Grow your hospitality career with expert guidance
+          </p>
+        </div>
 
-  <div className="grid gap-5 lg:grid-cols-3">
-    <Link
-      href="/career-guide"
-      className="rounded-[24px] border border-orange-100 p-5 hover:shadow-lg transition"
-    >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50">
-        <BriefcaseBusiness className="text-[#F97316]" />
-      </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+          <Link
+            href="/career-guide"
+            className="rounded-[24px] border border-orange-100 p-5 transition hover:shadow-lg"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50">
+              <BriefcaseBusiness className="text-[#F97316]" />
+            </div>
 
-      <h3 className="font-bold text-[#1F2937]">
-        Hospitality Career Guide
-      </h3>
+            <h3 className="font-bold text-[#1F2937]">
+              Hospitality Career Guide
+            </h3>
 
-      <p className="mt-2 text-sm text-gray-500">
-        Learn how to grow from commis chef to executive chef.
-      </p>
-    </Link>
+            <p className="mt-2 text-sm text-gray-500">
+              Learn how to grow from commis chef to executive chef.
+            </p>
+          </Link>
 
-    <Link
-      href="/resume-tips"
-      className="rounded-[24px] border border-orange-100 p-5 hover:shadow-lg transition"
-    >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50">
-        <FileText className="text-[#F97316]" />
-      </div>
+          <Link
+            href="/resume-tips"
+            className="rounded-[24px] border border-orange-100 p-5 transition hover:shadow-lg"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50">
+              <FileText className="text-[#F97316]" />
+            </div>
 
-      <h3 className="font-bold text-[#1F2937]">
-        Resume Improvement Tips
-      </h3>
+            <h3 className="font-bold text-[#1F2937]">
+              Resume Improvement Tips
+            </h3>
 
-      <p className="mt-2 text-sm text-gray-500">
-        Make your resume stand out to recruiters.
-      </p>
-    </Link>
+            <p className="mt-2 text-sm text-gray-500">
+              Make your resume stand out to recruiters.
+            </p>
+          </Link>
 
-    <Link
-      href="/interview-tips"
-      className="rounded-[24px] border border-orange-100 p-5 hover:shadow-lg transition"
-    >
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50">
-        <Sparkles className="text-[#F97316]" />
-      </div>
+          <Link
+            href="/interview-tips"
+            className="rounded-[24px] border border-orange-100 p-5 transition hover:shadow-lg"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-50">
+              <Sparkles className="text-[#F97316]" />
+            </div>
 
-      <h3 className="font-bold text-[#1F2937]">
-        Interview Preparation
-      </h3>
+            <h3 className="font-bold text-[#1F2937]">
+              Interview Preparation
+            </h3>
 
-      <p className="mt-2 text-sm text-gray-500">
-        Get ready for hotel and restaurant interviews.
-      </p>
-    </Link>
-  </div>
-</section>
+            <p className="mt-2 text-sm text-gray-500">
+              Get ready for hotel and restaurant interviews.
+            </p>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
