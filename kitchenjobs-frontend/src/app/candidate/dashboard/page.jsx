@@ -136,7 +136,7 @@ export default function CandidateDashboardPage() {
               Welcome Back
             </span>
 
-            <h1 className="mt-5 heading-font text-4xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
+            <h1 className="mt-5 text-4xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
               Find Your Next
               <span className="block text-[#F97316]">Kitchen Job</span>
             </h1>
@@ -198,7 +198,7 @@ export default function CandidateDashboardPage() {
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Recommended jobs for you
             </h2>
             <p className="mt-1 text-sm text-gray-500">
@@ -295,7 +295,7 @@ export default function CandidateDashboardPage() {
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Top companies hiring
             </h2>
             <p className="mt-1 text-sm text-gray-500">
@@ -375,7 +375,7 @@ export default function CandidateDashboardPage() {
 
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6">
-          <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+          <h2 className=" text-xl font-bold text-[#1F2937]">
             Career Insights
           </h2>
 

@@ -1,0 +1,116 @@
+import { cookies } from "next/headers";
+
+const getBackendBaseUrl = () => {
+  const baseUrl = process.env.BACKEND_API_URL;
+
+  if (!baseUrl) return null;
+
+  return baseUrl.replace(/\/$/, "");
+};
+
+const buildCookieHeader = async () => {
+  const cookieStore = await cookies();
+  const allCookies = cookieStore.getAll();
+
+  return allCookies
+    .map((cookie) => `${cookie.name}=${encodeURIComponent(cookie.value)}`)
+    .join("; ");
+};
+
+const fetchServerApi = async (path, cookieHeader) => {
+  const baseUrl = getBackendBaseUrl();
+
+  if (!baseUrl || !cookieHeader) return null;
+
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      headers: {
+        Cookie: cookieHeader,
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) return null;
+
+    return response.json();
+  } catch {
+    return null;
+  }
+};
+
+const formatExperience = (months) => {
+  const value = Number(months || 0);
+
+  if (!value) return "";
+  if (value < 12) return `${value} Month${value === 1 ? "" : "s"}`;
+
+  const years = Math.floor(value / 12);
+  const remainingMonths = value % 12;
+
+  return remainingMonths
+    ? `${years} Year${years === 1 ? "" : "s"} ${remainingMonths} Month${
+        remainingMonths === 1 ? "" : "s"
+      }`
+    : `${years} Year${years === 1 ? "" : "s"}`;
+};
+
+const formatExpectedSalary = (preferences = {}) => {
+  const min = preferences.expectedSalaryMin;
+  const max = preferences.expectedSalaryMax;
+
+  if (min && max) return `Rs. ${min} - ${max}/month`;
+  if (min) return `Rs. ${min}+/month`;
+  if (max) return `Up to Rs. ${max}/month`;
+
+  return "";
+};
+
+const mergeCandidateProfile = (user, candidate) => {
+  if (!candidate) return user;
+
+  const preferences = candidate.jobPreferences || {};
+  const candidateAvatar = candidate.user?.avatar;
+  const avatar =
+    typeof candidateAvatar === "string" && candidateAvatar.startsWith("/api/v1/")
+      ? candidateAvatar.replace("/api/v1/candidate/avatar", "/api/candidate/avatar")
+      : candidateAvatar || user.avatar;
+
+  return {
+    ...user,
+    candidateId: candidate._id || candidate.id,
+    avatar,
+    city: candidate.currentCity || "",
+    location: candidate.currentCity || "",
+    dateOfBirth: candidate.dateOfBirth || "",
+    headline: candidate.headline || "",
+    profileTitle: candidate.headline || "",
+    preferredRole: preferences.preferredRoles?.[0] || "",
+    preferredLocation: preferences.preferredLocations?.[0] || "",
+    expectedSalary: formatExpectedSalary(preferences),
+    jobType: preferences.jobTypes?.[0] || "",
+    experience: formatExperience(candidate.totalExperienceMonths),
+    education: candidate.education || [],
+    skills: candidate.skills || [],
+    languages: candidate.languages || [],
+    openToWork: candidate.openToWork,
+    profileCompletion: candidate.profileCompletion,
+    resume: candidate.resume,
+  };
+};
+
+export const getServerAuthUser = async () => {
+  const cookieHeader = await buildCookieHeader();
+  const authResult = await fetchServerApi("/auth/me", cookieHeader);
+  const user = authResult?.success ? authResult.data?.user : null;
+
+  if (!user) return null;
+
+  if (user.role !== "candidate") return user;
+
+  const candidateResult = await fetchServerApi("/candidate/me", cookieHeader);
+  const candidate = candidateResult?.success
+    ? candidateResult.data?.candidate
+    : null;
+
+  return mergeCandidateProfile(user, candidate);
+};

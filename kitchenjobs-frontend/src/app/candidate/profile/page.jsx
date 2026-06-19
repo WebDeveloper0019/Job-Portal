@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BriefcaseBusiness,
@@ -21,7 +22,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { updateAuthUser } from "@/redux/slices/authSlice";
+import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 
 const profileItems = [
   { label: "Basic Details", done: true },
@@ -104,6 +105,7 @@ const normalizeEducationEntries = (entries = []) =>
     }));
 
 export default function CandidateProfilePage() {
+  const router = useRouter();
   const dispatch = useAppDispatch();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const [isEditingBasic, setIsEditingBasic] = useState(false);
@@ -343,11 +345,17 @@ export default function CandidateProfilePage() {
       });
       const result = await response.json();
 
+      if (response.status === 401) {
+        const error = new Error("Your session expired. Please login again.");
+        error.code = "SESSION_EXPIRED";
+        throw error;
+      }
+
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Unable to upload profile image.");
       }
 
-      const avatar = result.data?.avatar;
+      const avatar = `/api/candidate/avatar?v=${Date.now()}`;
       const nextData = { ...formData, avatar };
       const nextUser = { ...(user || {}), avatar };
 
@@ -360,6 +368,13 @@ export default function CandidateProfilePage() {
         avatar: user?.avatar || user?.profileImage || user?.photoURL || "",
       }));
       setAvatarError(error.message || "Unable to upload profile image.");
+
+      if (error.code === "SESSION_EXPIRED") {
+        dispatch(logout());
+        localStorage.removeItem("kitchenjobs_user");
+        localStorage.removeItem("kitchenjobs_access_token");
+        router.replace("/login");
+      }
     } finally {
       URL.revokeObjectURL(previewUrl);
       setIsUploadingAvatar(false);
@@ -369,12 +384,14 @@ export default function CandidateProfilePage() {
   return (
     <div className="space-y-8">
       <section className="overflow-hidden rounded-[34px] border border-orange-100 bg-white shadow-sm">
-        <div className="relative min-h-40 bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] px-6 py-7 lg:px-8">
-          <div className="absolute right-8 top-6 hidden rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold text-white backdrop-blur md:inline-flex">
+        <div className="relative min-h-40 overflow-hidden bg-gradient-to-br from-orange-100 via-white to-amber-100 px-6 py-7 lg:px-8">
+         
+          <div className="absolute inset-0 " />
+          <div className="absolute right-8 top-6 hidden rounded-full border border-orange-100 bg-white/85 px-4 py-2 text-xs font-bold text-[#F97316] shadow-sm backdrop-blur md:inline-flex">
             Candidate Profile
           </div>
-          <div className="absolute -bottom-12 -right-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-          <div className="absolute -left-12 top-8 h-32 w-32 rounded-full bg-orange-300/20 blur-2xl" />
+          <div className="absolute -bottom-12 -right-10 h-40 w-40 rounded-full bg-orange-100/70 blur-2xl" />
+          <div className="absolute -left-12 top-8 h-32 w-32 rounded-full bg-amber-100/70 blur-2xl" />
         </div>
 
         <div className="relative px-6 pb-7 lg:px-8">
@@ -384,12 +401,10 @@ export default function CandidateProfilePage() {
                 {!isAuthReady ? (
                   <span className="block h-full w-full animate-pulse bg-white/20" />
                 ) : candidateAvatar ? (
-                  <Image
+                  <img
                     src={candidateAvatar}
                     alt={formData.name || "Candidate"}
-                    fill
-                    sizes="112px"
-                    className="object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
                   <span className="grid h-full w-full place-items-center">
@@ -420,7 +435,7 @@ export default function CandidateProfilePage() {
               />
 
               <div className="pb-1">
-                <h1 className="heading-font text-3xl font-black tracking-tight text-[#111827]">
+                <h1 className=" text-3xl font-black tracking-tight text-[#111827]">
                   {isAuthReady ? (
                     formData.name || "Candidate"
                   ) : (
@@ -477,7 +492,7 @@ export default function CandidateProfilePage() {
               Profile Strength
             </div>
 
-            <h2 className="mt-4 heading-font text-2xl font-bold text-[#1F2937]">
+            <h2 className="mt-4 text-2xl font-bold text-[#1F2937]">
               Complete your profile to get better job matches
             </h2>
 
@@ -509,7 +524,7 @@ export default function CandidateProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-[28px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6">
+          <div className="rounded-[28px] border  bg-gradient-to-br from-orange-50 via-white to-white p-6">
             <div className="flex items-end justify-between">
               <div>
                 <p className="text-sm font-semibold text-gray-500">
@@ -623,9 +638,9 @@ export default function CandidateProfilePage() {
             </div>
           </EditableCard>
 
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <div className="rounded-[30px] border  bg-white p-6 shadow-sm">
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              <h2 className=" text-xl font-bold text-[#1F2937]">
                 Skills
               </h2>
               <button
@@ -720,7 +735,7 @@ export default function CandidateProfilePage() {
             </div>
           </StaticSection>
 
-          {/* <StaticSection
+          <StaticSection
             title="Education"
             isEditing={isEditingEducation}
             onEdit={() => setIsEditingEducation(true)}
@@ -750,12 +765,12 @@ export default function CandidateProfilePage() {
                 </button>
               )}
             </div>
-          </StaticSection> */}
+          </StaticSection>
         </div>
 
         <aside className="space-y-6">
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+          <div className="rounded-[30px] border  bg-white p-6 shadow-sm">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Resume
             </h2>
 
@@ -777,8 +792,8 @@ export default function CandidateProfilePage() {
             </div>
           </div>
 
-          <div className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+          <div className="rounded-[30px] border  bg-white p-6 shadow-sm">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Career Summary
             </h2>
 
@@ -796,7 +811,11 @@ export default function CandidateProfilePage() {
               <Summary
                 icon={GraduationCap}
                 label="Education"
-                value={formData.education}
+                value={
+                  formData.educationEntries[0]?.course ||
+                  formData.educationEntries[0]?.level ||
+                  "Not added"
+                }
               />
             </div>
           </div>
@@ -808,10 +827,10 @@ export default function CandidateProfilePage() {
 
 function EditableCard({ title, children, isEditing, onEdit, onCancel, onSave }) {
   return (
-    <div className="rounded-[30px] border border-gray-100 bg-white p-6 shadow-sm transition hover:border-orange-100">
+    <div className="rounded-[30px] border bg-white p-6 shadow-sm transition hover:border-orange-100">
       <div className="mb-5 flex items-center justify-between gap-3">
         <div>
-          <h2 className="heading-font text-xl font-black text-[#111827]">
+          <h2 className=" text-xl font-black text-[#111827]">
             {title}
           </h2>
           <p className="mt-1 text-xs font-medium text-gray-500">
@@ -893,7 +912,7 @@ function StaticSection({
     <div className="rounded-[30px] border border-gray-100 bg-white p-6 shadow-sm transition hover:border-orange-100">
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h2 className="heading-font text-xl font-black text-[#111827]">
+          <h2 className=" text-xl font-black text-[#111827]">
             {title}
           </h2>
           <p className="mt-1 text-xs font-medium text-gray-500">
@@ -930,6 +949,136 @@ function StaticSection({
       </div>
 
       {children}
+    </div>
+  );
+}
+
+function EducationEntryCard({
+  entry,
+  index,
+  isEditing,
+  onChange,
+  onRemove,
+}) {
+  const levelLabel = {
+    certification: "Certificate",
+    diploma: "Diploma",
+    degree: "Degree",
+    post_graduate: "Post Graduate",
+    other: "Other",
+  };
+
+  if (!isEditing) {
+    return (
+      <div className="rounded-2xl border  bg-[#FFFCFA] p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
+              {levelLabel[entry.level] || "Education"}
+            </span>
+            <h3 className="mt-3 font-bold text-[#1F2937]">
+              {entry.course || "Course not added"}
+            </h3>
+            <p className="mt-1 text-sm text-gray-500">
+              {entry.institute || "Institute not added"}
+              {entry.city ? ` - ${entry.city}` : ""}
+            </p>
+          </div>
+          <p className="text-sm font-semibold text-gray-500">
+            {[entry.startYear, entry.endYear].filter(Boolean).join(" - ") ||
+              "Year not added"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-2xl border  bg-[#FFFCFA] p-5">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <p className="text-sm font-black text-[#111827]">
+          Education {index + 1}
+        </p>
+        <button
+          type="button"
+          onClick={() => onRemove(entry.id)}
+          className="inline-flex items-center gap-1 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-500 transition hover:bg-red-100"
+        >
+          <X size={14} />
+          Remove
+        </button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-gray-100 bg-white p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+            Type
+          </p>
+          <select
+            value={entry.level}
+            onChange={(event) =>
+              onChange(entry.id, "level", event.target.value)
+            }
+            className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
+          >
+            <option value="certification">Certificate</option>
+            <option value="diploma">Diploma</option>
+            <option value="degree">Degree</option>
+            <option value="post_graduate">Post Graduate</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+
+        <EducationInput
+          label="Course / Certificate"
+          value={entry.course}
+          placeholder="e.g. Diploma in Culinary Arts"
+          onChange={(value) => onChange(entry.id, "course", value)}
+        />
+        <EducationInput
+          label="Institute"
+          value={entry.institute}
+          placeholder="Institute name"
+          onChange={(value) => onChange(entry.id, "institute", value)}
+        />
+        <EducationInput
+          label="City"
+          value={entry.city}
+          placeholder="City"
+          onChange={(value) => onChange(entry.id, "city", value)}
+        />
+        <EducationInput
+          label="Start Year"
+          value={entry.startYear}
+          placeholder="2022"
+          type="number"
+          onChange={(value) => onChange(entry.id, "startYear", value)}
+        />
+        <EducationInput
+          label="End Year"
+          value={entry.endYear}
+          placeholder="2023"
+          type="number"
+          onChange={(value) => onChange(entry.id, "endYear", value)}
+        />
+      </div>
+    </div>
+  );
+}
+
+function EducationInput({ label, value, onChange, placeholder, type = "text" }) {
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+        {label}
+      </p>
+      <input
+        type={type}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder={placeholder}
+        className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
+      />
     </div>
   );
 }

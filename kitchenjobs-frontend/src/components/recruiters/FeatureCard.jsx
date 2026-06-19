@@ -8,7 +8,7 @@ export default function FeatureCard({ title, text, icon: Icon, href = "/contact"
         <Icon size={24} />
       </div>
 
-      <h3 className="mt-5 heading-font text-xl font-bold text-[#1F2937]">
+      <h3 className="mt-5 text-xl font-bold text-[#1F2937]">
         {title}
       </h3>
 

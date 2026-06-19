@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -144,7 +143,7 @@ export default function CandidateHeader() {
           <div className="flex h-20 items-center justify-between">
             <Link
               href="/candidate/dashboard"
-              className="group flex shrink-0 items-center gap-3 heading-font"
+              className="group flex shrink-0 items-center gap-3"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105">
                 <ChefHat size={24} strokeWidth={2.2} />
@@ -160,7 +159,7 @@ export default function CandidateHeader() {
               </div>
             </Link>
 
-            <nav className="hidden items-center gap-4 heading-font lg:flex xl:gap-7">
+            <nav className="hidden items-center gap-4 lg:flex xl:gap-7">
               <CategoryMegaMenu
                 title="Jobs"
                 menuData={JOBS_MENU}
@@ -227,12 +226,10 @@ export default function CandidateHeader() {
                   {!isAuthReady ? (
                     <span className="h-full w-full animate-pulse bg-white/20" />
                   ) : candidateAvatar ? (
-                    <Image
+                    <img
                       src={candidateAvatar}
                       alt={candidateName}
-                      fill
-                      sizes="40px"
-                      className="object-cover"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     initials || <UserRound size={18} />
@@ -343,12 +340,10 @@ export default function CandidateHeader() {
                 {!isAuthReady ? (
                   <span className="h-full w-full animate-pulse bg-white/20" />
                 ) : candidateAvatar ? (
-                  <Image
+                  <img
                     src={candidateAvatar}
                     alt={candidateName}
-                    fill
-                    sizes="56px"
-                    className="object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
                   initials || <UserRound size={22} />

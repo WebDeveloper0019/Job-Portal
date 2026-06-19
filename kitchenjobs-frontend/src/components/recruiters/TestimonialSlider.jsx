@@ -29,7 +29,7 @@ export default function TestimonialSlider({ testimonials }) {
             Recruiter Stories
           </p>
 
-          <h2 className="mt-3 heading-font text-3xl font-bold text-[#1F2937]">
+          <h2 className="mt-3 text-3xl font-bold text-[#1F2937]">
             Hospitality teams hire faster with KitchenJobs
           </h2>
 

@@ -77,7 +77,7 @@ export default function RecruiterHeader() {
   }, []);
 
   return (
-    <nav className="hidden items-center gap-8 heading-font lg:flex">
+    <nav className="hidden items-center gap-8 lg:flex">
       <RecruiterMegaMenu
         title="Hiring Solutions"
         promoTitle="Hire hospitality talent faster"

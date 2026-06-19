@@ -241,7 +241,7 @@ export default function RecruiterRegisterPage() {
               Employer Registration
             </span>
 
-            <h1 className="heading-font text-3xl font-extrabold tracking-tight text-gray-900">
+            <h1 className=" text-3xl font-extrabold tracking-tight text-gray-900">
               Create recruiter account
             </h1>
 
@@ -486,7 +486,7 @@ export default function RecruiterRegisterPage() {
               KitchenJobs for Employers
             </span>
 
-            <h2 className="heading-font mt-6 max-w-md text-4xl font-extrabold leading-tight text-gray-950">
+            <h2 className=" mt-6 max-w-md text-4xl font-extrabold leading-tight text-gray-950">
               Hire trusted hospitality talent faster.
             </h2>
 
@@ -512,7 +512,7 @@ export default function RecruiterRegisterPage() {
                     </div>
 
                     <div>
-                      <h3 className="heading-font font-bold text-gray-900">
+                      <h3 className=" font-bold text-gray-900">
                         {item.title}
                       </h3>
                       <p className="mt-1 text-sm leading-6 text-gray-600">

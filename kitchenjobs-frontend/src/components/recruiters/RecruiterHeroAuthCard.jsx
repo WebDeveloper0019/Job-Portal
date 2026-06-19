@@ -111,6 +111,7 @@ export default function RecruiterHeroAuthCard() {
       dispatch(setCredentials(result.data));
       persistAuth(result.data);
       router.push("/recruiter/dashboard");
+      router.refresh();
     } catch (error) {
       setLoginError(error.message);
     } finally {
@@ -119,7 +120,7 @@ export default function RecruiterHeroAuthCard() {
   };
 
   return (
-    <div className="w-full max-w-md heading-font">
+    <div className="w-full max-w-md">
       <div className="rounded-[24px] border  bg-white/95 p-6  backdrop-blur-xl sm:p-8">
         <div className="mb-6 flex justify-center">
          

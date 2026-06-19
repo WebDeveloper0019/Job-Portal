@@ -25,18 +25,18 @@ export default function Footer() {
               </div>
 
               <div>
-                <h3 className="font-heading heading-font text-xl font-bold">
+                <h3 className=" text-xl font-bold">
                   KitchenJobs.in
                 </h3>
 
-                <p className="font-body heading-font text-sm text-gray-400">
+                <p className=" text-sm text-gray-400">
                   Hospitality Careers & Hiring
                 </p>
               </div>
 
             </div>
 
-            <p className="font-body body-font text-gray-400 leading-7 max-w-md">
+            <p className=" body-font text-gray-400 leading-7 max-w-md">
               Connecting chefs, cooks, bakers,
               hotels, restaurants, cafes and
               hospitality businesses with top
@@ -67,11 +67,11 @@ export default function Footer() {
           {/* Candidates */}
 
           <div>
-            <h4 className="font-heading heading-font font-semibold mb-5">
+            <h4 className=" font-semibold mb-5">
               For Candidates
             </h4>
 
-            <div className="space-y-3 font-body body-font ">
+            <div className="space-y-3 body-font ">
               <Link href="/jobs" className="block text-gray-400 hover:text-orange-400">
                 Browse Jobs
               </Link>
@@ -97,11 +97,11 @@ export default function Footer() {
           {/* Employers */}
 
           <div>
-            <h4 className="font-heading heading-font font-semibold mb-5">
+            <h4 className=" font-semibold mb-5">
               For Employers
             </h4>
 
-            <div className="space-y-3 font-body body-font">
+            <div className="space-y-3 body-font">
               <Link href="/post-job" className="block text-gray-400 hover:text-orange-400">
                 Post a Job
               </Link>
@@ -127,11 +127,11 @@ export default function Footer() {
           {/* Company */}
 
           <div>
-            <h4 className="font-heading heading-font font-semibold mb-5">
+            <h4 className=" font-semibold mb-5">
               Company
             </h4>
 
-            <div className="space-y-3 font-body body-font">
+            <div className="space-y-3 body-font">
               <Link href="/about" className="block text-gray-400 hover:text-orange-400">
                 About Us
               </Link>
@@ -171,7 +171,6 @@ export default function Footer() {
           >
             <p
               className="
-                font-body
                 body-font
                 text-sm
                 text-gray-500

@@ -33,7 +33,7 @@ export default function FaqItem({
           hover:bg-orange-50/50
         "
       >
-        <h3 className="heading-font text-base font-bold text-[#1F2937]">
+        <h3 className=" text-base font-bold text-[#1F2937]">
           {question}
         </h3>
 

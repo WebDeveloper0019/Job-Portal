@@ -13,6 +13,10 @@
   font-family: var(--font-body);
 }
 
+body {
+  font-family: var(--font-body), Arial, sans-serif;
+}
+
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }

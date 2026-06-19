@@ -67,6 +67,7 @@ const proxyRequest = async (req, context) => {
       headers,
       body: hasBody ? await req.arrayBuffer() : undefined,
       cache: "no-store",
+      redirect: "manual",
     });
 
     const responseHeaders = new Headers();
@@ -88,6 +89,14 @@ const proxyRequest = async (req, context) => {
     } else {
       const setCookie = backendResponse.headers.get("set-cookie");
       if (setCookie) responseHeaders.append("Set-Cookie", setCookie);
+    }
+
+    if (backendResponse.status >= 300 && backendResponse.status < 400) {
+      return new Response(null, {
+        status: backendResponse.status,
+        statusText: backendResponse.statusText,
+        headers: responseHeaders,
+      });
     }
 
     return new Response(await backendResponse.arrayBuffer(), {
