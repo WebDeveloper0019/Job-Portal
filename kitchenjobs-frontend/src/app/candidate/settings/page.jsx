@@ -1,3 +1,5 @@
+"use client";
+
 import {
   Bell,
   Eye,
@@ -9,6 +11,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
+import { useAppSelector } from "@/redux/hooks";
 
 const notificationSettings = [
   {
@@ -36,6 +39,22 @@ const privacySettings = [
 ];
 
 export default function CandidateSettingsPage() {
+  const { hasHydrated, user } = useAppSelector((state) => state.auth);
+  const isAuthReady = hasHydrated;
+  const candidateName =
+    isAuthReady
+      ? user?.name ||
+        user?.fullName ||
+        user?.username ||
+        user?.email?.split("@")[0] ||
+        ""
+      : "";
+  const candidateEmail = isAuthReady ? user?.email || "" : "";
+  const candidatePhone = isAuthReady ? user?.phone || user?.mobile || "" : "";
+  const candidateRole = isAuthReady
+    ? user?.headline || user?.profileTitle || "Commis Chef"
+    : "";
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -82,8 +101,10 @@ export default function CandidateSettingsPage() {
             <div className="mt-2 flex items-center gap-2">
               <UserRound size={17} className="text-gray-400" />
               <input
+                key={`name-${isAuthReady}-${candidateName}`}
                 type="text"
-                defaultValue="Rahul Sharma"
+                defaultValue={candidateName}
+                placeholder="Enter your full name"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>
@@ -96,8 +117,10 @@ export default function CandidateSettingsPage() {
             <div className="mt-2 flex items-center gap-2">
               <Mail size={17} className="text-gray-400" />
               <input
+                key={`email-${isAuthReady}-${candidateEmail}`}
                 type="email"
-                defaultValue="rahul@example.com"
+                defaultValue={candidateEmail}
+                placeholder="Enter your email"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>
@@ -110,8 +133,10 @@ export default function CandidateSettingsPage() {
             <div className="mt-2 flex items-center gap-2">
               <Phone size={17} className="text-gray-400" />
               <input
+                key={`phone-${isAuthReady}-${candidatePhone}`}
                 type="text"
-                defaultValue="+91 98765 43210"
+                defaultValue={candidatePhone}
+                placeholder="Enter your phone number"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>
@@ -124,8 +149,10 @@ export default function CandidateSettingsPage() {
             <div className="mt-2 flex items-center gap-2">
               <ShieldCheck size={17} className="text-gray-400" />
               <input
+                key={`role-${isAuthReady}-${candidateRole}`}
                 type="text"
-                defaultValue="Commis Chef"
+                defaultValue={candidateRole}
+                placeholder="Enter your current role"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>

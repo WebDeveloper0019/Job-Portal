@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   ChefHat,
   LayoutDashboard,
@@ -12,13 +13,20 @@ import {
   UserRound,
   Settings,
   LogOut,
-  Menu,
   X,
   Bell,
+  ChevronRight,
+  ChevronDown,
+  Sparkles,
+  Search,
+  ShieldCheck,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
+import { apiFetch } from "@/lib/apiClient";
+import { useAppDispatch, useAppSelector } from "@/redux/hooks";
+import { logout } from "@/redux/slices/authSlice";
 import Dropdown from "../common/Navbar/dropdowns/Dropdown";
 import MegaMenu from "../common/Navbar/mega-menu/MegaMenu";
 import CategoryMegaMenu from "../common/Navbar/mega-menu/CategoryMegaMenu";
@@ -41,16 +49,93 @@ const resourceLinks = [
 ];
 
 const drawerLinks = [
-  { name: "Dashboard", href: "/candidate/dashboard", icon: LayoutDashboard },
-  { name: "Applications", href: "/candidate/applications", icon: BriefcaseBusiness },
-  { name: "Saved Jobs", href: "/candidate/saved-jobs", icon: Bookmark },
-  { name: "Resume", href: "/candidate/resume", icon: FileText },
-  { name: "Settings", href: "/candidate/settings", icon: Settings },
+  {
+    name: "Dashboard",
+    href: "/candidate/dashboard",
+    icon: LayoutDashboard,
+    description: "Overview and recommendations",
+  },
+  {
+    name: "Applications",
+    href: "/candidate/applications",
+    icon: BriefcaseBusiness,
+    description: "Track applied jobs",
+    count: "12",
+  },
+  {
+    name: "Saved Jobs",
+    href: "/candidate/saved-jobs",
+    icon: Bookmark,
+    description: "Jobs to review later",
+    count: "8",
+  },
+  {
+    name: "Resume",
+    href: "/candidate/resume",
+    icon: FileText,
+    description: "Upload and improve resume",
+  },
+  {
+    name: "Settings",
+    href: "/candidate/settings",
+    icon: Settings,
+    description: "Privacy and preferences",
+  },
+];
+
+const quickStats = [
+  { label: "Applied", value: "12" },
+  { label: "Shortlisted", value: "3" },
+  { label: "Saved", value: "8" },
 ];
 
 export default function CandidateHeader() {
   const pathname = usePathname();
+  const router = useRouter();
+  const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
+  const { hasHydrated, user } = useAppSelector((state) => state.auth);
+  const isAuthReady = hasHydrated;
+  const candidateName =
+    isAuthReady
+      ? user?.name ||
+        user?.fullName ||
+        user?.username ||
+        user?.email?.split("@")[0] ||
+        "Candidate"
+      : "";
+  const candidateRole =
+    isAuthReady
+      ? user?.headline ||
+        user?.profileTitle ||
+        (user?.role === "candidate" ? "Job seeker" : "Candidate")
+      : "";
+  const candidateAvatar = isAuthReady
+    ? user?.avatar || user?.profileImage || user?.photoURL
+    : null;
+  const profileStrength = 35;
+  const initials = candidateName
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const handleLogout = async () => {
+    try {
+      await apiFetch("/auth/logout", {
+        method: "POST",
+      });
+    } catch {
+      // Local logout still clears the UI if the network request fails.
+    }
+
+    localStorage.removeItem("kitchenjobs_user");
+    localStorage.removeItem("kitchenjobs_access_token");
+    dispatch(logout());
+    setOpen(false);
+    router.replace("/login");
+  };
 
   return (
     <>
@@ -108,48 +193,96 @@ export default function CandidateHeader() {
                 <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#F97316]" />
               </button>
 
-             <button
-  type="button"
-  onClick={() => setOpen(true)}
-  className="
-    group
-    flex
-    h-12
-    items-center
-    gap-3
-    rounded-2xl
-    border
-    border-orange-100
-    bg-white
-    px-3
-    shadow-sm
-    transition-all
-    duration-300
-    hover:-translate-y-0.5
-    hover:border-orange-200
-    hover:shadow-lg
-    hover:shadow-orange-100
-    active:scale-[0.98]
-  "
->
-  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-md shadow-orange-200">
-    <UserRound size={18} />
-  </div>
+              <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="
+                  group
+                  flex
+                  min-h-12
+                  items-center
+                  gap-3
+                  rounded-[18px]
+                  border
+                  border-orange-100
+                  bg-white
+                  px-2.5
+                  py-2
+                  shadow-[0_10px_30px_rgba(249,115,22,0.08)]
+                  transition-all
+                  duration-300
+                  hover:-translate-y-0.5
+                  hover:border-orange-200
+                  hover:bg-orange-50/40
+                  hover:shadow-[0_16px_38px_rgba(249,115,22,0.16)]
+                  focus:outline-none
+                  focus:ring-4
+                  focus:ring-orange-100
+                  active:translate-y-0
+                  active:scale-[0.98]
+                "
+                aria-label="Open candidate profile menu"
+              >
+                <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-sm font-black text-white shadow-md shadow-orange-100">
+                  {!isAuthReady ? (
+                    <span className="h-full w-full animate-pulse bg-white/20" />
+                  ) : candidateAvatar ? (
+                    <Image
+                      src={candidateAvatar}
+                      alt={candidateName}
+                      fill
+                      sizes="40px"
+                      className="object-cover"
+                    />
+                  ) : (
+                    initials || <UserRound size={18} />
+                  )}
+                
+                </span>
 
-  <div className="hidden text-left sm:block">
-    <p className="text-sm font-bold leading-none text-[#1F2937]">
-      Candidate
-    </p>
-    <p className="mt-1 text-xs leading-none text-gray-500">
-      Profile menu
-    </p>
-  </div>
+                <span className="hidden min-w-[128px] text-left sm:block">
+                  <span className="flex items-center gap-1.5">
+                    {isAuthReady ? (
+                      <>
+                        <span className="max-w-[92px] truncate text-sm font-bold leading-none text-[#111827]">
+                          {candidateName}
+                        </span>
+                        <Sparkles
+                          size={13}
+                          className="text-[#F97316] transition group-hover:rotate-12"
+                        />
+                      </>
+                    ) : (
+                      <span className="h-3 w-24 animate-pulse rounded-full bg-gray-200" />
+                    )}
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-2">
+                    {isAuthReady ? (
+                      <>
+                        <span className="text-[11px] font-semibold leading-none text-gray-500">
+                          {candidateRole}
+                        </span>
+                        <span className="h-1 w-1 rounded-full bg-gray-300" />
+                        <span className="text-[11px] font-bold leading-none text-[#F97316]">
+                          {profileStrength}%
+                        </span>
+                      </>
+                    ) : (
+                      <span className="h-2.5 w-20 animate-pulse rounded-full bg-gray-100" />
+                    )}
+                  </span>
+                  <span className="mt-2 block h-1 overflow-hidden rounded-full bg-orange-100">
+                    <span
+                      className="block h-full rounded-full bg-[#F97316]"
+                      style={{ width: `${profileStrength}%` }}
+                    />
+                  </span>
+                </span>
 
-  <Menu
-    size={20}
-    className="text-gray-500 transition group-hover:text-[#F97316]"
-  />
-</button>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-500 transition group-hover:bg-white group-hover:text-[#F97316]">
+                  <ChevronDown size={17} />
+                </span>
+              </button>
             </div>
           </div>
         </div>
@@ -174,17 +307,17 @@ export default function CandidateHeader() {
 
         <aside
           className={`
-            absolute right-0 top-0 h-full w-[340px] max-w-[88vw]
+            absolute right-0 top-0 flex h-full w-[380px] max-w-[92vw] flex-col
             bg-white
-            p-6
             shadow-2xl
             transition-transform duration-300 ease-out
             ${open ? "translate-x-0" : "translate-x-full"}
           `}
         >
-          <div className="mb-6 flex items-center justify-between">
+          <div className="border-b  bg-white px-5 py-5">
+          <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#1F2937]">
+              <h2 className="text-lg font-bold text-[#111827]">
                 Candidate Menu
               </h2>
               <p className="text-sm text-gray-500">
@@ -195,24 +328,41 @@ export default function CandidateHeader() {
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F97316] transition hover:bg-orange-100"
+              className="flex h-10 w-10 items-center justify-center rounded-xl  text-[#F97316] transition hover:bg-orange-100"
             >
               <X size={20} />
             </button>
           </div>
+          </div>
 
-          <div className="mb-6 rounded-3xl bg-gradient-to-br from-orange-50 to-white p-5 border border-orange-100">
+          <div className="flex-1 overflow-y-auto px-5 py-5">
+          <div className="mb-5 overflow-hidden rounded-3xl border  bg-white ">
+            <div className=" via-white to-amber-50 p-5">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F97316] text-white shadow-lg shadow-orange-200">
-                <UserRound size={22} />
+              <div className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-base font-black text-white shadow-lg shadow-orange-200">
+                {!isAuthReady ? (
+                  <span className="h-full w-full animate-pulse bg-white/20" />
+                ) : candidateAvatar ? (
+                  <Image
+                    src={candidateAvatar}
+                    alt={candidateName}
+                    fill
+                    sizes="56px"
+                    className="object-cover"
+                  />
+                ) : (
+                  initials || <UserRound size={22} />
+                )}
+               
               </div>
 
-              <div>
-                <p className="text-sm font-bold text-[#1F2937]">
-                  Candidate
+              <div className="min-w-0">
+                <p className="truncate text-base font-bold text-[#111827]">
+                  {candidateName}
                 </p>
-                <p className="text-xs text-gray-500">
-                  Complete your profile
+                <p className="mt-1 flex items-center gap-1.5 text-xs font-semibold text-gray-500">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                  {candidateRole}
                 </p>
               </div>
             </div>
@@ -220,20 +370,64 @@ export default function CandidateHeader() {
             <div className="mt-5">
               <div className="mb-2 flex justify-between text-xs">
                 <span className="text-gray-500">Profile strength</span>
-                <span className="font-bold text-[#F97316]">35%</span>
+                <span className="font-bold text-[#F97316]">
+                  {profileStrength}%
+                </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-orange-100">
-                <div className="h-full w-[35%] rounded-full bg-[#F97316]" />
+                <div
+                  className="h-full rounded-full bg-[#F97316]"
+                  style={{ width: `${profileStrength}%` }}
+                />
               </div>
             </div>
 
             <Link
               href="/candidate/profile"
               onClick={() => setOpen(false)}
-              className="mt-4 flex h-10 items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white transition hover:bg-orange-600"
+              className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white transition hover:bg-orange-600"
             >
               View Profile
+              <ChevronRight size={16} />
             </Link>
+            </div>
+          </div>
+
+          <div className="mb-5 grid grid-cols-3 gap-2">
+            {quickStats.map((item) => (
+              <div
+                key={item.label}
+                className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3 text-center"
+              >
+                <p className="text-base font-black text-[#111827]">
+                  {item.value}
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-gray-500">
+                  {item.label}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <Link
+            href="/jobs"
+            onClick={() => setOpen(false)}
+            className="mb-5 flex items-center justify-between rounded-2xl border  bg-orange-50/70 px-4 py-3 text-sm font-bold text-[#F97316] transition hover:border-orange-200 hover:bg-orange-100"
+          >
+            <span className="flex items-center gap-2">
+              <Search size={18} />
+              Find matching jobs
+            </span>
+            <ChevronRight size={17} />
+          </Link>
+
+          <div className="mb-3 flex items-center justify-between px-1">
+            <p className="text-xs font-black uppercase tracking-wide text-gray-400">
+              Workspace
+            </p>
+            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600">
+              Active
+            </span>
           </div>
 
           <nav className="space-y-2">
@@ -247,23 +441,69 @@ export default function CandidateHeader() {
                   key={item.name}
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${
+                  className={`group flex items-center gap-3 rounded-2xl border px-4 py-3 transition-all ${
                     isActive
-                      ? "bg-orange-50 text-[#F97316]"
-                      : "text-gray-700 hover:bg-orange-50 hover:text-[#F97316]"
+                      ? " bg-orange-50 text-[#F97316] shadow-sm"
+                      : "border-transparent text-gray-700 hover:border-gray-300 hover:bg-orange-50 hover:text-[#F97316]"
                   }`}
                 >
-                  <Icon size={18} />
-                  {item.name}
+                  <span
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${
+                      isActive
+                        ? "bg-white text-[#F97316]"
+                        : "bg-gray-50 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
+                    }`}
+                  >
+                    <Icon size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-bold">
+                      {item.name}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs font-medium text-gray-500">
+                      {item.description}
+                    </span>
+                  </span>
+                  {item.count ? (
+                    <span
+                      className={`rounded-full px-2.5 py-1 text-xs font-black ${
+                        isActive
+                          ? "bg-white text-[#F97316]"
+                          : "bg-gray-100 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                  ) : (
+                    <ChevronRight
+                      size={16}
+                      className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#F97316]"
+                    />
+                  )}
                 </Link>
               );
             })}
           </nav>
+          </div>
 
-          <button className="mt-8 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-500 transition hover:bg-red-50">
-            <LogOut size={18} />
-            Logout
-          </button>
+          <div className="border-t border-gray-100 bg-white px-5 py-4">
+            <div className="mb-3 flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-700">
+              <ShieldCheck size={17} />
+              Your account security is active
+            </div>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold text-red-500 transition hover:bg-red-50"
+            >
+              <span className="flex items-center gap-3">
+                <LogOut size={18} />
+                Logout
+              </span>
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </aside>
       </div>
     </>

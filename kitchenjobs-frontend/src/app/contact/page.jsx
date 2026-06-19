@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -16,7 +17,83 @@ import {
   UsersRound,
 } from "lucide-react";
 
+const namePattern = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
+const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const subjectPattern = /^[A-Za-z0-9][A-Za-z0-9\s.,'()&/-]{4,119}$/;
+const messagePattern = /^[\s\S]{20,1000}$/;
+const inputClass =
+  "w-full rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm outline-none transition-all duration-300 focus:border-[#F97316] focus:shadow-[0_0_0_4px_rgba(249,115,22,0.12)]";
+const errorInputClass = "border-red-300 focus:border-red-500 focus:shadow-[0_0_0_4px_rgba(239,68,68,0.12)]";
+
 export default function ContactUsPage() {
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+  });
+  const [formErrors, setFormErrors] = useState({});
+  const [successMessage, setSuccessMessage] = useState("");
+
+  const getInputClass = (fieldName) =>
+    `${inputClass} ${formErrors[fieldName] ? errorInputClass : ""}`;
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((current) => ({
+      ...current,
+      [name]: value,
+    }));
+    setFormErrors((current) => ({
+      ...current,
+      [name]: "",
+    }));
+    setSuccessMessage("");
+  };
+
+  const validateContactForm = () => {
+    const errors = {};
+    const name = formData.name.trim();
+    const email = formData.email.trim();
+    const subject = formData.subject.trim();
+    const message = formData.message.trim();
+
+    if (!name) {
+      errors.name = "Name is required.";
+    } else if (!namePattern.test(name)) {
+      errors.name =
+        "Use 2-80 letters only. Spaces, apostrophes, dots and hyphens are allowed.";
+    }
+
+    if (!email) {
+      errors.email = "Email is required.";
+    } else if (!emailPattern.test(email)) {
+      errors.email = "Enter a valid email address.";
+    }
+
+    if (!subject) {
+      errors.subject = "Subject is required.";
+    } else if (!subjectPattern.test(subject)) {
+      errors.subject = "Subject must be 5-120 characters and use safe punctuation.";
+    }
+
+    if (!message) {
+      errors.message = "Message is required.";
+    } else if (!messagePattern.test(message)) {
+      errors.message = "Message must be between 20 and 1000 characters.";
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (!validateContactForm()) return;
+
+    setSuccessMessage("Your message is ready to send.");
+  };
+
   const queryCards = [
     {
       icon: Building2,
@@ -204,33 +281,79 @@ export default function ContactUsPage() {
             </div>
           </div>
 
-          <form className="space-y-4">
-            <input
-              type="text"
-              placeholder="Your Name"
-              className="w-full rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm outline-none transition-all duration-300 focus:border-[#F97316] focus:shadow-[0_0_0_4px_rgba(249,115,22,0.12)]"
-            />
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <input
+                type="text"
+                name="name"
+                value={formData.name}
+                onChange={handleChange}
+                placeholder="Your Name"
+                className={getInputClass("name")}
+              />
+              {formErrors.name && (
+                <p className="mt-1 text-xs font-medium text-red-500">
+                  {formErrors.name}
+                </p>
+              )}
+            </div>
 
-            <input
-              type="email"
-              placeholder="Email Address"
-              className="w-full rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm outline-none transition-all duration-300 focus:border-[#F97316] focus:shadow-[0_0_0_4px_rgba(249,115,22,0.12)]"
-            />
+            <div>
+              <input
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="Email Address"
+                className={getInputClass("email")}
+              />
+              {formErrors.email && (
+                <p className="mt-1 text-xs font-medium text-red-500">
+                  {formErrors.email}
+                </p>
+              )}
+            </div>
 
-            <input
-              type="text"
-              placeholder="Subject"
-              className="w-full rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm outline-none transition-all duration-300 focus:border-[#F97316] focus:shadow-[0_0_0_4px_rgba(249,115,22,0.12)]"
-            />
+            <div>
+              <input
+                type="text"
+                name="subject"
+                value={formData.subject}
+                onChange={handleChange}
+                placeholder="Subject"
+                className={getInputClass("subject")}
+              />
+              {formErrors.subject && (
+                <p className="mt-1 text-xs font-medium text-red-500">
+                  {formErrors.subject}
+                </p>
+              )}
+            </div>
 
-            <textarea
-              rows="5"
-              placeholder="Write your message..."
-              className="w-full resize-none rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm outline-none transition-all duration-300 focus:border-[#F97316] focus:shadow-[0_0_0_4px_rgba(249,115,22,0.12)]"
-            />
+            <div>
+              <textarea
+                rows="5"
+                name="message"
+                value={formData.message}
+                onChange={handleChange}
+                placeholder="Write your message..."
+                className={`${getInputClass("message")} resize-none`}
+              />
+              {formErrors.message && (
+                <p className="mt-1 text-xs font-medium text-red-500">
+                  {formErrors.message}
+                </p>
+              )}
+            </div>
+
+            {successMessage && (
+              <p className="rounded-2xl bg-green-50 px-5 py-3 text-xs font-semibold text-green-700">
+                {successMessage}
+              </p>
+            )}
 
             <button
-              type="button"
+              type="submit"
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#F97316] px-6 py-4 text-sm font-bold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
               Send Message

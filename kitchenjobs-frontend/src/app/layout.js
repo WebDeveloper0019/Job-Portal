@@ -5,6 +5,7 @@ import {
   inter,
 } from "@/lib/fonts";
 import NavigationWrapper from "@/components/common/NavigationWrapper";
+import AppProviders from "./providers";
 
 
 
@@ -20,7 +21,9 @@ export default function RootLayout({
         `}
       >
        
-          <NavigationWrapper>{children}</NavigationWrapper>
+          <AppProviders>
+            <NavigationWrapper>{children}</NavigationWrapper>
+          </AppProviders>
       
       </body>
     </html>

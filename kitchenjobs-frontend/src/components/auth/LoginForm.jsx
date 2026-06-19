@@ -2,8 +2,11 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChefHat } from "lucide-react";
+import { ChefHat, Eye, EyeOff } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
+import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+
+const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const LoginForm = () => {
   const [formData, setFormData] = useState({
@@ -12,10 +15,10 @@ const LoginForm = () => {
   });
 
   const [formErrors, setFormErrors] = useState({});
-
-  const handleGoogleLogin = () => {
-    window.location.href = `${process.env.NEXT_PUBLIC_API_URL}/api/auth/google`;
-  };
+  const [showPassword, setShowPassword] = useState(false);
+  const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
+    role: "candidate",
+  });
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -28,12 +31,14 @@ const LoginForm = () => {
 
     if (!email.trim()) {
       errors.email = "Email is required.";
-    } else if (!/\S+@\S+\.\S+/.test(email)) {
-      errors.email = "Please enter a valid email.";
+    } else if (!emailPattern.test(email.trim())) {
+      errors.email = "Please enter a valid email address.";
     }
 
     if (!password.trim()) {
       errors.password = "Password is required.";
+    } else if (password.length < 8 || password.length > 72) {
+      errors.password = "Password must be 8 to 72 characters long.";
     }
 
     setFormErrors(errors);
@@ -73,7 +78,7 @@ const LoginForm = () => {
 
   return (
     <div className="w-full max-w-md heading-font">
-      <div className="w-full rounded-[24px] border border-orange-100 bg-white/95 p-8 backdrop-blur-xl shadow-[0_24px_70px_rgba(249,115,22,0.14)] transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
+      <div className="w-full rounded-[24px] border  bg-white/95 p-8 backdrop-blur-xl  transition-all duration-500 ">
         <div className="mb-6 flex justify-center">
           <Link href="/" className="group flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
@@ -132,15 +137,25 @@ const LoginForm = () => {
               </Link>
             </div>
 
-            <input
-              type="password"
-              name="password"
-              id="password"
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="Enter your password"
-              className={inputClass}
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                name="password"
+                id="password"
+                value={formData.password}
+                onChange={handleChange}
+                placeholder="Enter your password"
+                className={`${inputClass} pr-12`}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((value) => !value)}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+            </div>
             {formErrors.password && (
               <p className="mt-1 text-xs text-red-500">{formErrors.password}</p>
             )}
@@ -162,12 +177,19 @@ const LoginForm = () => {
 
         <button
           type="button"
-          onClick={handleGoogleLogin}
+          onClick={startGoogleAuth}
+          disabled={isGoogleLoading}
           className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md active:scale-[0.98]"
         >
           <FcGoogle size={22} />
-          Continue with Google
+          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
         </button>
+
+        {googleError && (
+          <p className="mt-3 text-center text-xs font-medium text-red-500">
+            {googleError}
+          </p>
+        )}
 
         <p className="mt-6 text-center text-sm text-gray-600">
           New to KitchenJobs?

@@ -33,8 +33,8 @@ const VerifyEmailForm = () => {
 
     const finalOtp = otp.join("");
 
-    if (finalOtp.length !== 6) {
-      setFormError("Please enter the 6-digit OTP.");
+    if (!/^\d{6}$/.test(finalOtp)) {
+      setFormError("Please enter a valid 6-digit OTP.");
       return;
     }
 
@@ -47,7 +47,7 @@ const VerifyEmailForm = () => {
 
   return (
     <div className="w-full max-w-md heading-font">
-      <div className="w-full rounded-[24px] border border-orange-100 bg-white/95 p-8 backdrop-blur-xl shadow-[0_24px_70px_rgba(249,115,22,0.14)] transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
+      <div className="w-full rounded-[24px] border  bg-white/95 p-8 backdrop-blur-xl  transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
         <div className="mb-6 flex justify-center">
           <Link href="/" className="group flex items-center gap-3">
             <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
