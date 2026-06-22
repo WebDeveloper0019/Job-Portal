@@ -1,5 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -14,8 +18,14 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { useJobActions } from "@/hooks/useJobActions";
+import {
+  buildJobFilterPath,
+  parseJobFilterPath,
+} from "@/lib/jobFilterUrl";
 
-const jobs = [
+const fallbackJobs = [
   {
     title: "Sous Chef",
     company: "Taj Hotels",
@@ -93,9 +103,262 @@ const filters = [
   },
 ];
 
-const activeFilters = ["Delhi NCR", "Full Time", "Chef"];
+const filterMappings = {
+  "Full Time": ["jobType", "full_time"],
+  "Part Time": ["jobType", "part_time"],
+  Contract: ["jobType", "contract"],
+  Internship: ["jobType", "internship"],
+  Fresher: ["experience", "fresher"],
+  "1-2 Years": ["experienceRange", "1-2"],
+  "3-5 Years": ["experienceRange", "3-5"],
+  "5+ Years": ["experienceRange", "5+"],
+  "₹10k+": ["salaryMin", "10000"],
+  "₹20k+": ["salaryMin", "20000"],
+  "₹30k+": ["salaryMin", "30000"],
+  "₹50k+": ["salaryMin", "50000"],
+  Delhi: ["location", "Delhi"],
+  Gurugram: ["location", "Gurugram"],
+  Noida: ["location", "Noida"],
+  Mumbai: ["location", "Mumbai"],
+  Bengaluru: ["location", "Bengaluru"],
+  Goa: ["location", "Goa"],
+  Chef: ["category", "chef"],
+  Bakery: ["category", "bakery"],
+  "Kitchen Staff": ["category", "kitchen_staff"],
+  Hotel: ["category", "hotel"],
+  Restaurant: ["category", "restaurant"],
+  Barista: ["category", "barista"],
+};
+
+const searchKeys = [
+  "keyword",
+  "location",
+  "experience",
+  "experienceMin",
+  "experienceMax",
+  "jobType",
+  "category",
+  "workMode",
+  "salaryMin",
+  "sort",
+];
+
+const getUrlState = () => {
+  if (typeof window === "undefined") return null;
+  const params = new URLSearchParams(window.location.search);
+  const prettyFilters = parseJobFilterPath(window.location.pathname);
+  const queryFilters = Object.fromEntries(
+    searchKeys
+      .filter((key) => params.get(key))
+      .map((key) => [key, params.get(key)])
+  );
+  const filters =
+    Object.keys(prettyFilters).length > 0 ? prettyFilters : queryFilters;
+  const activeFilters = [];
+
+  Object.entries(filterMappings).forEach(([label, [key, value]]) => {
+    if (key === "experienceRange") {
+      const min = filters.experienceMin;
+      const max = filters.experienceMax;
+      if (
+        (value === "1-2" && min === "1" && max === "2") ||
+        (value === "3-5" && min === "3" && max === "5") ||
+        (value === "5+" && min === "5" && !max)
+      ) {
+        activeFilters.push(label);
+      }
+      return;
+    }
+
+    if (filters[key] === value) activeFilters.push(label);
+  });
+
+  const experience =
+    filters.experience === "fresher"
+      ? "Fresher"
+      : filters.experienceMin === "1" &&
+        filters.experienceMax === "2"
+      ? "1-2 Years"
+      : filters.experienceMin === "3" &&
+        filters.experienceMax === "5"
+      ? "3-5 Years"
+      : "";
+
+  return {
+    activeFilters,
+    experience,
+    keyword: filters.keyword || "",
+    location: filters.location || "",
+    search: Object.fromEntries(
+      searchKeys
+        .filter((key) => key !== "sort" && filters[key])
+        .map((key) => [key, filters[key]])
+    ),
+    sort: filters.sort || "latest",
+  };
+};
+
+function SaveJobButton({ job }) {
+  const { saved, busy, toggleSaved } = useJobActions(job.id);
+
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        toggleSaved();
+      }}
+      disabled={busy === "save"}
+      className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50"
+      aria-label={saved ? "Remove saved job" : "Save job"}
+    >
+      <Bookmark size={18} className={saved ? "fill-current" : ""} />
+    </button>
+  );
+}
 
 export default function JobsPage() {
+  const router = useRouter();
+  const [jobs, setJobs] = useState([]);
+  const [totalJobs, setTotalJobs] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [location, setLocation] = useState("");
+  const [experience, setExperience] = useState("");
+  const [sort, setSort] = useState("latest");
+  const [activeFilters, setActiveFilters] = useState([]);
+  const [search, setSearch] = useState({});
+
+  const updateShareableUrl = (nextSearch, nextFilters, nextSort = sort) => {
+    const filtersForUrl = { ...nextSearch };
+
+    nextFilters.forEach((filter) => {
+      const mapping = filterMappings[filter];
+      if (!mapping) return;
+      const [key, value] = mapping;
+
+      if (key === "experienceRange") {
+        const [min, max] = value.split("-");
+        delete filtersForUrl.experience;
+        filtersForUrl.experienceMin = min;
+        if (max) filtersForUrl.experienceMax = max;
+        else delete filtersForUrl.experienceMax;
+        return;
+      }
+
+      filtersForUrl[key] = value;
+    });
+
+    if (nextSort && nextSort !== "latest") filtersForUrl.sort = nextSort;
+    else delete filtersForUrl.sort;
+
+    const hasFilters = Object.values(filtersForUrl).some(Boolean);
+    router.replace(
+      hasFilters ? buildJobFilterPath(filtersForUrl) : "/jobs",
+      { scroll: false }
+    );
+  };
+
+  useEffect(() => {
+    const urlState = getUrlState();
+    if (!urlState) return;
+
+    const timer = setTimeout(() => {
+      setKeyword(urlState.keyword);
+      setLocation(urlState.location);
+      setExperience(urlState.experience);
+      setSort(urlState.sort);
+      setActiveFilters(urlState.activeFilters);
+      setSearch(urlState.search);
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const query = new URLSearchParams({ limit: "20", sort });
+    Object.entries(search).forEach(([key, value]) => {
+      if (value) query.set(key, value);
+    });
+
+    activeFilters.forEach((filter) => {
+      const mapping = filterMappings[filter];
+      if (!mapping) return;
+      const [key, value] = mapping;
+      if (key === "experienceRange") {
+        const [min, max] = value.split("-");
+        query.delete("experience");
+        query.set("experienceMin", min);
+        if (max) query.set("experienceMax", max);
+        else query.delete("experienceMax");
+        return;
+      }
+      query.set(key, value);
+    });
+
+    let mounted = true;
+    apiFetch(`/jobs?${query.toString()}`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Unable to load jobs.");
+        return result;
+      })
+      .then((result) => {
+        if (!mounted) return;
+        setJobs(result.data?.jobs || []);
+        setTotalJobs(result.data?.pagination?.total || 0);
+      })
+      .catch((requestError) => {
+        if (!mounted) return;
+        setError(requestError.message);
+        setJobs(fallbackJobs);
+        setTotalJobs(fallbackJobs.length);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [activeFilters, search, sort]);
+
+  const handleSearch = () => {
+    const nextSearch = { keyword, location };
+    if (experience === "Fresher") nextSearch.experience = "fresher";
+    if (experience === "1-2 Years") {
+      nextSearch.experienceMin = "1";
+      nextSearch.experienceMax = "2";
+    }
+    if (experience === "3-5 Years") {
+      nextSearch.experienceMin = "3";
+      nextSearch.experienceMax = "5";
+    }
+    setSearch(nextSearch);
+    updateShareableUrl(nextSearch, activeFilters);
+  };
+
+  const toggleFilter = (item) => {
+    setActiveFilters((current) => {
+      const nextFilters = current.includes(item)
+        ? current.filter((filter) => filter !== item)
+        : [...current, item];
+      updateShareableUrl(search, nextFilters);
+      return nextFilters;
+    });
+  };
+
+  const clearFilters = () => {
+    setActiveFilters([]);
+    setKeyword("");
+    setLocation("");
+    setExperience("");
+    setSearch({});
+    router.replace("/jobs", { scroll: false });
+  };
+
   return (
     <main className="min-h-screen bg-[#F6FBFF]">
       {/* Search Hero */}
@@ -125,6 +388,8 @@ export default function JobsPage() {
                     <Search size={18} className="mr-3 text-gray-400" />
                     <input
                       type="text"
+                      value={keyword}
+                      onChange={(event) => setKeyword(event.target.value)}
                       placeholder="Job title, company or keyword"
                       className="w-full bg-transparent body-font text-sm outline-none placeholder:text-gray-400"
                     />
@@ -132,36 +397,54 @@ export default function JobsPage() {
 
                   <div className="flex items-center rounded-2xl bg-[#FFFCFA] px-4 py-3">
                     <MapPin size={18} className="mr-3 text-gray-400" />
-                    <select className="w-full bg-transparent body-font text-sm text-gray-600 outline-none">
-                      <option>All Locations</option>
-                      <option>Delhi NCR</option>
+                    <select
+                      value={location}
+                      onChange={(event) => setLocation(event.target.value)}
+                      className="w-full bg-transparent body-font text-sm text-gray-600 outline-none"
+                    >
+                      <option value="">All Locations</option>
+                      <option>Delhi</option>
                       <option>Mumbai</option>
                       <option>Bengaluru</option>
+                      <option>Gurugram</option>
+                      <option>Noida</option>
                     </select>
                   </div>
 
                   <div className="flex items-center rounded-2xl bg-[#FFFCFA] px-4 py-3">
                     <BriefcaseBusiness size={18} className="mr-3 text-gray-400" />
-                    <select className="w-full bg-transparent body-font text-sm text-gray-600 outline-none">
-                      <option>Experience</option>
+                    <select
+                      value={experience}
+                      onChange={(event) => setExperience(event.target.value)}
+                      className="w-full bg-transparent body-font text-sm text-gray-600 outline-none"
+                    >
+                      <option value="">Experience</option>
                       <option>Fresher</option>
                       <option>1-2 Years</option>
                       <option>3-5 Years</option>
                     </select>
                   </div>
 
-                  <button className="rounded-2xl heading-font bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600">
+                  <button
+                    type="button"
+                    onClick={handleSearch}
+                    className="rounded-2xl heading-font bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+                  >
                     Search
                   </button>
                 </div>
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
-                {["Chef Jobs", "Hotel Jobs", "Restaurant Jobs", "Bakery Jobs"].map(
-                  (item) => (
+                {[
+                  ["Chef Jobs", "chef"],
+                  ["Hotel Jobs", "hotel"],
+                  ["Restaurant Jobs", "restaurant"],
+                  ["Bakery Jobs", "bakery"],
+                ].map(([item, category]) => (
                     <Link
                       key={item}
-                      href="/jobs"
+                      href={`/jobs/${category}-jobs`}
                       className="rounded-full border body-font border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
                     >
                       {item}
@@ -195,17 +478,23 @@ export default function JobsPage() {
 
               <div className="mb-5 flex flex-wrap gap-2">
                 {activeFilters.map((filter) => (
-                  <span
+                  <button
+                    type="button"
+                    onClick={() => toggleFilter(filter)}
                     key={filter}
                     className="inline-flex body-font items-center gap-1 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-[#F97316]"
                   >
                     {filter}
                     <X size={13} />
-                  </span>
+                  </button>
                 ))}
               </div>
 
-              <button className="mb-5 w-full heading-font rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50">
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="mb-5 w-full heading-font rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
+              >
                 Clear All Filters
               </button>
 
@@ -228,13 +517,15 @@ export default function JobsPage() {
                           <span className="flex items-center  gap-2">
                             <input
                               type="checkbox"
+                              checked={activeFilters.includes(item)}
+                              onChange={() => toggleFilter(item)}
                               className="h-4 w-4 rounded border-orange-200 accent-[#F97316]"
                             />
                             {item}
                           </span>
 
                           <span className="text-xs  text-gray-400">
-                            {Math.floor(Math.random() * 40) + 8}
+                            {totalJobs}
                           </span>
                         </label>
                       ))}
@@ -278,7 +569,9 @@ export default function JobsPage() {
                   Recommended jobs
                 </h2>
                 <p className="mt-1 text-sm body-font text-gray-500">
-                  Showing {jobs.length} jobs matching your search
+                  {loading
+                    ? "Loading jobs..."
+                    : `Showing ${jobs.length} of ${totalJobs || jobs.length} jobs matching your search`}
                 </p>
               </div>
 
@@ -288,20 +581,40 @@ export default function JobsPage() {
                   Filters
                 </button>
 
-                <select className="rounded-xl  body-font border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none">
-                  <option>Sort by: Latest</option>
-                  <option>Salary High to Low</option>
-                  <option>Most Relevant</option>
+                <select
+                  value={sort}
+                  onChange={(event) => {
+                    const nextSort = event.target.value;
+                    setSort(nextSort);
+                    updateShareableUrl(search, activeFilters, nextSort);
+                  }}
+                  className="rounded-xl  body-font border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none"
+                >
+                  <option value="latest">Sort by: Latest</option>
+                  <option value="salary_high_to_low">Salary High to Low</option>
+                  <option value="most_relevant">Most Relevant</option>
                 </select>
               </div>
             </div>
           </div>
 
           {/* Job Cards */}
+          {error && (
+            <div className="rounded-[26px] border border-red-100 bg-red-50 p-5 text-sm text-red-600">
+              {error}
+            </div>
+          )}
+
+          {!loading && !error && jobs.length === 0 && (
+            <div className="rounded-[30px] border border-orange-100 bg-white p-8 text-center text-sm text-gray-500">
+              No jobs match your search.
+            </div>
+          )}
+
           {jobs.map((job) => (
             <Link
-              key={`${job.title}-${job.company}`}
-              href="/jobs/sous-chef"
+              key={job.id || `${job.title}-${job.company}`}
+              href={`/jobs/${job.slug}`}
               className="group block rounded-[30px] border border-orange-100 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_20px_55px_rgba(249,115,22,0.12)]"
             >
               <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
@@ -374,9 +687,11 @@ export default function JobsPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3 xl:flex-col xl:items-end">
-                  <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50">
-                    <Bookmark size={18} />
-                  </button>
+                  {job.id ? <SaveJobButton job={job} /> : (
+                    <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50">
+                      <Bookmark size={18} />
+                    </button>
+                  )}
 
                   <span className="inline-flex h-11 heading-font items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition group-hover:bg-orange-600">
                     Apply Now

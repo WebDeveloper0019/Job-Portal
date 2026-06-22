@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Bell,
   Eye,
@@ -12,16 +13,19 @@ import {
   UserRound,
 } from "lucide-react";
 import { useAppSelector } from "@/redux/hooks";
+import { apiFetch } from "@/lib/apiClient";
 
 const notificationSettings = [
   {
     title: "Job Alerts",
+    key: "jobAlerts",
     text: "Get notified when matching hospitality jobs are posted.",
     enabled: true,
   },
   
   {
     title: "Interview Reminders",
+    key: "emailNotifications",
     text: "Get reminders before scheduled interviews.",
     enabled: true,
   },
@@ -31,6 +35,7 @@ const notificationSettings = [
 const privacySettings = [
   {
     title: "Profile Visible to Recruiters",
+    key: "profileVisibility",
     text: "Allow recruiters to discover your candidate profile.",
     enabled: true,
   },
@@ -54,6 +59,56 @@ export default function CandidateSettingsPage() {
   const candidateRole = isAuthReady
     ? user?.headline || user?.profileTitle || "Commis Chef"
     : "";
+  const [headline, setHeadline] = useState(candidateRole);
+  const [settings, setSettings] = useState({
+    profileVisibility: "public",
+    emailNotifications: true,
+    smsNotifications: true,
+    jobAlerts: true,
+    recruiterMessages: true,
+  });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    apiFetch("/candidate/me")
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message);
+        const candidate = result.data?.candidate;
+        if (candidate?.headline) setHeadline(candidate.headline);
+        if (candidate?.settings) {
+          setSettings((current) => ({ ...current, ...candidate.settings }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const saveSettings = async () => {
+    setSaving(true);
+    setMessage("");
+    try {
+      const [profileResponse, settingsResponse] = await Promise.all([
+        apiFetch("/candidate/me", {
+          method: "PATCH",
+          body: JSON.stringify({ headline }),
+        }),
+        apiFetch("/candidate/settings", {
+          method: "PATCH",
+          body: JSON.stringify(settings),
+        }),
+      ]);
+      const profileResult = await profileResponse.json().catch(() => ({}));
+      const settingsResult = await settingsResponse.json().catch(() => ({}));
+      if (!profileResponse.ok) throw new Error(profileResult.message);
+      if (!settingsResponse.ok) throw new Error(settingsResult.message);
+      setMessage("Settings saved successfully.");
+    } catch (error) {
+      setMessage(error.message || "Unable to save settings.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -104,6 +159,7 @@ export default function CandidateSettingsPage() {
                 key={`name-${isAuthReady}-${candidateName}`}
                 type="text"
                 defaultValue={candidateName}
+                disabled
                 placeholder="Enter your full name"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
@@ -120,6 +176,7 @@ export default function CandidateSettingsPage() {
                 key={`email-${isAuthReady}-${candidateEmail}`}
                 type="email"
                 defaultValue={candidateEmail}
+                disabled
                 placeholder="Enter your email"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
@@ -136,6 +193,7 @@ export default function CandidateSettingsPage() {
                 key={`phone-${isAuthReady}-${candidatePhone}`}
                 type="text"
                 defaultValue={candidatePhone}
+                disabled
                 placeholder="Enter your phone number"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
@@ -149,9 +207,9 @@ export default function CandidateSettingsPage() {
             <div className="mt-2 flex items-center gap-2">
               <ShieldCheck size={17} className="text-gray-400" />
               <input
-                key={`role-${isAuthReady}-${candidateRole}`}
                 type="text"
-                defaultValue={candidateRole}
+                value={headline}
+                onChange={(event) => setHeadline(event.target.value)}
                 placeholder="Enter your current role"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
@@ -159,9 +217,15 @@ export default function CandidateSettingsPage() {
           </div>
         </div>
 
-        <button className="mt-6 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600">
-          Save Changes
+        <button
+          type="button"
+          onClick={saveSettings}
+          disabled={saving}
+          className="mt-6 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"
+        >
+          {saving ? "Saving..." : "Save Changes"}
         </button>
+        {message && <p className="mt-3 text-sm text-gray-600">{message}</p>}
       </section>
 
       {/* Security */}
@@ -242,13 +306,20 @@ export default function CandidateSettingsPage() {
               </div>
 
               <button
+                type="button"
+                onClick={() =>
+                  setSettings((current) => ({
+                    ...current,
+                    [item.key]: !current[item.key],
+                  }))
+                }
                 className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-                  item.enabled ? "bg-[#F97316]" : "bg-gray-200"
+                  settings[item.key] ? "bg-[#F97316]" : "bg-gray-200"
                 }`}
               >
                 <span
                   className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
-                    item.enabled ? "left-6" : "left-1"
+                    settings[item.key] ? "left-6" : "left-1"
                   }`}
                 />
               </button>
@@ -290,13 +361,27 @@ export default function CandidateSettingsPage() {
               </div>
 
               <button
+                type="button"
+                onClick={() =>
+                  setSettings((current) => ({
+                    ...current,
+                    profileVisibility:
+                      current.profileVisibility === "public"
+                        ? "private"
+                        : "public",
+                  }))
+                }
                 className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-                  item.enabled ? "bg-[#F97316]" : "bg-gray-200"
+                  settings.profileVisibility === "public"
+                    ? "bg-[#F97316]"
+                    : "bg-gray-200"
                 }`}
               >
                 <span
                   className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
-                    item.enabled ? "left-6" : "left-1"
+                    settings.profileVisibility === "public"
+                      ? "left-6"
+                      : "left-1"
                   }`}
                 />
               </button>

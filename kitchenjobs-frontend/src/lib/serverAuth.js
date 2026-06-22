@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
 
 const getBackendBaseUrl = () => {
   const baseUrl = process.env.BACKEND_API_URL;
@@ -70,10 +71,7 @@ const mergeCandidateProfile = (user, candidate) => {
 
   const preferences = candidate.jobPreferences || {};
   const candidateAvatar = candidate.user?.avatar;
-  const avatar =
-    typeof candidateAvatar === "string" && candidateAvatar.startsWith("/api/v1/")
-      ? candidateAvatar.replace("/api/v1/candidate/avatar", "/api/candidate/avatar")
-      : candidateAvatar || user.avatar;
+  const avatar = normalizeAvatarUrl(candidateAvatar || user.avatar);
 
   return {
     ...user,
