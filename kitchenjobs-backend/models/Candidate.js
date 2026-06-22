@@ -1,0 +1,149 @@
+import mongoose from "mongoose";
+
+const educationSchema = new mongoose.Schema(
+  {
+    level: {
+      type: String,
+      enum: [
+        "10th",
+        "12th",
+        "diploma",
+        "degree",
+        "post_graduate",
+        "certification",
+        "other",
+      ],
+      default: "other",
+    },
+    course: { type: String, trim: true, maxlength: 120 },
+    institute: { type: String, trim: true, maxlength: 160 },
+    city: { type: String, trim: true, maxlength: 80 },
+    startYear: Number,
+    endYear: Number,
+    score: { type: String, trim: true, maxlength: 40 },
+    currentlyStudying: { type: Boolean, default: false },
+  },
+  { _id: true, timestamps: true }
+);
+
+const experienceSchema = new mongoose.Schema(
+  {
+    title: { type: String, trim: true, maxlength: 120 },
+    company: { type: String, trim: true, maxlength: 160 },
+    city: { type: String, trim: true, maxlength: 80 },
+    startDate: Date,
+    endDate: Date,
+    currentlyWorking: { type: Boolean, default: false },
+    description: { type: String, trim: true, maxlength: 1000 },
+  },
+  { _id: true, timestamps: true }
+);
+
+const resumeSchema = new mongoose.Schema(
+  {
+    url: { type: String, trim: true },
+    publicId: { type: String, trim: true },
+    originalName: { type: String, trim: true },
+    fileType: { type: String, trim: true },
+    size: Number,
+    atsScore: { type: Number, min: 0, max: 100, default: 0 },
+    views: { type: Number, default: 0 },
+    downloads: { type: Number, default: 0 },
+    uploadedAt: Date,
+  },
+  { _id: false }
+);
+
+const jobPreferencesSchema = new mongoose.Schema(
+  {
+    preferredRoles: [{ type: String, trim: true, maxlength: 80 }],
+    preferredLocations: [{ type: String, trim: true, maxlength: 80 }],
+    expectedSalaryMin: { type: Number, min: 0 },
+    expectedSalaryMax: { type: Number, min: 0 },
+    salaryPeriod: {
+      type: String,
+      enum: ["monthly", "yearly"],
+      default: "monthly",
+    },
+    jobTypes: [
+      {
+        type: String,
+        enum: ["full_time", "part_time", "internship", "contract", "temporary"],
+      },
+    ],
+    shiftTypes: [
+      {
+        type: String,
+        enum: ["day", "night", "rotational", "flexible"],
+      },
+    ],
+    availableFrom: Date,
+    willingToRelocate: { type: Boolean, default: false },
+  },
+  { _id: false }
+);
+
+const candidateSettingsSchema = new mongoose.Schema(
+  {
+    profileVisibility: {
+      type: String,
+      enum: ["public", "only_applied_jobs", "private"],
+      default: "public",
+    },
+    emailNotifications: { type: Boolean, default: true },
+    smsNotifications: { type: Boolean, default: true },
+    jobAlerts: { type: Boolean, default: true },
+    recruiterMessages: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
+const candidateSchema = new mongoose.Schema(
+  {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      unique: true,
+      index: true,
+    },
+    headline: { type: String, trim: true, maxlength: 140 },
+    currentCity: { type: String, trim: true, maxlength: 80 },
+    gender: {
+      type: String,
+      enum: ["male", "female", "other", "prefer_not_to_say"],
+    },
+    dateOfBirth: Date,
+    totalExperienceMonths: { type: Number, min: 0, default: 0 },
+    skills: [{ type: String, trim: true, maxlength: 60 }],
+    languages: [{ type: String, trim: true, maxlength: 40 }],
+    bio: { type: String, trim: true, maxlength: 1000 },
+    openToWork: { type: Boolean, default: true },
+    profileCompletion: { type: Number, min: 0, max: 100, default: 0 },
+    jobPreferences: {
+      type: jobPreferencesSchema,
+      default: () => ({}),
+    },
+    education: [educationSchema],
+    experience: [experienceSchema],
+    resume: {
+      type: resumeSchema,
+      default: () => ({}),
+    },
+    settings: {
+      type: candidateSettingsSchema,
+      default: () => ({}),
+    },
+  },
+  { timestamps: true }
+);
+
+candidateSchema.index({ currentCity: 1 });
+candidateSchema.index({ skills: 1 });
+candidateSchema.index({ "jobPreferences.preferredRoles": 1 });
+candidateSchema.index({ "jobPreferences.preferredLocations": 1 });
+candidateSchema.index({ openToWork: 1, profileCompletion: -1 });
+
+const Candidate = mongoose.model("Candidate", candidateSchema);
+
+export default Candidate;
