@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ExternalLink,
 } from "lucide-react";
+import Link from "next/link";
 
 export default function SiteMap() {
   const sitemapGroups = [
@@ -71,9 +72,8 @@ export default function SiteMap() {
       icon: HelpCircle,
       title: "Help & Support",
       links: [
-        ["Security Advice", "/security-advice"],
         ["Fraud Alert", "/fraud-alert"],
-        ["Help Center", "/help"],
+        ["Help Center", "/help-center"],
         ["Support", "/contact"],
       ],
     },
@@ -167,12 +167,12 @@ export default function SiteMap() {
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <a
+              <Link
                 href="/jobs"
                 className="rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
                 Browse Jobs
-              </a>
+              </Link>
 
               <a
                 href="/register"

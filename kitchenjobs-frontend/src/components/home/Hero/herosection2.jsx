@@ -88,7 +88,7 @@ export default function HeroSection() {
           >
             <ChefHat size={16} />
 
-            India's Hospitality Career Platform
+            India&apos;s Hospitality Career Platform
           </div>
 
           {/* Heading */}
@@ -112,7 +112,7 @@ export default function HeroSection() {
             <br />
 
             <span className="text-[#F97316]">
-              You'll Actually Love
+              You&apos;ll Actually Love
             </span>
           </h1>
 

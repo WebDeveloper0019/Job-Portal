@@ -99,7 +99,7 @@ export default function CandidateApplicationsPage() {
               Candidate Applications
             </p>
 
-            <h1 className="mt-2 heading-font text-3xl font-bold text-[#1F2937]">
+            <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
               My Applications
             </h1>
 
@@ -111,7 +111,7 @@ export default function CandidateApplicationsPage() {
 
           <Link
             href="/jobs"
-            className="inline-flex h-12 heading-font items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
           >
             Browse More Jobs
           </Link>
@@ -197,7 +197,7 @@ export default function CandidateApplicationsPage() {
                 Upcoming Interview
               </div>
 
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              <h2 className=" text-xl font-bold text-[#1F2937]">
                 Bakery Assistant - Fresh Oven Cafe
               </h2>
 
@@ -220,7 +220,7 @@ export default function CandidateApplicationsPage() {
       <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Application History
             </h2>
 
@@ -250,7 +250,7 @@ export default function CandidateApplicationsPage() {
 
                   <div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="heading-font text-lg font-bold text-[#1F2937]">
+                      <h3 className=" text-lg font-bold text-[#1F2937]">
                         {item.jobTitle}
                       </h3>
 

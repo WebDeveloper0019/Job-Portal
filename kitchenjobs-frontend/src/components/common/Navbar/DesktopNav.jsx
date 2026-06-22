@@ -17,11 +17,9 @@ const resourceLinks = [
 ];
 
 const employerLinks = [
-  { name: "Hire Talent", href: "/recruiters" },
-  { name: "How It Works", href: "/recruiters#how-it-works" },
-  { name: "Hiring Solutions", href: "/recruiters#solutions" },
-  { name: "Recruiter FAQs", href: "/recruiters#faq" },
-  { name: "Contact Sales", href: "/contact" },
+  { name: "Hiring Solutions", href: "/hiring-solutions" },
+  { name: "Recruiter FAQs", href: "/recruiter-faqs" },
+  { name: "Contact Sales", href: "/contact-sales" },
 ];
 
 export default function DesktopNav() {

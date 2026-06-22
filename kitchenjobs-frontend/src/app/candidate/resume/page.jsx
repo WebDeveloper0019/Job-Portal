@@ -22,7 +22,7 @@ export default function CandidateResumePage() {
             Resume Management
           </p>
 
-          <h1 className="mt-2 heading-font text-3xl font-bold text-[#1F2937]">
+          <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
             My Resume
           </h1>
 
@@ -91,7 +91,7 @@ export default function CandidateResumePage() {
             </div>
 
             <div>
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+              <h2 className=" text-xl font-bold text-[#1F2937]">
                 Rahul-Sharma-Resume.pdf
               </h2>
 
@@ -132,7 +132,7 @@ export default function CandidateResumePage() {
             <Upload size={30} />
           </div>
 
-          <h2 className="mt-5 heading-font text-2xl font-bold text-[#1F2937]">
+          <h2 className="mt-5 text-2xl font-bold text-[#1F2937]">
             Upload New Resume
           </h2>
 
@@ -154,7 +154,7 @@ export default function CandidateResumePage() {
 
       {/* Recruiter Activity */}
       <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-        <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+        <h2 className=" text-xl font-bold text-[#1F2937]">
           Recruiter Activity
         </h2>
 
@@ -187,7 +187,7 @@ export default function CandidateResumePage() {
 
       {/* Resume Tips */}
       <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
-        <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+        <h2 className=" text-xl font-bold text-[#1F2937]">
           Resume Improvement Tips
         </h2>
 

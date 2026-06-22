@@ -2,19 +2,27 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChefHat, Eye, EyeOff } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
+import { apiFetch } from "@/lib/apiClient";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import { useAppDispatch } from "@/redux/hooks";
+import { setCredentials } from "@/redux/slices/authSlice";
 
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const LoginForm = () => {
+  const router = useRouter();
+  const dispatch = useAppDispatch();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
 
   const [formErrors, setFormErrors] = useState({});
+  const [loginError, setLoginError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
@@ -23,6 +31,7 @@ const LoginForm = () => {
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
     setFormErrors({ ...formErrors, [e.target.name]: "" });
+    setLoginError("");
   };
 
   const validateForm = () => {
@@ -45,11 +54,42 @@ const LoginForm = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
-    console.log(formData);
+    setIsSubmitting(true);
+    setLoginError("");
+
+    try {
+      const response = await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+          role: "candidate",
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Login failed. Please try again.");
+      }
+
+      dispatch(setCredentials({ user: result.data?.user }));
+      localStorage.setItem(
+        "kitchenjobs_user",
+        JSON.stringify(result.data?.user)
+      );
+      localStorage.removeItem("kitchenjobs_access_token");
+      router.push("/candidate/dashboard");
+      router.refresh();
+    } catch (error) {
+      setLoginError(error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputClass = `
@@ -163,11 +203,18 @@ const LoginForm = () => {
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
           >
-            Login
+            {isSubmitting ? "Logging in..." : "Login"}
           </button>
         </form>
+
+        {loginError && (
+          <p className="mt-3 text-center text-xs font-medium text-red-500">
+            {loginError}
+          </p>
+        )}
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-orange-100" />

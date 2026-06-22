@@ -59,7 +59,7 @@ export default function TestimonialCard({
           )}
 
           <div>
-            <h4 className="heading-font text-base font-bold text-[#1F2937]">
+            <h4 className=" text-base font-bold text-[#1F2937]">
               {name}
             </h4>
 

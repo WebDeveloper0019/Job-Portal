@@ -54,7 +54,7 @@ export default function CandidateSavedJobsPage() {
             Candidate Saved Jobs
           </p>
 
-          <h1 className="mt-2 heading-font text-3xl font-bold text-[#1F2937]">
+          <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
             Saved Jobs
           </h1>
 
@@ -94,7 +94,7 @@ export default function CandidateSavedJobsPage() {
       <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Your saved jobs
             </h2>
 
@@ -130,7 +130,7 @@ export default function CandidateSavedJobsPage() {
                   </div>
 
                   <div>
-                    <h3 className="heading-font text-lg font-bold text-[#1F2937]">
+                    <h3 className=" text-lg font-bold text-[#1F2937]">
                       {job.title}
                     </h3>
 
@@ -199,7 +199,7 @@ export default function CandidateSavedJobsPage() {
               Job Tip
             </div>
 
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Apply before saved jobs expire
             </h2>
 

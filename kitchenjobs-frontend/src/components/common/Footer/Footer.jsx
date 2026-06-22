@@ -194,11 +194,11 @@ export default function Footer() {
                 Privacy
               </Link>
 
-              <Link href="/terms">
+              <Link href="/terms-conditions">
                 Terms
               </Link>
 
-              <Link href="/cookies">
+              <Link href="/cookie-policy">
                 Cookies
               </Link>
 

@@ -99,6 +99,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
       dispatch(setCredentials(authData));
       persistAuth(authData);
       router.push(redirectTo || getRedirectPath(authData.user?.role || role));
+      router.refresh();
     },
     [dispatch, redirectTo, role, router]
   );

@@ -207,7 +207,7 @@ export default function SuccessStories() {
                   leading-8
                 "
               >
-                "{story.story}"
+                &ldquo;{story.story}&rdquo;
               </p>
             </div>
           ))}

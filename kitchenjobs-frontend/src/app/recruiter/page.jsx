@@ -188,7 +188,7 @@ export default function RecruitersLandingPage() {
               Hospitality Hiring Made Simple
             </span>
 
-            <h2 className="mt-6 heading-font text-3xl font-bold leading-tight text-[#1F2937] sm:text-5xl lg:text-5xl">
+            <h2 className="mt-6 text-3xl font-bold leading-tight text-[#1F2937] sm:text-5xl lg:text-5xl">
               Hire hospitality talent faster.
               <span className="block text-[#F97316]">Find the right staff.</span>
             </h2>
@@ -270,7 +270,7 @@ export default function RecruitersLandingPage() {
         Trusted By Hospitality Businesses
       </p>
 
-      <h2 className="mt-4 heading-font text-4xl font-bold text-[#1F2937]">
+      <h2 className="mt-4 text-4xl font-bold text-[#1F2937]">
         Built for every hospitality employer
       </h2>
 
@@ -283,7 +283,7 @@ export default function RecruitersLandingPage() {
     <div className="grid gap-6 lg:grid-cols-3">
       {/* Large Card */}
       <div className="rounded-[32px] border border-orange-100 bg-gradient-to-br from-[#F97316] to-[#EA580C] p-8 text-white lg:row-span-2">
-        <h3 className="heading-font text-2xl font-bold">
+        <h3 className=" text-2xl font-bold">
           Hotels & Resorts
         </h3>
 
@@ -302,7 +302,7 @@ export default function RecruitersLandingPage() {
       </div>
 
       <div className="rounded-[30px] border border-orange-100 bg-white p-7 shadow-sm">
-        <h3 className="heading-font text-xl font-bold text-[#1F2937]">
+        <h3 className=" text-xl font-bold text-[#1F2937]">
           Restaurants
         </h3>
 
@@ -312,7 +312,7 @@ export default function RecruitersLandingPage() {
       </div>
 
       <div className="rounded-[30px] border border-orange-100 bg-white p-7 shadow-sm">
-        <h3 className="heading-font text-xl font-bold text-[#1F2937]">
+        <h3 className=" text-xl font-bold text-[#1F2937]">
           Cloud Kitchens
         </h3>
 
@@ -322,7 +322,7 @@ export default function RecruitersLandingPage() {
       </div>
 
       <div className="rounded-[30px] border border-orange-100 bg-white p-7 shadow-sm">
-        <h3 className="heading-font text-xl font-bold text-[#1F2937]">
+        <h3 className=" text-xl font-bold text-[#1F2937]">
           Cafés & Bakeries
         </h3>
 
@@ -332,7 +332,7 @@ export default function RecruitersLandingPage() {
       </div>
 
       <div className="rounded-[30px] border border-orange-100 bg-white p-7 shadow-sm">
-        <h3 className="heading-font text-xl font-bold text-[#1F2937]">
+        <h3 className=" text-xl font-bold text-[#1F2937]">
           Catering & Events
         </h3>
 
@@ -359,7 +359,7 @@ export default function RecruitersLandingPage() {
           How It Works
         </p>
 
-        <h2 className="mt-4 heading-font text-3xl font-bold leading-tight text-[#1F2937] ">
+        <h2 className="mt-4 text-3xl font-bold leading-tight text-[#1F2937] ">
           From job post to hire,
           <span className="block text-[#F97316]">
             everything in one flow.
@@ -416,7 +416,7 @@ export default function RecruitersLandingPage() {
               </div>
 
               <div className="rounded-[24px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]">
-                <h3 className="heading-font text-lg font-bold text-[#1F2937]">
+                <h3 className=" text-lg font-bold text-[#1F2937]">
                   {step.title}
                 </h3>
 
@@ -436,7 +436,7 @@ export default function RecruitersLandingPage() {
             <p className="text-xs font-bold uppercase tracking-wide text-[#F97316]">
               Hiring Pipeline
             </p>
-            <h3 className="mt-1 heading-font text-xl font-bold text-[#1F2937]">
+            <h3 className="mt-1 text-xl font-bold text-[#1F2937]">
               Sous Chef Role
             </h3>
           </div>
@@ -502,7 +502,7 @@ export default function RecruitersLandingPage() {
           Platform Impact
         </p>
 
-        <h2 className="mt-4 heading-font text-3xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
+        <h2 className="mt-4 text-3xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
           Built for serious
           <span className="block text-[#F97316]">
             hospitality hiring.
@@ -554,11 +554,11 @@ export default function RecruitersLandingPage() {
             key={item.label}
             className="group rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-2 hover:border-orange-200 hover:shadow-[0_22px_60px_rgba(249,115,22,0.14)]"
           >
-            <p className="heading-font text-4xl font-bold text-[#F97316]">
+            <p className=" text-4xl font-bold text-[#F97316]">
               {item.value}
             </p>
 
-            <h3 className="mt-3 heading-font text-lg font-bold text-[#1F2937]">
+            <h3 className="mt-3 text-lg font-bold text-[#1F2937]">
               {item.label}
             </h3>
 
@@ -581,7 +581,7 @@ export default function RecruitersLandingPage() {
             <p className="text-sm font-bold uppercase tracking-wide text-[#F97316]">
               FAQs
             </p>
-            <h2 className="mt-3 heading-font text-3xl font-bold text-[#1F2937]">
+            <h2 className="mt-3 text-3xl font-bold text-[#1F2937]">
               Questions before you start hiring?
             </h2>
           </div>
@@ -607,7 +607,7 @@ export default function RecruitersLandingPage() {
               Start Hiring Today
             </p>
 
-            <h2 className="mt-3 heading-font text-3xl font-bold lg:text-4xl">
+            <h2 className="mt-3 text-3xl font-bold lg:text-4xl">
               Ready to hire better hospitality talent?
             </h2>
 

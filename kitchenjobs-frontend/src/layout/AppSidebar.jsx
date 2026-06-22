@@ -200,6 +200,9 @@ const AppSidebar = () => {
   );
 
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect --
+     * The active route intentionally synchronizes the controlled submenu state.
+     */
     let submenuMatched = false;
 
     ["main", "others"].forEach((menuType) => {
@@ -216,6 +219,7 @@ const AppSidebar = () => {
     });
 
     if (!submenuMatched) setOpenSubmenu(null);
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [pathname, isActive]);
 
   useEffect(() => {

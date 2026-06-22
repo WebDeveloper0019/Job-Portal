@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
@@ -13,7 +13,36 @@ const Calendar = () => {
   const [eventStartDate, setEventStartDate] = useState("");
   const [eventEndDate, setEventEndDate] = useState("");
   const [eventLevel, setEventLevel] = useState("");
-  const [events, setEvents] = useState([]);
+  const [events, setEvents] = useState(() => {
+    const today = new Date();
+    const dateAfter = (days) => {
+      const date = new Date(today);
+      date.setDate(date.getDate() + days);
+      return date.toISOString().split("T")[0];
+    };
+
+    return [
+      {
+        id: "1",
+        title: "Event Conf.",
+        start: dateAfter(0),
+        extendedProps: { calendar: "Danger" },
+      },
+      {
+        id: "2",
+        title: "Meeting",
+        start: dateAfter(1),
+        extendedProps: { calendar: "Success" },
+      },
+      {
+        id: "3",
+        title: "Workshop",
+        start: dateAfter(2),
+        end: dateAfter(3),
+        extendedProps: { calendar: "Primary" },
+      },
+    ];
+  });
   const calendarRef = useRef(null);
   const { isOpen, openModal, closeModal } = useModal();
 
@@ -23,31 +52,6 @@ const Calendar = () => {
     Primary: "primary",
     Warning: "warning",
   };
-
-  useEffect(() => {
-    // Initialize with some events
-    setEvents([
-      {
-        id: "1",
-        title: "Event Conf.",
-        start: new Date().toISOString().split("T")[0],
-        extendedProps: { calendar: "Danger" },
-      },
-      {
-        id: "2",
-        title: "Meeting",
-        start: new Date(Date.now() + 86400000).toISOString().split("T")[0],
-        extendedProps: { calendar: "Success" },
-      },
-      {
-        id: "3",
-        title: "Workshop",
-        start: new Date(Date.now() + 172800000).toISOString().split("T")[0],
-        end: new Date(Date.now() + 259200000).toISOString().split("T")[0],
-        extendedProps: { calendar: "Primary" },
-      },
-    ]);
-  }, []);
 
   const handleDateSelect = (selectInfo) => {
     resetModalFields();
@@ -85,7 +89,7 @@ const Calendar = () => {
     } else {
       // Add new event
       const newEvent = {
-        id: Date.now().toString(),
+        id: crypto.randomUUID(),
         title: eventTitle,
         start: eventStartDate,
         end: eventEndDate,

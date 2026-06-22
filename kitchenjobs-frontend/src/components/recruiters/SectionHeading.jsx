@@ -7,7 +7,7 @@ export default function SectionHeading({ label, title, text, center = false }) {
         </p>
       )}
 
-      <h2 className="mt-3 heading-font text-3xl font-bold text-[#1F2937]">
+      <h2 className="mt-3 text-3xl font-bold text-[#1F2937]">
         {title}
       </h2>
 

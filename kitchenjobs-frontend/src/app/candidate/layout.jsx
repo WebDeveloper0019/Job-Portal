@@ -1,13 +1,23 @@
 import CandidateHeader from "@/components/candidate/CandidateHeader";
+import AuthBootstrap from "@/components/auth/AuthBootstrap";
+import { getServerAuthUser } from "@/lib/serverAuth";
+import { redirect } from "next/navigation";
 
-export default function CandidateLayout({ children }) {
+export default async function CandidateLayout({ children }) {
+  const user = await getServerAuthUser();
+
+  if (!user) redirect("/login");
+  if (user.role !== "candidate") redirect("/recruiter/dashboard");
+
   return (
-    <section className="min-h-screen bg-[#F6FBFF]">
-      <CandidateHeader />
+    <AuthBootstrap user={user}>
+      <section className="min-h-screen bg-[#F6FBFF]">
+        <CandidateHeader />
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        {children}
-      </main>
-    </section>
+        <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+          {children}
+        </main>
+      </section>
+    </AuthBootstrap>
   );
 }

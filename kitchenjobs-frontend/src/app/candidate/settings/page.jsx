@@ -66,7 +66,7 @@ export default function CandidateSettingsPage() {
             Candidate Settings
           </p>
 
-          <h1 className="mt-2 heading-font text-3xl font-bold text-[#1F2937]">
+          <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
             Account Settings
           </h1>
 
@@ -84,7 +84,7 @@ export default function CandidateSettingsPage() {
           </div>
 
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Account Information
             </h2>
             <p className="text-sm text-gray-500">
@@ -172,7 +172,7 @@ export default function CandidateSettingsPage() {
           </div>
 
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Security
             </h2>
             <p className="text-sm text-gray-500">
@@ -217,7 +217,7 @@ export default function CandidateSettingsPage() {
           </div>
 
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Notifications
             </h2>
             <p className="text-sm text-gray-500">
@@ -265,7 +265,7 @@ export default function CandidateSettingsPage() {
           </div>
 
           <div>
-            <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <h2 className=" text-xl font-bold text-[#1F2937]">
               Privacy
             </h2>
             <p className="text-sm text-gray-500">
@@ -313,7 +313,7 @@ export default function CandidateSettingsPage() {
           </div>
 
           <div>
-            <h2 className="heading-font text-xl font-bold text-red-600">
+            <h2 className=" text-xl font-bold text-red-600">
               Danger Zone
             </h2>
             <p className="text-sm text-gray-500">
