@@ -127,6 +127,9 @@ export default function CandidateProfilePage() {
   useEffect(() => {
     if (!isAuthReady) return;
 
+    // The authenticated profile is an external store snapshot that initializes
+    // this editable local draft whenever the signed-in user changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormData({
       ...defaultProfile,
       name:

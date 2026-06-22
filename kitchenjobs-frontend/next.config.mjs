@@ -43,6 +43,10 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // CI and verification builds can use an isolated directory without
+  // interfering with a running local development server.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
+
   // Old placeholder:
   // /* config options here */
 

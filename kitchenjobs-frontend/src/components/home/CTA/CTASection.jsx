@@ -124,7 +124,7 @@ export default function CTASection() {
                 mx-auto
               "
             >
-              Whether you're looking for your
+              Whether you&apos;re looking for your
               next hospitality opportunity or
               searching for talented professionals,
               KitchenJobs is here to help.

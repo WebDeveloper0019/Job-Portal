@@ -7,13 +7,19 @@ import Navbar from "@/components/common/Navbar/Navbar";
 export default function NavigationWrapper({ children }) {
   const pathname = usePathname();
 
-  const isCandidateRoute = pathname.startsWith("/candidate");
-  const isEmployerRoute = pathname.startsWith("/recruiter");
-  const isEmployersRoute = pathname.startsWith("/recruiters");
-  const isAdminRoute = pathname.startsWith("/admin");
+  const isCandidateDashboard =
+    pathname === "/candidate" || pathname.startsWith("/candidate/");
+
+  const isRecruiterDashboard =
+    pathname === "/recruiter" || pathname.startsWith("/recruiter/");
+
+  const isAdminDashboard =
+    pathname === "/admin" || pathname.startsWith("/admin/");
 
   const isDashboardRoute =
-    isCandidateRoute || isEmployersRoute || isEmployerRoute || isAdminRoute;
+    isCandidateDashboard ||
+    isRecruiterDashboard ||
+    isAdminDashboard;
 
   return (
     <>

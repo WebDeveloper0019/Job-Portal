@@ -12,6 +12,8 @@ export const ThemeProvider = ({ children }) => {
     const savedTheme = localStorage.getItem("theme");
     const initialTheme = savedTheme || "light";
 
+    // Theme is initialized from browser storage after the client mounts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTheme(initialTheme);
     setIsInitialized(true);
   }, []);

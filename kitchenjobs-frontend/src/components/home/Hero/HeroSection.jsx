@@ -98,7 +98,7 @@ export default function HeroSection() {
             >
               <ChefHat size={16} />
 
-              India's Hospitality Career Platform
+              India&apos;s Hospitality Career Platform
             </div>
 
             {/* Heading */}
