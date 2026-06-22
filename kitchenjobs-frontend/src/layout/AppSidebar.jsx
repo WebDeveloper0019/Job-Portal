@@ -19,77 +19,120 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import SidebarWidget from "./SidebarWidget";
-
 const navItems = [
   {
     icon: <LayoutDashboard size={20} />,
     name: "Dashboard",
     path: "/admin/dashboard",
   },
+ {
+  icon: <Users size={20} />,
+  name: "User Management",
+  subItems: [
+    {
+      name: "Candidates",
+      path: "/admin/users/candidates",
+      pro: false,
+    },
+    {
+      name: "Recruiters",
+      path: "/admin/users/recruiters",
+      pro: false,
+    },
+    {
+      name: "Admin Users",
+      path: "/admin/users/admin-users",
+      pro: false,
+    },
+  ],
+},
   {
     icon: <BriefcaseBusiness size={20} />,
-    name: "Calendar",
-    path: "/admin/calendar",
+    name: "Jobs",
+    subItems: [
+      { name: "All Jobs", path: "/admin/jobs/all", pro: false },
+      { name: "Pending Jobs", path: "/admin/jobs/pending", pro: false },
+      { name: "Featured Jobs", path: "/admin/jobs/featured", pro: false },
+      { name: "Reported Jobs", path: "/admin/jobs/reported", pro: false },
+    ],
   },
   {
     icon: <ClipboardList size={20} />,
-    name: "User Profile",
-    path: "/admin/profile",
+    name: "Applications",
+    path: "/admin/applications",
   },
   {
-    icon: <Users size={20} />,
-    name: "Forms",     
-    path: "/admin/form-elements",
-  },
-
-
-  {
-    name: "Tables",
-    icon: <CalendarDays size={20} />,
-    path: "/admin/basic-tables",
-  },
-  {
-    name: "Pages",
-    icon: <CalendarDays size={20} />,
+    icon: <Building2 size={20} />,
+    name: "Verification",
     subItems: [
-      { name: "Blank Page", path: "/admin/blank", pro: false },
-      { name: "404 Error", path: "/admin/error-404", pro: false },
+      { name: "Recruiter Verification", path: "/admin/verification/recruiters", pro: false },
+      { name: "Company Documents", path: "/admin/verification/documents", pro: false },
+      { name: "Endorsements", path: "/admin/verification/endorsements", pro: false },
     ],
-  }
+  },
 ];
 
 const othersItems = [
   {
-    icon: <Building2 size={20} />,
-    name: "Charts",
+    icon: <CreditCard size={20} />,
+    name: "Plans & Payments",
     subItems: [
-      { name: "Line Chart", path: "/admin/line-chart", pro: false },
-      { name: "Bar Chart", path: "/admin/bar-chart", pro: false },
+      { name: "Plans", path: "/admin/plans", pro: false },
+      { name: "Subscriptions", path: "/admin/subscriptions", pro: false },
+      { name: "Transactions", path: "/admin/transactions", pro: false },
+      { name: "Invoices", path: "/admin/invoices", pro: false },
     ],
   },
   {
     icon: <BarChart3 size={20} />,
-    name: "UI Elements",
+    name: "AI Resume",
     subItems: [
-      { name: "Alerts", path: "/admin/alerts", pro: false },
-      { name: "Avatar", path: "/admin/avatars", pro: false },
-      { name: "Badge", path: "/admin/badge", pro: false },
-      { name: "Buttons", path: "/admin/buttons", pro: false },
-      { name: "Images", path: "/admin/images", pro: false },
-      { name: "Videos", path: "/admin/videos", pro: false },
+      { name: "Resume Builder Usage", path: "/admin/ai-resume/usage", pro: false },
+      { name: "ATS Reports", path: "/admin/ai-resume/ats-reports", pro: false },
+      { name: "AI Logs", path: "/admin/ai-resume/logs", pro: false },
     ],
   },
   {
-    icon: <CreditCard size={20} />,
-    name: "Authentication",
+    icon: <CalendarDays size={20} />,
+    name: "CMS",
     subItems: [
-      { name: "Sign In", path: "/admin/signin", pro: false },
-      { name: "Sign Up", path: "/admin/signup", pro: false },
+      { name: "Pages", path: "/admin/cms/pages", pro: false },
+      { name: "Blogs", path: "/admin/cms/blogs", pro: false },
+      { name: "FAQs", path: "/admin/cms/faqs", pro: false },
     ],
-  }
+  },
+  {
+    icon: <ClipboardList size={20} />,
+    name: "Notifications",
+    subItems: [
+      { name: "Email Logs", path: "/admin/notifications/email-logs", pro: false },
+      { name: "SMS Logs", path: "/admin/notifications/sms-logs", pro: false },
+      { name: "OTP Logs", path: "/admin/notifications/otp-logs", pro: false },
+    ],
+  },
+  {
+    icon: <BarChart3 size={20} />,
+    name: "Reports",
+    subItems: [
+      { name: "Revenue Reports", path: "/admin/reports/revenue", pro: false },
+      { name: "User Reports", path: "/admin/reports/users", pro: false },
+      { name: "Job Reports", path: "/admin/reports/jobs", pro: false },
+    ],
+  },
+  {
+    icon: <Users size={20} />,
+    name: "Support",
+    subItems: [
+      { name: "Enquiries", path: "/admin/support/enquiries", pro: false },
+      { name: "Complaints", path: "/admin/support/complaints", pro: false },
+    ],
+  },
+  {
+    icon: <Settings size={20} />,
+    name: "Settings",
+    path: "/admin/settings",
+  },
 ];
-
-
 
 
 const AppSidebar = () => {
