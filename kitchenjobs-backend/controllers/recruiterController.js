@@ -11,7 +11,7 @@ import {
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
 import { createNotification } from "../utils/createNotification.js";
-import { deleteCacheByPattern } from "../utils/cache.js";
+import { bumpCacheVersion } from "../utils/cache.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -624,7 +624,7 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
     status: jobData.status || "active",
     publishedAt: jobData.status === "draft" ? undefined : new Date(),
   });
-  await deleteCacheByPattern("jobs:list*");
+  await bumpCacheVersion("jobs");
 
   res.status(201).json({
     success: true,
@@ -656,7 +656,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   }
 
   await job.save();
-  await deleteCacheByPattern("jobs:list*");
+  await bumpCacheVersion("jobs");
 
   res.status(200).json({
     success: true,
@@ -670,7 +670,7 @@ export const closeRecruiterJob = asyncHandler(async (req, res) => {
 
   job.status = "closed";
   await job.save();
-  await deleteCacheByPattern("jobs:list*");
+  await bumpCacheVersion("jobs");
 
   res.status(200).json({
     success: true,

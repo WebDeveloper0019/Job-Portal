@@ -144,10 +144,45 @@ jobSchema.index({
   tags: "text",
   description: "text",
 });
-jobSchema.index({ "location.city": 1, status: 1, publishedAt: -1 });
-jobSchema.index({ category: 1, jobType: 1, status: 1 });
-jobSchema.index({ "salary.min": 1, "salary.max": 1 });
-jobSchema.index({ "experience.min": 1, "experience.max": 1 });
+jobSchema.index({ status: 1, publishedAt: -1, _id: -1 });
+jobSchema.index({
+  status: 1,
+  category: 1,
+  jobType: 1,
+  publishedAt: -1,
+  _id: -1,
+});
+jobSchema.index({
+  status: 1,
+  "location.city": 1,
+  publishedAt: -1,
+  _id: -1,
+});
+jobSchema.index({
+  status: 1,
+  workMode: 1,
+  publishedAt: -1,
+  _id: -1,
+});
+jobSchema.index({
+  status: 1,
+  isFeatured: -1,
+  applicationsCount: -1,
+  publishedAt: -1,
+  _id: -1,
+});
+jobSchema.index({
+  status: 1,
+  "salary.max": -1,
+  publishedAt: -1,
+  _id: -1,
+});
+jobSchema.index({
+  status: 1,
+  "experience.min": 1,
+  "experience.max": 1,
+  publishedAt: -1,
+});
 
 jobSchema.pre("validate", async function () {
   if (!this.isModified("title") && this.slug) return;

@@ -35,16 +35,35 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.use(mongoSanitize());
 app.use(hpp());
+app.use("/api/v1", (req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store");
+  next();
+});
 app.use("/api/v1", csrfMiddleware);
 
+const generalApiLimiter = redisRateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  keyPrefix: "rate-limit:api",
+});
+
 app.use(
-  "/api",
+  "/api/v1/jobs",
   redisRateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 300,
-    keyPrefix: "rate-limit:api",
+    windowMs: 60 * 1000,
+    max: 120,
+    keyPrefix: "rate-limit:public-jobs",
+    message: "Too many job-search requests. Please slow down.",
   })
 );
+
+app.use("/api", (req, res, next) => {
+  if (req.method === "GET" && req.path.startsWith("/v1/jobs")) {
+    return next();
+  }
+
+  return generalApiLimiter(req, res, next);
+});
 
 app.use(
   ["/api/v1/auth/login", "/api/v1/auth/register/send-otp", "/api/v1/auth/register/verify-otp"],
