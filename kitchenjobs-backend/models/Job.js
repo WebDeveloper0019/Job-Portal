@@ -1,0 +1,179 @@
+import mongoose from "mongoose";
+import slugify from "slugify";
+
+const salarySchema = new mongoose.Schema(
+  {
+    min: { type: Number, min: 0 },
+    max: { type: Number, min: 0 },
+    currency: { type: String, default: "INR", trim: true },
+    period: {
+      type: String,
+      enum: ["monthly", "yearly", "daily", "hourly"],
+      default: "monthly",
+    },
+    isDisclosed: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
+const experienceSchema = new mongoose.Schema(
+  {
+    min: { type: Number, min: 0, default: 0 },
+    max: { type: Number, min: 0 },
+    level: {
+      type: String,
+      enum: ["fresher", "experienced", "any"],
+      default: "any",
+    },
+  },
+  { _id: false }
+);
+
+const companySnapshotSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 160 },
+    logo: { type: String, trim: true },
+    rating: { type: Number, min: 0, max: 5, default: 0 },
+    reviewsCount: { type: Number, min: 0, default: 0 },
+    description: { type: String, trim: true, maxlength: 2000 },
+    industry: { type: String, trim: true, maxlength: 120 },
+  },
+  { _id: false }
+);
+
+const jobSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 140,
+      index: true,
+    },
+    slug: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+      index: true,
+    },
+    category: {
+      type: String,
+      enum: [
+        "chef",
+        "bakery",
+        "kitchen_staff",
+        "hotel",
+        "restaurant",
+        "barista",
+        "housekeeping",
+        "front_office",
+        "other",
+      ],
+      default: "other",
+      index: true,
+    },
+    jobType: {
+      type: String,
+      enum: ["full_time", "part_time", "contract", "internship", "temporary"],
+      required: true,
+      default: "full_time",
+      index: true,
+    },
+    workMode: {
+      type: String,
+      enum: ["onsite", "remote", "hybrid"],
+      default: "onsite",
+    },
+    location: {
+      city: { type: String, required: true, trim: true, maxlength: 80 },
+      state: { type: String, trim: true, maxlength: 80 },
+      country: { type: String, trim: true, default: "India" },
+      address: { type: String, trim: true, maxlength: 240 },
+    },
+    salary: {
+      type: salarySchema,
+      default: () => ({}),
+    },
+    experience: {
+      type: experienceSchema,
+      default: () => ({}),
+    },
+    openings: { type: Number, min: 1, default: 1 },
+    skills: [{ type: String, trim: true, maxlength: 80 }],
+    tags: [{ type: String, trim: true, maxlength: 80 }],
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 5000,
+    },
+    responsibilities: [{ type: String, trim: true, maxlength: 300 }],
+    requirements: [{ type: String, trim: true, maxlength: 300 }],
+    benefits: [{ type: String, trim: true, maxlength: 300 }],
+    company: {
+      type: companySnapshotSchema,
+      required: true,
+    },
+    postedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: ["draft", "active", "paused", "closed", "expired"],
+      default: "active",
+      index: true,
+    },
+    isFeatured: { type: Boolean, default: false, index: true },
+    isUrgent: { type: Boolean, default: false },
+    views: { type: Number, min: 0, default: 0 },
+    applicationsCount: { type: Number, min: 0, default: 0 },
+    expiresAt: Date,
+    publishedAt: { type: Date, default: Date.now, index: true },
+  },
+  { timestamps: true }
+);
+
+jobSchema.index({
+  title: "text",
+  "company.name": "text",
+  skills: "text",
+  tags: "text",
+  description: "text",
+});
+jobSchema.index({ "location.city": 1, status: 1, publishedAt: -1 });
+jobSchema.index({ category: 1, jobType: 1, status: 1 });
+jobSchema.index({ "salary.min": 1, "salary.max": 1 });
+jobSchema.index({ "experience.min": 1, "experience.max": 1 });
+
+jobSchema.pre("validate", async function () {
+  if (!this.isModified("title") && this.slug) return;
+
+  const baseSlug = slugify(this.title, {
+    lower: true,
+    strict: true,
+    trim: true,
+  });
+
+  let slug = baseSlug;
+  let counter = 1;
+
+  while (
+    await mongoose.models.Job.exists({
+      slug,
+      _id: { $ne: this._id },
+    })
+  ) {
+    slug = `${baseSlug}-${counter}`;
+    counter += 1;
+  }
+
+  this.slug = slug;
+});
+
+const Job = mongoose.model("Job", jobSchema);
+
+export default Job;

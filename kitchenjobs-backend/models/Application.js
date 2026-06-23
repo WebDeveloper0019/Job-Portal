@@ -1,0 +1,130 @@
+import mongoose from "mongoose";
+
+const applicationTimelineSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    label: { type: String, required: true, trim: true },
+    note: { type: String, trim: true, maxlength: 500 },
+    at: { type: Date, default: Date.now },
+    by: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
+  },
+  { _id: false }
+);
+
+const interviewSchema = new mongoose.Schema(
+  {
+    scheduledAt: Date,
+    mode: {
+      type: String,
+      enum: ["online", "in_person", "phone"],
+    },
+    location: { type: String, trim: true },
+    meetingLink: { type: String, trim: true },
+    notes: { type: String, trim: true, maxlength: 1000 },
+  },
+  { _id: false }
+);
+
+const applicationSchema = new mongoose.Schema(
+  {
+    candidate: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Candidate",
+      required: true,
+      index: true,
+    },
+    candidateUser: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    job: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Job",
+      required: true,
+      index: true,
+    },
+    recruiter: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      index: true,
+    },
+    status: {
+      type: String,
+      enum: [
+        "applied",
+        "viewed",
+        "under_review",
+        "shortlisted",
+        "interview_scheduled",
+        "offer",
+        "hired",
+        "rejected",
+        "withdrawn",
+      ],
+      default: "applied",
+      index: true,
+    },
+    coverNote: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+    },
+    jobSnapshot: {
+      title: String,
+      slug: String,
+      companyName: String,
+      companyLogo: String,
+      location: String,
+      jobType: String,
+      salary: String,
+      experience: String,
+    },
+    candidateSnapshot: {
+      name: String,
+      email: String,
+      phone: String,
+      headline: String,
+      currentCity: String,
+      totalExperienceMonths: Number,
+      skills: [String],
+    },
+    resumeSnapshot: {
+      url: String,
+      publicId: String,
+      originalName: String,
+      fileType: String,
+      size: Number,
+      uploadedAt: Date,
+    },
+    recruiterActivity: {
+      lastViewedAt: Date,
+      lastActionAt: Date,
+      lastActionLabel: String,
+    },
+    interview: interviewSchema,
+    timeline: [applicationTimelineSchema],
+    appliedAt: {
+      type: Date,
+      default: Date.now,
+      index: true,
+    },
+  },
+  { timestamps: true }
+);
+
+applicationSchema.index({ candidate: 1, job: 1 }, { unique: true });
+applicationSchema.index({ candidateUser: 1, status: 1, appliedAt: -1 });
+applicationSchema.index({ job: 1, status: 1, appliedAt: -1 });
+
+const Application = mongoose.model("Application", applicationSchema);
+
+export default Application;

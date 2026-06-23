@@ -1,0 +1,61 @@
+import mongoose from "mongoose";
+
+const notificationSchema = new mongoose.Schema(
+  {
+    recipient: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      index: true,
+    },
+    type: {
+      type: String,
+      enum: [
+        "application_received",
+        "application_status_updated",
+        "verification_approved",
+        "verification_rejected",
+        "system",
+      ],
+      required: true,
+      index: true,
+    },
+    title: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 140,
+    },
+    message: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
+    },
+    entityType: {
+      type: String,
+      enum: ["application", "job", "recruiter", "candidate", "verification", "system"],
+      default: "system",
+    },
+    entityId: {
+      type: mongoose.Schema.Types.ObjectId,
+    },
+    actionUrl: {
+      type: String,
+      trim: true,
+    },
+    isRead: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    readAt: Date,
+  },
+  { timestamps: true }
+);
+
+notificationSchema.index({ recipient: 1, isRead: 1, createdAt: -1 });
+
+const Notification = mongoose.model("Notification", notificationSchema);
+
+export default Notification;
