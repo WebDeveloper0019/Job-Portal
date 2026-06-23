@@ -1,4 +1,5 @@
 import { createSlice } from "@reduxjs/toolkit";
+import { normalizeUserAvatar } from "@/lib/normalizeAvatarUrl";
 
 const initialState = {
   user: null,
@@ -14,15 +15,17 @@ const authSlice = createSlice({
   initialState,
   reducers: {
     setCredentials: (state, action) => {
-      state.user = action.payload.user || null;
+      state.user = normalizeUserAvatar(action.payload.user);
       state.accessToken = null;
-      state.isAuthenticated = Boolean(action.payload.user);
+      state.isAuthenticated = Boolean(state.user);
       state.error = null;
     },
     updateAuthUser: (state, action) => {
-      state.user = state.user
-        ? { ...state.user, ...action.payload }
-        : action.payload;
+      state.user = normalizeUserAvatar(
+        state.user
+          ? { ...state.user, ...action.payload }
+          : action.payload
+      );
     },
     setAuthLoading: (state, action) => {
       state.isLoading = action.payload;

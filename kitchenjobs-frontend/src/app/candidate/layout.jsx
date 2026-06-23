@@ -2,7 +2,7 @@ import CandidateHeader from "@/components/candidate/CandidateHeader";
 import AuthBootstrap from "@/components/auth/AuthBootstrap";
 import { getServerAuthUser } from "@/lib/serverAuth";
 import { redirect } from "next/navigation";
-
+import { Toaster } from "sonner";
 export default async function CandidateLayout({ children }) {
   const user = await getServerAuthUser();
 
@@ -16,6 +16,7 @@ export default async function CandidateLayout({ children }) {
 
         <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
           {children}
+          <Toaster richColors position="top-right" />
         </main>
       </section>
     </AuthBootstrap>

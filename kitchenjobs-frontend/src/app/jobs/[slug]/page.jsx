@@ -1,5 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -14,8 +18,10 @@ import {
   Wallet,
 } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn } from "react-icons/fa";
+import { apiFetch } from "@/lib/apiClient";
+import { useJobActions } from "@/hooks/useJobActions";
 
-const job = {
+const fallbackJob = {
   title: "Sous Chef",
   company: "Taj Hotels",
   location: "Delhi",
@@ -57,6 +63,76 @@ const job = {
 };
 
 export default function JobDetailsPage() {
+  const { slug } = useParams();
+  const [jobData, setJobData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const job = jobData
+    ? { ...jobData, socialLinks: fallbackJob.socialLinks }
+    : fallbackJob;
+  const { applied, apply, busy, message, saved, toggleSaved } =
+    useJobActions(jobData?.id);
+
+  useEffect(() => {
+    if (!slug) return;
+    let mounted = true;
+    apiFetch(`/jobs/${encodeURIComponent(slug)}`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Unable to load job.");
+        return result;
+      })
+      .then((result) => {
+        if (mounted) setJobData(result.data?.job || null);
+      })
+      .catch((requestError) => {
+        if (mounted) setError(requestError.message);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, [slug]);
+
+  const shareJob = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: job.title, url: window.location.href });
+      } else {
+        await navigator.clipboard.writeText(window.location.href);
+      }
+    } catch {
+      // Native share dialogs can be cancelled by the user.
+    }
+  };
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-[#F6FBFF]">
+        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="rounded-[32px] border border-orange-100 bg-white p-8 text-sm text-gray-500 shadow-sm">
+            Loading job details...
+          </div>
+        </section>
+      </main>
+    );
+  }
+
+  if (error || !jobData) {
+    return (
+      <main className="min-h-screen bg-[#F6FBFF]">
+        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+          <div className="rounded-[32px] border border-red-100 bg-red-50 p-8 text-sm text-red-600 shadow-sm">
+            {error || "Job not found."}
+          </div>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="min-h-screen bg-[#F6FBFF]">
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -105,11 +181,19 @@ export default function JobDetailsPage() {
                 </div>
 
                 <div className="flex gap-3">
-                  <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50">
-                    <Bookmark size={18} />
+                  <button
+                    type="button"
+                    onClick={toggleSaved}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50"
+                  >
+                    <Bookmark size={18} className={saved ? "fill-current" : ""} />
                   </button>
 
-                  <button className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50">
+                  <button
+                    type="button"
+                    onClick={shareJob}
+                    className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50"
+                  >
                     <Share2 size={18} />
                   </button>
                 </div>
@@ -129,18 +213,11 @@ export default function JobDetailsPage() {
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-gray-500">
-                We are looking for a skilled Sous Chef to support kitchen
-                operations, assist in menu execution, maintain hygiene standards,
-                and coordinate with the head chef for daily food preparation.
+                {job.description}
               </p>
 
               <div className="mt-6 space-y-3">
-                {[
-                  "Assist in daily kitchen operations and food preparation.",
-                  "Maintain hygiene, safety and quality standards.",
-                  "Support menu planning and ingredient management.",
-                  "Guide junior kitchen staff during service hours.",
-                ].map((item) => (
+                {(job.responsibilities || []).map((item) => (
                   <p
                     key={item}
                     className="flex items-start gap-2 text-sm text-gray-600"
@@ -180,9 +257,8 @@ export default function JobDetailsPage() {
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-gray-500">
-                Taj Hotels is one of India’s leading hospitality brands, known
-                for luxury service, premium dining experiences, and excellent
-                career growth opportunities in hotel and kitchen operations.
+                {job.aboutCompany ||
+                  "Company information will be shared by the recruiter."}
               </p>
             </section>
           </div>
@@ -190,19 +266,26 @@ export default function JobDetailsPage() {
           {/* Right Sidebar */}
           <aside className="space-y-6 lg:sticky lg:top-28 lg:h-fit">
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-              <Link
-                href="/candidate/applications"
+              <button
+                type="button"
+                onClick={apply}
+                disabled={applied || busy === "apply"}
                 className="flex h-12 items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
               >
-                Apply Now
-              </Link>
+                {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
+              </button>
 
-              <button className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-orange-200 bg-white text-sm font-semibold text-[#F97316] hover:bg-orange-50">
-                Save Job
+              <button
+                type="button"
+                onClick={toggleSaved}
+                disabled={busy === "save"}
+                className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-orange-200 bg-white text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+              >
+                {saved ? "Saved" : busy === "save" ? "Saving..." : "Save Job"}
               </button>
 
               <p className="mt-4 text-center text-xs text-gray-400">
-                Apply safely through KitchenJobs
+                {message || "Apply safely through KitchenJobs"}
               </p>
             </section>
 
@@ -240,7 +323,7 @@ export default function JobDetailsPage() {
               </h3>
 
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Recruiter usually responds within 3-5 working days.
+                {job.hiringTimeline || "Recruiter usually responds within 3-5 working days."}
               </p>
             </section>
           </aside>

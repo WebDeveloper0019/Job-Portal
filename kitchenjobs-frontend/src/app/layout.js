@@ -6,7 +6,7 @@ import {
 } from "@/lib/fonts";
 import NavigationWrapper from "@/components/common/NavigationWrapper";
 import AppProviders from "./providers";
-
+import { Toaster } from "sonner";
 
 
 export default function RootLayout({
@@ -23,6 +23,7 @@ export default function RootLayout({
        
           <AppProviders>
             <NavigationWrapper>{children}</NavigationWrapper>
+            <Toaster richColors position="top-right" />
           </AppProviders>
       
       </body>

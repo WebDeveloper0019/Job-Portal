@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -15,8 +15,9 @@ import {
   UserRound,
   FileText,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
 
-const recommendedJobs = [
+const fallbackRecommendedJobs = [
   {
     title: "Commis Chef",
     company: "The Grand Kitchen",
@@ -73,7 +74,7 @@ const recommendedJobs = [
   },
 ];
 
-const topCompanies = [
+const fallbackTopCompanies = [
   {
     name: "Taj Hotels",
     category: "Luxury Hotel Chain",
@@ -114,6 +115,46 @@ const topCompanies = [
 export default function CandidateDashboardPage() {
   const jobSliderRef = useRef(null);
   const companySliderRef = useRef(null);
+  const [recommendedJobs, setRecommendedJobs] = useState([]);
+  const [topCompanies, setTopCompanies] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    apiFetch("/jobs?limit=12&sort=most_relevant")
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Unable to load jobs.");
+        return result.data?.jobs || [];
+      })
+      .then((jobs) => {
+        if (!mounted) return;
+        setRecommendedJobs(jobs);
+        const companies = Array.from(
+          new Map(
+            jobs.map((job) => [
+              job.company,
+              {
+                name: job.company,
+                category: job.tags?.[0] || "Hospitality",
+                rating: job.rating,
+                openJobs: `${jobs.filter((item) => item.company === job.company).length} open jobs`,
+                logo: job.logo,
+              },
+            ])
+          ).values()
+        );
+        setTopCompanies(companies);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setRecommendedJobs(fallbackRecommendedJobs);
+        setTopCompanies(fallbackTopCompanies);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const scrollSlider = (ref, direction) => {
     if (!ref.current) return;
@@ -229,8 +270,8 @@ export default function CandidateDashboardPage() {
         >
           {recommendedJobs.map((job) => (
             <Link
-              key={`${job.title}-${job.company}`}
-              href="/jobs"
+              key={job.id || `${job.title}-${job.company}`}
+              href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
               className="group min-w-[285px] snap-start rounded-[24px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-[0_20px_50px_rgba(249,115,22,0.14)]"
             >
               <div className="flex items-start justify-between gap-4">

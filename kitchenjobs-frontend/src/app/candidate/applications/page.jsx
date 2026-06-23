@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -15,8 +18,9 @@ import {
   UserCheck,
   Video,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
 
-const stats = [
+const fallbackStats = [
   { title: "Total Applications", value: "24", icon: BriefcaseBusiness },
   { title: "Shortlisted", value: "6", icon: UserCheck },
   { title: "Interviews", value: "3", icon: CalendarDays },
@@ -25,7 +29,7 @@ const stats = [
 
 const statusTabs = ["All", "Applied", "Under Review", "Interview", "Offer"];
 
-const applications = [
+const fallbackApplications = [
   {
     jobTitle: "Sous Chef",
     company: "Taj Hotels",
@@ -87,6 +91,65 @@ function getStatusClass(status) {
 }
 
 export default function CandidateApplicationsPage() {
+  const [applications, setApplications] = useState([]);
+  const [statsData, setStatsData] = useState(null);
+  const [activeTab, setActiveTab] = useState("All");
+  const [keyword, setKeyword] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const statusMap = {
+        Applied: "applied",
+        "Under Review": "under_review",
+        Interview: "interview_scheduled",
+        Offer: "offer",
+      };
+      const query = new URLSearchParams({ limit: "50" });
+      if (statusMap[activeTab]) query.set("status", statusMap[activeTab]);
+      if (keyword.trim()) query.set("keyword", keyword.trim());
+
+      setLoading(true);
+      setError("");
+      apiFetch(`/candidate/applications?${query.toString()}`)
+        .then(async (response) => {
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(result.message || "Unable to load applications.");
+          return result;
+        })
+        .then((result) => {
+          setApplications(result.data?.applications || []);
+          setStatsData(result.data?.stats || {});
+        })
+        .catch((requestError) => {
+          setError(requestError.message);
+          setApplications(fallbackApplications);
+        })
+        .finally(() => setLoading(false));
+    }, 250);
+
+    return () => clearTimeout(timer);
+  }, [activeTab, keyword]);
+
+  const stats = statsData
+    ? [
+        { ...fallbackStats[0], value: statsData.totalApplications || 0 },
+        { ...fallbackStats[1], value: statsData.shortlisted || 0 },
+        { ...fallbackStats[2], value: statsData.interviews || 0 },
+        { ...fallbackStats[3], value: statsData.offers || 0 },
+      ]
+    : fallbackStats.map((item) => ({ ...item, value: 0 }));
+  const upcomingInterview = useMemo(
+    () =>
+      applications.find(
+        (item) =>
+          item.rawStatus === "interview_scheduled" &&
+          item.interview?.scheduledAt
+      ),
+    [applications]
+  );
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -150,11 +213,13 @@ export default function CandidateApplicationsPage() {
       <section className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap gap-2">
-            {statusTabs.map((tab, index) => (
+            {statusTabs.map((tab) => (
               <button
                 key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                  index === 0
+                  activeTab === tab
                     ? "bg-[#F97316] text-white shadow-lg shadow-orange-200"
                     : "bg-orange-50 text-gray-600 hover:bg-orange-100 hover:text-[#F97316]"
                 }`}
@@ -169,6 +234,8 @@ export default function CandidateApplicationsPage() {
               <Search size={18} className="mr-3 text-gray-400" />
               <input
                 type="text"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
                 placeholder="Search job or company..."
                 className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
               />
@@ -198,11 +265,19 @@ export default function CandidateApplicationsPage() {
               </div>
 
               <h2 className=" text-xl font-bold text-[#1F2937]">
-                Bakery Assistant - Fresh Oven Cafe
+                {upcomingInterview
+                  ? `${upcomingInterview.jobTitle} - ${upcomingInterview.company}`
+                  : "No upcoming interview"}
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
-                18 June 2026 • 11:00 AM • Online Interview
+                {upcomingInterview
+                  ? `${new Date(
+                      upcomingInterview.interview.scheduledAt
+                    ).toLocaleString("en-IN")} • ${
+                      upcomingInterview.interview.mode || "Interview"
+                    }`
+                  : "Interview details will appear here when scheduled."}
               </p>
             </div>
           </div>
@@ -231,9 +306,16 @@ export default function CandidateApplicationsPage() {
         </div>
 
         <div className="space-y-5">
+          {loading && (
+            <p className="text-sm text-gray-500">Loading applications...</p>
+          )}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          {!loading && !error && applications.length === 0 && (
+            <p className="text-sm text-gray-500">No applications found.</p>
+          )}
           {applications.map((item) => (
             <div
-              key={`${item.jobTitle}-${item.company}`}
+              key={item.id || `${item.jobTitle}-${item.company}`}
               className="rounded-[28px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]"
             >
               <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">

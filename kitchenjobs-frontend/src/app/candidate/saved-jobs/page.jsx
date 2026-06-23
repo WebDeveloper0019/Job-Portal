@@ -1,5 +1,8 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -9,8 +12,9 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
 
-const savedJobs = [
+const fallbackSavedJobs = [
   {
     title: "Commis Chef",
     company: "The Grand Kitchen",
@@ -44,6 +48,64 @@ const savedJobs = [
 ];
 
 export default function CandidateSavedJobsPage() {
+  const [savedJobs, setSavedJobs] = useState([]);
+  const [keyword, setKeyword] = useState("");
+  const [jobType, setJobType] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    apiFetch("/candidate/saved-jobs?limit=50")
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Unable to load saved jobs.");
+        return result;
+      })
+      .then((result) => {
+        if (!mounted) return;
+        setSavedJobs(
+          (result.data?.savedJobs || []).map((item) => ({
+            ...item.job,
+            savedDate: item.savedDate,
+          }))
+        );
+      })
+      .catch((requestError) => {
+        if (!mounted) return;
+        setError(requestError.message);
+        setSavedJobs(fallbackSavedJobs);
+      })
+      .finally(() => {
+        if (mounted) setLoading(false);
+      });
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const visibleJobs = useMemo(
+    () =>
+      savedJobs.filter((job) => {
+        const text = `${job.title} ${job.company}`.toLowerCase();
+        return (
+          text.includes(keyword.toLowerCase()) &&
+          (!jobType || job.type === jobType)
+        );
+      }),
+    [jobType, keyword, savedJobs]
+  );
+
+  const removeSavedJob = async (jobId) => {
+    const response = await apiFetch(`/candidate/saved-jobs/${jobId}`, {
+      method: "DELETE",
+    });
+    if (response.ok) {
+      setSavedJobs((current) => current.filter((job) => job.id !== jobId));
+    }
+  };
+
   return (
     <div className="space-y-8">
       <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
@@ -71,13 +133,19 @@ export default function CandidateSavedJobsPage() {
 
             <input
               type="text"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
               placeholder="Search saved jobs..."
               className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
             />
           </div>
 
-          <select className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
-            <option>All Job Types</option>
+          <select
+            value={jobType}
+            onChange={(event) => setJobType(event.target.value)}
+            className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none"
+          >
+            <option value="">All Job Types</option>
             <option>Full Time</option>
             <option>Internship</option>
             <option>Part Time</option>
@@ -112,9 +180,14 @@ export default function CandidateSavedJobsPage() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          {savedJobs.map((job) => (
+          {loading && <p className="text-sm text-gray-500">Loading saved jobs...</p>}
+          {error && <p className="text-sm text-red-600">{error}</p>}
+          {!loading && !error && visibleJobs.length === 0 && (
+            <p className="text-sm text-gray-500">No saved jobs found.</p>
+          )}
+          {visibleJobs.map((job) => (
             <div
-              key={`${job.title}-${job.company}`}
+              key={job.id || `${job.title}-${job.company}`}
               className="rounded-[28px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]"
             >
               <div className="flex items-start justify-between gap-4">
@@ -145,7 +218,11 @@ export default function CandidateSavedJobsPage() {
                   </div>
                 </div>
 
-                <button className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100">
+                <button
+                  type="button"
+                  onClick={() => removeSavedJob(job.id)}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100"
+                >
                   <Trash2 size={18} />
                 </button>
               </div>
@@ -173,14 +250,14 @@ export default function CandidateSavedJobsPage() {
 
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link
-                  href="/jobs"
+                  href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
                 >
                   View Job
                 </Link>
 
                 <Link
-                  href="/jobs"
+                  href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
                 >
                   Apply Now

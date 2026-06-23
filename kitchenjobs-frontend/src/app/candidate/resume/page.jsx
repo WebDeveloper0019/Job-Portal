@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import {
   Download,
   Eye,
@@ -9,8 +12,69 @@ import {
   TrendingUp,
   ShieldCheck,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
 
 export default function CandidateResumePage() {
+  const fileInputRef = useRef(null);
+  const [resume, setResume] = useState(null);
+  const [analytics, setAnalytics] = useState({ views: 0, downloads: 0, atsScore: 0 });
+  const [applications, setApplications] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const loadResume = async () => {
+    const [resumeResponse, applicationsResponse] = await Promise.all([
+      apiFetch("/candidate/resume"),
+      apiFetch("/candidate/applications?limit=1"),
+    ]);
+    const resumeResult = await resumeResponse.json().catch(() => ({}));
+    const applicationsResult = await applicationsResponse.json().catch(() => ({}));
+    if (resumeResponse.ok) {
+      setResume(resumeResult.data?.resume?.originalName ? resumeResult.data.resume : null);
+      setAnalytics(resumeResult.data?.analytics || {});
+    }
+    if (applicationsResponse.ok) {
+      setApplications(applicationsResult.data?.stats?.totalApplications || 0);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadResume().catch(() => setMessage("Unable to load resume information."));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const uploadResume = async (file) => {
+    if (!file) return;
+    setBusy(true);
+    setMessage("");
+    const formData = new FormData();
+    formData.append("resume", file);
+    try {
+      const response = await apiFetch("/candidate/resume/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Resume upload failed.");
+      setResume(result.data?.resume || null);
+      setMessage(result.message || "Resume uploaded successfully.");
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setBusy(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const openResume = () => {
+    if (resume?.signedUrl) window.open(resume.signedUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const formatSize = (bytes) =>
+    bytes ? `${(bytes / (1024 * 1024)).toFixed(1)} MB` : "";
+
   return (
     <div className="space-y-8">
       {/* Header */}
@@ -38,22 +102,22 @@ export default function CandidateResumePage() {
         {[
           {
             title: "Resume Views",
-            value: "28",
+            value: analytics.views || 0,
             icon: Eye,
           },
           {
             title: "Downloads",
-            value: "12",
+            value: analytics.downloads || 0,
             icon: Download,
           },
           {
             title: "Applications",
-            value: "24",
+            value: applications,
             icon: BriefcaseBusiness,
           },
           {
             title: "ATS Score",
-            value: "82%",
+            value: `${analytics.atsScore || 0}%`,
             icon: TrendingUp,
           },
         ].map((item) => {
@@ -92,11 +156,17 @@ export default function CandidateResumePage() {
 
             <div>
               <h2 className=" text-xl font-bold text-[#1F2937]">
-                Rahul-Sharma-Resume.pdf
+                {resume?.originalName || "No resume uploaded"}
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
-                Uploaded on 15 June 2026 • PDF • 1.2 MB
+                {resume
+                  ? `Uploaded on ${new Date(
+                      resume.uploadedAt
+                    ).toLocaleDateString("en-IN")} • ${
+                      resume.fileType || "Document"
+                    } • ${formatSize(resume.size)}`
+                  : "Upload a resume to start applying faster."}
               </p>
 
               <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600">
@@ -107,17 +177,32 @@ export default function CandidateResumePage() {
           </div>
 
           <div className="flex flex-wrap gap-3">
-            <button className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] hover:bg-orange-50">
+            <button
+              type="button"
+              onClick={openResume}
+              disabled={!resume?.signedUrl}
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-50"
+            >
               <Eye size={16} />
               Preview
             </button>
 
-            <button className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] hover:bg-orange-50">
+            <button
+              type="button"
+              onClick={openResume}
+              disabled={!resume?.signedUrl}
+              className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-50"
+            >
               <Download size={16} />
               Download
             </button>
 
-            <button className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white hover:bg-orange-600">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={busy}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+            >
               <RefreshCw size={16} />
               Replace Resume
             </button>
@@ -141,10 +226,26 @@ export default function CandidateResumePage() {
             improve job recommendations.
           </p>
 
-          <button className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.doc,.docx"
+            className="hidden"
+            onChange={(event) => uploadResume(event.target.files?.[0])}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={busy}
+            className="mt-6 inline-flex h-12 items-center gap-2 rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600 disabled:opacity-60"
+          >
             <Upload size={16} />
-            Upload Resume
+            {busy ? "Uploading..." : "Upload Resume"}
           </button>
+
+          {message && (
+            <p className="mt-3 text-sm font-medium text-gray-600">{message}</p>
+          )}
 
           <p className="mt-3 text-xs text-gray-400">
             Supported formats: PDF, DOC, DOCX (Max 5 MB)

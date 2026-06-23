@@ -20,7 +20,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { apiFetch } from "@/lib/apiClient";
+import { apiFetch, apiPath } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 
@@ -358,7 +358,7 @@ export default function CandidateProfilePage() {
         throw new Error(result.message || "Unable to upload profile image.");
       }
 
-      const avatar = `/api/candidate/avatar?v=${Date.now()}`;
+      const avatar = `${apiPath("/candidate/avatar")}?v=${Date.now()}`;
       const nextData = { ...formData, avatar };
       const nextUser = { ...(user || {}), avatar };
 
