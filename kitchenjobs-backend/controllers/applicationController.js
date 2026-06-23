@@ -4,6 +4,7 @@ import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
+import { bumpCacheVersion } from "../utils/cache.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -192,6 +193,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
   });
 
   await Job.updateOne({ _id: job._id }, { $inc: { applicationsCount: 1 } });
+  await bumpCacheVersion("jobs");
 
   await createNotification({
     recipient: job.postedBy,

@@ -270,7 +270,7 @@ export default function JobDetailsPage() {
                 type="button"
                 onClick={apply}
                 disabled={applied || busy === "apply"}
-                className="flex h-12 items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
+                className="flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
               >
                 {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
               </button>
