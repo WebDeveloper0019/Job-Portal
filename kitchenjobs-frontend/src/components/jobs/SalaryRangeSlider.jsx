@@ -80,7 +80,7 @@ export default function SalaryRangeSlider({
             className="absolute -translate-x-1/2 whitespace-nowrap first:translate-x-0 last:-translate-x-full"
             style={{ left: `${((mark - min) / (max - min)) * 100}%` }}
           >
-            {mark} LPA
+            {mark}
           </span>
         ))}
       </div>

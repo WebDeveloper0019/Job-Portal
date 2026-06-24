@@ -77,6 +77,28 @@ test("advanced filters round-trip through readable path segments", () => {
   });
 });
 
+test("all active jobs-page filters survive a shareable URL round-trip", () => {
+  const path = buildJobFilterPath({
+    keyword: "sous chef",
+    jobType: ["full_time", "contract"],
+    location: ["Delhi"],
+    experienceBands: ["2-4"],
+    salaryMinLpa: 4,
+    salaryMaxLpa: 18,
+    departments: ["kitchen_operations", "hotel_operations"],
+    postedDate: "3d",
+    sort: "salary_high_to_low",
+  });
 
-
-
+  assert.deepEqual(parseJobFilterPath(path), {
+    keyword: "sous chef",
+    jobType: ["full_time", "contract"],
+    location: "Delhi",
+    experienceBands: ["2-4"],
+    salaryMinLpa: "4",
+    salaryMaxLpa: "18",
+    departments: ["kitchen_operations", "hotel_operations"],
+    postedDate: "3d",
+    sort: "salary_high_to_low",
+  });
+});

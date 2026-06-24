@@ -1,5 +1,5 @@
 import rateLimit from "express-rate-limit";
-import { getRedisClient, isRedisReady } from "../config/redis.js";
+import { getValkeyClient, isValkeyReady } from "../config/valkey.js";
 
 const getClientIp = (req) =>
   req.ip ||
@@ -7,7 +7,7 @@ const getClientIp = (req) =>
   req.socket?.remoteAddress ||
   "unknown";
 
-export const redisRateLimit = ({
+export const valkeyRateLimit = ({
   windowMs = 15 * 60 * 1000,
   max = 100,
   keyPrefix = "rate-limit",
@@ -28,21 +28,21 @@ export const redisRateLimit = ({
   });
 
   return async (req, res, next) => {
-    if (!isRedisReady()) {
+    if (!isValkeyReady()) {
       return memoryLimiter(req, res, next);
     }
 
     try {
-      const redis = getRedisClient();
+      const valkey = getValkeyClient();
       const key = `${keyPrefix}:${keyGenerator(req)}`;
       const ttlSeconds = Math.ceil(windowMs / 1000);
-      const count = await redis.incr(key);
+      const count = await valkey.incr(key);
 
       if (count === 1) {
-        await redis.expire(key, ttlSeconds);
+        await valkey.expire(key, ttlSeconds);
       }
 
-      const ttl = await redis.ttl(key);
+      const ttl = await valkey.ttl(key);
       const remaining = Math.max(max - count, 0);
 
       res.setHeader("RateLimit-Limit", max);

@@ -1,125 +1,169 @@
 import "dotenv/config";
+import mongoose from "mongoose";
+import slugify from "slugify";
 import connectDB from "../config/connectDB.js";
+import { closeValkey, connectValkey } from "../config/valkey.js";
 import Job from "../models/Job.js";
+import { bumpCacheVersion } from "./cache.js";
 
-const jobs = [
-  {
-    title: "Sous Chef",
-    category: "chef",
-    jobType: "full_time",
-    location: { city: "Delhi", state: "Delhi" },
-    salary: { min: 35000, max: 50000, period: "monthly" },
-    experience: { min: 2, max: 4, level: "experienced" },
-    openings: 4,
-    skills: ["Indian Cuisine", "Kitchen Operations", "Food Safety", "Menu Planning"],
-    tags: ["Luxury Hotel", "Fine Dining", "Immediate Joining"],
-    description:
-      "We are looking for a skilled Sous Chef to support kitchen operations, assist in menu execution, maintain hygiene standards, and coordinate with the head chef for daily food preparation.",
-    responsibilities: [
-      "Assist in daily kitchen operations and food preparation.",
-      "Maintain hygiene, safety and quality standards.",
-      "Support menu planning and ingredient management.",
-      "Guide junior kitchen staff during service hours.",
-    ],
-    company: {
-      name: "Taj Hotels",
-      logo: "/images/dashboard/company-logo1.svg",
-      rating: 4.2,
-      reviewsCount: 8500,
-      industry: "Luxury Hotel Chain",
-      description:
-        "Taj Hotels is one of India's leading hospitality brands, known for luxury service, premium dining experiences, and excellent career growth opportunities.",
-    },
-    isFeatured: true,
-  },
-  {
-    title: "Commis Chef",
-    category: "chef",
-    jobType: "full_time",
-    location: { city: "Gurugram", state: "Haryana" },
-    salary: { min: 18000, max: 25000, period: "monthly" },
-    experience: { min: 0, max: 2, level: "any" },
-    openings: 6,
-    skills: ["Kitchen Operations", "Food Preparation", "Food Safety"],
-    tags: ["Kitchen Operations", "Freshers", "Training Provided"],
-    description:
-      "Join The Grand Kitchen as a Commis Chef and support food preparation, hygiene, plating, and service operations.",
-    responsibilities: [
-      "Prepare ingredients before service.",
-      "Support senior chefs during live orders.",
-      "Maintain workstation cleanliness.",
-    ],
-    company: {
-      name: "The Grand Kitchen",
-      logo: "/images/dashboard/company-logo1.svg",
-      rating: 4.1,
-      reviewsCount: 2400,
-      industry: "Restaurant",
-      description:
-        "The Grand Kitchen is a premium restaurant brand focused on quality food, service excellence, and team growth.",
-    },
-  },
-  {
-    title: "Bakery Assistant",
-    category: "bakery",
-    jobType: "full_time",
-    location: { city: "Noida", state: "Uttar Pradesh" },
-    salary: { min: 12000, max: 18000, period: "monthly" },
-    experience: { min: 0, max: 0, level: "fresher" },
-    openings: 3,
-    skills: ["Bakery", "Food Preparation", "Morning Shift"],
-    tags: ["Bakery", "Cafe", "Morning Shift"],
-    description:
-      "Fresh Oven Cafe is hiring Bakery Assistants for daily prep, baking support, packaging, and hygiene maintenance.",
-    responsibilities: [
-      "Assist bakers with preparation.",
-      "Maintain ingredient stock.",
-      "Follow hygiene and food safety standards.",
-    ],
-    company: {
-      name: "Fresh Oven Cafe",
-      logo: "/images/dashboard/company-logo1.svg",
-      rating: 3.9,
-      reviewsCount: 980,
-      industry: "Cafe & Bakery",
-      description:
-        "Fresh Oven Cafe is a growing bakery and cafe brand with opportunities for freshers and trained bakery staff.",
-    },
-  },
-  {
-    title: "Tandoor Chef",
-    category: "chef",
-    jobType: "full_time",
-    location: { city: "Delhi", state: "Delhi" },
-    salary: { min: 25000, max: 38000, period: "monthly" },
-    experience: { min: 1, max: 3, level: "experienced" },
-    openings: 2,
-    skills: ["Indian Cuisine", "Tandoor", "Kitchen Operations"],
-    tags: ["Indian Cuisine", "Tandoor", "Urgent Hiring"],
-    description:
-      "Royal Spice Kitchen is looking for a Tandoor Chef experienced in Indian breads, kebabs, marination, and service prep.",
-    responsibilities: [
-      "Prepare tandoor items during service.",
-      "Handle marination and mise en place.",
-      "Maintain tandoor equipment and hygiene.",
-    ],
-    company: {
-      name: "Royal Spice Kitchen",
-      logo: "/images/dashboard/company-logo1.svg",
-      rating: 4.0,
-      reviewsCount: 1100,
-      industry: "Restaurant",
-      description:
-        "Royal Spice Kitchen is known for Indian cuisine, fast-paced service, and strong kitchen training.",
-    },
-    isUrgent: true,
-  },
+const profiles = [
+  { title: "Commis Chef", category: "chef", skills: ["Food Preparation", "Kitchen Operations"] },
+  { title: "Demi Chef", category: "chef", skills: ["Mise en Place", "Food Safety"] },
+  { title: "Chef de Partie", category: "chef", skills: ["Section Management", "Menu Execution"] },
+  { title: "Sous Chef", category: "chef", skills: ["Team Leadership", "Menu Planning"] },
+  { title: "Executive Chef", category: "chef", skills: ["Kitchen Leadership", "Cost Control"] },
+  { title: "Pastry Chef", category: "bakery", skills: ["Pastry", "Desserts"] },
+  { title: "Bakery Chef", category: "bakery", skills: ["Bread Making", "Bakery Operations"] },
+  { title: "Kitchen Helper", category: "kitchen_staff", skills: ["Kitchen Support", "Cleaning"] },
+  { title: "Steward", category: "restaurant", skills: ["Guest Service", "Table Setup"] },
+  { title: "Bartender", category: "barista", skills: ["Beverage Service", "Mixology"] },
+  { title: "Waiter", category: "restaurant", skills: ["Order Taking", "Guest Service"] },
+  { title: "Restaurant Manager", category: "restaurant", skills: ["Restaurant Operations", "Team Management"] },
+  { title: "Hotel Manager", category: "hotel", skills: ["Hotel Operations", "Revenue Management"] },
+  { title: "Housekeeping Staff", category: "housekeeping", skills: ["Room Cleaning", "Hygiene Standards"] },
+  { title: "Front Office Executive", category: "front_office", skills: ["Guest Relations", "Reservations"] },
 ];
 
-await connectDB();
+const locations = [
+  ["Delhi", "Delhi"],
+  ["Gurgaon", "Haryana"],
+  ["Noida", "Uttar Pradesh"],
+  ["Mumbai", "Maharashtra"],
+  ["Bengaluru", "Karnataka"],
+  ["Goa", "Goa"],
+  ["Pune", "Maharashtra"],
+  ["Hyderabad", "Telangana"],
+  ["Chennai", "Tamil Nadu"],
+  ["Kolkata", "West Bengal"],
+];
 
-await Job.deleteMany({});
-await Job.insertMany(jobs);
+const jobTypes = ["full_time", "part_time", "contract", "internship"];
+const experienceBands = [
+  { min: 0, max: 0, level: "fresher" },
+  { min: 0, max: 1, level: "any" },
+  { min: 1, max: 2, level: "experienced" },
+  { min: 2, max: 4, level: "experienced" },
+  { min: 3, max: 5, level: "experienced" },
+  { min: 5, max: 9, level: "experienced" },
+];
 
-console.log(`Seeded ${jobs.length} jobs`);
-process.exit(0);
+const companies = [
+  "Taj Hospitality",
+  "The Grand Kitchen",
+  "Fresh Oven Hotels",
+  "Royal Spice Group",
+  "Urban Plate Hospitality",
+  "Blue Orchid Resorts",
+  "Metro Dine Restaurants",
+  "Coastal Stay Hotels",
+  "Heritage Kitchens",
+  "Prime Guest Services",
+];
+
+const buildJobs = (count = 100) =>
+  Array.from({ length: count }, (_, index) => {
+    const profile = profiles[index % profiles.length];
+    const [city, state] = locations[index % locations.length];
+    const experience = experienceBands[index % experienceBands.length];
+    const companyName = companies[index % companies.length];
+    const annualMinLpa = 2 + (index % 24);
+    const annualMaxLpa = Math.min(50, annualMinLpa + 2 + (index % 6));
+    const publishedDaysAgo = index % 30;
+    const title = profile.title;
+    const createdAt = new Date();
+
+    return {
+      title,
+      slug: `${slugify(title, { lower: true, strict: true })}-${slugify(city, {
+        lower: true,
+        strict: true,
+      })}-${String(index + 1).padStart(3, "0")}`,
+      category: profile.category,
+      jobType: jobTypes[index % jobTypes.length],
+      workMode: "onsite",
+      location: {
+        city,
+        state,
+        country: "India",
+        address: `${index + 10}, Hospitality District, ${city}`,
+      },
+      salary: {
+        min: Math.round((annualMinLpa * 100000) / 12),
+        max: Math.round((annualMaxLpa * 100000) / 12),
+        period: "monthly",
+        isDisclosed: true,
+      },
+      experience: { ...experience },
+      openings: 1 + (index % 8),
+      skills: [...profile.skills, "Hospitality", "Communication"],
+      tags: [
+        profile.category.replace(/_/g, " "),
+        jobTypes[index % jobTypes.length].replace(/_/g, " "),
+        index % 3 === 0 ? "Urgent Hiring" : "Verified Employer",
+      ],
+      description: `${companyName} is hiring a ${title} in ${city}. The role offers structured hospitality training, a professional workplace, clear responsibilities, and growth opportunities.`,
+      responsibilities: [
+        `Handle daily ${title.toLowerCase()} responsibilities efficiently.`,
+        "Follow hygiene, safety, quality, and guest-service standards.",
+        "Coordinate with the operations team during scheduled shifts.",
+      ],
+      requirements: [
+        experience.level === "fresher"
+          ? "Freshers with hospitality interest may apply."
+          : `${experience.min}-${experience.max} years of relevant experience.`,
+        "Good communication and teamwork skills.",
+      ],
+      benefits: [
+        "Duty meals",
+        "Uniform support",
+        "Performance incentives",
+        "Career growth opportunities",
+      ],
+      company: {
+        name: companyName,
+        logo: "/images/dashboard/company-logo1.svg",
+        rating: Number((3.8 + (index % 12) / 10).toFixed(1)),
+        reviewsCount: 250 + index * 37,
+        industry: "Hospitality",
+        description: `${companyName} operates professional hotel, restaurant, bakery, and guest-service teams across India.`,
+      },
+      status: "active",
+      isFeatured: index % 10 === 0,
+      isUrgent: index % 7 === 0,
+      applicationsCount: index % 45,
+      views: 100 + index * 23,
+      publishedAt: new Date(
+        Date.now() - publishedDaysAgo * 24 * 60 * 60 * 1000
+      ),
+      expiresAt: new Date(Date.now() + (30 + (index % 30)) * 24 * 60 * 60 * 1000),
+      createdAt,
+      updatedAt: createdAt,
+      __v: 0,
+    };
+  });
+
+export const generateSeedJobs = buildJobs;
+
+const seedJobs = async () => {
+  await connectDB();
+  await connectValkey();
+
+  const jobs = buildJobs(100);
+  const deletion = await Job.deleteMany({});
+  const insertion = await Job.collection.insertMany(jobs, { ordered: true });
+  await bumpCacheVersion("jobs");
+
+  console.log(
+    `Replaced ${deletion.deletedCount} old jobs with ${insertion.insertedCount} new jobs.`
+  );
+};
+
+seedJobs()
+  .catch((error) => {
+    console.error("Job seeding failed:", error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await closeValkey().catch(() => {});
+    await mongoose.connection.close().catch(() => {});
+  });
