@@ -14,6 +14,7 @@ import {
   getJobSortDefinition,
 } from "../utils/jobCursor.js";
 import { recordJobView } from "../utils/jobViewCounter.js";
+import { getSafePagination } from "../utils/querySafety.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -441,9 +442,8 @@ const buildSort = (sort) => {
 };
 
 export const getJobs = asyncHandler(async (req, res) => {
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
+  const { page, limit } = getSafePagination(req.query);
   const useLegacyPagination = req.query.page !== undefined;
-  const page = Math.max(Number(req.query.page) || 1, 1);
   const cursorPayload = req.query.cursor
     ? decodeJobCursor(req.query.cursor)
     : null;

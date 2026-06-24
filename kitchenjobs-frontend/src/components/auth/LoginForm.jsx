@@ -9,10 +9,11 @@ import { apiFetch } from "@/lib/apiClient";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
+import { getPostLoginPath } from "@/lib/authNavigation";
 
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
-const LoginForm = () => {
+const LoginForm = ({ callbackUrl = "", intent = "" }) => {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [formData, setFormData] = useState({
@@ -26,6 +27,7 @@ const LoginForm = () => {
   const [showPassword, setShowPassword] = useState(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
+    redirectTo: callbackUrl || undefined,
   });
 
   const handleChange = (e) => {
@@ -83,7 +85,13 @@ const LoginForm = () => {
         JSON.stringify(result.data?.user)
       );
       localStorage.removeItem("kitchenjobs_access_token");
-      router.push("/candidate/dashboard");
+      router.push(
+        getPostLoginPath({
+          callbackUrl,
+          intent,
+          role: result.data?.user?.role || "candidate",
+        })
+      );
       router.refresh();
     } catch (error) {
       setLoginError(error.message);

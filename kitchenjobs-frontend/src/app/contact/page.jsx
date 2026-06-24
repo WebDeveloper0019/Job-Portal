@@ -16,6 +16,8 @@ import {
   Sparkles,
   UsersRound,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { containsProhibitedFormContent } from "@/lib/formSecurity";
 
 const namePattern = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -31,9 +33,12 @@ export default function ContactUsPage() {
     email: "",
     subject: "",
     message: "",
+    website: "",
   });
   const [formErrors, setFormErrors] = useState({});
   const [successMessage, setSuccessMessage] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const getInputClass = (fieldName) =>
     `${inputClass} ${formErrors[fieldName] ? errorInputClass : ""}`;
@@ -49,6 +54,7 @@ export default function ContactUsPage() {
       [name]: "",
     }));
     setSuccessMessage("");
+    setSubmitError("");
   };
 
   const validateContactForm = () => {
@@ -73,12 +79,16 @@ export default function ContactUsPage() {
 
     if (!subject) {
       errors.subject = "Subject is required.";
+    } else if (containsProhibitedFormContent(subject)) {
+      errors.subject = "Links and HTML are not allowed.";
     } else if (!subjectPattern.test(subject)) {
       errors.subject = "Subject must be 5-120 characters and use safe punctuation.";
     }
 
     if (!message) {
       errors.message = "Message is required.";
+    } else if (containsProhibitedFormContent(message)) {
+      errors.message = "Links and HTML are not allowed.";
     } else if (!messagePattern.test(message)) {
       errors.message = "Message must be between 20 and 1000 characters.";
     }
@@ -87,11 +97,41 @@ export default function ContactUsPage() {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     if (!validateContactForm()) return;
 
-    setSuccessMessage("Your message is ready to send.");
+    setIsSubmitting(true);
+    setSubmitError("");
+    setSuccessMessage("");
+
+    try {
+      const response = await apiFetch("/inquiries", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "contact",
+          ...formData,
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to send your message.");
+      }
+
+      setSuccessMessage(result.message);
+      setFormData({
+        name: "",
+        email: "",
+        subject: "",
+        message: "",
+        website: "",
+      });
+    } catch (error) {
+      setSubmitError(error.message || "Unable to send your message.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const queryCards = [
@@ -282,6 +322,16 @@ export default function ContactUsPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <input
+              type="text"
+              name="website"
+              value={formData.website}
+              onChange={handleChange}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="hidden"
+            />
             <div>
               <input
                 type="text"
@@ -351,12 +401,18 @@ export default function ContactUsPage() {
                 {successMessage}
               </p>
             )}
+            {submitError && (
+              <p className="rounded-2xl bg-red-50 px-5 py-3 text-xs font-semibold text-red-700">
+                {submitError}
+              </p>
+            )}
 
             <button
               type="submit"
+              disabled={isSubmitting}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#F97316] px-6 py-4 text-sm font-bold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              Send Message
+              {isSubmitting ? "Sending..." : "Send Message"}
               <Send size={17} />
             </button>
           </form>

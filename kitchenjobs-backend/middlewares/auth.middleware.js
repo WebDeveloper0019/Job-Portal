@@ -19,9 +19,13 @@ export const protect = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
-    const user = await User.findById(decoded.userId);
+    const user = await User.findById(decoded.userId).select("+tokenVersion");
 
-    if (!user || user.status !== "active") {
+    if (
+      !user ||
+      user.status !== "active" ||
+      Number(decoded.tokenVersion || 0) !== Number(user.tokenVersion || 0)
+    ) {
       return res.status(401).json({
         success: false,
         message: "Unauthorized. User not found or inactive.",

@@ -18,7 +18,7 @@ router.post("/register/send-otp", sendRegistrationOtp);
 router.post("/register/verify-otp", verifyRegistrationOtp);
 router.post("/login", login);
 router.post("/google", googleAuth);
-router.post("/logout", logout);
+router.post("/logout", protect, logout);
 router.get("/csrf", getCsrfToken);
 router.get("/me", protect, getMe);
 

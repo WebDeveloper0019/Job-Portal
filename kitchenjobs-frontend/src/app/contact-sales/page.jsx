@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -11,8 +14,74 @@ import {
   Sparkles,
   UsersRound,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { containsProhibitedFormContent } from "@/lib/formSecurity";
 
 export default function ContactSalesPage() {
+  const [formData, setFormData] = useState({
+    name: "",
+    companyName: "",
+    email: "",
+    phone: "",
+    hiringRequirement: "Restaurant Hiring",
+    message: "",
+    website: "",
+  });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState({ type: "", message: "" });
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setFormData((current) => ({ ...current, [name]: value }));
+    setFeedback({ type: "", message: "" });
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    setIsSubmitting(true);
+    setFeedback({ type: "", message: "" });
+
+    try {
+      if (
+        containsProhibitedFormContent(formData.companyName) ||
+        containsProhibitedFormContent(formData.message)
+      ) {
+        throw new Error("Links and HTML are not allowed in this form.");
+      }
+
+      const response = await apiFetch("/inquiries", {
+        method: "POST",
+        body: JSON.stringify({
+          type: "sales",
+          ...formData,
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to send your enquiry.");
+      }
+
+      setFeedback({ type: "success", message: result.message });
+      setFormData({
+        name: "",
+        companyName: "",
+        email: "",
+        phone: "",
+        hiringRequirement: "Restaurant Hiring",
+        message: "",
+        website: "",
+      });
+    } catch (error) {
+      setFeedback({
+        type: "error",
+        message: error.message || "Unable to send your enquiry.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const benefits = [
     "Bulk Hospitality Hiring",
     "Enterprise Recruitment Plans",
@@ -67,13 +136,32 @@ export default function ContactSalesPage() {
               </p>
             </div>
 
-            <form className="mt-10 grid gap-5 md:grid-cols-2">
+            <form
+              onSubmit={handleSubmit}
+              className="mt-10 grid gap-5 md:grid-cols-2"
+            >
+              <input
+                type="text"
+                name="website"
+                value={formData.website}
+                onChange={handleChange}
+                tabIndex={-1}
+                autoComplete="off"
+                aria-hidden="true"
+                className="hidden"
+              />
               <div>
                 <label className="mb-2 block text-sm font-semibold text-gray-700">
                   Full Name
                 </label>
                 <input
                   type="text"
+                  name="name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  required
+                  minLength={2}
+                  maxLength={80}
                   placeholder="John Smith"
                   className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]"
                 />
@@ -85,6 +173,11 @@ export default function ContactSalesPage() {
                 </label>
                 <input
                   type="text"
+                  name="companyName"
+                  value={formData.companyName}
+                  onChange={handleChange}
+                  required
+                  maxLength={160}
                   placeholder="ABC Hotels"
                   className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]"
                 />
@@ -96,6 +189,11 @@ export default function ContactSalesPage() {
                 </label>
                 <input
                   type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  required
+                  maxLength={160}
                   placeholder="you@company.com"
                   className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]"
                 />
@@ -107,6 +205,11 @@ export default function ContactSalesPage() {
                 </label>
                 <input
                   type="tel"
+                  name="phone"
+                  value={formData.phone}
+                  onChange={handleChange}
+                  required
+                  maxLength={20}
                   placeholder="+91 9876543210"
                   className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]"
                 />
@@ -117,7 +220,12 @@ export default function ContactSalesPage() {
                   Hiring Requirement
                 </label>
 
-                <select className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]">
+                <select
+                  name="hiringRequirement"
+                  value={formData.hiringRequirement}
+                  onChange={handleChange}
+                  className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]"
+                >
                   <option>Restaurant Hiring</option>
                   <option>Hotel Hiring</option>
                   <option>Cafe Hiring</option>
@@ -134,17 +242,35 @@ export default function ContactSalesPage() {
 
                 <textarea
                   rows="5"
+                  name="message"
+                  value={formData.message}
+                  onChange={handleChange}
+                  required
+                  minLength={20}
+                  maxLength={2000}
                   placeholder="Tell us about your hiring needs..."
                   className="w-full rounded-2xl border border-orange-100 bg-[#FFFBF7] px-4 py-3 outline-none transition-all focus:border-[#F97316]"
                 />
               </div>
 
               <div className="md:col-span-2">
+                {feedback.message && (
+                  <p
+                    className={`mb-4 rounded-2xl px-5 py-3 text-sm font-semibold ${
+                      feedback.type === "success"
+                        ? "bg-green-50 text-green-700"
+                        : "bg-red-50 text-red-700"
+                    }`}
+                  >
+                    {feedback.message}
+                  </p>
+                )}
                 <button
                   type="submit"
+                  disabled={isSubmitting}
                   className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-8 py-4 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600 hover:shadow-[0_20px_50px_rgba(249,115,22,0.3)]"
                 >
-                  Contact Sales
+                  {isSubmitting ? "Sending..." : "Contact Sales"}
                   <ArrowRight size={16} />
                 </button>
               </div>

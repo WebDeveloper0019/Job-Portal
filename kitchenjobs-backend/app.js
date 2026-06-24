@@ -12,12 +12,18 @@ import candidateRoutes from "./routes/candidateRoutes.js";
 import jobRoutes from "./routes/jobRoutes.js";
 import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import inquiryRoutes from "./routes/inquiryRoutes.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
 import { csrfMiddleware } from "./middlewares/csrfMiddleware.js";
 
 const app = express();
+
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops > 0
+  ? trustProxyHops
+  : false);
 
 app.use(helmet());
 app.use(compression());
@@ -74,12 +80,22 @@ app.use(
     message: "Too many authentication attempts. Please try again later.",
   })
 );
+app.use(
+  "/api/v1/inquiries",
+  valkeyRateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    keyPrefix: "rate-limit:inquiries",
+    message: "Too many messages. Please try again later.",
+  })
+);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/candidate", candidateRoutes);
 app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/inquiries", inquiryRoutes);
 app.use("/api/v1", applicationRoutes);
 app.get("/", (req, res) => {
   res.status(200).json({

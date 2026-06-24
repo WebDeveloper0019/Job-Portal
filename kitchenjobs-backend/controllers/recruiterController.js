@@ -12,6 +12,12 @@ import {
 } from "../utils/r2Storage.js";
 import { createNotification } from "../utils/createNotification.js";
 import { bumpCacheVersion } from "../utils/cache.js";
+import {
+  getSafePagination,
+  getSafeSearchRegex,
+} from "../utils/querySafety.js";
+import { sendEmailSafely } from "../utils/sendEmail.js";
+import { applicationStatusEmail } from "../utils/emailTemplates.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -38,9 +44,6 @@ const allowedJobFields = [
   "responsibilities",
   "requirements",
   "benefits",
-  "status",
-  "isFeatured",
-  "isUrgent",
   "expiresAt",
 ];
 
@@ -576,9 +579,7 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
 });
 
 export const getMyRecruiterJobs = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
 
   const filter = { postedBy: req.user._id };
 
@@ -586,9 +587,8 @@ export const getMyRecruiterJobs = asyncHandler(async (req, res) => {
     filter.status = req.query.status;
   }
 
-  if (req.query.keyword) {
-    filter.title = new RegExp(req.query.keyword, "i");
-  }
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) filter.title = keyword;
 
   const [jobs, total] = await Promise.all([
     Job.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
@@ -617,12 +617,18 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Title, description and location.city are required.");
   }
 
+  if (recruiter.verification.status !== "verified") {
+    throw new ApiError(403, "Complete company verification before publishing jobs.");
+  }
+
   const job = await Job.create({
     ...jobData,
     postedBy: req.user._id,
     company: buildCompanySnapshot(recruiter),
-    status: jobData.status || "active",
-    publishedAt: jobData.status === "draft" ? undefined : new Date(),
+    status: "active",
+    isFeatured: false,
+    isUrgent: false,
+    publishedAt: new Date(),
   });
   await bumpCacheVersion("jobs");
 
@@ -651,10 +657,6 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   Object.assign(job, updateData);
   job.company = buildCompanySnapshot(recruiter);
 
-  if (updateData.status === "active" && !job.publishedAt) {
-    job.publishedAt = new Date();
-  }
-
   await job.save();
   await bumpCacheVersion("jobs");
 
@@ -682,9 +684,7 @@ export const closeRecruiterJob = asyncHandler(async (req, res) => {
 export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
   const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
 
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
 
   const filter = { job: job._id, recruiter: req.user._id };
 
@@ -692,8 +692,8 @@ export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
     filter.status = req.query.status;
   }
 
-  if (req.query.keyword) {
-    const keyword = new RegExp(req.query.keyword, "i");
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
     filter.$or = [
       { "candidateSnapshot.name": keyword },
       { "candidateSnapshot.email": keyword },
@@ -792,6 +792,25 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     entityId: application._id,
     actionUrl: "/candidate/applications",
   });
+
+  const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+  await sendEmailSafely(
+    {
+      to: application.candidateSnapshot.email,
+      subject: `Application update: ${application.jobSnapshot.title}`,
+      html: applicationStatusEmail({
+        candidateName: application.candidateSnapshot.name,
+        jobTitle: application.jobSnapshot.title,
+        status: statusLabels[status] || status,
+        note,
+        dashboardUrl: clientUrl
+          ? `${clientUrl}/candidate/applications`
+          : undefined,
+      }),
+      tags: [{ name: "category", value: "application_status" }],
+    },
+    "application status notification"
+  );
 
   res.status(200).json({
     success: true,

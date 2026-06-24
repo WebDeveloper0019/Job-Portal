@@ -3,8 +3,17 @@ import Candidate from "../models/Candidate.js";
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import {
+  getSafePagination,
+  getSafeSearchRegex,
+} from "../utils/querySafety.js";
 import { createNotification } from "../utils/createNotification.js";
 import { bumpCacheVersion } from "../utils/cache.js";
+import { sendEmailSafely } from "../utils/sendEmail.js";
+import {
+  applicationSubmittedEmail,
+  newApplicationEmail,
+} from "../utils/emailTemplates.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -128,7 +137,10 @@ export const applyToJob = asyncHandler(async (req, res) => {
 
   const [candidate, job] = await Promise.all([
     getCandidateOrThrow(req.user._id),
-    Job.findOne({ _id: jobId, status: "active" }),
+    Job.findOne({ _id: jobId, status: "active" }).populate(
+      "postedBy",
+      "name email"
+    ),
   ]);
 
   if (!job) {
@@ -148,7 +160,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
     candidate: candidate._id,
     candidateUser: req.user._id,
     job: job._id,
-    recruiter: job.postedBy,
+    recruiter: job.postedBy?._id,
     coverNote,
     jobSnapshot: {
       title: job.title,
@@ -195,15 +207,55 @@ export const applyToJob = asyncHandler(async (req, res) => {
   await Job.updateOne({ _id: job._id }, { $inc: { applicationsCount: 1 } });
   await bumpCacheVersion("jobs");
 
-  await createNotification({
-    recipient: job.postedBy,
-    type: "application_received",
-    title: "New application received",
-    message: `${candidate.user.name} applied for ${job.title}.`,
-    entityType: "application",
-    entityId: application._id,
-    actionUrl: `/recruiter/dashboard/${job._id}`,
-  });
+  if (job.postedBy?._id) {
+    await createNotification({
+      recipient: job.postedBy._id,
+      type: "application_received",
+      title: "New application received",
+      message: `${candidate.user.name} applied for ${job.title}.`,
+      entityType: "application",
+      entityId: application._id,
+      actionUrl: `/recruiter/dashboard/${job._id}`,
+    });
+  }
+
+  const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+  const jobUrl = clientUrl ? `${clientUrl}/jobs/${job.slug}` : undefined;
+
+  await Promise.all([
+    sendEmailSafely(
+      {
+        to: candidate.user.email,
+        subject: `Application submitted: ${job.title}`,
+        html: applicationSubmittedEmail({
+          name: candidate.user.name,
+          jobTitle: job.title,
+          companyName: job.company.name,
+          jobUrl,
+        }),
+        tags: [{ name: "category", value: "application_submitted" }],
+      },
+      "candidate application confirmation"
+    ),
+    job.postedBy?.email
+      ? sendEmailSafely(
+          {
+            to: job.postedBy.email,
+            subject: `New application for ${job.title}`,
+            html: newApplicationEmail({
+              recruiterName: job.postedBy.name,
+              candidateName: candidate.user.name,
+              jobTitle: job.title,
+              dashboardUrl: clientUrl
+                ? `${clientUrl}/recruiter/dashboard/${job._id}`
+                : undefined,
+            }),
+            tags: [{ name: "category", value: "application_received" }],
+          },
+          "recruiter application notification"
+        )
+      : Promise.resolve(null),
+  ]);
 
   res.status(201).json({
     success: true,
@@ -215,9 +267,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
 });
 
 export const getMyApplications = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
 
   const filter = { candidateUser: req.user._id };
 
@@ -225,8 +275,8 @@ export const getMyApplications = asyncHandler(async (req, res) => {
     filter.status = req.query.status;
   }
 
-  if (req.query.keyword) {
-    const keyword = new RegExp(req.query.keyword, "i");
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
     filter.$or = [
       { "jobSnapshot.title": keyword },
       { "jobSnapshot.companyName": keyword },

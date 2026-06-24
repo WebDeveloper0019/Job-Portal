@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useAppSelector } from "@/redux/hooks";
 import { apiFetch } from "@/lib/apiClient";
 
+const POST_LOGIN_INTENT_KEY = "kitchenjobs_post_login_intent";
+
 const readJson = async (response) => {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -44,10 +46,16 @@ export const useJobActions = (jobId) => {
     };
   }, [jobId, hasHydrated, isAuthenticated, isCandidate]);
 
-  const requireCandidate = useCallback(() => {
+  const requireCandidate = useCallback((intent) => {
     if (!hasHydrated) return false;
     if (!isAuthenticated) {
-      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      const callbackUrl = `${window.location.pathname}${window.location.search}`;
+      sessionStorage.setItem(
+        POST_LOGIN_INTENT_KEY,
+        JSON.stringify({ intent, callbackUrl })
+      );
+      const query = new URLSearchParams({ callbackUrl, intent });
+      router.push(`/login?${query.toString()}`);
       return false;
     }
     if (!isCandidate) {
@@ -58,7 +66,7 @@ export const useJobActions = (jobId) => {
   }, [hasHydrated, isAuthenticated, isCandidate, router]);
 
   const toggleSaved = useCallback(async () => {
-    if (!jobId || !requireCandidate() || busy) return;
+    if (!jobId || !requireCandidate("save") || busy) return;
     setBusy("save");
     setMessage("");
     try {
@@ -76,7 +84,7 @@ export const useJobActions = (jobId) => {
   }, [busy, jobId, requireCandidate, saved]);
 
   const apply = useCallback(async () => {
-    if (!jobId || !requireCandidate() || busy || applied) return;
+    if (!jobId || !requireCandidate("apply") || busy || applied) return;
     setBusy("apply");
     setMessage("");
     try {
@@ -93,6 +101,46 @@ export const useJobActions = (jobId) => {
       setBusy("");
     }
   }, [applied, busy, jobId, requireCandidate]);
+
+  useEffect(() => {
+    if (
+      !jobId ||
+      !hasHydrated ||
+      !isAuthenticated ||
+      !isCandidate ||
+      busy
+    ) {
+      return;
+    }
+
+    const rawIntent = sessionStorage.getItem(POST_LOGIN_INTENT_KEY);
+    if (!rawIntent) return;
+
+    try {
+      const pending = JSON.parse(rawIntent);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (pending.callbackUrl !== currentUrl) return;
+
+      sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+      if (pending.intent === "save" && !saved) {
+        window.setTimeout(() => toggleSaved(), 0);
+      } else if (pending.intent === "apply" && !applied) {
+        window.setTimeout(() => apply(), 0);
+      }
+    } catch {
+      sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+    }
+  }, [
+    applied,
+    apply,
+    busy,
+    hasHydrated,
+    isAuthenticated,
+    isCandidate,
+    jobId,
+    saved,
+    toggleSaved,
+  ]);
 
   return { applied, apply, busy, message, saved, toggleSaved };
 };
