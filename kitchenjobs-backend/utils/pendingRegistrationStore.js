@@ -1,5 +1,5 @@
 import PendingRegistration from "../models/pendingRegistration.model.js";
-import { getRedisClient, isRedisReady } from "../config/redis.js";
+import { getValkeyClient, isValkeyReady } from "../config/valkey.js";
 
 const phoneKey = (phone) => `pending-registration:phone:${phone}`;
 const emailKey = (email) => `pending-registration:email:${email}`;
@@ -17,15 +17,15 @@ const normalizeDates = (registration) => ({
 });
 
 export const savePendingRegistration = async (registration, ttlSeconds) => {
-  if (isRedisReady()) {
-    const redis = getRedisClient();
+  if (isValkeyReady()) {
+    const valkey = getValkeyClient();
     const payload = normalizeDates({
       ...registration,
       attempts: 0,
       createdAt: new Date(),
     });
 
-    await redis
+    await valkey
       .multi()
       .set(phoneKey(registration.phone), JSON.stringify(payload), "EX", ttlSeconds)
       .set(emailKey(registration.email), registration.phone, "EX", ttlSeconds)
@@ -42,14 +42,14 @@ export const savePendingRegistration = async (registration, ttlSeconds) => {
 };
 
 export const deletePendingRegistration = async ({ phone, email, id }) => {
-  if (isRedisReady()) {
-    const redis = getRedisClient();
+  if (isValkeyReady()) {
+    const valkey = getValkeyClient();
     const keys = [];
 
     if (phone) keys.push(phoneKey(phone));
     if (email) keys.push(emailKey(email));
 
-    if (keys.length) await redis.del(keys);
+    if (keys.length) await valkey.del(keys);
     return;
   }
 
@@ -63,16 +63,16 @@ export const deletePendingRegistration = async ({ phone, email, id }) => {
 };
 
 export const deleteExistingPendingRegistrations = async ({ phone, email }) => {
-  if (isRedisReady()) {
-    const redis = getRedisClient();
-    const existingPhoneByEmail = email ? await redis.get(emailKey(email)) : null;
+  if (isValkeyReady()) {
+    const valkey = getValkeyClient();
+    const existingPhoneByEmail = email ? await valkey.get(emailKey(email)) : null;
     const keys = [];
 
     if (phone) keys.push(phoneKey(phone));
     if (email) keys.push(emailKey(email));
     if (existingPhoneByEmail) keys.push(phoneKey(existingPhoneByEmail));
 
-    if (keys.length) await redis.del([...new Set(keys)]);
+    if (keys.length) await valkey.del([...new Set(keys)]);
     return;
   }
 
@@ -82,8 +82,8 @@ export const deleteExistingPendingRegistrations = async ({ phone, email }) => {
 };
 
 export const getPendingRegistrationByPhone = async (phone) => {
-  if (isRedisReady()) {
-    const raw = await getRedisClient().get(phoneKey(phone));
+  if (isValkeyReady()) {
+    const raw = await getValkeyClient().get(phoneKey(phone));
     if (!raw) return null;
 
     const parsed = JSON.parse(raw);
@@ -98,19 +98,19 @@ export const getPendingRegistrationByPhone = async (phone) => {
 };
 
 export const incrementPendingRegistrationAttempts = async (registration) => {
-  if (isRedisReady()) {
-    const redis = getRedisClient();
+  if (isValkeyReady()) {
+    const valkey = getValkeyClient();
     const key = phoneKey(registration.phone);
     const updated = {
       ...registration,
       attempts: Number(registration.attempts || 0) + 1,
     };
-    const ttl = await redis.ttl(key);
+    const ttl = await valkey.ttl(key);
 
     if (ttl > 0) {
-      await redis.set(key, JSON.stringify(normalizeDates(updated)), "EX", ttl);
+      await valkey.set(key, JSON.stringify(normalizeDates(updated)), "EX", ttl);
     } else {
-      await redis.set(key, JSON.stringify(normalizeDates(updated)));
+      await valkey.set(key, JSON.stringify(normalizeDates(updated)));
     }
 
     return updated;

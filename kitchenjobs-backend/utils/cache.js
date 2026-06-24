@@ -1,4 +1,4 @@
-import { getRedisClient, isRedisReady } from "../config/redis.js";
+import { getValkeyClient, isValkeyReady } from "../config/valkey.js";
 import crypto from "crypto";
 
 const inFlightRequests = new Map();
@@ -12,34 +12,34 @@ const safeJsonParse = (value) => {
 };
 
 export const getCache = async (key) => {
-  if (!isRedisReady()) return null;
+  if (!isValkeyReady()) return null;
 
-  const value = await getRedisClient().get(key);
+  const value = await getValkeyClient().get(key);
   return value ? safeJsonParse(value) : null;
 };
 
 export const setCache = async (key, value, ttlSeconds = 60) => {
-  if (!isRedisReady()) return false;
+  if (!isValkeyReady()) return false;
 
-  await getRedisClient().set(key, JSON.stringify(value), "EX", ttlSeconds);
+  await getValkeyClient().set(key, JSON.stringify(value), "EX", ttlSeconds);
   return true;
 };
 
 export const deleteCache = async (...keys) => {
-  if (!isRedisReady() || keys.length === 0) return false;
+  if (!isValkeyReady() || keys.length === 0) return false;
 
-  await getRedisClient().del(keys);
+  await getValkeyClient().del(keys);
   return true;
 };
 
 export const deleteCacheByPattern = async (pattern) => {
-  if (!isRedisReady() || !pattern) return false;
+  if (!isValkeyReady() || !pattern) return false;
 
-  const redis = getRedisClient();
+  const valkey = getValkeyClient();
   let cursor = "0";
 
   do {
-    const [nextCursor, keys] = await redis.scan(
+    const [nextCursor, keys] = await valkey.scan(
       cursor,
       "MATCH",
       pattern,
@@ -47,7 +47,7 @@ export const deleteCacheByPattern = async (pattern) => {
       100
     );
     cursor = nextCursor;
-    if (keys.length) await redis.del(...keys);
+    if (keys.length) await valkey.del(...keys);
   } while (cursor !== "0");
 
   return true;
@@ -70,30 +70,30 @@ export const buildCacheKey = (namespace, payload = {}) => {
 };
 
 export const getCacheVersion = async (namespace) => {
-  if (!isRedisReady()) return "1";
+  if (!isValkeyReady()) return "1";
 
-  const redis = getRedisClient();
+  const valkey = getValkeyClient();
   const key = `cache-version:${namespace}`;
-  const version = await redis.get(key);
+  const version = await valkey.get(key);
 
   if (version) return version;
 
-  await redis.set(key, "1", "NX");
-  return (await redis.get(key)) || "1";
+  await valkey.set(key, "1", "NX");
+  return (await valkey.get(key)) || "1";
 };
 
 export const bumpCacheVersion = async (namespace) => {
-  if (!isRedisReady()) return false;
+  if (!isValkeyReady()) return false;
 
-  await getRedisClient().incr(`cache-version:${namespace}`);
+  await getValkeyClient().incr(`cache-version:${namespace}`);
   return true;
 };
 
 const sleep = (milliseconds) =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-const releaseLock = async (redis, lockKey, token) => {
-  await redis.eval(
+const releaseLock = async (valkey, lockKey, token) => {
+  await valkey.eval(
     `
       if redis.call("get", KEYS[1]) == ARGV[1] then
         return redis.call("del", KEYS[1])
@@ -128,17 +128,17 @@ export const getOrSetCache = async (
   }
 
   const requestPromise = (async () => {
-    if (!isRedisReady()) {
+    if (!isValkeyReady()) {
       return {
         value: await loader(),
         cacheStatus: "BYPASS",
       };
     }
 
-    const redis = getRedisClient();
+    const valkey = getValkeyClient();
     const lockKey = `${key}:lock`;
     const token = crypto.randomUUID();
-    const acquired = await redis.set(
+    const acquired = await valkey.set(
       lockKey,
       token,
       "EX",
@@ -168,7 +168,7 @@ export const getOrSetCache = async (
       };
     } finally {
       if (acquired) {
-        await releaseLock(redis, lockKey, token).catch(() => {});
+        await releaseLock(valkey, lockKey, token).catch(() => {});
       }
     }
   })();

@@ -14,7 +14,7 @@ import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
-import { redisRateLimit } from "./middlewares/redisRateLimit.js";
+import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
 import { csrfMiddleware } from "./middlewares/csrfMiddleware.js";
 
 const app = express();
@@ -41,7 +41,7 @@ app.use("/api/v1", (req, res, next) => {
 });
 app.use("/api/v1", csrfMiddleware);
 
-const generalApiLimiter = redisRateLimit({
+const generalApiLimiter = valkeyRateLimit({
   windowMs: 15 * 60 * 1000,
   max: 300,
   keyPrefix: "rate-limit:api",
@@ -49,7 +49,7 @@ const generalApiLimiter = redisRateLimit({
 
 app.use(
   "/api/v1/jobs",
-  redisRateLimit({
+  valkeyRateLimit({
     windowMs: 60 * 1000,
     max: 120,
     keyPrefix: "rate-limit:public-jobs",
@@ -67,7 +67,7 @@ app.use("/api", (req, res, next) => {
 
 app.use(
   ["/api/v1/auth/login", "/api/v1/auth/register/send-otp", "/api/v1/auth/register/verify-otp"],
-  redisRateLimit({
+  valkeyRateLimit({
     windowMs: 15 * 60 * 1000,
     max: 20,
     keyPrefix: "rate-limit:auth",

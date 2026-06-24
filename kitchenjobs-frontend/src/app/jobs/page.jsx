@@ -3,7 +3,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import {
+  usePathname,
+  useRouter,
+} from "next/navigation";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -52,17 +55,10 @@ const queryValue = (params, key) => {
   return values.length > 1 ? values : params.get(key);
 };
 
-const getInitialState = () => {
-  if (typeof window === "undefined") {
-    return {
-      filters: cloneDefaultFilters(),
-      keyword: "",
-      sort: "latest",
-    };
-  }
-
-  const params = new URLSearchParams(window.location.search);
-  const pretty = parseJobFilterPath(window.location.pathname);
+const getRouteState = (pathname = "/jobs", searchString = "") => {
+  const params = new URLSearchParams(searchString);
+  const prettyPath = params.get("prettyPath") || pathname;
+  const pretty = parseJobFilterPath(prettyPath);
   const value = (key) => pretty[key] ?? queryValue(params, key);
   const salaryMinLpa = Number(value("salaryMinLpa"));
   const salaryMaxLpa = Number(value("salaryMaxLpa"));
@@ -194,7 +190,7 @@ function HeroAutocomplete({
       </label>
 
       {open && (showOnFocus || normalizedValue) && (
-        <div className="absolute left-0 right-0 top-full z-[80] mt-2 max-h-60 overflow-y-auto scrollbar-hide rounded-xl border border-orange-100 bg-white p-1.5 shadow-xl shadow-orange-100/60">
+        <div className="absolute left-0 right-0 top-full z-[80] mt-2 max-h-60 overflow-y-auto rounded-xl border border-orange-100 bg-white p-1.5 shadow-xl shadow-orange-100/60">
           {suggestions.map((option) => (
             <button
               key={option.value}
@@ -222,6 +218,7 @@ function HeroAutocomplete({
 
 export default function JobsPage() {
   const router = useRouter();
+  const pathname = usePathname();
   const [ready, setReady] = useState(false);
   const [filters, setFilters] = useState(cloneDefaultFilters);
   const [keyword, setKeyword] = useState("");
@@ -238,7 +235,10 @@ export default function JobsPage() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const initial = getInitialState();
+      const initial = getRouteState(
+        pathname,
+        typeof window === "undefined" ? "" : window.location.search
+      );
       setFilters(initial.filters);
       setKeyword(initial.keyword);
       setHeroLocation(initial.filters.locations[0] || "");
@@ -252,7 +252,7 @@ export default function JobsPage() {
     }, 0);
 
     return () => clearTimeout(timer);
-  }, []);
+  }, [pathname]);
 
   const updateUrl = (nextFilters, nextKeyword = keyword, nextSort = sort) => {
     const serialized = serializeFilterState(
@@ -502,11 +502,11 @@ export default function JobsPage() {
                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                   Recommended jobs
                 </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                {/* <p className="mt-1 text-sm text-gray-500">
                   {loading
                     ? "Loading jobs..."
                     : `${jobs.length}${hasMore ? "+" : ""} jobs loaded`}
-                </p>
+                </p> */}
               </div>
 
               <div className="flex gap-3">
