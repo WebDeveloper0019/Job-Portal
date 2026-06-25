@@ -13,6 +13,7 @@ import {
   Plus,
   MapPin,
 } from "lucide-react";
+import Link from "next/link";
 
 const stats = [
   {
@@ -260,7 +261,8 @@ export default function AdminAllJobsPage() {
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
                       <button className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={16} />
+                        
+                        <Link href={`/admin/jobs/all/${job.id}`}><Eye size={16} /></Link>
                       </button>
 
                       <button className="rounded-lg border border-gray-200 p-2 text-green-600 transition hover:bg-green-50">

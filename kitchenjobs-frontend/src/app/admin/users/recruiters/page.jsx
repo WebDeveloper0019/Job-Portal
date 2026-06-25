@@ -12,6 +12,8 @@ import {
   CreditCard,
 } from "lucide-react";
 
+import Link from "next/link";
+
 const stats = [
   {
     title: "Total Recruiters",
@@ -383,7 +385,11 @@ export default function AdminRecruitersPage() {
       <td className="px-3 py-3">
         <div className="flex items-center gap-1">
           <button className="rounded-md border border-gray-200 p-1.5 text-gray-600 transition hover:border-orange-200 hover:text-orange-600">
-            <Eye size={14} />
+            
+            <Link href={`/admin/users/recruiters/${recruiter.id}`}>
+  <Eye size={14} />
+</Link>
+             {/* <Eye size={14} /> */}
           </button>
 
           <button className="rounded-md border border-gray-200 p-1.5 text-green-600 transition hover:bg-green-50">

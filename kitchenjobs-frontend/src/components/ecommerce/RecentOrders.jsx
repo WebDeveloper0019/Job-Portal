@@ -7,6 +7,7 @@ import {
 } from "../ui/table";
 import Badge from "../ui/badge/Badge";
 import Image from "next/image";
+import Link from "next/link";
 
 const tableData = [
   {
@@ -73,13 +74,14 @@ export default function RecentOrders() {
           >
             Filter
           </button>
-
+          <Link href="/admin/applications">
           <button
             type="button"
             className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 shadow-sm hover:bg-gray-50 hover:text-gray-800 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
           >
             View All
           </button>
+          </Link>
         </div>
       </div>
 

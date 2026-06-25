@@ -2,6 +2,8 @@ import {
   Search, Filter, Download, Eye, CheckCircle2, XCircle, MoreVertical,
   FileText, Clock3, UserCheck, CalendarCheck, BriefcaseBusiness, MapPin, Mail, Phone,
 } from "lucide-react";
+import Link from "next/link";
+import { adminApplications } from "@/data/adminApplications";
 
 const stats = [
   { title: "Total Applications", value: "18,420", change: "+21.5%", icon: FileText },
@@ -10,12 +12,12 @@ const stats = [
   { title: "Interviews Scheduled", value: "1,128", change: "+11.4%", icon: CalendarCheck },
 ];
 
-const applications = [
-  { candidate: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 98765 43210", job: "Sous Chef", company: "Taj Hotels", location: "Delhi", applied: "2 Hours Ago", experience: "6 Years", match: "92%", status: "Shortlisted" },
-  { candidate: "Priya Mehta", email: "priya.mehta@example.com", phone: "+91 98765 11223", job: "Pastry Chef", company: "The Oberoi", location: "Mumbai", applied: "Today", experience: "4 Years", match: "86%", status: "Pending" },
-  { candidate: "Aman Verma", email: "aman.verma@example.com", phone: "+91 99887 76655", job: "Commis Chef", company: "Barbeque Nation", location: "Bengaluru", applied: "Yesterday", experience: "2 Years", match: "78%", status: "Reviewed" },
-  { candidate: "Neha Kapoor", email: "neha.kapoor@example.com", phone: "+91 91234 56780", job: "Kitchen Supervisor", company: "Spice Villa", location: "Jaipur", applied: "2 Days Ago", experience: "7 Years", match: "64%", status: "Rejected" },
-];
+// const applications = [
+//   { candidate: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 98765 43210", job: "Sous Chef", company: "Taj Hotels", location: "Delhi", applied: "2 Hours Ago", experience: "6 Years", match: "92%", status: "Shortlisted" },
+//   { candidate: "Priya Mehta", email: "priya.mehta@example.com", phone: "+91 98765 11223", job: "Pastry Chef", company: "The Oberoi", location: "Mumbai", applied: "Today", experience: "4 Years", match: "86%", status: "Pending" },
+//   { candidate: "Aman Verma", email: "aman.verma@example.com", phone: "+91 99887 76655", job: "Commis Chef", company: "Barbeque Nation", location: "Bengaluru", applied: "Yesterday", experience: "2 Years", match: "78%", status: "Reviewed" },
+//   { candidate: "Neha Kapoor", email: "neha.kapoor@example.com", phone: "+91 91234 56780", job: "Kitchen Supervisor", company: "Spice Villa", location: "Jaipur", applied: "2 Days Ago", experience: "7 Years", match: "64%", status: "Rejected" },
+// ];
 
 export default function AdminApplicationsPage() {
   return (
@@ -94,7 +96,7 @@ export default function AdminApplicationsPage() {
             </thead>
 
             <tbody>
-              {applications.map((item) => (
+              {adminApplications.map((item) => (
                 <tr key={`${item.candidate}-${item.job}`} className="border-b border-gray-100 hover:bg-orange-50/40">
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-2">
@@ -156,7 +158,11 @@ export default function AdminApplicationsPage() {
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-1.5">
                       <button className="rounded-md border border-gray-200 p-1.5 text-gray-600 hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={13} />
+                       <Link
+ href={`/admin/applications/${item.id}`}
+>
+  <Eye size={13} />
+</Link>
                       </button>
                       <button className="rounded-md border border-gray-200 p-1.5 text-green-600 hover:bg-green-50">
                         <CheckCircle2 size={13} />

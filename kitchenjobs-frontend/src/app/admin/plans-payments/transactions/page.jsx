@@ -276,6 +276,7 @@ export default function AdminTransactionsPage() {
                   {/* <td className="px-3 py-3 text-xs text-gray-700">
                     {item.gateway}
                   </td> */}
+                  
 
                   <td className="px-3 py-3">
                     <p className="flex items-center gap-1 text-xs text-gray-700">
