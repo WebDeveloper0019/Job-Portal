@@ -24,6 +24,7 @@ const allowedProfileFields = [
   "industry",
   "businessType",
   "website",
+  "socialLinks",
   "description",
   "contactPerson",
   "address",
@@ -44,6 +45,7 @@ const allowedJobFields = [
   "responsibilities",
   "requirements",
   "benefits",
+  "internshipDetails",
   "expiresAt",
 ];
 
@@ -91,6 +93,44 @@ const pickAllowedFields = (body, allowedFields) => {
   return data;
 };
 
+const normalizeHttpsUrl = (value, allowedHosts = []) => {
+  if (!value) return "";
+  try {
+    const url = new URL(String(value).trim());
+    if (url.protocol !== "https:") {
+      throw new Error("HTTPS is required.");
+    }
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (
+      allowedHosts.length &&
+      !allowedHosts.some(
+        (host) => hostname === host || hostname.endsWith(`.${host}`)
+      )
+    ) {
+      throw new Error("Unexpected social network.");
+    }
+    return url.toString();
+  } catch {
+    throw new ApiError(400, "Enter valid HTTPS company and social links.");
+  }
+};
+
+const normalizeCompanyLinks = (data) => {
+  if (data.website !== undefined) {
+    data.website = normalizeHttpsUrl(data.website);
+  }
+  if (data.socialLinks !== undefined) {
+    const socialLinks = data.socialLinks || {};
+    data.socialLinks = {
+      linkedin: normalizeHttpsUrl(socialLinks.linkedin, ["linkedin.com"]),
+      instagram: normalizeHttpsUrl(socialLinks.instagram, ["instagram.com"]),
+      facebook: normalizeHttpsUrl(socialLinks.facebook, ["facebook.com"]),
+      twitter: normalizeHttpsUrl(socialLinks.twitter, ["x.com", "twitter.com"]),
+    };
+  }
+  return data;
+};
+
 const calculateRecruiterCompletion = (profile) => {
   let score = 0;
 
@@ -135,6 +175,8 @@ const buildCompanySnapshot = (recruiter) => ({
   reviewsCount: recruiter.reviewsCount || 0,
   description: recruiter.description,
   industry: recruiter.industry,
+  website: recruiter.website,
+  socialLinks: recruiter.socialLinks,
 });
 
 const normalizeJobData = (data) => {
@@ -150,6 +192,15 @@ const normalizeJobData = (data) => {
   }
   if (jobData.benefits) {
     jobData.benefits = sanitizeStringArray(jobData.benefits, 30);
+  }
+  if (jobData.internshipDetails) {
+    jobData.internshipDetails = {
+      ...jobData.internshipDetails,
+      learningOutcomes: sanitizeStringArray(
+        jobData.internshipDetails.learningOutcomes,
+        20
+      ),
+    };
   }
 
   return jobData;
@@ -261,7 +312,9 @@ export const getMyRecruiterProfile = asyncHandler(async (req, res) => {
 });
 
 export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
-  const updateData = pickAllowedFields(req.body, allowedProfileFields);
+  const updateData = normalizeCompanyLinks(
+    pickAllowedFields(req.body, allowedProfileFields)
+  );
 
   if (updateData.companyName) {
     updateData.companySlug = slugify(updateData.companyName, {

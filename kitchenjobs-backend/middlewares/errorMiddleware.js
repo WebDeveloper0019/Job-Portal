@@ -1,13 +1,52 @@
 export const errorMiddleware = (err, req, res, next) => {
-  const statusCode = err.statusCode || 500;
+  let statusCode = err.statusCode || 500;
+  let code = err.code;
+  let message = err.message;
+  let fieldErrors = err.fieldErrors;
+
+  if (err?.name === "ValidationError") {
+    statusCode = 400;
+    code = "VALIDATION_FAILED";
+    fieldErrors = Object.fromEntries(
+      Object.entries(err.errors || {}).map(([field, error]) => [
+        field,
+        error.message,
+      ])
+    );
+    message = "Please review the highlighted fields and try again.";
+  } else if (err?.code === 11000) {
+    const field = Object.keys(err.keyPattern || err.keyValue || {})[0];
+    statusCode = 409;
+    code = "DUPLICATE_VALUE";
+    message = field
+      ? `An account or record already uses this ${field}.`
+      : "This information is already in use.";
+    fieldErrors = field ? { [field]: message } : undefined;
+  } else if (err?.name === "CastError") {
+    statusCode = 400;
+    code = "INVALID_REFERENCE";
+    message = "The requested item could not be identified. Please check the link and try again.";
+  } else if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    statusCode = 400;
+    code = "INVALID_REQUEST_BODY";
+    message = "Some submitted information could not be read. Please refresh and try again.";
+  }
+
   const isServerError = statusCode >= 500;
+
+  if (isServerError) {
+    console.error(`[${req.method} ${req.originalUrl}]`, err);
+  }
 
   res.status(statusCode).json({
     success: false,
     message:
       isServerError && process.env.NODE_ENV === "production"
-        ? "Internal server error"
-        : err.message || "Internal server error",
+        ? "Something went wrong on our side. Please try again shortly."
+        : message || "Something went wrong. Please try again.",
+    ...(code && { code }),
+    ...(fieldErrors && { fieldErrors }),
+    ...(err.details && !isServerError && { details: err.details }),
     ...(process.env.NODE_ENV === "development" && {
       stack: err.stack,
     }),

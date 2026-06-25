@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { buildJobFilterForTest } = await import(
+const { buildJobFilterForTest, formatCompanyLinksForTest } = await import(
   "../controllers/jobController.js"
 );
 
@@ -146,4 +146,41 @@ test("annual salary filters compare correctly across stored salary periods", () 
     "salary.max": { $gte: 25000 },
     "salary.min": { $lte: 100000 },
   });
+});
+
+test("internship duration bands filter the internship subdocument", () => {
+  const filter = buildJobFilterForTest({
+    jobType: "internship",
+    durationBands: "2-3,6-plus",
+  });
+
+  assert.equal(filter.jobType, "internship");
+  assert.deepEqual(filter.$and, [
+    {
+      $or: [
+        { "internshipDetails.durationMonths": { $gte: 2, $lte: 3 } },
+        { "internshipDetails.durationMonths": { $gte: 6 } },
+      ],
+    },
+  ]);
+});
+
+test("public company links expose HTTPS URLs only", () => {
+  assert.deepEqual(
+    formatCompanyLinksForTest({
+      website: "https://example.com/company",
+      socialLinks: {
+        linkedin: "https://linkedin.com/company/example",
+        instagram: "javascript:alert(1)",
+        facebook: "http://facebook.com/example",
+      },
+    }),
+    [
+      { name: "Website", href: "https://example.com/company" },
+      {
+        name: "LinkedIn",
+        href: "https://linkedin.com/company/example",
+      },
+    ]
+  );
 });

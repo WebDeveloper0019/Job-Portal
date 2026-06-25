@@ -15,6 +15,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { containsProhibitedFormContent } from "@/lib/formSecurity";
 
 export default function ContactSalesPage() {
@@ -56,11 +57,10 @@ export default function ContactSalesPage() {
           ...formData,
         }),
       });
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to send your enquiry.");
-      }
+      const result = await readApiJson(
+        response,
+        "We could not send your enquiry. Please try again."
+      );
 
       setFeedback({ type: "success", message: result.message });
       setFormData({
@@ -75,7 +75,10 @@ export default function ContactSalesPage() {
     } catch (error) {
       setFeedback({
         type: "error",
-        message: error.message || "Unable to send your enquiry.",
+        message: getFriendlyErrorMessage(
+          error,
+          "We could not send your enquiry. Please try again."
+        ),
       });
     } finally {
       setIsSubmitting(false);

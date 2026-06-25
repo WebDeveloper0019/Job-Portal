@@ -2,13 +2,17 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Building2, ChefHat, Eye, EyeOff, Mail, UserRound } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
+import {
+  completeLoginNavigation,
+  verifyLoginSession,
+} from "@/lib/completeLogin";
 
 const tabs = [
   { id: "login", label: "Login" },
@@ -25,13 +29,7 @@ const inputClass =
 const errorInputClass = "border-red-300 focus:border-red-500 focus:ring-red-100";
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
-const persistAuth = ({ user }) => {
-  localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
-  localStorage.removeItem("kitchenjobs_access_token");
-};
-
 export default function RecruiterHeroAuthCard() {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const [activeTab, setActiveTab] = useState("login");
   const [salesPurpose, setSalesPurpose] = useState("company");
@@ -102,18 +100,21 @@ export default function RecruiterHeroAuthCard() {
         }),
       });
 
-      const result = await response.json();
+      await readApiJson(response, "We could not sign you in. Please try again.");
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to login.");
-      }
-
-      dispatch(setCredentials(result.data));
-      persistAuth(result.data);
-      router.push("/recruiter/dashboard");
-      router.refresh();
+      const verifiedUser = await verifyLoginSession();
+      dispatch(setCredentials({ user: verifiedUser }));
+      completeLoginNavigation({
+        user: verifiedUser,
+        destination: "/recruiter/dashboard",
+      });
     } catch (error) {
-      setLoginError(error.message);
+      setLoginError(
+        getFriendlyErrorMessage(
+          error,
+          "We could not sign you in. Please try again."
+        )
+      );
     } finally {
       setIsLoginSubmitting(false);
     }

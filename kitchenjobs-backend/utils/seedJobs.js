@@ -37,7 +37,7 @@ const locations = [
   ["Kolkata", "West Bengal"],
 ];
 
-const jobTypes = ["full_time", "part_time", "contract", "internship"];
+const jobTypes = ["full_time", "part_time", "contract", "temporary"];
 const experienceBands = [
   { min: 0, max: 0, level: "fresher" },
   { min: 0, max: 1, level: "any" },
@@ -71,13 +71,15 @@ const buildJobs = (count = 100) =>
     const publishedDaysAgo = index % 30;
     const title = profile.title;
     const createdAt = new Date();
+    const publicId = `job-${String(index + 1).padStart(3, "0")}`;
 
     return {
       title,
+      publicId,
       slug: `${slugify(title, { lower: true, strict: true })}-${slugify(city, {
         lower: true,
         strict: true,
-      })}-${String(index + 1).padStart(3, "0")}`,
+      })}-${publicId}`,
       category: profile.category,
       jobType: jobTypes[index % jobTypes.length],
       workMode: "onsite",
@@ -149,12 +151,12 @@ const seedJobs = async () => {
   await connectValkey();
 
   const jobs = buildJobs(100);
-  const deletion = await Job.deleteMany({});
+  const deletion = await Job.deleteMany({ jobType: { $ne: "internship" } });
   const insertion = await Job.collection.insertMany(jobs, { ordered: true });
   await bumpCacheVersion("jobs");
 
   console.log(
-    `Replaced ${deletion.deletedCount} old jobs with ${insertion.insertedCount} new jobs.`
+    `Replaced ${deletion.deletedCount} regular jobs with ${insertion.insertedCount} new regular jobs.`
   );
 };
 

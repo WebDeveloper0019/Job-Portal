@@ -17,6 +17,10 @@ import {
   UsersRound,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import {
+  getFriendlyErrorMessage,
+  readApiJson,
+} from "@/lib/apiErrors";
 import { containsProhibitedFormContent } from "@/lib/formSecurity";
 
 const namePattern = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
@@ -113,11 +117,10 @@ export default function ContactUsPage() {
           ...formData,
         }),
       });
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to send your message.");
-      }
+      const result = await readApiJson(
+        response,
+        "We could not send your message. Please try again."
+      );
 
       setSuccessMessage(result.message);
       setFormData({
@@ -128,7 +131,15 @@ export default function ContactUsPage() {
         website: "",
       });
     } catch (error) {
-      setSubmitError(error.message || "Unable to send your message.");
+      if (Object.keys(error.fieldErrors || {}).length) {
+        setFormErrors((current) => ({ ...current, ...error.fieldErrors }));
+      }
+      setSubmitError(
+        getFriendlyErrorMessage(
+          error,
+          "We could not send your message. Please try again."
+        )
+      );
     } finally {
       setIsSubmitting(false);
     }

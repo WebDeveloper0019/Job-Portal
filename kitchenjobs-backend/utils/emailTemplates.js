@@ -9,6 +9,34 @@ const escapeHtml = (value = "") =>
 const paragraph = (value) =>
   escapeHtml(value).replace(/\r?\n/g, "<br />");
 
+const brandHeader = () => {
+  const logoUrl = process.env.EMAIL_LOGO_URL?.trim();
+
+  return `
+    <div style="padding:22px 32px 8px">
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+        <tr>
+          ${
+            logoUrl
+              ? `<td style="padding-right:12px;vertical-align:middle">
+                  <img src="${escapeHtml(logoUrl)}" width="70" height="40" alt="KitchenJobs.in" style="display:block;border:0;outline:none;text-decoration:none" />
+                </td>`
+              : ""
+          }
+          <td style="vertical-align:middle">
+            <div style="font-size:20px;font-weight:800;line-height:1;color:#1f2937">
+              KitchenJobs<span style="color:#f97316">.in</span>
+            </div>
+            <div style="margin-top:5px;font-size:11px;color:#6b7280">
+              Hospitality Careers &amp; Hiring
+            </div>
+          </td>
+        </tr>
+      </table>
+    </div>
+  `;
+};
+
 const layout = ({ eyebrow, title, content, action }) => `
   <!doctype html>
   <html lang="en">
@@ -16,7 +44,8 @@ const layout = ({ eyebrow, title, content, action }) => `
       <div style="padding:32px 16px">
         <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #fed7aa;border-radius:20px;overflow:hidden">
           <div style="height:6px;background:#f97316"></div>
-          <div style="padding:32px">
+          ${brandHeader()}
+          <div style="padding:24px 32px 32px">
             <p style="margin:0 0 10px;color:#f97316;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em">${escapeHtml(eyebrow)}</p>
             <h1 style="margin:0 0 20px;font-size:26px;line-height:1.25">${escapeHtml(title)}</h1>
             <div style="font-size:15px;line-height:1.7;color:#4b5563">${content}</div>

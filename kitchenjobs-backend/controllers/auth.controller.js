@@ -148,7 +148,8 @@ export const sendRegistrationOtp = async (req, res) => {
   if (!name || !email || !phone || !password || !role) {
     return res.status(400).json({
       success: false,
-      message: "Name, email, phone, password and role are required.",
+      code: "REGISTRATION_FIELDS_REQUIRED",
+      message: "Please complete all required registration fields.",
     });
   }
 
@@ -196,7 +197,9 @@ export const sendRegistrationOtp = async (req, res) => {
   if (existingUser) {
     return res.status(409).json({
       success: false,
-      message: "Email or phone is already registered.",
+      code: "ACCOUNT_ALREADY_EXISTS",
+      message:
+        "An account already exists with this email or mobile number. Try signing in instead.",
     });
   }
 
@@ -252,7 +255,8 @@ export const verifyRegistrationOtp = async (req, res) => {
   if (!phone || !otp) {
     return res.status(400).json({
       success: false,
-      message: "Phone and OTP are required.",
+      code: "OTP_FIELDS_REQUIRED",
+      message: "Enter your mobile number and the 6-digit verification code.",
     });
   }
 
@@ -313,7 +317,8 @@ export const verifyRegistrationOtp = async (req, res) => {
 
     return res.status(401).json({
       success: false,
-      message: "Invalid OTP.",
+      code: "OTP_INCORRECT",
+      message: "That verification code is incorrect. Please check it and try again.",
     });
   }
 
@@ -332,7 +337,9 @@ export const verifyRegistrationOtp = async (req, res) => {
     });
     return res.status(409).json({
       success: false,
-      message: "Email or phone is already registered.",
+      code: "ACCOUNT_ALREADY_EXISTS",
+      message:
+        "An account already exists with this email or mobile number. Try signing in instead.",
     });
   }
 
@@ -403,14 +410,19 @@ export const login = async (req, res) => {
   if (!user) {
     return res.status(401).json({
       success: false,
-      message: "Invalid email or password",
+      code: "LOGIN_CREDENTIALS_INVALID",
+      message: "The email or password is incorrect. Please try again.",
     });
   }
 
   if (user.status !== "active") {
     return res.status(403).json({
       success: false,
-      message: "Your account is not active.",
+      code: user.status === "blocked" ? "ACCOUNT_BLOCKED" : "ACCOUNT_UNAVAILABLE",
+      message:
+        user.status === "blocked"
+          ? "Your account is temporarily restricted. Please contact KitchenJobs support."
+          : "This account is no longer available. Please contact KitchenJobs support.",
     });
   }
 
@@ -429,7 +441,8 @@ export const login = async (req, res) => {
   if (!passwordResult.valid) {
     return res.status(401).json({
       success: false,
-      message: "Invalid email or password",
+      code: "LOGIN_CREDENTIALS_INVALID",
+      message: "The email or password is incorrect. Please try again.",
     });
   }
 

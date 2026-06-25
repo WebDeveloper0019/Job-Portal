@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { isPrettyJobFilterPath } from "@/lib/jobFilterUrl";
+import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
+import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
@@ -8,12 +10,35 @@ export async function proxy(request) {
     return redirectAuthenticatedHomepage(request);
   }
 
-  if (!isPrettyJobFilterPath(pathname)) {
+  const segments = pathname.split("/").filter(Boolean);
+  if (
+    segments.length === 2 &&
+    segments[0] === "jobs" &&
+    !isPrettyJobFilterPath(pathname) &&
+    !isValidOpportunityDetailSlug(segments[1], "job")
+  ) {
+    return NextResponse.redirect(new URL("/jobs", request.url));
+  }
+  if (
+    segments.length === 2 &&
+    segments[0] === "internships" &&
+    !isPrettyInternshipFilterPath(pathname) &&
+    !isValidOpportunityDetailSlug(segments[1], "internship")
+  ) {
+    return NextResponse.redirect(new URL("/internships", request.url));
+  }
+
+  if (
+    !isPrettyJobFilterPath(pathname) &&
+    !isPrettyInternshipFilterPath(pathname)
+  ) {
     return NextResponse.next();
   }
 
   const url = request.nextUrl.clone();
-  url.pathname = "/jobs";
+  url.pathname = pathname.startsWith("/internships")
+    ? "/internships"
+    : "/jobs";
   url.searchParams.set("prettyPath", pathname);
 
   return NextResponse.rewrite(url);
@@ -52,5 +77,5 @@ const redirectAuthenticatedHomepage = async (request) => {
 };
 
 export const config = {
-  matcher: ["/", "/jobs/:path*"],
+  matcher: ["/", "/jobs/:path*", "/internships/:path*"],
 };

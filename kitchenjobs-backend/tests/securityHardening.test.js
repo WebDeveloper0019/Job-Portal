@@ -41,6 +41,23 @@ test("JWTs support immediate account-wide revocation", async () => {
   assert.match(authController, /\$inc: \{ tokenVersion: 1 \}/);
 });
 
+test("invalid sessions are cleared and return user-friendly error codes", async () => {
+  const authMiddleware = await read("../middlewares/auth.middleware.js");
+  assert.match(authMiddleware, /clearAccessCookie/);
+  assert.match(authMiddleware, /SESSION_EXPIRED/);
+  assert.match(authMiddleware, /SESSION_REVOKED/);
+  assert.match(authMiddleware, /Please sign in again/);
+  assert.doesNotMatch(authMiddleware, /User not found or inactive/);
+});
+
+test("shared error middleware converts database validation errors", async () => {
+  const errorMiddleware = await read("../middlewares/errorMiddleware.js");
+  assert.match(errorMiddleware, /VALIDATION_FAILED/);
+  assert.match(errorMiddleware, /DUPLICATE_VALUE/);
+  assert.match(errorMiddleware, /fieldErrors/);
+  assert.match(errorMiddleware, /Please review the highlighted fields/);
+});
+
 test("rate limiting ignores raw X-Forwarded-For", async () => {
   const limiter = await read("../middlewares/valkeyRateLimit.js");
   assert.doesNotMatch(limiter, /x-forwarded-for/i);

@@ -10,6 +10,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed:jobs": "node utils/seedJobs.js",
+    "seed:internships": "node utils/seedInternships.js",
+    "migrate:public-ids": "node utils/migratePublicJobIds.js",
     "seed:admin": "node utils/seedAdmin.js"
   },
   "keywords": [],

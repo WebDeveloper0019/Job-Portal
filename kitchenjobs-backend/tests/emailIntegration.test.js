@@ -36,6 +36,26 @@ test("application status email renders status and safely escapes notes", () => {
   assert.match(html, /&lt;b&gt;Bring documents&lt;\/b&gt;/);
 });
 
+test("email layout uses the configured KitchenJobs logo", () => {
+  const previousLogoUrl = process.env.EMAIL_LOGO_URL;
+  process.env.EMAIL_LOGO_URL =
+    "https://kitchenjobs.in/images/logo/logo-icon.svg";
+
+  const html = contactInquiryEmail({
+    type: "contact",
+    name: "Asha",
+    email: "asha@example.com",
+    subject: "Candidate support",
+    message: "I need assistance with my candidate profile details.",
+  });
+
+  assert.match(html, /logo-icon\.svg/);
+  assert.match(html, /alt="KitchenJobs\.in"/);
+
+  if (previousLogoUrl === undefined) delete process.env.EMAIL_LOGO_URL;
+  else process.env.EMAIL_LOGO_URL = previousLogoUrl;
+});
+
 test("forms use the protected inquiry API and backend uses Resend", async () => {
   const [contact, sales, mailer, app] = await Promise.all([
     read("../../kitchenjobs-frontend/src/app/contact/page.jsx"),

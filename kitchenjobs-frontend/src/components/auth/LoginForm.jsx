@@ -2,19 +2,22 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChefHat, Eye, EyeOff } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
 import { getPostLoginPath } from "@/lib/authNavigation";
+import {
+  completeLoginNavigation,
+  verifyLoginSession,
+} from "@/lib/completeLogin";
 
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const LoginForm = ({ callbackUrl = "", intent = "" }) => {
-  const router = useRouter();
   const dispatch = useAppDispatch();
   const [formData, setFormData] = useState({
     email: "",
@@ -73,28 +76,25 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
         }),
       });
 
-      const result = await response.json();
+      await readApiJson(response, "We could not sign you in. Please try again.");
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Login failed. Please try again.");
-      }
-
-      dispatch(setCredentials({ user: result.data?.user }));
-      localStorage.setItem(
-        "kitchenjobs_user",
-        JSON.stringify(result.data?.user)
-      );
-      localStorage.removeItem("kitchenjobs_access_token");
-      router.push(
-        getPostLoginPath({
+      const verifiedUser = await verifyLoginSession();
+      dispatch(setCredentials({ user: verifiedUser }));
+      completeLoginNavigation({
+        user: verifiedUser,
+        destination: getPostLoginPath({
           callbackUrl,
           intent,
-          role: result.data?.user?.role || "candidate",
-        })
-      );
-      router.refresh();
+          role: verifiedUser.role || "candidate",
+        }),
+      });
     } catch (error) {
-      setLoginError(error.message);
+      setLoginError(
+        getFriendlyErrorMessage(
+          error,
+          "We could not sign you in. Please try again."
+        )
+      );
     } finally {
       setIsSubmitting(false);
     }

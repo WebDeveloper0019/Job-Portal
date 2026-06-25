@@ -22,6 +22,7 @@ import FilterSidebar from "@/components/jobs/FilterSidebar";
 import MobileFilterDrawer from "@/components/jobs/MobileFilterDrawer";
 import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
+import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import {
   buildJobFilterPath,
   parseJobFilterPath,
@@ -125,22 +126,36 @@ const buildApiQuery = (filters, keyword, sort, cursor = "") => {
 };
 
 function SaveJobButton({ job }) {
-  const { saved, busy, toggleSaved } = useJobActions(job.id);
+  const {
+    authPrompt,
+    busy,
+    dismissAuthPrompt,
+    saved,
+    toggleSaved,
+  } = useJobActions(job.id, {
+    callbackUrl: `/jobs/${job.slug}`,
+  });
 
   return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        toggleSaved();
-      }}
-      disabled={busy === "save"}
-      className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50"
-      aria-label={saved ? "Remove saved job" : "Save job"}
-    >
-      <Bookmark size={18} className={saved ? "fill-current" : ""} />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleSaved();
+        }}
+        disabled={busy === "save"}
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50"
+        aria-label={saved ? "Remove saved job" : "Save job"}
+      >
+        <Bookmark size={18} className={saved ? "fill-current" : ""} />
+      </button>
+      <GuestActionAuthPrompt
+        {...authPrompt}
+        onClose={dismissAuthPrompt}
+      />
+    </>
   );
 }
 
@@ -502,11 +517,11 @@ export default function JobsPage() {
                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                   Recommended jobs
                 </h2>
-                {/* <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500">
                   {loading
                     ? "Loading jobs..."
                     : `${jobs.length}${hasMore ? "+" : ""} jobs loaded`}
-                </p> */}
+                </p>
               </div>
 
               <div className="flex gap-3">

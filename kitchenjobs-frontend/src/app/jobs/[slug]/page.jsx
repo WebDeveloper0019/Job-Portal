@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -20,6 +20,9 @@ import {
 import { FaFacebookF, FaInstagram, FaLinkedinIn } from "react-icons/fa";
 import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
+import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
+import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
+import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 
 const fallbackJob = {
   title: "Sous Chef",
@@ -64,27 +67,52 @@ const fallbackJob = {
 
 export default function JobDetailsPage() {
   const { slug } = useParams();
+  const router = useRouter();
   const [jobData, setJobData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notFoundData, setNotFoundData] = useState(null);
   const job = jobData
     ? { ...jobData, socialLinks: fallbackJob.socialLinks }
     : fallbackJob;
-  const { applied, apply, busy, message, saved, toggleSaved } =
+  const {
+    applied,
+    apply,
+    authPrompt,
+    busy,
+    dismissAuthPrompt,
+    message,
+    saved,
+    toggleSaved,
+  } =
     useJobActions(jobData?.id);
 
   useEffect(() => {
     if (!slug) return;
+    if (!isValidOpportunityDetailSlug(slug, "job")) {
+      router.replace("/jobs");
+      return;
+    }
     let mounted = true;
     apiFetch(`/jobs/${encodeURIComponent(slug)}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
-      
-        if (!response.ok) throw new Error(result.message || "Unable to load job.");
+        if (response.status === 404) {
+          if (mounted) setNotFoundData(result.data || { similar: [] });
+          return null;
+        }
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to load job.");
+        }
         return result;
       })
       .then((result) => {
-        if (mounted) setJobData(result.data?.job || null);
+        if (!mounted || !result) return;
+        if (result.data?.job?.type === "Internship") {
+          setNotFoundData({ similar: [] });
+          return;
+        }
+        setJobData(result.data?.job || null);
       })
       .catch((requestError) => {
         if (mounted) setError(requestError.message);
@@ -96,7 +124,7 @@ export default function JobDetailsPage() {
     return () => {
       mounted = false;
     };
-  }, [slug]);
+  }, [router, slug]);
 
   const shareJob = async () => {
     try {
@@ -119,6 +147,15 @@ export default function JobDetailsPage() {
           </div>
         </section>
       </main>
+    );
+  }
+
+  if (notFoundData) {
+    return (
+      <OpportunityNotFound
+        type="job"
+        similar={notFoundData.similar || []}
+      />
     );
   }
 
@@ -205,11 +242,11 @@ export default function JobDetailsPage() {
                 <InfoCard icon={BriefcaseBusiness} label="Job Type" value={job.type} />
                 <InfoCard icon={Building2} label="Openings" value={job.openings} />
               </div>
+            </section>
 
-
-              <div className="pt-6" >
-
-                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            {/* Job Description */}
+            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 Job Description
               </h2>
 
@@ -231,14 +268,11 @@ export default function JobDetailsPage() {
                   </p>
                 ))}
               </div>
+            </section>
 
-
-
-              
-              </div>
-              <div  className="pt-6">
-
-                  <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            {/* Skills */}
+            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 Required Skills
               </h2>
 
@@ -252,11 +286,10 @@ export default function JobDetailsPage() {
                   </span>
                 ))}
               </div>
-              </div>
+            </section>
 
-
-
-               <div className=" py-6 ">
+            {/* About Company */}
+            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 About Company
               </h2>
@@ -265,17 +298,7 @@ export default function JobDetailsPage() {
                 {job.aboutCompany ||
                   "Company information will be shared by the recruiter."}
               </p>
-            </div>
-
-
             </section>
-
-          
-
-          
-
-         
-           
           </div>
 
           {/* Right Sidebar */}
@@ -285,7 +308,7 @@ export default function JobDetailsPage() {
                 type="button"
                 onClick={apply}
                 disabled={applied || busy === "apply"}
-                className="flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
+                className="flex h-12 items-center w-full justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
               >
                 {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
               </button>
@@ -330,10 +353,24 @@ export default function JobDetailsPage() {
   </div>
 </section>
 
-        
+            <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
+              <CalendarDays size={24} className="text-[#F97316]" />
+
+              <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
+                Hiring Timeline
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                {job.hiringTimeline || "Recruiter usually responds within 3-5 working days."}
+              </p>
+            </section>
           </aside>
         </div>
       </section>
+      <GuestActionAuthPrompt
+        {...authPrompt}
+        onClose={dismissAuthPrompt}
+      />
     </main>
   );
 }
