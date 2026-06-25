@@ -44,6 +44,12 @@ const recruiterProfileSchema = new mongoose.Schema(
       default: "other",
     },
     website: { type: String, trim: true },
+    socialLinks: {
+      linkedin: { type: String, trim: true },
+      instagram: { type: String, trim: true },
+      facebook: { type: String, trim: true },
+      twitter: { type: String, trim: true },
+    },
     description: { type: String, trim: true, maxlength: 2000 },
     contactPerson: {
       name: { type: String, trim: true },

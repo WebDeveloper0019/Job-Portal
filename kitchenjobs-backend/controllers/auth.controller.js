@@ -1,5 +1,4 @@
 ﻿import crypto from "crypto";
-import bcrypt from "bcryptjs";
 import axios from "axios";
 import { OAuth2Client } from "google-auth-library";
 import User from "../models/user.model.js";
@@ -25,18 +24,30 @@ import {
 } from "../utils/sanitizeAuthInput.js";
 import { clearAccessCookie, setAccessCookie } from "../utils/authCookies.js";
 import { clearCsrfCookie, setCsrfCookie } from "../utils/csrfToken.js";
+import { sendOtp } from "../utils/msg91.js";
+import { hashPassword } from "../utils/passwordSecurity.js";
+import { sendEmailSafely } from "../utils/sendEmail.js";
+import { welcomeEmail } from "../utils/emailTemplates.js";
 
 const PUBLIC_ROLES = ["candidate", "recruiter"];
-const DUMMY_REGISTRATION_OTP = process.env.DUMMY_REGISTRATION_OTP || "123456";
 const OTP_EXPIRY_MINUTES = Number(process.env.REGISTRATION_OTP_EXPIRY_MINUTES || 5);
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const hashOtp = (phone, otp) => {
-  const secret = process.env.JWT_ACCESS_SECRET || "kitchenjobs-dev-secret";
+  const secret = process.env.OTP_PEPPER;
+  if (!secret || secret.length < 32) {
+    throw new Error("OTP_PEPPER must be configured with at least 32 characters.");
+  }
   return crypto
-    .createHash("sha256")
+    .createHmac("sha256", secret)
     .update(`${phone}:${otp}:${secret}`)
     .digest("hex");
+};
+
+const isMatchingOtpHash = (expectedHash, actualHash) => {
+  const expected = Buffer.from(String(expectedHash), "hex");
+  const actual = Buffer.from(String(actualHash), "hex");
+  return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
 };
 
 const buildUserPayload = (user) => ({
@@ -137,7 +148,8 @@ export const sendRegistrationOtp = async (req, res) => {
   if (!name || !email || !phone || !password || !role) {
     return res.status(400).json({
       success: false,
-      message: "Name, email, phone, password and role are required.",
+      code: "REGISTRATION_FIELDS_REQUIRED",
+      message: "Please complete all required registration fields.",
     });
   }
 
@@ -185,12 +197,15 @@ export const sendRegistrationOtp = async (req, res) => {
   if (existingUser) {
     return res.status(409).json({
       success: false,
-      message: "Email or phone is already registered.",
+      code: "ACCOUNT_ALREADY_EXISTS",
+      message:
+        "An account already exists with this email or mobile number. Try signing in instead.",
     });
   }
 
-  const passwordHash = await bcrypt.hash(password, 12);
-  const otpHash = hashOtp(phone, DUMMY_REGISTRATION_OTP);
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const passwordHash = await hashPassword(password);
+  const otpHash = hashOtp(phone, otp);
   const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
 
   await deleteExistingPendingRegistrations({
@@ -208,15 +223,27 @@ export const sendRegistrationOtp = async (req, res) => {
     otpExpiresAt,
   }, OTP_EXPIRY_MINUTES * 60);
 
+  const hasMsg91 =
+    process.env.MSG91_AUTH_KEY &&
+    process.env.MSG91_OTP_TEMPLATE_ID &&
+    !process.env.MSG91_AUTH_KEY.startsWith("your_");
+
+  if (hasMsg91) {
+    await sendOtp(phone, otp);
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error("MSG91 OTP delivery is not configured.");
+  }
+
   return res.status(200).json({
     success: true,
     message: "Registration OTP sent successfully.",
     data: {
       phone,
       expiresInMinutes: OTP_EXPIRY_MINUTES,
-      provider: "dummy",
-      ...(process.env.NODE_ENV !== "production" && {
-        testOtp: DUMMY_REGISTRATION_OTP,
+      provider: hasMsg91 ? "msg91" : "development",
+      ...(process.env.NODE_ENV !== "production" &&
+        process.env.EXPOSE_TEST_OTP === "true" && {
+        testOtp: otp,
       }),
     },
   });
@@ -228,7 +255,8 @@ export const verifyRegistrationOtp = async (req, res) => {
   if (!phone || !otp) {
     return res.status(400).json({
       success: false,
-      message: "Phone and OTP are required.",
+      code: "OTP_FIELDS_REQUIRED",
+      message: "Enter your mobile number and the 6-digit verification code.",
     });
   }
 
@@ -279,14 +307,18 @@ export const verifyRegistrationOtp = async (req, res) => {
     });
   }
 
-  const isOtpValid = pendingRegistration.otpHash === hashOtp(phone, otp);
+  const isOtpValid = isMatchingOtpHash(
+    pendingRegistration.otpHash,
+    hashOtp(phone, otp)
+  );
 
   if (!isOtpValid) {
     await incrementPendingRegistrationAttempts(pendingRegistration);
 
     return res.status(401).json({
       success: false,
-      message: "Invalid OTP.",
+      code: "OTP_INCORRECT",
+      message: "That verification code is incorrect. Please check it and try again.",
     });
   }
 
@@ -305,7 +337,9 @@ export const verifyRegistrationOtp = async (req, res) => {
     });
     return res.status(409).json({
       success: false,
-      message: "Email or phone is already registered.",
+      code: "ACCOUNT_ALREADY_EXISTS",
+      message:
+        "An account already exists with this email or mobile number. Try signing in instead.",
     });
   }
 
@@ -328,12 +362,28 @@ export const verifyRegistrationOtp = async (req, res) => {
   const accessToken = generateAccessToken(user);
   setAccessCookie(res, accessToken);
 
+  const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+  await sendEmailSafely(
+    {
+      to: user.email,
+      subject: "Welcome to KitchenJobs",
+      html: welcomeEmail({
+        name: user.name,
+        role: user.role,
+        dashboardUrl: clientUrl
+          ? `${clientUrl}/${user.role}/dashboard`
+          : undefined,
+      }),
+      tags: [{ name: "category", value: "welcome" }],
+    },
+    "welcome email"
+  );
+
   return res.status(201).json({
     success: true,
     message: "Registration completed successfully.",
     data: {
       user: buildUserPayload(user),
-      accessToken,
     },
   });
 };
@@ -360,14 +410,19 @@ export const login = async (req, res) => {
   if (!user) {
     return res.status(401).json({
       success: false,
-      message: "Invalid email or password",
+      code: "LOGIN_CREDENTIALS_INVALID",
+      message: "The email or password is incorrect. Please try again.",
     });
   }
 
   if (user.status !== "active") {
     return res.status(403).json({
       success: false,
-      message: "Your account is not active.",
+      code: user.status === "blocked" ? "ACCOUNT_BLOCKED" : "ACCOUNT_UNAVAILABLE",
+      message:
+        user.status === "blocked"
+          ? "Your account is temporarily restricted. Please contact KitchenJobs support."
+          : "This account is no longer available. Please contact KitchenJobs support.",
     });
   }
 
@@ -381,13 +436,20 @@ export const login = async (req, res) => {
     });
   }
 
-  const isPasswordCorrect = await user.comparePassword(password);
+  const passwordResult = await user.comparePassword(password);
 
-  if (!isPasswordCorrect) {
+  if (!passwordResult.valid) {
     return res.status(401).json({
       success: false,
-      message: "Invalid email or password",
+      code: "LOGIN_CREDENTIALS_INVALID",
+      message: "The email or password is incorrect. Please try again.",
     });
+  }
+
+  if (passwordResult.needsUpgrade) {
+    user.password = await hashPassword(password);
+    user.passwordAlreadyHashed = true;
+    await user.save();
   }
 
   const accessToken = generateAccessToken(user);
@@ -398,7 +460,6 @@ export const login = async (req, res) => {
     message: "Logged in successfully",
     data: {
       user: buildUserPayload(user),
-      accessToken,
     },
   });
 };
@@ -506,7 +567,6 @@ export const googleAuth = async (req, res) => {
         : "Google login successful",
       data: {
         user: buildUserPayload(user),
-        accessToken,
       },
     });
   } catch (error) {
@@ -523,6 +583,10 @@ export const googleAuth = async (req, res) => {
 };
 
 export const logout = async (req, res) => {
+  await User.updateOne(
+    { _id: req.user._id },
+    { $inc: { tokenVersion: 1 } }
+  );
   clearAccessCookie(res);
   clearCsrfCookie(res);
 

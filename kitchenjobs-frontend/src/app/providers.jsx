@@ -2,22 +2,29 @@
 
 import { Provider } from "react-redux";
 import { store } from "@/redux/store";
-import { setAuthHydrated, setCredentials } from "@/redux/slices/authSlice";
+import {
+  logout,
+  setAuthHydrated,
+  setCredentials,
+} from "@/redux/slices/authSlice";
 
 function bootstrapAuth(initialAuthUser) {
   const state = store.getState().auth;
 
-  if (state.hasHydrated) return;
-
   if (initialAuthUser) {
-    store.dispatch(
-      setCredentials({
-        user: initialAuthUser,
-      })
-    );
+    if (
+      !state.user?.id ||
+      String(state.user.id) !== String(initialAuthUser.id)
+    ) {
+      store.dispatch(setCredentials({ user: initialAuthUser }));
+    }
+  } else if (state.user) {
+    store.dispatch(logout());
   }
 
-  store.dispatch(setAuthHydrated());
+  if (!store.getState().auth.hasHydrated) {
+    store.dispatch(setAuthHydrated());
+  }
 }
 
 function AuthHydrator({ children, initialAuthUser }) {

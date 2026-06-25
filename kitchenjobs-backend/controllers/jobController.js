@@ -14,6 +14,11 @@ import {
   getJobSortDefinition,
 } from "../utils/jobCursor.js";
 import { recordJobView } from "../utils/jobViewCounter.js";
+import { getSafePagination } from "../utils/querySafety.js";
+import {
+  extractPublicJobId,
+  getPublicIdType,
+} from "../utils/publicJobId.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -93,8 +98,32 @@ const formatPosted = (date) => {
   return diffMonths === 1 ? "1 month ago" : `${diffMonths} months ago`;
 };
 
+const safePublicUrl = (value) => {
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.toString() : "";
+  } catch {
+    return "";
+  }
+};
+
+const formatCompanyLinks = (company = {}) =>
+  [
+    ["Website", company.website],
+    ["LinkedIn", company.socialLinks?.linkedin],
+    ["Instagram", company.socialLinks?.instagram],
+    ["Facebook", company.socialLinks?.facebook],
+    ["Twitter", company.socialLinks?.twitter],
+  ]
+    .map(([name, href]) => ({ name, href: safePublicUrl(href) }))
+    .filter((item) => item.href);
+
+export const formatCompanyLinksForTest = formatCompanyLinks;
+
 const formatJobCard = (job) => ({
   id: job._id,
+  publicId: job.publicId,
   slug: job.slug,
   title: job.title,
   company: job.company.name,
@@ -110,6 +139,15 @@ const formatJobCard = (job) => ({
   isFeatured: job.isFeatured,
   isUrgent: job.isUrgent,
   applicationsCount: job.applicationsCount,
+  durationMonths: job.internshipDetails?.durationMonths,
+  duration: job.internshipDetails?.durationMonths
+    ? `${job.internshipDetails.durationMonths} ${
+        job.internshipDetails.durationMonths === 1 ? "Month" : "Months"
+      }`
+    : undefined,
+  certificateProvided: Boolean(
+    job.internshipDetails?.certificateProvided
+  ),
 });
 
 const formatJobDetails = (job) => ({
@@ -122,9 +160,11 @@ const formatJobDetails = (job) => ({
   benefits: job.benefits || [],
   aboutCompany: job.company.description,
   companyIndustry: job.company.industry,
+  companyLinks: formatCompanyLinks(job.company),
   hiringTimeline: "Recruiter usually responds within 3-5 working days.",
   views: job.views,
   expiresAt: job.expiresAt,
+  internshipDetails: job.internshipDetails || null,
 });
 
 const allowedJobTypes = new Set([
@@ -181,6 +221,7 @@ const allowedPostedDates = new Map([
   ["7d", 7],
   ["30d", 30],
 ]);
+const allowedDurationBands = new Set(["1", "2-3", "4-6", "6-plus"]);
 
 const annualSalaryMultipliers = new Map([
   ["yearly", 1],
@@ -370,6 +411,33 @@ const buildJobFilter = (query) => {
     }
   }
 
+  const durationBands = parseAllowedList(
+    query.durationBands,
+    allowedDurationBands
+  );
+  const durationConditions = durationBands
+    .map((band) => {
+      switch (band) {
+        case "1":
+          return { "internshipDetails.durationMonths": 1 };
+        case "2-3":
+          return { "internshipDetails.durationMonths": { $gte: 2, $lte: 3 } };
+        case "4-6":
+          return { "internshipDetails.durationMonths": { $gte: 4, $lte: 6 } };
+        case "6-plus":
+          return { "internshipDetails.durationMonths": { $gte: 6 } };
+        default:
+          return null;
+      }
+    })
+    .filter(Boolean);
+
+  if (durationConditions.length === 1) {
+    Object.assign(filter, durationConditions[0]);
+  } else if (durationConditions.length > 1) {
+    andConditions.push({ $or: durationConditions });
+  }
+
   const salaryMinimums = parseList(query.salaryMin, 10)
     .map((value) => toBoundedNumber(value))
     .filter((value) => value !== null);
@@ -441,9 +509,8 @@ const buildSort = (sort) => {
 };
 
 export const getJobs = asyncHandler(async (req, res) => {
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
+  const { page, limit } = getSafePagination(req.query);
   const useLegacyPagination = req.query.page !== undefined;
-  const page = Math.max(Number(req.query.page) || 1, 1);
   const cursorPayload = req.query.cursor
     ? decodeJobCursor(req.query.cursor)
     : null;
@@ -480,6 +547,10 @@ export const getJobs = asyncHandler(async (req, res) => {
     .map((value) => toBoundedNumber(value))
     .filter((value) => value !== null)
     .sort((a, b) => a - b);
+  const normalizedDurationBands = parseAllowedList(
+    req.query.durationBands,
+    allowedDurationBands
+  ).sort();
   const normalizedQuery = {
     keyword: req.query.keyword,
     location: normalizedLocations.join(","),
@@ -495,6 +566,7 @@ export const getJobs = asyncHandler(async (req, res) => {
     experienceMin: req.query.experienceMin,
     experienceMax: req.query.experienceMax,
     experienceBands: normalizedExperienceBands.join(","),
+    durationBands: normalizedDurationBands.join(","),
     salaryMin: normalizedSalaryMinimums.join(","),
     salaryMax: req.query.salaryMax,
     salaryUnit: req.query.salaryUnit === "annual" ? "annual" : undefined,
@@ -577,13 +649,43 @@ export const getJobs = asyncHandler(async (req, res) => {
 });
 
 export const getJobBySlug = asyncHandler(async (req, res) => {
+  const publicId = extractPublicJobId(req.params.slug);
+
+  if (!publicId) {
+    throw new ApiError(400, "Invalid job or internship URL.");
+  }
+
   const job = await Job.findOne({
-    slug: req.params.slug,
+    publicId,
     status: "active",
   }).lean();
 
   if (!job) {
-    throw new ApiError(404, "Job not found.");
+    const expectedType = getPublicIdType(publicId);
+    const similarFilter = {
+      status: "active",
+      jobType:
+        expectedType === "internship"
+          ? "internship"
+          : { $ne: "internship" },
+    };
+    const similarJobs = await Job.find(similarFilter)
+      .sort({ isFeatured: -1, publishedAt: -1 })
+      .limit(6)
+      .lean();
+
+    return res.status(404).json({
+      success: false,
+      code: "OPPORTUNITY_EXPIRED_OR_NOT_FOUND",
+      message:
+        expectedType === "internship"
+          ? "Internship expired or not found."
+          : "Job expired or not found.",
+      data: {
+        type: expectedType,
+        similar: similarJobs.map(formatJobCard),
+      },
+    });
   }
 
   recordJobView(job._id).catch((error) => {

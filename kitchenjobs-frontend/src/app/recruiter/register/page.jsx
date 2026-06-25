@@ -19,6 +19,10 @@ import {
 } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { apiFetch } from "@/lib/apiClient";
+import {
+  getFriendlyErrorMessage,
+  readApiJson,
+} from "@/lib/apiErrors";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
@@ -170,11 +174,10 @@ export default function RecruiterRegisterPage() {
         }),
       });
 
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to send OTP.");
-      }
+      const result = await readApiJson(
+        response,
+        "We could not send the verification code. Please try again."
+      );
 
       setOtpSent(true);
       setMessage(
@@ -183,7 +186,15 @@ export default function RecruiterRegisterPage() {
           : "OTP sent successfully."
       );
     } catch (err) {
-      setError(err.message);
+      if (Object.keys(err.fieldErrors || {}).length) {
+        setFieldErrors((current) => ({ ...current, ...err.fieldErrors }));
+      }
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          "We could not send the verification code. Please try again."
+        )
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -205,17 +216,24 @@ export default function RecruiterRegisterPage() {
         }),
       });
 
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to verify OTP.");
-      }
+      const result = await readApiJson(
+        response,
+        "We could not verify that code. Please try again."
+      );
 
       dispatch(setCredentials(result.data));
       persistAuth(result.data);
       router.push("/recruiter/dashboard");
     } catch (err) {
-      setError(err.message);
+      if (Object.keys(err.fieldErrors || {}).length) {
+        setFieldErrors((current) => ({ ...current, ...err.fieldErrors }));
+      }
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          "We could not verify that code. Please try again."
+        )
+      );
     } finally {
       setIsSubmitting(false);
     }

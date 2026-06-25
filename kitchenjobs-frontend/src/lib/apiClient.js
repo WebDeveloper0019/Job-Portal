@@ -1,5 +1,13 @@
+import { getFriendlyErrorMessage } from "@/lib/apiErrors";
+
 const API_PROXY_BASE = "/api/proxy";
 const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const invalidSessionCodes = new Set([
+  "SESSION_EXPIRED",
+  "SESSION_INVALID",
+  "SESSION_REVOKED",
+  "SESSION_ACCOUNT_NOT_FOUND",
+]);
 
 let csrfTokenPromise = null;
 
@@ -34,10 +42,28 @@ export const apiFetch = async (path, options = {}) => {
   if (mutatingMethods.has(method) && response.status === 403) {
     csrfTokenPromise = null;
     headers.set("X-CSRF-Token", await getCsrfToken());
-    return fetch(apiPath(path), requestOptions);
+    const retryResponse = await fetch(apiPath(path), requestOptions);
+    await clearInvalidClientSession(retryResponse);
+    return retryResponse;
   }
 
+  await clearInvalidClientSession(response);
   return response;
+};
+
+const clearInvalidClientSession = async (response) => {
+  if (response.status !== 401 || typeof window === "undefined") return;
+
+  const payload = await response.clone().json().catch(() => ({}));
+  if (!invalidSessionCodes.has(payload.code)) return;
+
+  localStorage.removeItem("kitchenjobs_user");
+  localStorage.removeItem("kitchenjobs_access_token");
+  window.dispatchEvent(
+    new CustomEvent("kitchenjobs:session-ended", {
+      detail: { code: payload.code, message: payload.message },
+    })
+  );
 };
 
 export const getCsrfToken = async () => {
@@ -50,14 +76,24 @@ export const getCsrfToken = async () => {
         const result = await response.json();
 
         if (!response.ok || !result.success || !result.data?.csrfToken) {
-          throw new Error("Unable to initialize security token.");
+          throw new Error(
+            getFriendlyErrorMessage(
+              result,
+              "We could not secure this request. Refresh the page and try again."
+            )
+          );
         }
 
         return result.data.csrfToken;
       })
       .catch((error) => {
         csrfTokenPromise = null;
-        throw error;
+        throw new Error(
+          getFriendlyErrorMessage(
+            error,
+            "We could not secure this request. Refresh the page and try again."
+          )
+        );
       });
   }
 

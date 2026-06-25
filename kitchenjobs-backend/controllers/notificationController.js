@@ -1,11 +1,12 @@
 import Notification from "../models/Notification.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import { getSafePagination } from "../utils/querySafety.js";
 
 export const getMyNotifications = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+  });
 
   const filter = { recipient: req.user._id };
 

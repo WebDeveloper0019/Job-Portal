@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import slugify from "slugify";
+import { generatePublicJobId } from "../utils/publicJobId.js";
 
 const salarySchema = new mongoose.Schema(
   {
@@ -29,6 +30,24 @@ const experienceSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const internshipDetailsSchema = new mongoose.Schema(
+  {
+    durationMonths: { type: Number, min: 1, max: 24 },
+    startDate: Date,
+    applicationDeadline: Date,
+    certificateProvided: { type: Boolean, default: false },
+    letterOfRecommendation: { type: Boolean, default: false },
+    prePlacementOffer: { type: Boolean, default: false },
+    trainingMode: {
+      type: String,
+      enum: ["onsite", "remote", "hybrid"],
+      default: "onsite",
+    },
+    learningOutcomes: [{ type: String, trim: true, maxlength: 300 }],
+  },
+  { _id: false }
+);
+
 const companySnapshotSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 160 },
@@ -37,6 +56,13 @@ const companySnapshotSchema = new mongoose.Schema(
     reviewsCount: { type: Number, min: 0, default: 0 },
     description: { type: String, trim: true, maxlength: 2000 },
     industry: { type: String, trim: true, maxlength: 120 },
+    website: { type: String, trim: true, maxlength: 500 },
+    socialLinks: {
+      linkedin: { type: String, trim: true, maxlength: 500 },
+      instagram: { type: String, trim: true, maxlength: 500 },
+      facebook: { type: String, trim: true, maxlength: 500 },
+      twitter: { type: String, trim: true, maxlength: 500 },
+    },
   },
   { _id: false }
 );
@@ -57,6 +83,15 @@ const jobSchema = new mongoose.Schema(
       lowercase: true,
       trim: true,
       index: true,
+    },
+    publicId: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+      index: true,
+      match: /^(?:job|intern)-(?:\d{3}|[a-f0-9]{10})$/,
     },
     category: {
       type: String,
@@ -99,6 +134,10 @@ const jobSchema = new mongoose.Schema(
     experience: {
       type: experienceSchema,
       default: () => ({}),
+    },
+    internshipDetails: {
+      type: internshipDetailsSchema,
+      default: undefined,
     },
     openings: { type: Number, min: 1, default: 1 },
     skills: [{ type: String, trim: true, maxlength: 80 }],
@@ -183,30 +222,50 @@ jobSchema.index({
   "experience.max": 1,
   publishedAt: -1,
 });
+jobSchema.index({
+  status: 1,
+  jobType: 1,
+  "internshipDetails.durationMonths": 1,
+  publishedAt: -1,
+});
 
 jobSchema.pre("validate", async function () {
-  if (!this.isModified("title") && this.slug) return;
+  if (!this.publicId) {
+    let publicId;
+    do {
+      publicId = generatePublicJobId(this.jobType);
+    } while (
+      await mongoose.models.Job.exists({
+        publicId,
+        _id: { $ne: this._id },
+      })
+    );
+    this.publicId = publicId;
+  }
 
-  const baseSlug = slugify(this.title, {
+  if (
+    !this.isModified("title") &&
+    !this.isModified("location.city") &&
+    this.slug?.endsWith(`-${this.publicId}`)
+  ) {
+    return;
+  }
+
+  const seoSlug = slugify(
+    `${this.title} ${this.location?.city || ""}`,
+    {
+      lower: true,
+      strict: true,
+      trim: true,
+    }
+  );
+  const baseSlug = `${seoSlug || "opportunity"}-${this.publicId}`;
+
+  this.slug = slugify(baseSlug, {
     lower: true,
     strict: true,
     trim: true,
   });
-
-  let slug = baseSlug;
-  let counter = 1;
-
-  while (
-    await mongoose.models.Job.exists({
-      slug,
-      _id: { $ne: this._id },
-    })
-  ) {
-    slug = `${baseSlug}-${counter}`;
-    counter += 1;
-  }
-
-  this.slug = slug;
 });
 
 const Job = mongoose.model("Job", jobSchema);

@@ -2,6 +2,10 @@ import Recruiter from "../models/Recruiter.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
+import {
+  getSafePagination,
+  getSafeSearchRegex,
+} from "../utils/querySafety.js";
 
 const formatRecruiterVerification = (recruiter) => ({
   id: recruiter._id,
@@ -17,9 +21,7 @@ const formatRecruiterVerification = (recruiter) => ({
 });
 
 export const getRecruiterVerifications = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
 
   const filter = {};
 
@@ -27,8 +29,8 @@ export const getRecruiterVerifications = asyncHandler(async (req, res) => {
     filter["verification.status"] = req.query.status;
   }
 
-  if (req.query.keyword) {
-    const keyword = new RegExp(req.query.keyword, "i");
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
     filter.$or = [
       { companyName: keyword },
       { "verification.companyLegalName": keyword },

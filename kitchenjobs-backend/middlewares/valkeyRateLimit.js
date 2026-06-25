@@ -3,7 +3,6 @@ import { getValkeyClient, isValkeyReady } from "../config/valkey.js";
 
 const getClientIp = (req) =>
   req.ip ||
-  req.headers["x-forwarded-for"]?.split(",")[0]?.trim() ||
   req.socket?.remoteAddress ||
   "unknown";
 

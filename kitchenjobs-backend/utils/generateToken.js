@@ -5,6 +5,7 @@ export const generateAccessToken = (user) => {
     {
       userId: user._id,
       role: user.role,
+      tokenVersion: Number(user.tokenVersion || 0),
     },
     process.env.JWT_ACCESS_SECRET,
     {

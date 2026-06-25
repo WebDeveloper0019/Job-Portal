@@ -1,20 +1,20 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAppSelector } from "@/redux/hooks";
 import { apiFetch } from "@/lib/apiClient";
+import {
+  getFriendlyErrorMessage,
+  readApiJson,
+} from "@/lib/apiErrors";
+
+const POST_LOGIN_INTENT_KEY = "kitchenjobs_post_login_intent";
 
 const readJson = async (response) => {
-  const payload = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    throw new Error(payload.message || "Something went wrong. Please try again.");
-  }
-  return payload;
+  return readApiJson(response, "We could not complete that action. Please try again.");
 };
 
-export const useJobActions = (jobId) => {
-  const router = useRouter();
+export const useJobActions = (jobId, options = {}) => {
   const { isAuthenticated, hasHydrated, user } = useAppSelector(
     (state) => state.auth
   );
@@ -22,6 +22,11 @@ export const useJobActions = (jobId) => {
   const [applied, setApplied] = useState(false);
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
+  const [authPrompt, setAuthPrompt] = useState({
+    open: false,
+    intent: "",
+    callbackUrl: "",
+  });
   const isCandidate = user?.role === "candidate";
 
   useEffect(() => {
@@ -44,10 +49,17 @@ export const useJobActions = (jobId) => {
     };
   }, [jobId, hasHydrated, isAuthenticated, isCandidate]);
 
-  const requireCandidate = useCallback(() => {
+  const requireCandidate = useCallback((intent) => {
     if (!hasHydrated) return false;
     if (!isAuthenticated) {
-      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      const callbackUrl =
+        options.callbackUrl ||
+        `${window.location.pathname}${window.location.search}`;
+      sessionStorage.setItem(
+        POST_LOGIN_INTENT_KEY,
+        JSON.stringify({ intent, callbackUrl })
+      );
+      setAuthPrompt({ open: true, intent, callbackUrl });
       return false;
     }
     if (!isCandidate) {
@@ -55,10 +67,15 @@ export const useJobActions = (jobId) => {
       return false;
     }
     return true;
-  }, [hasHydrated, isAuthenticated, isCandidate, router]);
+  }, [hasHydrated, isAuthenticated, isCandidate, options.callbackUrl]);
+
+  const dismissAuthPrompt = useCallback(() => {
+    sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+    setAuthPrompt({ open: false, intent: "", callbackUrl: "" });
+  }, []);
 
   const toggleSaved = useCallback(async () => {
-    if (!jobId || !requireCandidate() || busy) return;
+    if (!jobId || !requireCandidate("save") || busy) return;
     setBusy("save");
     setMessage("");
     try {
@@ -69,14 +86,19 @@ export const useJobActions = (jobId) => {
       setSaved((value) => !value);
       setMessage(result.message || "");
     } catch (error) {
-      setMessage(error.message);
+      setMessage(
+        getFriendlyErrorMessage(
+          error,
+          "We could not update your saved jobs. Please try again."
+        )
+      );
     } finally {
       setBusy("");
     }
   }, [busy, jobId, requireCandidate, saved]);
 
   const apply = useCallback(async () => {
-    if (!jobId || !requireCandidate() || busy || applied) return;
+    if (!jobId || !requireCandidate("apply") || busy || applied) return;
     setBusy("apply");
     setMessage("");
     try {
@@ -88,11 +110,65 @@ export const useJobActions = (jobId) => {
       setApplied(true);
       setMessage(result.message || "Application submitted.");
     } catch (error) {
-      setMessage(error.message);
+      setMessage(
+        getFriendlyErrorMessage(
+          error,
+          "We could not submit your application. Please try again."
+        )
+      );
     } finally {
       setBusy("");
     }
   }, [applied, busy, jobId, requireCandidate]);
 
-  return { applied, apply, busy, message, saved, toggleSaved };
+  useEffect(() => {
+    if (
+      !jobId ||
+      !hasHydrated ||
+      !isAuthenticated ||
+      !isCandidate ||
+      busy
+    ) {
+      return;
+    }
+
+    const rawIntent = sessionStorage.getItem(POST_LOGIN_INTENT_KEY);
+    if (!rawIntent) return;
+
+    try {
+      const pending = JSON.parse(rawIntent);
+      const currentUrl = `${window.location.pathname}${window.location.search}`;
+      if (pending.callbackUrl !== currentUrl) return;
+
+      sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+      if (pending.intent === "save" && !saved) {
+        window.setTimeout(() => toggleSaved(), 0);
+      } else if (pending.intent === "apply" && !applied) {
+        window.setTimeout(() => apply(), 0);
+      }
+    } catch {
+      sessionStorage.removeItem(POST_LOGIN_INTENT_KEY);
+    }
+  }, [
+    applied,
+    apply,
+    busy,
+    hasHydrated,
+    isAuthenticated,
+    isCandidate,
+    jobId,
+    saved,
+    toggleSaved,
+  ]);
+
+  return {
+    applied,
+    apply,
+    authPrompt,
+    busy,
+    dismissAuthPrompt,
+    message,
+    saved,
+    toggleSaved,
+  };
 };

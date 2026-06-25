@@ -6,6 +6,8 @@ import { JOBS_MENU } from "@/constants/jobsMegaMenu";
 import CategoryMegaMenu from "./mega-menu/CategoryMegaMenu";
 import MegaMenu from "./mega-menu/MegaMenu";
 import Dropdown from "./dropdowns/Dropdown";
+import AuthProfileMenu from "./AuthProfileMenu";
+import { useAppSelector } from "@/redux/hooks";
 
 const resourceLinks = [
   { name: "Career Guide", href: "/career-guide" },
@@ -23,6 +25,9 @@ const employerLinks = [
 ];
 
 export default function DesktopNav() {
+  const { hasHydrated, isAuthenticated, user } = useAppSelector(
+    (state) => state.auth
+  );
   return (
     <nav className="hidden heading-font items-center lg:flex">
       <div className="flex items-center gap-4 xl:gap-7">
@@ -64,26 +69,34 @@ export default function DesktopNav() {
       </div>
 
       <div className="ml-8 flex items-center gap-3 xl:ml-12">
-        <Link
+        {hasHydrated && isAuthenticated ? (
+          <AuthProfileMenu user={user} />
+        ) : hasHydrated ? (
+          <>
+            <Link
           href="/login"
           className="hidden items-center justify-center rounded-xl px-4 py-2.5 font-medium text-gray-700 transition-all hover:bg-orange-50 xl:flex"
         >
           Login
         </Link>
 
-        <Link
+            <Link
           href="/register"
           className="hidden items-center justify-center rounded-xl border border-orange-200 px-5 py-2.5 font-medium transition-all hover:bg-orange-50 xl:flex"
         >
           Register
         </Link>
 
-        <Link
+            <Link
           href="/recruiter"
           className="flex items-center justify-center rounded-xl bg-[#F97316] px-6 py-3 font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300"
         >
           Hire Talent
         </Link>
+          </>
+        ) : (
+          <div className="h-11 w-36 animate-pulse rounded-xl bg-orange-50" />
+        )}
       </div>
     </nav>
   );

@@ -7,11 +7,13 @@ import {
 import NavigationWrapper from "@/components/common/NavigationWrapper";
 import AppProviders from "./providers";
 import { Toaster } from "sonner";
+import { getServerAuthUser } from "@/lib/serverAuth";
 
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }) {
+  const initialAuthUser = await getServerAuthUser();
   return (
     <html lang="en">
       <body
@@ -21,7 +23,7 @@ export default function RootLayout({
         `}
       >
        
-          <AppProviders>
+          <AppProviders initialAuthUser={initialAuthUser}>
             <NavigationWrapper>{children}</NavigationWrapper>
             <Toaster richColors position="top-right" />
           </AppProviders>
