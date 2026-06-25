@@ -15,6 +15,7 @@ import {
   BriefcaseBusiness,
   Send,
 } from "lucide-react";
+import Link from "next/link";
 
 const stats = [
   { title: "Total Enquiries", value: "1,284", change: "+16.8%", icon: MessageCircle },
@@ -232,7 +233,9 @@ export default function AdminEnquiriesPage() {
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-1.5">
                       <button className="rounded-md border border-gray-200 p-1.5 hover:border-orange-200 hover:text-orange-600">
+                        <Link href={`/admin/support/enquiries/${enquiries.id}`}>
                         <Eye size={13} />
+                        </Link>
                       </button>
                       <button className="rounded-md border border-gray-200 p-1.5 text-green-600 hover:bg-green-50">
                         <CheckCircle2 size={13} />

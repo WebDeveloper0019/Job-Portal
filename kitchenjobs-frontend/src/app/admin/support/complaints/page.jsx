@@ -16,6 +16,7 @@ import {
   Flag,
   Ban,
 } from "lucide-react";
+import Link from "next/link";
 
 const stats = [
   { title: "Total Complaints", value: "428", change: "+7.8%", icon: AlertTriangle },
@@ -250,7 +251,9 @@ export default function AdminComplaintsPage() {
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-1.5">
                       <button className="rounded-md border border-gray-200 p-1.5 hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={13} />
+                       <Link href={`/admin/support/complaints/${complaints.id}`}>
+                        <Eye size={14} />
+                      </Link>
                       </button>
                       <button className="rounded-md border border-gray-200 p-1.5 text-green-600 hover:bg-green-50">
                         <CheckCircle2 size={13} />

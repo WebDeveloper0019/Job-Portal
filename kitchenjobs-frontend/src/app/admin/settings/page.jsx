@@ -12,6 +12,7 @@ import {
   Building2,
   KeyRound,
 } from "lucide-react";
+import Link from "next/link";
 
 const settingsSections = [
   {
@@ -189,55 +190,66 @@ export default function AdminSettingsPage() {
         </div>
 
         <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-              <UserCog size={18} />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-gray-900">
-                Admin Access Rules
-              </h2>
-              <p className="mt-1 text-xs text-gray-500">
-                Control admin permissions and audit rules.
-              </p>
-            </div>
-          </div>
+  <div className="flex items-start justify-between gap-4">
+    <div className="flex items-start gap-3">
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
+        <UserCog size={18} />
+      </div>
 
-          <div className="mt-5 space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-gray-700">
-                Default Admin Role
-              </label>
-              <select className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
-                <option>Support Admin</option>
-                <option>Verification Admin</option>
-                <option>Content Manager</option>
-                <option>Super Admin</option>
-              </select>
-            </div>
+      <div>
+        <h2 className="text-base font-bold text-gray-900">
+          Admin Access Rules
+        </h2>
 
-            <div>
-              <label className="text-xs font-semibold text-gray-700">
-                Activity Log Retention
-              </label>
-              <select className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
-                <option>90 Days</option>
-                <option>180 Days</option>
-                <option>1 Year</option>
-              </select>
-            </div>
+        <p className="mt-1 text-xs text-gray-500">
+          Control admin permissions, role access and audit rules.
+        </p>
+      </div>
+    </div>
 
-            <div>
-              <label className="text-xs font-semibold text-gray-700">
-                Permission Change Approval
-              </label>
-              <select className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
-                <option>Super Admin Approval Required</option>
-                <option>Allowed For Admin Manager</option>
-              </select>
-            </div>
-          </div>
-        </div>
+    <Link
+      href="/admin/settings/roles"
+      className="inline-flex items-center rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-orange-600"
+    >
+      Manage Roles
+    </Link>
+  </div>
+
+  <div className="mt-5 space-y-4">
+    <div>
+      <label className="text-xs font-semibold text-gray-700">
+        Default Admin Role
+      </label>
+      <select className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
+        <option>Support Admin</option>
+        <option>Verification Admin</option>
+        <option>Content Manager</option>
+        <option>Super Admin</option>
+      </select>
+    </div>
+
+    <div>
+      <label className="text-xs font-semibold text-gray-700">
+        Activity Log Retention
+      </label>
+      <select className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
+        <option>90 Days</option>
+        <option>180 Days</option>
+        <option>1 Year</option>
+      </select>
+    </div>
+
+    <div>
+      <label className="text-xs font-semibold text-gray-700">
+        Permission Change Approval
+      </label>
+      <select className="mt-1.5 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100">
+        <option>Super Admin Approval Required</option>
+        <option>Allowed For Admin Manager</option>
+      </select>
+    </div>
+  </div>
+</div>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">

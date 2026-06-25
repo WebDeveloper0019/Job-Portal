@@ -25,6 +25,11 @@ const navItems = [
     name: "Dashboard",
     path: "/admin/dashboard",
   },
+  {
+    icon: <ClipboardList size={20} />,
+    name: "Activity Logs",
+    path: "/admin/activity-logs",
+  },
  {
   icon: <Users size={20} />,
   name: "User Management",
@@ -131,6 +136,7 @@ const othersItems = [
     icon: <Settings size={20} />,
     name: "Settings",
     path: "/admin/settings",
+    
   },
 ];
 

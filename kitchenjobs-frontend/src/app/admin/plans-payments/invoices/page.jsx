@@ -17,6 +17,7 @@ import {
   BadgeCheck,
   Send,
 } from "lucide-react";
+import Link from "next/link";
 
 const stats = [
   { title: "Total Invoices", value: "4,826", change: "+22.4%", icon: FileText },
@@ -312,7 +313,9 @@ export default function AdminInvoicesPage() {
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-1.5">
                       <button className="rounded-md border border-gray-200 p-1.5 text-gray-600 transition hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={13} />
+                       <Link href={`/admin/plans-payments/invoices/${invoices.id}`}>
+                        <FileText size={14} />
+                      </Link>
                       </button>
 
                       <button className="rounded-md border border-gray-200 p-1.5 text-green-600 transition hover:bg-green-50">

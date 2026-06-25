@@ -11,6 +11,7 @@ import {
   FileText,
   BriefcaseBusiness,
 } from "lucide-react";
+import Link from "next/link";
 
 const stats = [
   {
@@ -200,9 +201,12 @@ export default function AdminCandidatesPage() {
                         {candidate.name.charAt(0)}
                       </div>
                       <div>
-                        <p className="font-semibold text-gray-900">
-                          {candidate.name}
-                        </p>
+                       <Link
+  href={`/admin/users/candidates/${candidate.id}`}
+  className="font-semibold text-gray-900 hover:text-orange-600"
+>
+  {candidate.name}
+</Link>
                         <p className="text-sm text-gray-500">
                           {candidate.role}
                         </p>
@@ -263,7 +267,12 @@ export default function AdminCandidatesPage() {
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
                       <button className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={16} />
+                       <Link
+  href={`/admin/users/candidates/${candidate.id}`}
+  className="rounded-md border border-gray-200 p-1.5 text-gray-600 hover:border-orange-200 hover:text-orange-600"
+>
+  <Eye size={13} />
+</Link>
                       </button>
                       <button className="rounded-lg border border-gray-200 p-2 text-green-600 transition hover:bg-green-50">
                         <CheckCircle2 size={16} />
