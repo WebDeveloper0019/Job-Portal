@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 
 import {
@@ -8,7 +9,6 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-  ChefHat,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
@@ -171,16 +171,15 @@ lg:hidden
               border-b
             "
           >
-            <div className="flex items-center gap-2">
-              <ChefHat
-                size={22}
-                className="text-orange-500"
+            <Link href="/" onClick={closeMenu} aria-label="KitchenJobs home">
+              <Image
+                src="/images/logo/kitchenjobs-logo.svg"
+                alt="KitchenJobs.in"
+                width={190}
+                height={54}
+                className="h-11 w-auto object-contain"
               />
-
-              <span className="font-bold">
-                KitchenJobs
-              </span>
-            </div>
+            </Link>
 
             <button onClick={() => setOpen(false)}>
               <X size={24} />

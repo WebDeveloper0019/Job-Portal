@@ -36,7 +36,7 @@ test("application status email renders status and safely escapes notes", () => {
   assert.match(html, /&lt;b&gt;Bring documents&lt;\/b&gt;/);
 });
 
-test("email layout uses the configured KitchenJobs logo", () => {
+test("email layout does not render a logo image", () => {
   const previousLogoUrl = process.env.EMAIL_LOGO_URL;
   process.env.EMAIL_LOGO_URL =
     "https://kitchenjobs.in/images/logo/logo-icon.svg";
@@ -49,8 +49,9 @@ test("email layout uses the configured KitchenJobs logo", () => {
     message: "I need assistance with my candidate profile details.",
   });
 
-  assert.match(html, /logo-icon\.svg/);
-  assert.match(html, /alt="KitchenJobs\.in"/);
+  assert.doesNotMatch(html, /logo-icon\.svg/);
+  assert.doesNotMatch(html, /<img\b/i);
+  assert.match(html, /KitchenJobs<span style="color:#f97316">\.in<\/span>/);
 
   if (previousLogoUrl === undefined) delete process.env.EMAIL_LOGO_URL;
   else process.env.EMAIL_LOGO_URL = previousLogoUrl;

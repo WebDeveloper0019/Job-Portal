@@ -80,6 +80,8 @@ app.use(
     "/api/v1/auth/register/verify-otp",
     "/api/v1/auth/password/send-reset-otp",
     "/api/v1/auth/password/reset-with-otp",
+    "/api/v1/auth/phone/send-otp",
+    "/api/v1/auth/phone/verify-otp",
   ],
   valkeyRateLimit({
     windowMs: 15 * 60 * 1000,

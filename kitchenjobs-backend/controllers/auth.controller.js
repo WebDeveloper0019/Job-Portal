@@ -52,7 +52,11 @@ const isMatchingOtpHash = (expectedHash, actualHash) => {
 };
 
 const getOtpPurposeLabel = (purpose) =>
-  purpose === "reset_password" ? "password reset" : "login";
+  purpose === "reset_password"
+    ? "password reset"
+    : purpose === "phone_verification"
+      ? "phone verification"
+      : "login";
 
 const createAndSendAuthOtp = async ({ user, phone, purpose }) => {
   const otp = String(crypto.randomInt(100000, 1000000));
@@ -161,6 +165,7 @@ const buildUserPayload = (user) => ({
   role: user.role,
   avatar: user.avatar,
   authProvider: user.authProvider,
+  isPhoneVerified: Boolean(user.isPhoneVerified),
 });
 
 const roleLabel = (role) => (role === "recruiter" ? "recruiter" : "candidate");
@@ -489,58 +494,10 @@ export const verifyRegistrationOtp = async (req, res) => {
 };
 
 export const sendLoginOtp = async (req, res) => {
-  const { phone } = sanitizeOtpInput(req.body);
-  const role = sanitizeRole(req.body?.role);
-
-  if (!isValidIndianPhone(phone)) {
-    return res.status(400).json({
-      success: false,
-      message: "Enter a valid Indian mobile number.",
-    });
-  }
-
-  if (req.body?.role && !role) {
-    return res.status(400).json({
-      success: false,
-      message: "Role must be candidate or recruiter.",
-    });
-  }
-
-  const user = await findActiveUserByPhone({ phone, role });
-
-  if (!user) {
-    return res.status(404).json({
-      success: false,
-      code: "ACCOUNT_NOT_FOUND",
-      message: "No active account found with this mobile number.",
-    });
-  }
-
-  if (user.status !== "active") {
-    return res.status(403).json({
-      success: false,
-      code: user.status === "blocked" ? "ACCOUNT_BLOCKED" : "ACCOUNT_UNAVAILABLE",
-      message:
-        user.status === "blocked"
-          ? "Your account is temporarily restricted. Please contact KitchenJobs support."
-          : "This account is no longer available. Please contact KitchenJobs support.",
-    });
-  }
-
-  const otpMeta = await createAndSendAuthOtp({
-    user,
-    phone,
-    purpose: "login",
-  });
-
-  return res.status(200).json({
-    success: true,
-    message: "Login OTP sent successfully.",
-    data: {
-      phone,
-      expiresInMinutes: OTP_EXPIRY_MINUTES,
-      ...otpMeta,
-    },
+  return res.status(410).json({
+    success: false,
+    code: "LOGIN_PASSWORD_REQUIRED",
+    message: "Enter your email and password first. Login OTP is sent after password verification.",
   });
 };
 
@@ -720,6 +677,120 @@ export const resetPasswordWithOtp = async (req, res) => {
   });
 };
 
+export const sendPhoneVerificationOtp = async (req, res) => {
+  const { phone } = sanitizeOtpInput(req.body);
+
+  if (!isValidIndianPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: "Enter a valid Indian mobile number.",
+    });
+  }
+
+  const existingUser = await User.findOne({
+    phone,
+    _id: { $ne: req.user._id },
+  });
+
+  if (existingUser) {
+    return res.status(409).json({
+      success: false,
+      code: "PHONE_ALREADY_USED",
+      message: "This mobile number is already linked to another KitchenJobs account.",
+    });
+  }
+
+  const otpMeta = await createAndSendAuthOtp({
+    user: req.user,
+    phone,
+    purpose: "phone_verification",
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Phone verification OTP sent successfully.",
+    data: {
+      phone,
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      ...otpMeta,
+    },
+  });
+};
+
+export const verifyPhoneVerificationOtp = async (req, res) => {
+  const { phone, otp } = sanitizeOtpInput(req.body);
+
+  if (!phone || !otp) {
+    return res.status(400).json({
+      success: false,
+      code: "OTP_FIELDS_REQUIRED",
+      message: "Enter your mobile number and the 6-digit verification code.",
+    });
+  }
+
+  if (!isValidIndianPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: "Enter a valid Indian mobile number.",
+    });
+  }
+
+  if (!isValidOtp(otp)) {
+    return res.status(400).json({
+      success: false,
+      message: "OTP must be exactly 6 digits.",
+    });
+  }
+
+  const verified = await verifyAuthOtpRecord({
+    phone,
+    otp,
+    purpose: "phone_verification",
+  });
+
+  if (verified.payload) {
+    return res.status(verified.status).json(verified.payload);
+  }
+
+  if (String(verified.otpRecord.user) !== String(req.user._id)) {
+    await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+    return res.status(403).json({
+      success: false,
+      code: "ACCESS_DENIED",
+      message: "This verification code does not belong to your account.",
+    });
+  }
+
+  const existingUser = await User.findOne({
+    phone,
+    _id: { $ne: req.user._id },
+  });
+
+  if (existingUser) {
+    await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+    return res.status(409).json({
+      success: false,
+      code: "PHONE_ALREADY_USED",
+      message: "This mobile number is already linked to another KitchenJobs account.",
+    });
+  }
+
+  const user = await User.findById(req.user._id).select("+tokenVersion");
+  user.phone = phone;
+  user.isPhoneVerified = true;
+  await user.save();
+
+  await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+
+  return res.status(200).json({
+    success: true,
+    message: "Mobile number verified successfully.",
+    data: {
+      user: buildUserPayload(user),
+    },
+  });
+};
+
 export const login = async (req, res) => {
   const { email, password, role } = sanitizeLoginInput(req.body);
 
@@ -784,14 +855,30 @@ export const login = async (req, res) => {
     await user.save();
   }
 
-  const accessToken = generateAccessToken(user);
-  setAccessCookie(res, accessToken);
+  if (!isValidIndianPhone(user.phone)) {
+    return res.status(403).json({
+      success: false,
+      code: "PHONE_REQUIRED",
+      message:
+        "A verified mobile number is required before signing in. Please contact support to update your account.",
+    });
+  }
 
-  res.status(200).json({
+  const otpMeta = await createAndSendAuthOtp({
+    user,
+    phone: user.phone,
+    purpose: "login",
+  });
+
+  return res.status(200).json({
     success: true,
-    message: "Logged in successfully",
+    message: "Password verified. Enter the OTP sent to your mobile number.",
     data: {
-      user: buildUserPayload(user),
+      requiresOtp: true,
+      phone: user.phone,
+      maskedPhone: `******${String(user.phone).slice(-4)}`,
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      ...otpMeta,
     },
   });
 };
@@ -823,6 +910,7 @@ export const googleAuth = async (req, res) => {
     }
 
     const normalizedEmail = googleUser.email.trim().toLowerCase();
+    let isNewGoogleUser = false;
 
     let user = await User.findOne({
       $or: [{ googleId: googleUser.sub }, { email: normalizedEmail }],
@@ -887,14 +975,34 @@ export const googleAuth = async (req, res) => {
         avatar: googleUser.picture,
         isEmailVerified: true,
       });
+      isNewGoogleUser = true;
     }
 
     const accessToken = generateAccessToken(user);
     setAccessCookie(res, accessToken);
 
+    if (isNewGoogleUser) {
+      const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+      await sendEmailSafely(
+        {
+          to: user.email,
+          subject: "Welcome to KitchenJobs",
+          html: welcomeEmail({
+            name: user.name,
+            role: user.role,
+            dashboardUrl: clientUrl
+              ? `${clientUrl}/${user.role}/dashboard`
+              : undefined,
+          }),
+          tags: [{ name: "category", value: "welcome" }],
+        },
+        "Google welcome email"
+      );
+    }
+
     return res.status(200).json({
       success: true,
-      message: user.createdAt?.getTime() === user.updatedAt?.getTime()
+      message: isNewGoogleUser
         ? "Google registration successful"
         : "Google login successful",
       data: {

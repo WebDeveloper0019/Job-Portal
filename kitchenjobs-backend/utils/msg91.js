@@ -7,6 +7,7 @@ const OTP_TEMPLATE_ENV_BY_PURPOSE = {
   registration: "MSG91_REGISTRATION_OTP_TEMPLATE_ID",
   login: "MSG91_LOGIN_OTP_TEMPLATE_ID",
   reset_password: "MSG91_RESET_PASSWORD_OTP_TEMPLATE_ID",
+  phone_verification: "MSG91_REGISTRATION_OTP_TEMPLATE_ID",
 };
 
 export const getOtpTemplateId = (purpose = "registration") => {

@@ -24,6 +24,7 @@ import {
   readApiJson,
 } from "@/lib/apiErrors";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import OtpBoxInput from "@/components/auth/OtpBoxInput";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
 
@@ -432,15 +433,14 @@ export default function RecruiterRegisterPage() {
                   <label className="mb-1.5 block text-sm font-semibold text-gray-700">
                     OTP <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    required
-                    name="otp"
-                    inputMode="numeric"
-                    maxLength={8}
+                  <OtpBoxInput
                     value={formData.otp}
-                    onChange={handleChange}
-                    placeholder="Enter OTP"
-                    className={getInputClass("otp")}
+                    onChange={(nextOtp) => {
+                      setFormData((current) => ({ ...current, otp: nextOtp }));
+                      setFieldErrors((current) => ({ ...current, otp: "" }));
+                      setError("");
+                    }}
+                    ariaLabel="Recruiter registration OTP"
                   />
                   {fieldErrors.otp && (
                     <p className="mt-1 text-xs font-medium text-red-500">

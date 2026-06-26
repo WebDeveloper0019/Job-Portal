@@ -3,10 +3,10 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChefHat } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
+import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 
 const phonePattern = /^[6-9]\d{9}$/;
@@ -85,20 +85,7 @@ const ForgotPasswordForm = () => {
     <div className="w-full max-w-md heading-font">
       <div className="w-full rounded-[24px] border border-orange-100 bg-white/95 p-8 backdrop-blur-xl shadow-[0_24px_70px_rgba(249,115,22,0.14)] transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
         <div className="mb-6 flex justify-center">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
-              <ChefHat size={24} strokeWidth={2.2} />
-            </div>
-
-            <div className="leading-tight">
-              <h1 className="text-xl font-bold tracking-tight text-[#1F2937]">
-                KitchenJobs<span className="text-[#F97316]">.in</span>
-              </h1>
-              <p className="text-xs font-medium text-gray-500">
-                Hospitality Careers
-              </p>
-            </div>
-          </Link>
+          <AuthBrandLogo />
         </div>
 
         <div className="mb-7 text-center">

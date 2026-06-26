@@ -58,26 +58,16 @@ export default function Footer() {
           <div>
             <Link
               href="/"
-              className="inline-flex items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+              className="inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
               aria-label="KitchenJobs home"
             >
-              <span className="grid h-12 w-14 place-items-center overflow-hidden rounded-xl bg-white">
-                <Image
-                  src="/images/logo/logo-icon.svg"
-                  alt=""
-                  width={56}
-                  height={32}
-                  className="h-8 w-auto"
-                />
-              </span>
-              <span>
-                <span className="heading-font block text-xl font-bold">
-                  KitchenJobs<span className="text-[#F97316]">.in</span>
-                </span>
-                <span className="mt-1 block text-xs font-medium text-gray-400">
-                  Hospitality Careers &amp; Hiring
-                </span>
-              </span>
+              <Image
+                src="/images/logo/kitchenjobs-logo.svg"
+                alt="KitchenJobs.in"
+                width={220}
+                height={62}
+                className="h-14 w-auto rounded-xl bg-white/95 object-contain px-3 py-2"
+              />
             </Link>
 
             <p className="mt-5 max-w-sm text-sm leading-7 text-gray-400">

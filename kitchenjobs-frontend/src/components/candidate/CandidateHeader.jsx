@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ChefHat,
   LayoutDashboard,
   BriefcaseBusiness,
   Bookmark,
@@ -143,20 +143,17 @@ export default function CandidateHeader() {
           <div className="flex h-20 items-center justify-between">
             <Link
               href="/candidate/dashboard"
-              className="group flex shrink-0 items-center gap-3"
+              className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+              aria-label="KitchenJobs candidate dashboard"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105">
-                <ChefHat size={24} strokeWidth={2.2} />
-              </div>
-
-              <div className="leading-tight">
-                <h1 className="text-xl font-bold tracking-tight text-[#1F2937] lg:text-2xl">
-                  KitchenJobs<span className="text-[#F97316]">.in</span>
-                </h1>
-                <p className="hidden text-xs font-medium text-gray-500 md:block">
-                  Hospitality Careers & Jobs
-                </p>
-              </div>
+              <Image
+                src="/images/logo/kitchenjobs-logo.svg"
+                alt="KitchenJobs.in"
+                width={220}
+                height={62}
+                priority
+                className="h-12 w-auto object-contain transition duration-300 group-hover:scale-[1.02] lg:h-14"
+              />
             </Link>
 
             <nav className="hidden items-center gap-4 lg:flex xl:gap-7">

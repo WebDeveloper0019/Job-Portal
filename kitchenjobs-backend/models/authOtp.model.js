@@ -4,7 +4,7 @@ const authOtpSchema = new mongoose.Schema(
   {
     purpose: {
       type: String,
-      enum: ["login", "reset_password"],
+      enum: ["login", "reset_password", "phone_verification"],
       required: true,
       index: true,
     },

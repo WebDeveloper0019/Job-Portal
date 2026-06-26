@@ -2,53 +2,92 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChefHat, Eye, EyeOff } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
+import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
+import OtpBoxInput from "@/components/auth/OtpBoxInput";
+import { useAppDispatch } from "@/redux/hooks";
+import { setCredentials } from "@/redux/slices/authSlice";
 
 const namePattern = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const phonePattern = /^[6-9]\d{9}$/;
 const passwordPattern =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
+const otpPattern = /^\d{6}$/;
+
+const persistAuth = ({ user }) => {
+  localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
+  localStorage.removeItem("kitchenjobs_access_token");
+};
 
 const RegisterForm = () => {
+  const router = useRouter();
+  const dispatch = useAppDispatch();
+  const [step, setStep] = useState("details");
   const [formData, setFormData] = useState({
-    username: "",
+    name: "",
     email: "",
+    phone: "",
     password: "",
+    otp: "",
   });
 
   const [formErrors, setFormErrors] = useState({});
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
   });
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setFormErrors({ ...formErrors, [e.target.name]: "" });
+    const { name, value } = e.target;
+    const nextValue =
+      name === "phone"
+        ? value.replace(/\D/g, "").slice(0, 10)
+        : name === "otp"
+          ? value.replace(/\D/g, "").slice(0, 6)
+          : value;
+
+    setFormData({ ...formData, [name]: nextValue });
+    setFormErrors({ ...formErrors, [name]: "" });
+    setError("");
+    setMessage("");
   };
 
-  const validateForm = () => {
+  const validateDetails = () => {
     const errors = {};
-    const { username, email, password } = formData;
+    const name = formData.name.trim();
+    const email = formData.email.trim();
 
-    if (!username.trim()) {
-      errors.username = "Name is required.";
-    } else if (!namePattern.test(username.trim())) {
-      errors.username =
+    if (!name) {
+      errors.name = "Name is required.";
+    } else if (!namePattern.test(name)) {
+      errors.name =
         "Use 2-80 letters only. Spaces, apostrophes, dots and hyphens are allowed.";
     }
 
-    if (!email.trim()) {
+    if (!email) {
       errors.email = "Email is required.";
-    } else if (!emailPattern.test(email.trim())) {
+    } else if (!emailPattern.test(email)) {
       errors.email = "Please enter a valid email address.";
     }
 
-    if (!password.trim()) {
+    if (!formData.phone) {
+      errors.phone = "Phone number is required.";
+    } else if (!phonePattern.test(formData.phone)) {
+      errors.phone = "Enter a valid Indian mobile number starting with 6-9.";
+    }
+
+    if (!formData.password) {
       errors.password = "Password is required.";
-    } else if (!passwordPattern.test(password)) {
+    } else if (!passwordPattern.test(formData.password)) {
       errors.password =
         "Use 8-72 chars with uppercase, lowercase, number and special character.";
     }
@@ -57,11 +96,103 @@ const RegisterForm = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
+  const validateOtp = () => {
+    const errors = {};
 
-    console.log(formData);
+    if (!formData.otp) {
+      errors.otp = "OTP is required.";
+    } else if (!otpPattern.test(formData.otp)) {
+      errors.otp = "OTP must be exactly 6 digits.";
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSendOtp = async (e) => {
+    e.preventDefault();
+    if (!validateDetails()) return;
+
+    setIsSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await apiFetch("/auth/register/send-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
+          phone: formData.phone,
+          password: formData.password,
+          role: "candidate",
+        }),
+      });
+
+      const result = await readApiJson(
+        response,
+        "We could not send the verification code. Please try again."
+      );
+
+      setStep("otp");
+      setMessage(
+        result.data?.testOtp
+          ? `OTP sent. Test OTP: ${result.data.testOtp}`
+          : "OTP sent successfully."
+      );
+    } catch (err) {
+      if (Object.keys(err.fieldErrors || {}).length) {
+        setFormErrors((current) => ({ ...current, ...err.fieldErrors }));
+      }
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          "We could not send the verification code. Please try again."
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    if (!validateOtp()) return;
+
+    setIsSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await apiFetch("/auth/register/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: formData.phone,
+          otp: formData.otp,
+        }),
+      });
+
+      const result = await readApiJson(
+        response,
+        "We could not verify that code. Please try again."
+      );
+
+      dispatch(setCredentials(result.data));
+      persistAuth(result.data);
+      router.push("/candidate/dashboard");
+    } catch (err) {
+      if (Object.keys(err.fieldErrors || {}).length) {
+        setFormErrors((current) => ({ ...current, ...err.fieldErrors }));
+      }
+      setError(
+        getFriendlyErrorMessage(
+          err,
+          "We could not verify that code. Please try again."
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputClass = `
@@ -90,181 +221,218 @@ const RegisterForm = () => {
 
   return (
     <div className="w-full max-w-md heading-font">
-      <div
-        className="
-          w-full
-          rounded-[24px]
-          border
-          
-          bg-white/95
-          p-8
-          backdrop-blur-xl
-          
-          transition-all
-          duration-500
-          hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]
-        "
-      >
+      <div className="w-full rounded-[24px] border bg-white/95 p-8 backdrop-blur-xl transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
         <div className="mb-6 flex justify-center">
-          <Link href="/" className="group flex items-center gap-3">
-            <div
-              className="
-                flex
-                h-12
-                w-12
-                items-center
-                justify-center
-                rounded-2xl
-                bg-gradient-to-br
-                from-[#F97316]
-                to-[#EA580C]
-                text-white
-                shadow-lg
-                shadow-orange-200
-                transition-all
-                duration-300
-                group-hover:scale-105
-                group-hover:shadow-xl
-                group-hover:shadow-orange-300
-              "
-            >
-              <ChefHat size={24} strokeWidth={2.2} />
-            </div>
-
-            <div className="leading-tight">
-              <h1 className="text-xl font-bold tracking-tight text-[#1F2937]">
-                KitchenJobs
-                <span className="text-[#F97316]">.in</span>
-              </h1>
-
-              <p className="text-xs font-medium text-gray-500">
-                Hospitality Careers
-              </p>
-            </div>
-          </Link>
+          <AuthBrandLogo />
         </div>
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">
-            Create your account
+            {step === "details" ? "Create your account" : "Verify OTP"}
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Discover hospitality jobs and internships across India.
+            {step === "details"
+              ? "Add your details to create a candidate account."
+              : `Enter the OTP sent to ******${formData.phone.slice(-4)}.`}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          <div>
-            <label
-              htmlFor="username"
-              className="mb-1.5 block text-sm font-medium text-gray-700"
-            >
-              Name
-            </label>
-
-            <input
-              type="text"
-              name="username"
-              id="username"
-              value={formData.username}
-              onChange={handleChange}
-              placeholder="Enter your name"
-              className={inputClass}
-            />
-
-            {formErrors.username && (
-              <p className="mt-1 text-xs text-red-500">
-                {formErrors.username}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="email"
-              className="mb-1.5 block text-sm font-medium text-gray-700"
-            >
-              Email
-            </label>
-
-            <input
-              type="email"
-              name="email"
-              id="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="Enter your email"
-              className={inputClass}
-            />
-
-            {formErrors.email && (
-              <p className="mt-1 text-xs text-red-500">
-                {formErrors.email}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="password"
-              className="mb-1.5 block text-sm font-medium text-gray-700"
-            >
-              Password
-            </label>
-
-            <div className="relative">
-              <input
-                type={showPassword ? "text" : "password"}
-                name="password"
-                id="password"
-                value={formData.password}
-                onChange={handleChange}
-                placeholder="Create password"
-                className={`${inputClass} pr-12`}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((value) => !value)}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
-                aria-label={showPassword ? "Hide password" : "Show password"}
+        {step === "details" ? (
+          <form onSubmit={handleSendOtp} className="space-y-5">
+            <div>
+              <label
+                htmlFor="name"
+                className="mb-1.5 block text-sm font-medium text-gray-700"
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
+                Name
+              </label>
+
+              <input
+                type="text"
+                name="name"
+                id="name"
+                value={formData.name}
+                onChange={handleChange}
+                placeholder="Enter your name"
+                className={inputClass}
+              />
+
+              {formErrors.name && (
+                <p className="mt-1 text-xs text-red-500">{formErrors.name}</p>
+              )}
             </div>
 
-            {formErrors.password && (
-              <p className="mt-1 text-xs text-red-500">
-                {formErrors.password}
-              </p>
-            )}
-          </div>
+            <div>
+              <label
+                htmlFor="email"
+                className="mb-1.5 block text-sm font-medium text-gray-700"
+              >
+                Email
+              </label>
 
-          <button
-            type="submit"
-            className="
-              mt-2
-              h-12
-              w-full
-              rounded-xl
-              bg-[#F97316]
-              text-sm
-              font-semibold
-              text-white
-              shadow-lg
-              shadow-orange-200
-              transition-all
-              duration-300
-              hover:-translate-y-0.5
-              hover:bg-orange-600
-              hover:shadow-xl
-              hover:shadow-orange-300
-              active:scale-[0.98]
-            "
-          >
-            Create Account
-          </button>
-        </form>
+              <input
+                type="email"
+                name="email"
+                id="email"
+                value={formData.email}
+                onChange={handleChange}
+                placeholder="Enter your email"
+                className={inputClass}
+              />
+
+              {formErrors.email && (
+                <p className="mt-1 text-xs text-red-500">{formErrors.email}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="phone"
+                className="mb-1.5 block text-sm font-medium text-gray-700"
+              >
+                Phone Number
+              </label>
+
+              <input
+                type="tel"
+                name="phone"
+                id="phone"
+                value={formData.phone}
+                onChange={handleChange}
+                placeholder="Enter 10-digit mobile number"
+                className={inputClass}
+                inputMode="numeric"
+                maxLength={10}
+              />
+
+              {formErrors.phone && (
+                <p className="mt-1 text-xs text-red-500">{formErrors.phone}</p>
+              )}
+            </div>
+
+            <div>
+              <label
+                htmlFor="password"
+                className="mb-1.5 block text-sm font-medium text-gray-700"
+              >
+                Password
+              </label>
+
+              <div className="relative">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  name="password"
+                  id="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Create password"
+                  className={`${inputClass} pr-12`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+
+              {formErrors.password && (
+                <p className="mt-1 text-xs text-red-500">
+                  {formErrors.password}
+                </p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {isSubmitting ? "Sending OTP..." : "Create Account"}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleVerifyOtp} className="space-y-5">
+            <div className="rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3 text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#F97316]">
+                SMS Verification
+              </p>
+              <p className="mt-1 text-sm font-medium text-gray-700">
+                We sent a 6-digit OTP to your mobile number.
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="otp"
+                className="mb-1.5 block text-sm font-medium text-gray-700"
+              >
+                OTP
+              </label>
+
+              <OtpBoxInput
+                value={formData.otp}
+                onChange={(nextOtp) => {
+                  setFormData((current) => ({ ...current, otp: nextOtp }));
+                  setFormErrors((current) => ({ ...current, otp: "" }));
+                  setError("");
+                }}
+                autoFocus
+                ariaLabel="Registration OTP"
+              />
+
+              {formErrors.otp && (
+                <p className="mt-1 text-xs text-red-500">{formErrors.otp}</p>
+              )}
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-70"
+            >
+              {isSubmitting ? "Verifying..." : "Verify OTP & Go to Dashboard"}
+            </button>
+
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("details");
+                  setFormData((current) => ({ ...current, otp: "" }));
+                  setError("");
+                  setMessage("");
+                }}
+                className="text-gray-500 hover:text-gray-800"
+              >
+                Edit details
+              </button>
+              <button
+                type="button"
+                onClick={handleSendOtp}
+                disabled={isSubmitting}
+                className="text-[#F97316] hover:underline disabled:opacity-60"
+              >
+                Resend OTP
+              </button>
+            </div>
+          </form>
+        )}
+
+        {message && (
+          <p className="mt-3 rounded-xl bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+            {message}
+          </p>
+        )}
+
+        {error && (
+          <p className="mt-3 text-center text-xs font-medium text-red-500">
+            {error}
+          </p>
+        )}
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-orange-100" />
@@ -272,37 +440,15 @@ const RegisterForm = () => {
           <div className="h-px flex-1 bg-orange-100" />
         </div>
 
-     <button
-  type="button"
-  onClick={startGoogleAuth}
-  disabled={isGoogleLoading}
-  className="
-    flex
-    h-12
-    w-full
-    items-center
-    justify-center
-    gap-3
-    rounded-xl
-    border
-    border-orange-100
-    bg-white
-    text-sm
-    font-semibold
-    text-gray-700
-    shadow-sm
-    transition-all
-    duration-300
-    hover:-translate-y-0.5
-    hover:border-orange-200
-    hover:bg-[#FFFCFA]
-    hover:shadow-md
-  "
->
-  <FcGoogle size={22} />
-
-  {isGoogleLoading ? "Connecting..." : "Continue with Google"}
-</button>
+        <button
+          type="button"
+          onClick={startGoogleAuth}
+          disabled={isGoogleLoading}
+          className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          <FcGoogle size={22} />
+          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
+        </button>
 
         {googleError && (
           <p className="mt-3 text-center text-xs font-medium text-red-500">

@@ -1,44 +1,23 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
-import { ChefHat } from "lucide-react";
+import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
+import OtpBoxInput from "@/components/auth/OtpBoxInput";
 
 const VerifyEmailForm = () => {
-  const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [otp, setOtp] = useState("");
   const [formError, setFormError] = useState("");
-  const inputsRef = useRef([]);
-
-  const handleChange = (value, index) => {
-    if (!/^\d*$/.test(value)) return;
-
-    const newOtp = [...otp];
-    newOtp[index] = value.slice(-1);
-    setOtp(newOtp);
-    setFormError("");
-
-    if (value && index < 5) {
-      inputsRef.current[index + 1]?.focus();
-    }
-  };
-
-  const handleBackspace = (e, index) => {
-    if (e.key === "Backspace" && !otp[index] && index > 0) {
-      inputsRef.current[index - 1]?.focus();
-    }
-  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const finalOtp = otp.join("");
-
-    if (!/^\d{6}$/.test(finalOtp)) {
+    if (!/^\d{6}$/.test(otp)) {
       setFormError("Please enter a valid 6-digit OTP.");
       return;
     }
 
-    console.log({ otp: finalOtp });
+    console.log({ otp });
   };
 
   const handleResendOtp = () => {
@@ -49,29 +28,16 @@ const VerifyEmailForm = () => {
     <div className="w-full max-w-md heading-font">
       <div className="w-full rounded-[24px] border  bg-white/95 p-8 backdrop-blur-xl  transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
         <div className="mb-6 flex justify-center">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
-              <ChefHat size={24} strokeWidth={2.2} />
-            </div>
-
-            <div className="leading-tight">
-              <h1 className="text-xl font-bold tracking-tight text-[#1F2937]">
-                KitchenJobs<span className="text-[#F97316]">.in</span>
-              </h1>
-              <p className="text-xs font-medium text-gray-500">
-                Hospitality Careers
-              </p>
-            </div>
-          </Link>
+          <AuthBrandLogo />
         </div>
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">
-            Verify your email
+            Verify OTP
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Enter the 6-digit OTP sent to your email address.
+            Enter the 6-digit OTP sent to you.
           </p>
         </div>
 
@@ -81,43 +47,15 @@ const VerifyEmailForm = () => {
               Verification Code
             </label>
 
-            <div className="flex justify-center gap-2 sm:gap-3">
-              {otp.map((digit, index) => (
-                <input
-                  key={index}
-                  ref={(el) => (inputsRef.current[index] = el)}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleChange(e.target.value, index)}
-                  onKeyDown={(e) => handleBackspace(e, index)}
-                  className="
-                    h-12
-                    w-12
-                    rounded-xl
-                    border
-                    border-orange-100
-                    bg-[#FFFCFA]
-                    text-center
-                    text-lg
-                    font-semibold
-                    text-gray-800
-                    shadow-sm
-                    outline-none
-                    transition-all
-                    duration-300
-                    ease-in-out
-                    hover:border-orange-200
-                    hover:bg-white
-                    focus:border-[#F97316]
-                    focus:bg-white
-                    focus:ring-8
-                    focus:ring-orange-50
-                  "
-                />
-              ))}
-            </div>
+            <OtpBoxInput
+              value={otp}
+              onChange={(nextOtp) => {
+                setOtp(nextOtp);
+                setFormError("");
+              }}
+              autoFocus
+              ariaLabel="Verification OTP"
+            />
 
             {formError && (
               <p className="mt-3 text-center text-xs text-red-500">

@@ -2,11 +2,13 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChefHat, Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 import { FcGoogle } from "react-icons/fc";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
+import OtpBoxInput from "@/components/auth/OtpBoxInput";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
 import { getPostLoginPath } from "@/lib/authNavigation";
@@ -16,22 +18,18 @@ import {
 } from "@/lib/completeLogin";
 
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-const phonePattern = /^[6-9]\d{9}$/;
 
 const LoginForm = ({ callbackUrl = "", intent = "" }) => {
   const dispatch = useAppDispatch();
-  const [authMode, setAuthMode] = useState("password");
+  const [step, setStep] = useState("credentials");
   const [formData, setFormData] = useState({
     email: "",
     password: "",
-  });
-  const [otpData, setOtpData] = useState({
-    phone: "",
     otp: "",
   });
-  const [isOtpSent, setIsOtpSent] = useState(false);
+  const [otpPhone, setOtpPhone] = useState("");
+  const [maskedPhone, setMaskedPhone] = useState("");
   const [otpMessage, setOtpMessage] = useState("");
-
   const [formErrors, setFormErrors] = useState({});
   const [loginError, setLoginError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -42,19 +40,17 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
   });
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setFormErrors({ ...formErrors, [e.target.name]: "" });
-    setLoginError("");
-  };
-
-  const handleOtpChange = (e) => {
-    setOtpData({ ...otpData, [e.target.name]: e.target.value });
-    setFormErrors({ ...formErrors, [e.target.name]: "" });
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: name === "otp" ? value.replace(/\D/g, "").slice(0, 6) : value,
+    });
+    setFormErrors({ ...formErrors, [name]: "" });
     setLoginError("");
     setOtpMessage("");
   };
 
-  const validateForm = () => {
+  const validateCredentials = () => {
     const errors = {};
     const { email, password } = formData;
 
@@ -74,12 +70,13 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const handleCredentialSubmit = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (!validateCredentials()) return;
 
     setIsSubmitting(true);
     setLoginError("");
+    setOtpMessage("");
 
     try {
       const response = await apiFetch("/auth/login", {
@@ -91,18 +88,15 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
         }),
       });
 
-      await readApiJson(response, "We could not sign you in. Please try again.");
+      const payload = await readApiJson(
+        response,
+        "We could not sign you in. Please try again."
+      );
 
-      const verifiedUser = await verifyLoginSession();
-      dispatch(setCredentials({ user: verifiedUser }));
-      completeLoginNavigation({
-        user: verifiedUser,
-        destination: getPostLoginPath({
-          callbackUrl,
-          intent,
-          role: verifiedUser.role || "candidate",
-        }),
-      });
+      setOtpPhone(payload.data?.phone || "");
+      setMaskedPhone(payload.data?.maskedPhone || "your registered mobile number");
+      setStep("otp");
+      setOtpMessage("OTP sent successfully.");
     } catch (error) {
       setLoginError(
         getFriendlyErrorMessage(
@@ -115,58 +109,12 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
     }
   };
 
-  const handleSendLoginOtp = async (e) => {
+  const handleOtpSubmit = async (e) => {
     e.preventDefault();
 
-    const phone = otpData.phone.replace(/\D/g, "").slice(-10);
-    if (!phonePattern.test(phone)) {
-      setFormErrors({ phone: "Enter a valid 10-digit Indian mobile number." });
-      return;
-    }
-
-    setIsSubmitting(true);
-    setLoginError("");
-    setOtpMessage("");
-
-    try {
-      const response = await apiFetch("/auth/login/send-otp", {
-        method: "POST",
-        body: JSON.stringify({
-          phone,
-          role: "candidate",
-        }),
-      });
-
-      await readApiJson(response, "We could not send OTP. Please try again.");
-      setOtpData((current) => ({ ...current, phone }));
-      setIsOtpSent(true);
-      setOtpMessage("OTP sent to your registered mobile number.");
-    } catch (error) {
-      setLoginError(
-        getFriendlyErrorMessage(error, "We could not send OTP. Please try again.")
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleVerifyLoginOtp = async (e) => {
-    e.preventDefault();
-
-    const phone = otpData.phone.replace(/\D/g, "").slice(-10);
-    const otp = otpData.otp.replace(/\D/g, "").slice(0, 6);
-    const errors = {};
-
-    if (!phonePattern.test(phone)) {
-      errors.phone = "Enter a valid 10-digit Indian mobile number.";
-    }
-
+    const otp = formData.otp.replace(/\D/g, "").slice(0, 6);
     if (!/^\d{6}$/.test(otp)) {
-      errors.otp = "Enter the 6-digit OTP.";
-    }
-
-    if (Object.keys(errors).length) {
-      setFormErrors(errors);
+      setFormErrors({ otp: "Enter the 6-digit OTP." });
       return;
     }
 
@@ -178,7 +126,7 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
       const response = await apiFetch("/auth/login/verify-otp", {
         method: "POST",
         body: JSON.stringify({
-          phone,
+          phone: otpPhone,
           otp,
           role: "candidate",
         }),
@@ -199,6 +147,40 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
     } catch (error) {
       setLoginError(
         getFriendlyErrorMessage(error, "We could not verify OTP. Please try again.")
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (!validateCredentials()) return;
+
+    setIsSubmitting(true);
+    setLoginError("");
+    setOtpMessage("");
+
+    try {
+      const response = await apiFetch("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({
+          email: formData.email.trim().toLowerCase(),
+          password: formData.password,
+          role: "candidate",
+        }),
+      });
+
+      const payload = await readApiJson(
+        response,
+        "We could not resend OTP. Please try again."
+      );
+
+      setOtpPhone(payload.data?.phone || otpPhone);
+      setMaskedPhone(payload.data?.maskedPhone || maskedPhone);
+      setOtpMessage("A fresh OTP has been sent.");
+    } catch (error) {
+      setLoginError(
+        getFriendlyErrorMessage(error, "We could not resend OTP. Please try again.")
       );
     } finally {
       setIsSubmitting(false);
@@ -231,70 +213,24 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
 
   return (
     <div className="w-full max-w-md heading-font">
-      <div className="w-full rounded-[24px] border  bg-white/95 p-8 backdrop-blur-xl  transition-all duration-500 ">
+      <div className="w-full rounded-[24px] border bg-white/95 p-8 backdrop-blur-xl transition-all duration-500">
         <div className="mb-6 flex justify-center">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
-              <ChefHat size={24} strokeWidth={2.2} />
-            </div>
-
-            <div className="leading-tight">
-              <h1 className="text-xl font-bold tracking-tight text-[#1F2937]">
-                KitchenJobs<span className="text-[#F97316]">.in</span>
-              </h1>
-              <p className="text-xs font-medium text-gray-500">
-                Hospitality Careers
-              </p>
-            </div>
-          </Link>
+          <AuthBrandLogo />
         </div>
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">
-            Welcome back
+            {step === "credentials" ? "Welcome back" : "Verify OTP"}
           </h2>
           <p className="mt-2 text-sm text-gray-500">
-            Login to continue your hospitality career journey.
+            {step === "credentials"
+              ? "Enter your email and password to continue."
+              : `Enter the OTP sent to ${maskedPhone}.`}
           </p>
         </div>
 
-        <div className="mb-5 grid grid-cols-2 rounded-2xl bg-orange-50 p-1 text-sm font-semibold">
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode("password");
-              setLoginError("");
-              setOtpMessage("");
-              setFormErrors({});
-            }}
-            className={`h-10 rounded-xl transition ${
-              authMode === "password"
-                ? "bg-white text-[#F97316] shadow-sm"
-                : "text-gray-500 hover:text-gray-800"
-            }`}
-          >
-            Password
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setAuthMode("otp");
-              setLoginError("");
-              setOtpMessage("");
-              setFormErrors({});
-            }}
-            className={`h-10 rounded-xl transition ${
-              authMode === "otp"
-                ? "bg-white text-[#F97316] shadow-sm"
-                : "text-gray-500 hover:text-gray-800"
-            }`}
-          >
-            Mobile OTP
-          </button>
-        </div>
-
-        {authMode === "password" ? (
-          <form onSubmit={handleSubmit} className="space-y-5">
+        {step === "credentials" ? (
+          <form onSubmit={handleCredentialSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-gray-700">
                 Email
@@ -355,87 +291,76 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
               disabled={isSubmitting}
               className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
             >
-              {isSubmitting ? "Logging in..." : "Login"}
+              {isSubmitting ? "Sending OTP..." : "Continue"}
             </button>
           </form>
         ) : (
-          <form
-            onSubmit={isOtpSent ? handleVerifyLoginOtp : handleSendLoginOtp}
-            className="space-y-5"
-          >
-            <div>
-              <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-gray-700">
-                Mobile Number
-              </label>
-              <input
-                type="tel"
-                name="phone"
-                id="phone"
-                value={otpData.phone}
-                onChange={handleOtpChange}
-                placeholder="Enter registered mobile number"
-                className={inputClass}
-                inputMode="numeric"
-                maxLength={10}
-              />
-              {formErrors.phone && (
-                <p className="mt-1 text-xs text-red-500">{formErrors.phone}</p>
-              )}
+          <form onSubmit={handleOtpSubmit} className="space-y-5">
+            <div className="rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3 text-center">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#F97316]">
+                Secure Login
+              </p>
+              <p className="mt-1 text-sm font-medium text-gray-700">
+                Use the 6-digit OTP sent to your registered mobile.
+              </p>
             </div>
 
-            {isOtpSent && (
-              <div>
-                <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-gray-700">
-                  OTP
-                </label>
-                <input
-                  type="text"
-                  name="otp"
-                  id="otp"
-                  value={otpData.otp}
-                  onChange={handleOtpChange}
-                  placeholder="Enter 6-digit OTP"
-                  className={inputClass}
-                  inputMode="numeric"
-                  maxLength={6}
-                />
-                {formErrors.otp && (
-                  <p className="mt-1 text-xs text-red-500">{formErrors.otp}</p>
-                )}
-              </div>
-            )}
-
-            {otpMessage && (
-              <p className="rounded-xl bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
-                {otpMessage}
-              </p>
-            )}
+            <div>
+              <label htmlFor="otp" className="mb-1.5 block text-sm font-medium text-gray-700">
+                OTP
+              </label>
+              <OtpBoxInput
+                value={formData.otp}
+                onChange={(nextOtp) => {
+                  setFormData((current) => ({ ...current, otp: nextOtp }));
+                  setFormErrors((current) => ({ ...current, otp: "" }));
+                  setLoginError("");
+                }}
+                autoFocus
+                ariaLabel="Login OTP"
+              />
+              {formErrors.otp && (
+                <p className="mt-1 text-xs text-red-500">{formErrors.otp}</p>
+              )}
+            </div>
 
             <button
               type="submit"
               disabled={isSubmitting}
               className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
             >
-              {isSubmitting
-                ? isOtpSent
-                  ? "Verifying..."
-                  : "Sending OTP..."
-                : isOtpSent
-                  ? "Verify OTP & Login"
-                  : "Send Login OTP"}
+              {isSubmitting ? "Verifying..." : "Verify OTP & Login"}
             </button>
 
-            {isOtpSent && (
+            <div className="flex items-center justify-between text-xs font-semibold">
               <button
                 type="button"
-                onClick={handleSendLoginOtp}
+                onClick={() => {
+                  setStep("credentials");
+                  setFormData((current) => ({ ...current, otp: "" }));
+                  setLoginError("");
+                  setOtpMessage("");
+                }}
+                className="text-gray-500 hover:text-gray-800"
+              >
+                Change email/password
+              </button>
+              <button
+                type="button"
+                onClick={handleResendOtp}
                 disabled={isSubmitting}
-                className="w-full text-xs font-semibold text-[#F97316] hover:underline"
+                className="text-[#F97316] hover:underline"
               >
                 Resend OTP
               </button>
-            )}
+            </div>
           </form>
+        )}
+
+        {otpMessage && (
+          <p className="mt-3 rounded-xl bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+            {otpMessage}
+          </p>
         )}
 
         {loginError && (
