@@ -33,13 +33,6 @@ const jobs = [
   },
 ];
 
-const stats = [
-  { label: "Total Job Posts", value: 12 },
-  { label: "Active", value: 4 },
-  { label: "Draft", value: 2 },
-  { label: "Closed", value: 6 },
-  { label: "Applications", value: 349 },
-];
 
 const statusStyles = {
   Active: "bg-green-50 text-green-700",
@@ -107,19 +100,7 @@ export default function RecruiterDashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-5">
-        {stats.map((item) => (
-          <div
-            key={item.label}
-            className="rounded-lg border border-gray-200 bg-white p-4"
-          >
-            <p className="text-sm text-gray-500">{item.label}</p>
-            <p className="mt-2 text-2xl font-semibold text-gray-900">
-              {item.value}
-            </p>
-          </div>
-        ))}
-      </div>
+  
 
       <div className="rounded-lg border border-gray-200 bg-white">
         <div className="flex flex-col gap-4 border-b border-gray-200 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
