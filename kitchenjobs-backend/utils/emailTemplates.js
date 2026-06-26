@@ -9,57 +9,78 @@ const escapeHtml = (value = "") =>
 const paragraph = (value) =>
   escapeHtml(value).replace(/\r?\n/g, "<br />");
 
-const brandHeader = () => {
-  const logoUrl = process.env.EMAIL_LOGO_URL?.trim();
+const brandHeader = () => `
+  <tr>
+    <td style="padding:28px 34px 18px;text-align:left">
+      <div style="font-family:Arial,Helvetica,sans-serif;font-size:22px;font-weight:800;line-height:1.1;color:#111827;letter-spacing:-0.02em">
+        KitchenJobs<span style="color:#f97316">.in</span>
+      </div>
+      <div style="margin-top:7px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.4;color:#6b7280">
+        Hospitality careers and hiring
+      </div>
+    </td>
+  </tr>
+`;
 
-  return `
-    <div style="padding:22px 32px 8px">
-      <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+const actionButton = (action) =>
+  action
+    ? `
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin-top:28px">
         <tr>
-          ${
-            logoUrl
-              ? `<td style="padding-right:12px;vertical-align:middle">
-                  <img src="${escapeHtml(logoUrl)}" width="70" height="40" alt="KitchenJobs.in" style="display:block;border:0;outline:none;text-decoration:none" />
-                </td>`
-              : ""
-          }
-          <td style="vertical-align:middle">
-            <div style="font-size:20px;font-weight:800;line-height:1;color:#1f2937">
-              KitchenJobs<span style="color:#f97316">.in</span>
-            </div>
-            <div style="margin-top:5px;font-size:11px;color:#6b7280">
-              Hospitality Careers &amp; Hiring
-            </div>
+          <td style="border-radius:999px;background:#f97316">
+            <a href="${escapeHtml(action.href)}" style="display:inline-block;padding:14px 24px;border-radius:999px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:700;line-height:1;color:#ffffff;text-decoration:none">
+              ${escapeHtml(action.label)}
+            </a>
           </td>
         </tr>
-      </table>
-    </div>
-  `;
-};
+      </table>`
+    : "";
 
 const layout = ({ eyebrow, title, content, action }) => `
   <!doctype html>
   <html lang="en">
-    <body style="margin:0;background:#fff7ed;font-family:Arial,sans-serif;color:#111827">
-      <div style="padding:32px 16px">
-        <div style="max-width:620px;margin:0 auto;background:#ffffff;border:1px solid #fed7aa;border-radius:20px;overflow:hidden">
-          <div style="height:6px;background:#f97316"></div>
-          ${brandHeader()}
-          <div style="padding:24px 32px 32px">
-            <p style="margin:0 0 10px;color:#f97316;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em">${escapeHtml(eyebrow)}</p>
-            <h1 style="margin:0 0 20px;font-size:26px;line-height:1.25">${escapeHtml(title)}</h1>
-            <div style="font-size:15px;line-height:1.7;color:#4b5563">${content}</div>
-            ${
-              action
-                ? `<a href="${escapeHtml(action.href)}" style="display:inline-block;margin-top:24px;padding:13px 22px;border-radius:999px;background:#f97316;color:#ffffff;text-decoration:none;font-weight:700">${escapeHtml(action.label)}</a>`
-                : ""
-            }
-          </div>
-          <div style="padding:18px 32px;background:#fffaf5;color:#6b7280;font-size:12px">
-            KitchenJobs.in · Hospitality careers and hiring
-          </div>
-        </div>
-      </div>
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width,initial-scale=1" />
+      <title>${escapeHtml(title)}</title>
+    </head>
+    <body style="margin:0;padding:0;background:#fff7ed;font-family:Arial,Helvetica,sans-serif;color:#111827;-webkit-font-smoothing:antialiased">
+      <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;background:#fff7ed">
+        <tr>
+          <td align="center" style="padding:34px 14px">
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;max-width:640px;border-collapse:separate;background:#ffffff;border:1px solid #fed7aa;border-radius:24px;overflow:hidden;box-shadow:0 18px 44px rgba(249,115,22,0.10)">
+              <tr>
+                <td style="height:7px;background:#f97316;font-size:0;line-height:0">&nbsp;</td>
+              </tr>
+              ${brandHeader()}
+              <tr>
+                <td style="padding:6px 34px 36px;text-align:left">
+                  <div style="margin:0 0 12px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:800;line-height:1.4;text-transform:uppercase;letter-spacing:0.12em;color:#f97316">
+                    ${escapeHtml(eyebrow)}
+                  </div>
+                  <h1 style="margin:0 0 18px;font-family:Arial,Helvetica,sans-serif;font-size:28px;font-weight:800;line-height:1.22;letter-spacing:-0.03em;color:#111827">
+                    ${escapeHtml(title)}
+                  </h1>
+                  <div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#4b5563">
+                    ${content}
+                  </div>
+                  ${actionButton(action)}
+                </td>
+              </tr>
+              <tr>
+                <td style="padding:18px 34px;background:#fffaf5;border-top:1px solid #ffedd5;text-align:left">
+                  <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.6;color:#6b7280">
+                    KitchenJobs.in &middot; Hospitality careers and hiring
+                  </p>
+                  <p style="margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:11px;line-height:1.6;color:#9ca3af">
+                    This is an automated message. Please do not share OTPs or passwords with anyone.
+                  </p>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
     </body>
   </html>
 `;
@@ -70,11 +91,44 @@ const detailRows = (items) =>
     .map(
       ([label, value]) => `
         <tr>
-          <td style="padding:8px 12px;font-weight:700;vertical-align:top">${escapeHtml(label)}</td>
-          <td style="padding:8px 12px">${paragraph(value)}</td>
+          <td style="padding:12px 14px;border-bottom:1px solid #ffedd5;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:800;line-height:1.5;text-transform:uppercase;letter-spacing:0.06em;color:#9a3412;vertical-align:top;width:34%">
+            ${escapeHtml(label)}
+          </td>
+          <td style="padding:12px 14px;border-bottom:1px solid #ffedd5;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#374151;vertical-align:top">
+            ${paragraph(value)}
+          </td>
         </tr>`
     )
     .join("");
+
+const detailsTable = (items) => `
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="width:100%;margin:20px 0 0;border-collapse:separate;border-spacing:0;background:#fffaf5;border:1px solid #ffedd5;border-radius:16px;overflow:hidden">
+    ${detailRows(items)}
+  </table>
+`;
+
+const messageBlock = (title, message) => `
+  <div style="margin-top:22px;padding:18px 20px;background:#ffffff;border:1px solid #ffedd5;border-radius:16px">
+    <p style="margin:0 0 8px;font-family:Arial,Helvetica,sans-serif;font-size:14px;font-weight:800;line-height:1.5;color:#111827">
+      ${escapeHtml(title)}
+    </p>
+    <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#4b5563">
+      ${paragraph(message)}
+    </p>
+  </div>
+`;
+
+const greeting = (name) => `
+  <p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#374151">
+    Hi ${escapeHtml(name)},
+  </p>
+`;
+
+const textParagraph = (value) => `
+  <p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#4b5563">
+    ${value}
+  </p>
+`;
 
 export const contactInquiryEmail = (inquiry) =>
   layout({
@@ -84,18 +138,15 @@ export const contactInquiryEmail = (inquiry) =>
         ? `New hiring enquiry from ${inquiry.name}`
         : inquiry.subject,
     content: `
-      <table style="width:100%;border-collapse:collapse;background:#fffaf5;border-radius:12px">
-        ${detailRows([
-          ["Name", inquiry.name],
-          ["Email", inquiry.email],
-          ["Company", inquiry.companyName],
-          ["Phone", inquiry.phone],
-          ["Requirement", inquiry.hiringRequirement],
-          ["Subject", inquiry.subject],
-        ])}
-      </table>
-      <p style="margin:22px 0 0"><strong>Message</strong></p>
-      <p style="margin:8px 0 0">${paragraph(inquiry.message)}</p>
+      ${detailsTable([
+        ["Name", inquiry.name],
+        ["Email", inquiry.email],
+        ["Company", inquiry.companyName],
+        ["Phone", inquiry.phone],
+        ["Requirement", inquiry.hiringRequirement],
+        ["Subject", inquiry.subject],
+      ])}
+      ${messageBlock("Message", inquiry.message)}
     `,
   });
 
@@ -104,8 +155,12 @@ export const inquiryConfirmationEmail = ({ name, type }) =>
     eyebrow: "Message received",
     title: `Thanks, ${name}. We have your message.`,
     content: `
-      <p>Our ${type === "sales" ? "sales" : "support"} team will review your enquiry and reply as soon as possible.</p>
-      <p>You can reply to this email if you need to add more information.</p>
+      ${textParagraph(
+        `Our ${type === "sales" ? "sales" : "support"} team will review your enquiry and reply as soon as possible.`
+      )}
+      ${textParagraph(
+        "You can reply to this email if you need to add more information."
+      )}
     `,
   });
 
@@ -114,8 +169,12 @@ export const applicationSubmittedEmail = ({ name, jobTitle, companyName, jobUrl 
     eyebrow: "Application submitted",
     title: `Your application for ${jobTitle} is in`,
     content: `
-      <p>Hi ${escapeHtml(name)},</p>
-      <p>Your application to <strong>${escapeHtml(companyName)}</strong> was submitted successfully. You can track its progress from your KitchenJobs dashboard.</p>
+      ${greeting(name)}
+      ${textParagraph(
+        `Your application to <strong style="color:#111827">${escapeHtml(
+          companyName
+        )}</strong> was submitted successfully. You can track its progress from your KitchenJobs dashboard.`
+      )}
     `,
     action: jobUrl ? { label: "View job", href: jobUrl } : undefined,
   });
@@ -129,7 +188,12 @@ export const newApplicationEmail = ({
   layout({
     eyebrow: "New candidate",
     title: `${candidateName} applied for ${jobTitle}`,
-    content: `<p>Hi ${escapeHtml(recruiterName || "Recruiter")},</p><p>A new candidate has applied to your job. Review the profile and resume from your recruiter dashboard.</p>`,
+    content: `
+      ${greeting(recruiterName || "Recruiter")}
+      ${textParagraph(
+        "A new candidate has applied to your job. Review the profile and resume from your recruiter dashboard."
+      )}
+    `,
     action: dashboardUrl
       ? { label: "Review application", href: dashboardUrl }
       : undefined,
@@ -146,9 +210,13 @@ export const applicationStatusEmail = ({
     eyebrow: "Application update",
     title: `${jobTitle}: ${status}`,
     content: `
-      <p>Hi ${escapeHtml(candidateName)},</p>
-      <p>Your application status is now <strong>${escapeHtml(status)}</strong>.</p>
-      ${note ? `<p><strong>Recruiter note:</strong><br />${paragraph(note)}</p>` : ""}
+      ${greeting(candidateName)}
+      ${textParagraph(
+        `Your application status is now <strong style="color:#111827">${escapeHtml(
+          status
+        )}</strong>.`
+      )}
+      ${note ? messageBlock("Recruiter note", note) : ""}
     `,
     action: dashboardUrl
       ? { label: "View applications", href: dashboardUrl }
@@ -159,7 +227,12 @@ export const welcomeEmail = ({ name, role, dashboardUrl }) =>
   layout({
     eyebrow: "Welcome to KitchenJobs",
     title: `Your ${role} account is ready`,
-    content: `<p>Hi ${escapeHtml(name)},</p><p>Your account has been created successfully. Complete your profile to get the most from KitchenJobs.</p>`,
+    content: `
+      ${greeting(name)}
+      ${textParagraph(
+        "Your account has been created successfully. Complete your profile to get the most from KitchenJobs."
+      )}
+    `,
     action: dashboardUrl
       ? { label: "Open dashboard", href: dashboardUrl }
       : undefined,

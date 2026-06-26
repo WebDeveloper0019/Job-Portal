@@ -76,7 +76,7 @@ const AppHeader = () => {
               width={154}
               height={32}
               className="dark:hidden"
-              src="/images/logo/logo.svg"
+              src="/images/logo/kitchenjobs-logo.svg"
               alt="Logo"
             />
             <Image

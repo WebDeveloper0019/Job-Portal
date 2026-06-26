@@ -25,11 +25,6 @@ const navItems = [
     name: "Dashboard",
     path: "/admin/dashboard",
   },
-  {
-    icon: <ClipboardList size={20} />,
-    name: "Activity Logs",
-    path: "/admin/activity-logs",
-  },
  {
   icon: <Users size={20} />,
   name: "User Management",
@@ -82,10 +77,10 @@ const othersItems = [
     icon: <CreditCard size={20} />,
     name: "Plans & Payments",
     subItems: [
-      { name: "Plans", path: "/admin/plans-payments/plans", pro: false },
-      { name: "Subscriptions", path: "/admin/plans-payments/subscriptions", pro: false },
-      { name: "Transactions", path: "/admin/plans-payments/transactions", pro: false },
-      { name: "Invoices", path: "/admin/plans-payments/invoices", pro: false },
+      { name: "Plans", path: "/admin/plans", pro: false },
+      { name: "Subscriptions", path: "/admin/subscriptions", pro: false },
+      { name: "Transactions", path: "/admin/transactions", pro: false },
+      { name: "Invoices", path: "/admin/invoices", pro: false },
     ],
   },
   {
@@ -103,7 +98,7 @@ const othersItems = [
     subItems: [
       { name: "Pages", path: "/admin/cms/pages", pro: false },
       { name: "Blogs", path: "/admin/cms/blogs", pro: false },
-      // { name: "FAQs", path: "/admin/cms/faqs", pro: false },
+      { name: "FAQs", path: "/admin/cms/faqs", pro: false },
     ],
   },
   {
@@ -136,7 +131,6 @@ const othersItems = [
     icon: <Settings size={20} />,
     name: "Settings",
     path: "/admin/settings",
-    
   },
 ];
 
@@ -300,7 +294,7 @@ const AppSidebar = () => {
         <Link href="/recruiter/dashboard">
           {isExpanded || isHovered || isMobileOpen ? (
             <Image
-              src="/images/logo/logo.svg"
+              src="/images/logo/kitchenjobs-logo.svg"
               alt="KitchenJobs Logo"
               width={200}
               height={40}
