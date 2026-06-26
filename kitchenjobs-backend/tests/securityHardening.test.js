@@ -26,7 +26,11 @@ test("registration uses random OTP, dedicated pepper and MSG91", async () => {
   const auth = await read("../controllers/auth.controller.js");
   assert.match(auth, /crypto\.randomInt\(100000, 1000000\)/);
   assert.match(auth, /process\.env\.OTP_PEPPER/);
-  assert.match(auth, /sendOtp\(phone, otp\)/);
+  assert.match(auth, /sendOtp\(phone, otp, "registration"\)/);
+  const msg91 = await read("../utils/msg91.js");
+  assert.match(msg91, /MSG91_REGISTRATION_OTP_TEMPLATE_ID/);
+  assert.match(msg91, /MSG91_LOGIN_OTP_TEMPLATE_ID/);
+  assert.match(msg91, /MSG91_RESET_PASSWORD_OTP_TEMPLATE_ID/);
   assert.doesNotMatch(auth, /DUMMY_REGISTRATION_OTP/);
 });
 

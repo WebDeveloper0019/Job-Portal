@@ -1,13 +1,13 @@
 import express from "express";
 import {
   deleteCandidateResume,
+  generateAiResumeDraft,
   getCandidateAvatar,
   getCandidateDashboard,
   getCandidateResume,
   getMyCandidateProfile,
   uploadCandidateAvatar,
   uploadCandidateResume,
-  updateCandidateResumeMetadata,
   updateCandidateSettings,
   updateMyCandidateProfile,
 } from "../controllers/candidateController.js";
@@ -35,8 +35,8 @@ router.get("/me", getMyCandidateProfile);
 router.patch("/me", updateMyCandidateProfile);
 
 router.get("/resume", getCandidateResume);
+router.post("/resume/ai", generateAiResumeDraft);
 router.post("/resume/upload", uploadResumeFile, uploadCandidateResume);
-router.post("/resume", updateCandidateResumeMetadata);
 router.delete("/resume", deleteCandidateResume);
 
 router.post("/avatar/upload", uploadAvatarFile, uploadCandidateAvatar);

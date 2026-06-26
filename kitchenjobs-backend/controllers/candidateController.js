@@ -3,6 +3,7 @@ import Application from "../models/Application.js";
 import User from "../models/user.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import axios from "axios";
 import {
   buildR2Key,
   deleteFromR2,
@@ -44,6 +45,60 @@ const sanitizeStringArray = (items, maxItems = 30) => {
         .filter(Boolean)
     ),
   ].slice(0, maxItems);
+};
+
+const sanitizeText = (value, maxLength = 1000) =>
+  String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+
+const sanitizeResumeDraft = (draft = {}) => ({
+  name: sanitizeText(draft.name, 80),
+  headline: sanitizeText(draft.headline, 140),
+  city: sanitizeText(draft.city, 80),
+  phone: sanitizeText(draft.phone, 30),
+  email: sanitizeText(draft.email, 120),
+  summary: sanitizeText(draft.summary, 700),
+  skills: sanitizeStringArray(draft.skills, 18),
+  languages: sanitizeStringArray(draft.languages, 10),
+  experience: Array.isArray(draft.experience)
+    ? draft.experience.slice(0, 6).map((item) => ({
+        title: sanitizeText(item?.title, 120),
+        company: sanitizeText(item?.company, 160),
+        city: sanitizeText(item?.city, 80),
+        duration: sanitizeText(item?.duration, 80),
+        description: sanitizeText(item?.description, 700),
+      }))
+    : [],
+  education: Array.isArray(draft.education)
+    ? draft.education.slice(0, 5).map((item) => ({
+        course: sanitizeText(item?.course, 120),
+        institute: sanitizeText(item?.institute, 160),
+        city: sanitizeText(item?.city, 80),
+        year: sanitizeText(item?.year, 40),
+      }))
+    : [],
+  certifications: sanitizeStringArray(draft.certifications, 10),
+});
+
+const extractGeminiJson = (text = "") => {
+  const clean = String(text)
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .trim();
+  const start = clean.indexOf("{");
+  const end = clean.lastIndexOf("}");
+
+  if (start === -1 || end === -1 || end <= start) {
+    throw new ApiError(502, "AI could not create a valid resume draft.", {
+      code: "AI_RESPONSE_INVALID",
+    });
+  }
+
+  return JSON.parse(clean.slice(start, end + 1));
 };
 
 const calculateProfileCompletion = (candidate) => {
@@ -109,6 +164,127 @@ export const getMyCandidateProfile = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     data: { candidate: buildCandidatePayload(candidate) },
+  });
+});
+
+export const generateAiResumeDraft = asyncHandler(async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    throw new ApiError(
+      503,
+      "AI Resume Pro is not configured yet. Add GEMINI_API_KEY on the backend.",
+      { code: "AI_RESUME_NOT_CONFIGURED" }
+    );
+  }
+
+  const candidate = await getOrCreateCandidate(req.user._id);
+  const existingDraft = sanitizeResumeDraft(req.body?.resumeData || {});
+  const targetRole = sanitizeText(
+    req.body?.targetRole ||
+      existingDraft.headline ||
+      candidate.jobPreferences?.preferredRoles?.[0] ||
+      "Hospitality professional",
+    120
+  );
+  const tone = sanitizeText(req.body?.tone || "professional", 40);
+  const model = process.env.GEMINI_RESUME_MODEL || "gemini-1.5-flash";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  const profileContext = sanitizeResumeDraft({
+    name: candidate.user?.name,
+    email: candidate.user?.email,
+    phone: candidate.user?.phone,
+    headline: candidate.headline,
+    city: candidate.currentCity,
+    summary: candidate.bio,
+    skills: candidate.skills,
+    languages: candidate.languages,
+    experience: candidate.experience?.map((item) => ({
+      title: item.title,
+      company: item.company,
+      city: item.city,
+      duration: item.currentlyWorking ? "Present role" : "",
+      description: item.description,
+    })),
+    education: candidate.education?.map((item) => ({
+      course: item.course || item.level,
+      institute: item.institute,
+      city: item.city,
+      year: item.endYear || item.startYear,
+    })),
+  });
+
+  const prompt = `
+You are an expert resume writer for Indian hospitality jobs.
+Create an ATS-friendly resume draft for the target role: ${targetRole}.
+Tone: ${tone}.
+
+Rules:
+- Return only valid JSON.
+- Do not include markdown.
+- Do not invent fake companies, fake degrees, fake phone numbers, fake emails, or fake certifications.
+- Improve wording using the provided candidate data.
+- Keep content concise and recruiter-friendly.
+- Remove links and unsafe HTML.
+
+JSON shape:
+{
+  "name": "",
+  "headline": "",
+  "city": "",
+  "phone": "",
+  "email": "",
+  "summary": "",
+  "skills": [],
+  "languages": [],
+  "experience": [
+    {
+      "title": "",
+      "company": "",
+      "city": "",
+      "duration": "",
+      "description": ""
+    }
+  ],
+  "education": [
+    {
+      "course": "",
+      "institute": "",
+      "city": "",
+      "year": ""
+    }
+  ],
+  "certifications": []
+}
+
+Candidate profile data:
+${JSON.stringify(profileContext)}
+
+Current resume form data:
+${JSON.stringify(existingDraft)}
+`;
+
+  const response = await axios.post(
+    `${endpoint}?key=${encodeURIComponent(apiKey)}`,
+    {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: 1800,
+        responseMimeType: "application/json",
+      },
+    },
+    { timeout: 20000 }
+  );
+
+  const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  const draft = sanitizeResumeDraft(extractGeminiJson(text));
+
+  res.status(200).json({
+    success: true,
+    message: "AI resume draft generated successfully.",
+    data: { resumeDraft: draft },
   });
 });
 
@@ -256,10 +432,12 @@ export const uploadCandidateResume = asyncHandler(async (req, res) => {
     key,
     buffer: req.file.buffer,
     contentType: req.file.mimetype,
+    contentDisposition: `attachment; filename="${req.file.originalname}"`,
     metadata: {
       candidateId: String(candidate._id),
       userId: String(req.user._id),
       originalName: req.file.originalname,
+      securityScan: req.file.securityScan || "unknown",
     },
   });
 
@@ -294,41 +472,6 @@ export const uploadCandidateResume = asyncHandler(async (req, res) => {
       },
       profileCompletion: candidate.profileCompletion,
     },
-  });
-});
-
-export const updateCandidateResumeMetadata = asyncHandler(async (req, res) => {
-  const { url, publicId, originalName, fileType, size, atsScore } = req.body;
-
-  if (!url || !publicId || !originalName) {
-    throw new ApiError(400, "Resume url, publicId and originalName are required.");
-  }
-
-  const candidate = await Candidate.findOneAndUpdate(
-    { user: req.user._id },
-    {
-      $set: {
-        resume: {
-          url,
-          publicId,
-          originalName,
-          fileType,
-          size,
-          atsScore: atsScore || 0,
-          uploadedAt: new Date(),
-        },
-      },
-    },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
-  ).populate("user", "name email phone role avatar");
-
-  candidate.profileCompletion = calculateProfileCompletion(candidate);
-  await candidate.save();
-
-  res.status(200).json({
-    success: true,
-    message: "Resume metadata saved successfully.",
-    data: { resume: candidate.resume, profileCompletion: candidate.profileCompletion },
   });
 });
 
@@ -380,6 +523,7 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
       candidateId: String(candidate._id),
       userId: String(req.user._id),
       originalName: req.file.originalname,
+      securityScan: req.file.securityScan || "unknown",
     },
   });
 
