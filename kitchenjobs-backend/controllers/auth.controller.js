@@ -2,6 +2,7 @@
 import axios from "axios";
 import { OAuth2Client } from "google-auth-library";
 import User from "../models/user.model.js";
+import AuthOtp from "../models/authOtp.model.js";
 import { generateAccessToken } from "../utils/generateToken.js";
 import {
   deleteExistingPendingRegistrations,
@@ -24,7 +25,7 @@ import {
 } from "../utils/sanitizeAuthInput.js";
 import { clearAccessCookie, setAccessCookie } from "../utils/authCookies.js";
 import { clearCsrfCookie, setCsrfCookie } from "../utils/csrfToken.js";
-import { sendOtp } from "../utils/msg91.js";
+import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
 import { hashPassword } from "../utils/passwordSecurity.js";
 import { sendEmailSafely } from "../utils/sendEmail.js";
 import { welcomeEmail } from "../utils/emailTemplates.js";
@@ -48,6 +49,108 @@ const isMatchingOtpHash = (expectedHash, actualHash) => {
   const expected = Buffer.from(String(expectedHash), "hex");
   const actual = Buffer.from(String(actualHash), "hex");
   return expected.length === actual.length && crypto.timingSafeEqual(expected, actual);
+};
+
+const getOtpPurposeLabel = (purpose) =>
+  purpose === "reset_password" ? "password reset" : "login";
+
+const createAndSendAuthOtp = async ({ user, phone, purpose }) => {
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = hashOtp(phone, otp);
+  const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
+
+  await AuthOtp.findOneAndUpdate(
+    { purpose, phone },
+    {
+      purpose,
+      phone,
+      user: user._id,
+      otpHash,
+      otpExpiresAt,
+      attempts: 0,
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
+
+  const hasMsg91 = isMsg91OtpConfigured(purpose);
+
+  if (hasMsg91) {
+    await sendOtp(phone, otp, purpose);
+  } else if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      `MSG91 ${getOtpPurposeLabel(purpose)} OTP delivery is not configured.`
+    );
+  }
+
+  return {
+    provider: hasMsg91 ? "msg91" : "development",
+    ...(process.env.NODE_ENV !== "production" &&
+      process.env.EXPOSE_TEST_OTP === "true" && {
+        testOtp: otp,
+      }),
+  };
+};
+
+const findActiveUserByPhone = async ({ phone, role, includePassword = false }) => {
+  const query = { phone };
+  if (role) query.role = role;
+
+  const selectFields = includePassword ? "+password +tokenVersion" : "+tokenVersion";
+  return User.findOne(query).select(selectFields);
+};
+
+const verifyAuthOtpRecord = async ({ phone, otp, purpose }) => {
+  const otpRecord = await AuthOtp.findOne({ phone, purpose }).select("+otpHash");
+
+  if (!otpRecord) {
+    return {
+      status: 404,
+      payload: {
+        success: false,
+        message: "No verification code found. Please request a new OTP.",
+      },
+    };
+  }
+
+  if (otpRecord.otpExpiresAt < new Date()) {
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    return {
+      status: 410,
+      payload: {
+        success: false,
+        message: "OTP expired. Please request a new OTP.",
+      },
+    };
+  }
+
+  if (otpRecord.attempts >= 5) {
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    return {
+      status: 429,
+      payload: {
+        success: false,
+        message: "Too many wrong attempts. Please request OTP again.",
+      },
+    };
+  }
+
+  const isOtpValid = isMatchingOtpHash(otpRecord.otpHash, hashOtp(phone, otp));
+
+  if (!isOtpValid) {
+    otpRecord.attempts += 1;
+    await otpRecord.save();
+
+    return {
+      status: 401,
+      payload: {
+        success: false,
+        code: "OTP_INCORRECT",
+        message: "That verification code is incorrect. Please check it and try again.",
+      },
+    };
+  }
+
+  return { otpRecord };
 };
 
 const buildUserPayload = (user) => ({
@@ -223,13 +326,10 @@ export const sendRegistrationOtp = async (req, res) => {
     otpExpiresAt,
   }, OTP_EXPIRY_MINUTES * 60);
 
-  const hasMsg91 =
-    process.env.MSG91_AUTH_KEY &&
-    process.env.MSG91_OTP_TEMPLATE_ID &&
-    !process.env.MSG91_AUTH_KEY.startsWith("your_");
+  const hasMsg91 = isMsg91OtpConfigured("registration");
 
   if (hasMsg91) {
-    await sendOtp(phone, otp);
+    await sendOtp(phone, otp, "registration");
   } else if (process.env.NODE_ENV === "production") {
     throw new Error("MSG91 OTP delivery is not configured.");
   }
@@ -388,6 +488,238 @@ export const verifyRegistrationOtp = async (req, res) => {
   });
 };
 
+export const sendLoginOtp = async (req, res) => {
+  const { phone } = sanitizeOtpInput(req.body);
+  const role = sanitizeRole(req.body?.role);
+
+  if (!isValidIndianPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: "Enter a valid Indian mobile number.",
+    });
+  }
+
+  if (req.body?.role && !role) {
+    return res.status(400).json({
+      success: false,
+      message: "Role must be candidate or recruiter.",
+    });
+  }
+
+  const user = await findActiveUserByPhone({ phone, role });
+
+  if (!user) {
+    return res.status(404).json({
+      success: false,
+      code: "ACCOUNT_NOT_FOUND",
+      message: "No active account found with this mobile number.",
+    });
+  }
+
+  if (user.status !== "active") {
+    return res.status(403).json({
+      success: false,
+      code: user.status === "blocked" ? "ACCOUNT_BLOCKED" : "ACCOUNT_UNAVAILABLE",
+      message:
+        user.status === "blocked"
+          ? "Your account is temporarily restricted. Please contact KitchenJobs support."
+          : "This account is no longer available. Please contact KitchenJobs support.",
+    });
+  }
+
+  const otpMeta = await createAndSendAuthOtp({
+    user,
+    phone,
+    purpose: "login",
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Login OTP sent successfully.",
+    data: {
+      phone,
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      ...otpMeta,
+    },
+  });
+};
+
+export const verifyLoginOtp = async (req, res) => {
+  const { phone, otp } = sanitizeOtpInput(req.body);
+  const role = sanitizeRole(req.body?.role);
+
+  if (!phone || !otp) {
+    return res.status(400).json({
+      success: false,
+      code: "OTP_FIELDS_REQUIRED",
+      message: "Enter your mobile number and the 6-digit verification code.",
+    });
+  }
+
+  if (!isValidIndianPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: "Enter a valid Indian mobile number.",
+    });
+  }
+
+  if (!isValidOtp(otp)) {
+    return res.status(400).json({
+      success: false,
+      message: "OTP must be exactly 6 digits.",
+    });
+  }
+
+  if (req.body?.role && !role) {
+    return res.status(400).json({
+      success: false,
+      message: "Role must be candidate or recruiter.",
+    });
+  }
+
+  const verified = await verifyAuthOtpRecord({
+    phone,
+    otp,
+    purpose: "login",
+  });
+
+  if (verified.payload) {
+    return res.status(verified.status).json(verified.payload);
+  }
+
+  const user = await findActiveUserByPhone({ phone, role });
+
+  if (!user || user.status !== "active") {
+    await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+    return res.status(401).json({
+      success: false,
+      code: "ACCOUNT_UNAVAILABLE",
+      message: "This account is no longer available. Please contact KitchenJobs support.",
+    });
+  }
+
+  await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+
+  const accessToken = generateAccessToken(user);
+  setAccessCookie(res, accessToken);
+
+  return res.status(200).json({
+    success: true,
+    message: "Logged in successfully",
+    data: {
+      user: buildUserPayload(user),
+    },
+  });
+};
+
+export const sendPasswordResetOtp = async (req, res) => {
+  const { phone } = sanitizeOtpInput(req.body);
+
+  if (!isValidIndianPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: "Enter a valid Indian mobile number.",
+    });
+  }
+
+  const user = await findActiveUserByPhone({ phone });
+
+  if (!user || user.status !== "active") {
+    return res.status(404).json({
+      success: false,
+      code: "ACCOUNT_NOT_FOUND",
+      message: "No active account found with this mobile number.",
+    });
+  }
+
+  const otpMeta = await createAndSendAuthOtp({
+    user,
+    phone,
+    purpose: "reset_password",
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: "Password reset OTP sent successfully.",
+    data: {
+      phone,
+      expiresInMinutes: OTP_EXPIRY_MINUTES,
+      ...otpMeta,
+    },
+  });
+};
+
+export const resetPasswordWithOtp = async (req, res) => {
+  const { phone, otp } = sanitizeOtpInput(req.body);
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+  if (!phone || !otp || !password) {
+    return res.status(400).json({
+      success: false,
+      code: "RESET_FIELDS_REQUIRED",
+      message: "Enter your mobile number, OTP and new password.",
+    });
+  }
+
+  if (!isValidIndianPhone(phone)) {
+    return res.status(400).json({
+      success: false,
+      message: "Enter a valid Indian mobile number.",
+    });
+  }
+
+  if (!isValidOtp(otp)) {
+    return res.status(400).json({
+      success: false,
+      message: "OTP must be exactly 6 digits.",
+    });
+  }
+
+  if (!isStrongEnoughPassword(password)) {
+    return res.status(400).json({
+      success: false,
+      message:
+        "Password must be 8 to 72 characters and include uppercase, lowercase, number and special character.",
+    });
+  }
+
+  const verified = await verifyAuthOtpRecord({
+    phone,
+    otp,
+    purpose: "reset_password",
+  });
+
+  if (verified.payload) {
+    return res.status(verified.status).json(verified.payload);
+  }
+
+  const user = await findActiveUserByPhone({
+    phone,
+    includePassword: true,
+  });
+
+  if (!user || user.status !== "active") {
+    await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+    return res.status(401).json({
+      success: false,
+      code: "ACCOUNT_UNAVAILABLE",
+      message: "This account is no longer available. Please contact KitchenJobs support.",
+    });
+  }
+
+  user.password = await hashPassword(password);
+  user.passwordAlreadyHashed = true;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+
+  await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
+
+  return res.status(200).json({
+    success: true,
+    message: "Password reset successfully. Please sign in with your new password.",
+  });
+};
+
 export const login = async (req, res) => {
   const { email, password, role } = sanitizeLoginInput(req.body);
 
@@ -405,7 +737,7 @@ export const login = async (req, res) => {
     });
   }
 
-  const user = await User.findOne({ email }).select("+password");
+  const user = await User.findOne({ email }).select("+password +tokenVersion");
 
   if (!user) {
     return res.status(401).json({
@@ -494,7 +826,7 @@ export const googleAuth = async (req, res) => {
 
     let user = await User.findOne({
       $or: [{ googleId: googleUser.sub }, { email: normalizedEmail }],
-    }).select("+googleId");
+    }).select("+googleId +tokenVersion");
 
     if (user) {
       if (user.status !== "active") {

@@ -72,7 +72,15 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use(
-  ["/api/v1/auth/login", "/api/v1/auth/register/send-otp", "/api/v1/auth/register/verify-otp"],
+  [
+    "/api/v1/auth/login",
+    "/api/v1/auth/login/send-otp",
+    "/api/v1/auth/login/verify-otp",
+    "/api/v1/auth/register/send-otp",
+    "/api/v1/auth/register/verify-otp",
+    "/api/v1/auth/password/send-reset-otp",
+    "/api/v1/auth/password/reset-with-otp",
+  ],
   valkeyRateLimit({
     windowMs: 15 * 60 * 1000,
     max: 20,

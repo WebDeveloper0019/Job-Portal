@@ -9,6 +9,7 @@ const friendlyMessagesByCode = {
     "Your account is temporarily restricted. Please contact KitchenJobs support.",
   ACCOUNT_UNAVAILABLE:
     "This account is no longer available. Please contact KitchenJobs support.",
+  ACCOUNT_NOT_FOUND: "No active account was found with these details.",
   ACCESS_DENIED: "You do not have access to this page.",
   SECURITY_TOKEN_INVALID:
     "Your security session has expired. Refresh the page and try again.",
