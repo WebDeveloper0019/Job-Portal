@@ -74,11 +74,20 @@ const jobPreferencesSchema = new mongoose.Schema(
     shiftTypes: [
       {
         type: String,
-        enum: ["day", "night", "rotational", "flexible"],
+        enum: ["day", "morning", "evening", "night", "rotational", "split", "flexible"],
       },
     ],
     availableFrom: Date,
     willingToRelocate: { type: Boolean, default: false },
+    preferredWorkplaces: [{ type: String, trim: true, maxlength: 80 }],
+    currentSalary: { type: Number, min: 0 },
+    noticePeriod: { type: String, trim: true, maxlength: 60 },
+    availabilityStatus: {
+      type: String,
+      enum: ["actively_looking", "open_to_offers", "not_looking"],
+      default: "actively_looking",
+    },
+    openToLiveIn: { type: Boolean, default: false },
   },
   { _id: false }
 );
@@ -117,6 +126,14 @@ const candidateSchema = new mongoose.Schema(
     totalExperienceMonths: { type: Number, min: 0, default: 0 },
     skills: [{ type: String, trim: true, maxlength: 60 }],
     languages: [{ type: String, trim: true, maxlength: 40 }],
+    hospitalityDepartments: [{ type: String, trim: true, maxlength: 80 }],
+    cuisineSpecializations: [{ type: String, trim: true, maxlength: 80 }],
+    certificates: [{ type: String, trim: true, maxlength: 120 }],
+    englishLevel: {
+      type: String,
+      enum: ["", "basic", "good", "fluent"],
+      default: "",
+    },
     bio: { type: String, trim: true, maxlength: 1000 },
     openToWork: { type: Boolean, default: true },
     profileCompletion: { type: Number, min: 0, max: 100, default: 0 },
@@ -140,6 +157,8 @@ const candidateSchema = new mongoose.Schema(
 
 candidateSchema.index({ currentCity: 1 });
 candidateSchema.index({ skills: 1 });
+candidateSchema.index({ hospitalityDepartments: 1 });
+candidateSchema.index({ cuisineSpecializations: 1 });
 candidateSchema.index({ "jobPreferences.preferredRoles": 1 });
 candidateSchema.index({ "jobPreferences.preferredLocations": 1 });
 candidateSchema.index({ openToWork: 1, profileCompletion: -1 });
@@ -147,3 +166,4 @@ candidateSchema.index({ openToWork: 1, profileCompletion: -1 });
 const Candidate = mongoose.model("Candidate", candidateSchema);
 
 export default Candidate;
+

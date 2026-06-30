@@ -14,39 +14,6 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 
-const fallbackSavedJobs = [
-  {
-    title: "Commis Chef",
-    company: "The Grand Kitchen",
-    location: "Delhi",
-    type: "Full Time",
-    salary: "₹18k - ₹25k/month",
-    savedDate: "Saved 2 days ago",
-    rating: "4.1",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Sous Chef",
-    company: "Urban Spice Hotels",
-    location: "Gurugram",
-    type: "Full Time",
-    salary: "₹35k - ₹50k/month",
-    savedDate: "Saved yesterday",
-    rating: "4.0",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Bakery Assistant",
-    company: "Fresh Oven Cafe",
-    location: "Noida",
-    type: "Internship",
-    salary: "₹8k - ₹12k/month",
-    savedDate: "Saved 5 days ago",
-    rating: "3.8",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
-
 export default function CandidateSavedJobsPage() {
   const [savedJobs, setSavedJobs] = useState([]);
   const [keyword, setKeyword] = useState("");
@@ -74,7 +41,7 @@ export default function CandidateSavedJobsPage() {
       .catch((requestError) => {
         if (!mounted) return;
         setError(requestError.message);
-        setSavedJobs(fallbackSavedJobs);
+        setSavedJobs([]);
       })
       .finally(() => {
         if (mounted) setLoading(false);

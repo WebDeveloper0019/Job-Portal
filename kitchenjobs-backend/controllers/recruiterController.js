@@ -17,7 +17,14 @@ import {
   getSafeSearchRegex,
 } from "../utils/querySafety.js";
 import { sendEmailSafely } from "../utils/sendEmail.js";
-import { applicationStatusEmail } from "../utils/emailTemplates.js";
+import {
+  applicationStatusEmail,
+  interviewScheduledEmail,
+} from "../utils/emailTemplates.js";
+import {
+  assertRecruiterCanPublishJob,
+  assertRecruiterCanScheduleInterview,
+} from "../utils/recruiterPlans.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -302,6 +309,25 @@ const formatRecentRecruiterApplication = (application) => ({
   appliedAt: application.appliedAt,
 });
 
+const formatRecruiterInterview = (application) => ({
+  id: application._id,
+  status: application.status,
+  statusLabel: statusLabels[application.status] || application.status,
+  appliedAt: application.appliedAt,
+  candidate: {
+    name: application.candidateSnapshot?.name,
+    email: application.candidateSnapshot?.email,
+    phone: application.candidateSnapshot?.phone,
+    headline: application.candidateSnapshot?.headline,
+    currentCity: application.candidateSnapshot?.currentCity,
+    totalExperienceMonths: application.candidateSnapshot?.totalExperienceMonths,
+    skills: application.candidateSnapshot?.skills || [],
+  },
+  job: application.jobSnapshot,
+  interview: application.interview,
+  recruiterActivity: application.recruiterActivity,
+});
+
 export const getMyRecruiterProfile = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
 
@@ -358,10 +384,13 @@ export const uploadRecruiterCompanyLogo = asyncHandler(async (req, res) => {
     key,
     buffer: req.file.buffer,
     contentType: req.file.mimetype,
+    isPublic: true,
+    cacheControl: "public, max-age=31536000, immutable",
     metadata: {
       recruiterId: String(recruiter._id),
       userId: String(req.user._id),
       originalName: req.file.originalname,
+      securityScan: req.file.securityScan || "unknown",
     },
   });
 
@@ -428,11 +457,19 @@ export const deleteRecruiterCompanyLogo = asyncHandler(async (req, res) => {
 
 export const getRecruiterVerification = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
+  const verification = recruiter.verification.toObject();
+  verification.documents = await Promise.all(
+    verification.documents.map(async (document) => ({
+      ...document,
+      url: undefined,
+      signedUrl: document.key ? await getR2SignedUrl(document.key) : "",
+    }))
+  );
 
   res.status(200).json({
     success: true,
     data: {
-      verification: recruiter.verification,
+      verification,
     },
   });
 });
@@ -455,18 +492,19 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
       key,
       buffer: req.file.buffer,
       contentType: req.file.mimetype,
+      contentDisposition: `attachment; filename="${req.file.originalname}"`,
       metadata: {
         recruiterId: String(recruiter._id),
         userId: String(req.user._id),
         originalName: req.file.originalname,
+        securityScan: req.file.securityScan || "unknown",
       },
     });
 
-    const documentUrl =
-      uploadedFile.url || (await getR2SignedUrl(uploadedFile.key));
+    const signedUrl = await getR2SignedUrl(uploadedFile.key);
 
     const document = {
-      url: documentUrl,
+      url: "",
       key: uploadedFile.key,
       originalName: req.file.originalname,
       fileType: req.file.mimetype,
@@ -480,7 +518,12 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
     res.status(200).json({
       success: true,
       message: "Verification document uploaded successfully.",
-      data: { document },
+      data: {
+        document: {
+          ...document,
+          signedUrl,
+        },
+      },
     });
   }
 );
@@ -670,25 +713,65 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Title, description and location.city are required.");
   }
 
-  if (recruiter.verification.status !== "verified") {
-    throw new ApiError(403, "Complete company verification before publishing jobs.");
+  const activeJobsCount = await Job.countDocuments({
+    postedBy: req.user._id,
+    status: "active",
+  });
+
+  const { entitlements } = assertRecruiterCanPublishJob({
+    recruiter,
+    activeJobsCount,
+  });
+
+  const creditUpdate = await Recruiter.findOneAndUpdate(
+    {
+      _id: recruiter._id,
+      "plan.availableJobCredits": { $gt: 0 },
+    },
+    { $inc: { "plan.availableJobCredits": -1 } },
+    { new: true }
+  );
+
+  if (!creditUpdate) {
+    throw new ApiError(
+      402,
+      "You do not have job posting credits left. Buy or upgrade a recruiter plan to publish this job."
+    );
   }
 
-  const job = await Job.create({
-    ...jobData,
-    postedBy: req.user._id,
-    company: buildCompanySnapshot(recruiter),
-    status: "active",
-    isFeatured: false,
-    isUrgent: false,
-    publishedAt: new Date(),
-  });
+  let job;
+  try {
+    job = await Job.create({
+      ...jobData,
+      postedBy: req.user._id,
+      company: buildCompanySnapshot(recruiter),
+      status: "active",
+      isFeatured: false,
+      isUrgent: false,
+      publishedAt: new Date(),
+      expiresAt:
+        jobData.expiresAt ||
+        new Date(Date.now() + entitlements.jobDurationDays * 24 * 60 * 60 * 1000),
+    });
+  } catch (error) {
+    await Recruiter.updateOne(
+      { _id: recruiter._id },
+      { $inc: { "plan.availableJobCredits": 1 } }
+    );
+    throw error;
+  }
   await bumpCacheVersion("jobs");
 
   res.status(201).json({
     success: true,
     message: "Job post created successfully.",
-    data: { job },
+    data: {
+      job,
+      plan: {
+        ...creditUpdate.plan.toObject?.(),
+        availableJobCredits: creditUpdate.plan.availableJobCredits,
+      },
+    },
   });
 });
 
@@ -796,6 +879,106 @@ export const getRecruiterApplicationById = asyncHandler(async (req, res) => {
   });
 });
 
+export const getRecruiterInterviews = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 50,
+  });
+  const scope = String(req.query.scope || "upcoming").toLowerCase();
+  const now = new Date();
+  const filter = {
+    recruiter: req.user._id,
+    status: "interview_scheduled",
+    "interview.scheduledAt": { $exists: true },
+  };
+
+  if (scope === "today") {
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
+    filter["interview.scheduledAt"] = { $gte: start, $lte: end };
+  } else if (scope === "past") {
+    filter["interview.scheduledAt"] = { $lt: now };
+  } else if (scope !== "all") {
+    filter["interview.scheduledAt"] = { $gte: now };
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
+    filter.$or = [
+      { "candidateSnapshot.name": keyword },
+      { "candidateSnapshot.email": keyword },
+      { "candidateSnapshot.phone": keyword },
+      { "jobSnapshot.title": keyword },
+      { "jobSnapshot.companyName": keyword },
+    ];
+  }
+
+  const sortDirection = scope === "past" ? -1 : 1;
+  const [interviews, total, counts] = await Promise.all([
+    Application.find(filter)
+      .sort({ "interview.scheduledAt": sortDirection, _id: sortDirection })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Application.countDocuments(filter),
+    Application.aggregate([
+      {
+        $match: {
+          recruiter: req.user._id,
+          status: "interview_scheduled",
+          "interview.scheduledAt": { $exists: true },
+        },
+      },
+      {
+        $facet: {
+          upcoming: [
+            { $match: { "interview.scheduledAt": { $gte: now } } },
+            { $count: "count" },
+          ],
+          past: [
+            { $match: { "interview.scheduledAt": { $lt: now } } },
+            { $count: "count" },
+          ],
+          today: [
+            {
+              $match: {
+                "interview.scheduledAt": {
+                  $gte: new Date(new Date(now).setHours(0, 0, 0, 0)),
+                  $lte: new Date(new Date(now).setHours(23, 59, 59, 999)),
+                },
+              },
+            },
+            { $count: "count" },
+          ],
+        },
+      },
+    ]),
+  ]);
+
+  const countFacet = counts[0] || {};
+  const countValue = (key) => countFacet[key]?.[0]?.count || 0;
+
+  res.status(200).json({
+    success: true,
+    data: {
+      interviews: interviews.map(formatRecruiterInterview),
+      counts: {
+        upcoming: countValue("upcoming"),
+        today: countValue("today"),
+        past: countValue("past"),
+      },
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  });
+});
+
 export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) => {
   const { status, note, interview } = req.body;
 
@@ -807,6 +990,39 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     req.params.applicationId,
     req.user._id
   );
+
+  const shouldConsumeInterviewCredit =
+    status === "interview_scheduled" &&
+    application.status !== "interview_scheduled";
+
+  let recruiterForInterview;
+  let interviewCreditDebited = false;
+
+  if (shouldConsumeInterviewCredit) {
+    recruiterForInterview = await getOrCreateRecruiter(req.user);
+    const { entitlements } =
+      assertRecruiterCanScheduleInterview(recruiterForInterview);
+
+    if (entitlements.interviewCredits !== Number.POSITIVE_INFINITY) {
+      const creditUpdate = await Recruiter.findOneAndUpdate(
+        {
+          _id: recruiterForInterview._id,
+          "plan.interviewCredits": { $gt: 0 },
+        },
+        { $inc: { "plan.interviewCredits": -1 } },
+        { new: true }
+      );
+
+      if (!creditUpdate) {
+        throw new ApiError(
+          402,
+          "You do not have interview scheduling credits left. Upgrade your recruiter plan to schedule more interviews."
+        );
+      }
+
+      interviewCreditDebited = true;
+    }
+  }
 
   application.status = status;
 
@@ -832,7 +1048,17 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     application.recruiterActivity.lastViewedAt = new Date();
   }
 
-  await application.save();
+  try {
+    await application.save();
+  } catch (error) {
+    if (interviewCreditDebited && recruiterForInterview?._id) {
+      await Recruiter.updateOne(
+        { _id: recruiterForInterview._id },
+        { $inc: { "plan.interviewCredits": 1 } }
+      );
+    }
+    throw error;
+  }
 
   await createNotification({
     recipient: application.candidateUser,
@@ -847,22 +1073,44 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   });
 
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+  const isInterviewScheduled = status === "interview_scheduled";
   await sendEmailSafely(
     {
       to: application.candidateSnapshot.email,
-      subject: `Application update: ${application.jobSnapshot.title}`,
-      html: applicationStatusEmail({
-        candidateName: application.candidateSnapshot.name,
-        jobTitle: application.jobSnapshot.title,
-        status: statusLabels[status] || status,
-        note,
-        dashboardUrl: clientUrl
-          ? `${clientUrl}/candidate/applications`
-          : undefined,
-      }),
-      tags: [{ name: "category", value: "application_status" }],
+      subject: isInterviewScheduled
+        ? `Interview scheduled: ${application.jobSnapshot.title}`
+        : `Application update: ${application.jobSnapshot.title}`,
+      html: isInterviewScheduled
+        ? interviewScheduledEmail({
+            candidateName: application.candidateSnapshot.name,
+            jobTitle: application.jobSnapshot.title,
+            interview: application.interview,
+            note,
+            dashboardUrl: clientUrl
+              ? `${clientUrl}/candidate/applications`
+              : undefined,
+          })
+        : applicationStatusEmail({
+            candidateName: application.candidateSnapshot.name,
+            jobTitle: application.jobSnapshot.title,
+            status: statusLabels[status] || status,
+            note,
+            dashboardUrl: clientUrl
+              ? `${clientUrl}/candidate/applications`
+              : undefined,
+          }),
+      tags: [
+        {
+          name: "category",
+          value: isInterviewScheduled
+            ? "interview_scheduled"
+            : "application_status",
+        },
+      ],
     },
-    "application status notification"
+    isInterviewScheduled
+      ? "interview schedule notification"
+      : "application status notification"
   );
 
   res.status(200).json({

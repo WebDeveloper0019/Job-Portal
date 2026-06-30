@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,7 +13,6 @@ import {
   Settings,
   LogOut,
   X,
-  Bell,
   ChevronRight,
   ChevronDown,
   Sparkles,
@@ -29,6 +28,7 @@ import { logout } from "@/redux/slices/authSlice";
 import Dropdown from "../common/Navbar/dropdowns/Dropdown";
 import MegaMenu from "../common/Navbar/mega-menu/MegaMenu";
 import CategoryMegaMenu from "../common/Navbar/mega-menu/CategoryMegaMenu";
+import DashboardNotificationButton from "../common/DashboardNotificationButton";
 
 const companyLinks = [
   { name: "Top Hotels", href: "/companies/hotels" },
@@ -59,14 +59,12 @@ const drawerLinks = [
     href: "/candidate/applications",
     icon: BriefcaseBusiness,
     description: "Track applied jobs",
-    count: "12",
   },
   {
     name: "Saved Jobs",
     href: "/candidate/saved-jobs",
     icon: Bookmark,
     description: "Jobs to review later",
-    count: "8",
   },
   {
     name: "Resume",
@@ -82,17 +80,14 @@ const drawerLinks = [
   },
 ];
 
-const quickStats = [
-  { label: "Applied", value: "12" },
-  { label: "Shortlisted", value: "3" },
-  { label: "Saved", value: "8" },
-];
+
 
 export default function CandidateHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
+  const [dashboardStats, setDashboardStats] = useState({ totalApplications: 0, shortlisted: 0, savedJobs: 0, profileCompletion: 0 });
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isAuthReady = hasHydrated;
   const candidateName =
@@ -110,9 +105,18 @@ export default function CandidateHeader() {
         (user?.role === "candidate" ? "Job seeker" : "Candidate")
       : "";
   const candidateAvatar = isAuthReady
-    ? user?.avatar || user?.profileImage || user?.photoURL
+    ? user?.avatar
     : null;
-  const profileStrength = 35;
+  const profileStrength = Number(dashboardStats.profileCompletion || user?.profileCompletion || 0);
+  const quickStats = [
+    { label: "Applied", value: String(dashboardStats.totalApplications || 0) },
+    { label: "Shortlisted", value: String(dashboardStats.shortlisted || 0) },
+    { label: "Saved", value: String(dashboardStats.savedJobs || 0) },
+  ];
+  const countByName = {
+    Applications: dashboardStats.totalApplications || 0,
+    "Saved Jobs": dashboardStats.savedJobs || 0,
+  };
   const initials = candidateName
     .split(" ")
     .map((part) => part[0])
@@ -120,6 +124,36 @@ export default function CandidateHeader() {
     .slice(0, 2)
     .toUpperCase();
 
+
+  useEffect(() => {
+    if (!isAuthReady || user?.role !== "candidate") return;
+
+    let active = true;
+
+    const loadDashboardStats = async () => {
+      try {
+        const response = await apiFetch("/candidate/dashboard");
+        const result = await response.json().catch(() => ({}));
+
+        if (!active || !response.ok || !result.success) return;
+
+        setDashboardStats({
+          totalApplications: Number(result.data?.stats?.totalApplications) || 0,
+          shortlisted: Number(result.data?.stats?.shortlisted) || 0,
+          savedJobs: Number(result.data?.stats?.savedJobs) || 0,
+          profileCompletion: Number(result.data?.profile?.profileCompletion) || 0,
+        });
+      } catch {
+        // Keep zero/cached values if stats cannot load.
+      }
+    };
+
+    loadDashboardStats();
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthReady, user?.role]);
   const handleLogout = async () => {
     try {
       await apiFetch("/auth/logout", {
@@ -147,13 +181,13 @@ export default function CandidateHeader() {
               aria-label="KitchenJobs candidate dashboard"
             >
               <Image
-                src="/images/logo/kitchenjobs-logo.svg"
-                alt="KitchenJobs.in"
-                width={220}
-                height={62}
-                priority
-                className="h-12 w-auto object-contain transition duration-300 group-hover:scale-[1.02] lg:h-14"
-              />
+        src="/images/logo/kitchenjobs.svg"
+        alt="KitchenJobs.in"
+        width={110}
+        height={80}
+        priority
+        className="  object-contain transition duration-300 group-hover:scale-[1.02] "
+      />
             </Link>
 
             <nav className="hidden items-center gap-4 lg:flex xl:gap-7">
@@ -184,10 +218,9 @@ export default function CandidateHeader() {
             </nav>
 
             <div className="flex items-center gap-3">
-              <button className="relative hidden h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-gray-600 shadow-sm transition-all hover:bg-orange-50 hover:text-[#F97316] lg:flex">
-                <Bell size={19} />
-                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#F97316]" />
-              </button>
+              <div className="hidden lg:block">
+                <DashboardNotificationButton activityHref="/notifications" />
+              </div>
 
               <button
                 type="button"
@@ -456,7 +489,7 @@ export default function CandidateHeader() {
                       {item.description}
                     </span>
                   </span>
-                  {item.count ? (
+                  {countByName[item.name] !== undefined ? (
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-black ${
                         isActive
@@ -464,7 +497,7 @@ export default function CandidateHeader() {
                           : "bg-gray-100 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
                       }`}
                     >
-                      {item.count}
+                      {countByName[item.name]}
                     </span>
                   ) : (
                     <ChevronRight
@@ -501,3 +534,7 @@ export default function CandidateHeader() {
     </>
   );
 }
+
+
+
+

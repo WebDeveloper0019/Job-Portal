@@ -18,14 +18,14 @@ function AdminShell({ children }) {
     : "lg:ml-[90px]";
 
   return (
-    <div className="min-h-screen xl:flex">
+    <div className="min-h-screen overflow-x-hidden xl:flex">
       {/* <AppSidebar />
       <Backdrop /> */}
 
-      <div className="flex-1 transition-all duration-300 ease-in-out">
+      <div className="min-w-0 flex-1 transition-all duration-300 ease-in-out">
         {/* <AppHeader /> */}
 
-        <main className="mx-auto max-w-[1536px] p-4 md:p-6">
+        <main className="mx-auto w-full max-w-[1536px] min-w-0 p-4 md:p-6">
           {children}
         </main>
       </div>

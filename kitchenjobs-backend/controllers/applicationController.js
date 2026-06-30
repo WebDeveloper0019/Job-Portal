@@ -113,6 +113,7 @@ const getCandidateOrThrow = async (userId) => {
 const formatApplicationCard = (application) => ({
   id: application._id,
   jobId: application.job,
+  jobSlug: application.jobSnapshot.slug,
   jobTitle: application.jobSnapshot.title,
   company: application.jobSnapshot.companyName,
   logo: application.jobSnapshot.companyLogo || "/images/dashboard/company-logo1.svg",

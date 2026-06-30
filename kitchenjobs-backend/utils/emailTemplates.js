@@ -223,6 +223,96 @@ export const applicationStatusEmail = ({
       : undefined,
   });
 
+const formatInterviewDate = (value) => {
+  if (!value) return "";
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(new Date(value));
+  } catch {
+    return "";
+  }
+};
+
+export const interviewScheduledEmail = ({
+  candidateName,
+  jobTitle,
+  interview = {},
+  note,
+  dashboardUrl,
+}) => {
+  const modeLabels = {
+    online: "Online",
+    in_person: "In person",
+    phone: "Phone call",
+  };
+
+  return layout({
+    eyebrow: "Interview scheduled",
+    title: `Interview for ${jobTitle}`,
+    content: `
+      ${greeting(candidateName)}
+      ${textParagraph(
+        `Your interview has been scheduled for <strong style="color:#111827">${escapeHtml(
+          jobTitle
+        )}</strong>. Please review the details below and be ready on time.`
+      )}
+      ${detailsTable([
+        ["Mode", modeLabels[interview.mode] || interview.mode],
+        ["Date and time", formatInterviewDate(interview.scheduledAt)],
+        ["Location", interview.location],
+        ["Meeting link", interview.meetingLink],
+        ["Interview notes", interview.notes],
+      ])}
+      ${note ? messageBlock("Recruiter note", note) : ""}
+    `,
+    action: dashboardUrl
+      ? { label: "View application", href: dashboardUrl }
+      : undefined,
+  });
+};
+
+export const interviewReminderEmail = ({
+  candidateName,
+  jobTitle,
+  interview = {},
+  dashboardUrl,
+}) => {
+  const modeLabels = {
+    online: "Online",
+    in_person: "In person",
+    phone: "Phone call",
+  };
+
+  return layout({
+    eyebrow: "Interview reminder",
+    title: `Reminder: ${jobTitle} interview`,
+    content: `
+      ${greeting(candidateName)}
+      ${textParagraph(
+        `This is a reminder for your upcoming interview for <strong style="color:#111827">${escapeHtml(
+          jobTitle
+        )}</strong>. Please keep your resume ready and join a few minutes early.`
+      )}
+      ${detailsTable([
+        ["Mode", modeLabels[interview.mode] || interview.mode],
+        ["Date and time", formatInterviewDate(interview.scheduledAt)],
+        ["Location", interview.location],
+        ["Meeting link", interview.meetingLink],
+        ["Interview notes", interview.notes],
+      ])}
+    `,
+    action: dashboardUrl
+      ? { label: "View interview details", href: dashboardUrl }
+      : undefined,
+  });
+};
+
 export const welcomeEmail = ({ name, role, dashboardUrl }) =>
   layout({
     eyebrow: "Welcome to KitchenJobs",

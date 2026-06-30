@@ -6,6 +6,7 @@ import {
   deleteRecruiterVerificationDocument,
   getRecruiterDashboard,
   getRecruiterApplicationById,
+  getRecruiterInterviews,
   getRecruiterJobApplications,
   getRecruiterVerification,
   getMyRecruiterJobById,
@@ -55,6 +56,7 @@ router.patch("/jobs/:jobId", updateRecruiterJob);
 router.patch("/jobs/:jobId/close", closeRecruiterJob);
 router.get("/jobs/:jobId/applications", getRecruiterJobApplications);
 
+router.get("/interviews", getRecruiterInterviews);
 router.get("/applications/:applicationId", getRecruiterApplicationById);
 router.patch("/applications/:applicationId/status", updateRecruiterApplicationStatus);
 

@@ -6,6 +6,7 @@ import cookieParser from "cookie-parser";
 import mongoSanitize from "express-mongo-sanitize";
 import hpp from "hpp";
 import authRoutes from "./routes/auth.routes.js";
+import adminAuthRoutes from "./routes/adminAuthRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import candidateRoutes from "./routes/candidateRoutes.js";
@@ -13,6 +14,7 @@ import jobRoutes from "./routes/jobRoutes.js";
 import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import inquiryRoutes from "./routes/inquiryRoutes.js";
+import { handleRecruiterBillingWebhook } from "./controllers/recruiterBillingController.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
@@ -34,6 +36,12 @@ app.use(
     origin: process.env.CLIENT_URL,
     credentials: true,
   })
+);
+
+app.post(
+  "/api/v1/recruiter/billing/webhook",
+  express.raw({ type: "application/json", limit: "1mb" }),
+  handleRecruiterBillingWebhook
 );
 
 app.use(express.json({ limit: "1mb" }));
@@ -76,6 +84,9 @@ app.use(
     "/api/v1/auth/login",
     "/api/v1/auth/login/send-otp",
     "/api/v1/auth/login/verify-otp",
+    "/api/v1/auth/refresh",
+    "/api/v1/admin-auth/login",
+    "/api/v1/admin-auth/login/verify-otp",
     "/api/v1/auth/register/send-otp",
     "/api/v1/auth/register/verify-otp",
     "/api/v1/auth/password/send-reset-otp",
@@ -100,6 +111,7 @@ app.use(
   })
 );
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/admin-auth", adminAuthRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/candidate", candidateRoutes);
 app.use("/api/v1/jobs", jobRoutes);
@@ -123,3 +135,4 @@ app.use(notFoundMiddleware);
 app.use(errorMiddleware);
 
 export default app;
+

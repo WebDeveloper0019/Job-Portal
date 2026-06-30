@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import ThemeToggleButton from "@/components/common/ThemeToggleButton";
 import NotificationDropdown from "@/components/header/NotificationDropdown";
@@ -71,19 +71,19 @@ const AppHeader = () => {
             )}
           </button>
 
-          <Link href="/" className="lg:hidden">
+          <Link href="/admin/dashboard" className="lg:hidden">
             <Image
               width={154}
               height={32}
               className="dark:hidden"
-              src="/images/logo/kitchenjobs-logo.svg"
+              src="/images/logo/kitchenjobs.svg"
               alt="Logo"
             />
             <Image
               width={154}
               height={32}
               className="hidden dark:block"
-              src="/images/logo/logo-dark.svg"
+              src="/images/logo/kitchenjobs.svg"
               alt="Logo"
             />
           </Link>
@@ -159,3 +159,6 @@ const AppHeader = () => {
 };
 
 export default AppHeader;
+
+
+
