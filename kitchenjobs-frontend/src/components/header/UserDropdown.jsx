@@ -1,13 +1,13 @@
-"use client";
+﻿"use client";
 import Image from "next/image";
 import Link from "next/link";
 import React, { useState } from "react";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { DropdownItem } from "../ui/dropdown/DropdownItem";
+import { apiFetch } from "@/lib/apiClient";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
-
 function toggleDropdown(e) {
   e.stopPropagation();
   setIsOpen((prev) => !prev);
@@ -16,6 +16,12 @@ function toggleDropdown(e) {
   function closeDropdown() {
     setIsOpen(false);
   }
+
+  const handleAdminLogout = async () => {
+    closeDropdown();
+    await apiFetch("/admin-auth/logout", { method: "POST" }).catch(() => {});
+    window.location.replace("/admin-login");
+  };
   return (
     <div className="relative">
       <button
@@ -118,11 +124,11 @@ function toggleDropdown(e) {
               Account settings
             </DropdownItem>
           </li>
-          {/* <li>
+          <li>
             <DropdownItem
               onItemClick={closeDropdown}
               tag="a"
-              href="/admin/profile"
+              href="/admin/support/enquiries"
               className="flex items-center gap-3 px-3 py-2 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
             >
               <svg
@@ -142,10 +148,11 @@ function toggleDropdown(e) {
               </svg>
               Support
             </DropdownItem>
-          </li> */}
+          </li>
         </ul>
-        <Link
-          href="/signin"
+        <button
+          type="button"
+          onClick={handleAdminLogout}
           className="flex items-center gap-3 px-3 py-2 mt-3 font-medium text-gray-700 rounded-lg group text-theme-sm hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
         >
           <svg
@@ -164,8 +171,10 @@ function toggleDropdown(e) {
             />
           </svg>
           Sign out
-        </Link>
+        </button>
       </Dropdown>
     </div>
   );
 }
+
+

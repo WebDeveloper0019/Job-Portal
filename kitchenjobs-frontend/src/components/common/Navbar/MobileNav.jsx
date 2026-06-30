@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -173,7 +173,7 @@ lg:hidden
           >
             <Link href="/" onClick={closeMenu} aria-label="KitchenJobs home">
               <Image
-                src="/images/logo/kitchenjobs-logo.svg"
+                src="/images/logo/kitchenjobs.svg"
                 alt="KitchenJobs.in"
                 width={190}
                 height={54}
@@ -435,3 +435,5 @@ lg:hidden
     </>
   );
 }
+
+

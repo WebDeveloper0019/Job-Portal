@@ -7,10 +7,22 @@ const invalidSessionCodes = new Set([
   "SESSION_INVALID",
   "SESSION_REVOKED",
   "SESSION_ACCOUNT_NOT_FOUND",
+  "AUTH_REQUIRED",
+  "REFRESH_REQUIRED",
+  "REFRESH_INVALID",
+  "REFRESH_EXPIRED",
+  "REFRESH_REUSED",
+  "REFRESH_REVOKED",
+  "REFRESH_ACCOUNT_UNAVAILABLE",
+]);
+
+const refreshableSessionCodes = new Set([
+  "SESSION_EXPIRED",
+  "AUTH_REQUIRED",
 ]);
 
 let csrfTokenPromise = null;
-
+let refreshSessionPromise = null;
 export const apiPath = (path = "") => {
   const cleanPath = String(path).replace(/^\/+/, "");
   return cleanPath ? `${API_PROXY_BASE}/${cleanPath}` : API_PROXY_BASE;
@@ -37,7 +49,15 @@ export const apiFetch = async (path, options = {}) => {
     credentials: "include",
   };
 
-  const response = await fetch(apiPath(path), requestOptions);
+  let response = await fetch(apiPath(path), requestOptions);
+
+  if (await shouldRefreshSession(path, response)) {
+    const refreshed = await refreshSession();
+
+    if (refreshed) {
+      response = await fetch(apiPath(path), requestOptions);
+    }
+  }
 
   if (mutatingMethods.has(method) && response.status === 403) {
     csrfTokenPromise = null;
@@ -49,6 +69,60 @@ export const apiFetch = async (path, options = {}) => {
 
   await clearInvalidClientSession(response);
   return response;
+};
+
+const shouldRefreshSession = async (path, response) => {
+  if (response.status !== 401 || typeof window === "undefined") return false;
+  if (String(path).startsWith("/auth/refresh")) return false;
+
+  const payload = await response.clone().json().catch(() => ({}));
+  return refreshableSessionCodes.has(payload.code);
+};
+
+const refreshSession = async () => {
+  if (!refreshSessionPromise) {
+    refreshSessionPromise = (async () => {
+      try {
+        const headers = new Headers({
+          "Content-Type": "application/json",
+          "X-CSRF-Token": await getCsrfToken(),
+        });
+
+        const response = await fetch(apiPath("/auth/refresh"), {
+          method: "POST",
+          headers,
+          credentials: "include",
+          cache: "no-store",
+        });
+
+        const result = await response.clone().json().catch(() => ({}));
+
+        if (!response.ok || !result.success) {
+          await clearInvalidClientSession(response);
+          return false;
+        }
+
+        if (result.data?.user) {
+          localStorage.setItem("kitchenjobs_user", JSON.stringify(result.data.user));
+          window.dispatchEvent(
+            new CustomEvent("kitchenjobs:session-refreshed", {
+              detail: { user: result.data.user },
+            })
+          );
+        }
+
+        return true;
+      } catch {
+        localStorage.removeItem("kitchenjobs_user");
+        localStorage.removeItem("kitchenjobs_access_token");
+        return false;
+      } finally {
+        refreshSessionPromise = null;
+      }
+    })();
+  }
+
+  return refreshSessionPromise;
 };
 
 const clearInvalidClientSession = async (response) => {
@@ -102,3 +176,5 @@ export const getCsrfToken = async () => {
 
 export const authHeader = (token) =>
   token ? { Authorization: `Bearer ${token}` } : {};
+
+

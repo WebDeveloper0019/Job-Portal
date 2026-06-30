@@ -1,4 +1,4 @@
-import Image from "next/image";
+﻿import Image from "next/image";
 import Link from "next/link";
 import { Mail, ShieldCheck } from "lucide-react";
 
@@ -62,18 +62,15 @@ export default function Footer() {
               aria-label="KitchenJobs home"
             >
               <Image
-                src="/images/logo/kitchenjobs-logo.svg"
+                src="/images/logo/kitchenjobs.svg"
                 alt="KitchenJobs.in"
-                width={220}
-                height={62}
-                className="h-14 w-auto rounded-xl bg-white/95 object-contain px-3 py-2"
+                width={80}
+                height={60}
+                className=" rounded-xl bg-white/95 object-contain px-3 py-2"
               />
             </Link>
 
-            <p className="mt-5 max-w-sm text-sm leading-7 text-gray-400">
-              Connecting hospitality professionals with trusted hotels,
-              restaurants, cafes, bakeries and kitchen businesses across India.
-            </p>
+           
 
             <div className="mt-6 space-y-3">
               <a
@@ -119,7 +116,7 @@ export default function Footer() {
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 py-6 md:flex-row">
           <p className="text-sm text-gray-500">
-            © {new Date().getFullYear()} KitchenJobs.in. All rights reserved.
+            Â© {new Date().getFullYear()} KitchenJobs.in. All rights reserved.
           </p>
 
           <nav
@@ -144,3 +141,5 @@ export default function Footer() {
     </footer>
   );
 }
+
+

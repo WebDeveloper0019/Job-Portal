@@ -1,4 +1,4 @@
-import GridShape from "@/components/common/GridShape";
+﻿import GridShape from "@/components/common/GridShape";
 import ThemeTogglerTwo from "@/components/common/ThemeTogglerTwo";
 
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -21,7 +21,7 @@ export default function AuthLayout({ children }) {
                   <Image
                     width={231}
                     height={48}
-                    src="/images/logo/kitchenjobs-logo.svg"
+                    src="/images/logo/kitchenjobs.svg"
                     alt="Logo"
                   />
                 </Link>
@@ -39,3 +39,5 @@ export default function AuthLayout({ children }) {
     </div>
   );
 }
+
+

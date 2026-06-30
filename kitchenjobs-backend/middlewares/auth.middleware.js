@@ -2,6 +2,8 @@ import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
 import {
   accessCookieName,
+  adminAccessCookieName,
+  clearAdminAccessCookie,
   clearAccessCookie,
 } from "../utils/authCookies.js";
 
@@ -33,7 +35,7 @@ export const protect = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_ACCESS_SECRET);
 
-    const user = await User.findById(decoded.userId).select("+tokenVersion");
+    const user = await User.findById(decoded.userId).select("+tokenVersion +avatarKey");
 
     if (!user) {
       return rejectSession(res, {
@@ -99,3 +101,78 @@ export const allowRoles = (...roles) => {
     next();
   };
 };
+
+export const protectAdmin = async (req, res, next) => {
+  try {
+    const token = req.cookies?.[adminAccessCookieName];
+
+    if (!token) {
+      return rejectSession(res, {
+        code: "ADMIN_AUTH_REQUIRED",
+        message: "Please sign in to the admin panel.",
+        clearCookie: false,
+      });
+    }
+
+    const decoded = jwt.verify(
+      token,
+      process.env.JWT_ADMIN_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET,
+      { audience: "kitchenjobs-admin" }
+    );
+
+    if (decoded.scope !== "admin" || decoded.role !== "admin") {
+      clearAdminAccessCookie(res);
+      return res.status(403).json({
+        success: false,
+        code: "ADMIN_ACCESS_DENIED",
+        message: "This account does not have admin access.",
+      });
+    }
+
+    const user = await User.findById(decoded.userId).select("+tokenVersion +avatarKey");
+
+    if (!user || user.role !== "admin") {
+      clearAdminAccessCookie(res);
+      return res.status(401).json({
+        success: false,
+        code: "ADMIN_SESSION_INVALID",
+        message: "Your admin session is no longer valid. Please sign in again.",
+      });
+    }
+
+    if (user.status !== "active") {
+      clearAdminAccessCookie(res);
+      return res.status(403).json({
+        success: false,
+        code: "ADMIN_ACCOUNT_UNAVAILABLE",
+        message: "This admin account is not active.",
+      });
+    }
+
+    if (Number(decoded.tokenVersion || 0) !== Number(user.tokenVersion || 0)) {
+      clearAdminAccessCookie(res);
+      return res.status(401).json({
+        success: false,
+        code: "ADMIN_SESSION_REVOKED",
+        message: "Your admin session is no longer active. Please sign in again.",
+      });
+    }
+
+    req.user = user;
+    next();
+  } catch (error) {
+    clearAdminAccessCookie(res);
+    return res.status(401).json({
+      success: false,
+      code:
+        error?.name === "TokenExpiredError"
+          ? "ADMIN_SESSION_EXPIRED"
+          : "ADMIN_SESSION_INVALID",
+      message:
+        error?.name === "TokenExpiredError"
+          ? "Your admin session has expired. Please sign in again."
+          : "We could not verify your admin session. Please sign in again.",
+    });
+  }
+};
+

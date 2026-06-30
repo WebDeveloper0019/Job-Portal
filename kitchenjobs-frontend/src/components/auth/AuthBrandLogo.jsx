@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -11,7 +11,7 @@ export default function AuthBrandLogo() {
       aria-label="KitchenJobs home"
     >
       <Image
-        src="/images/logo/kitchenjobs-logo.svg"
+        src="/images/logo/kitchenjobs.svg"
         alt="KitchenJobs.in"
         width={210}
         height={58}
@@ -21,3 +21,5 @@ export default function AuthBrandLogo() {
     </Link>
   );
 }
+
+

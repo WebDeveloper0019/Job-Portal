@@ -75,7 +75,9 @@ test("recruiters cannot self-assign premium job fields", async () => {
     recruiter.indexOf("const recruiterApplicationStatuses")
   );
   assert.doesNotMatch(allowedFields, /isFeatured|isUrgent|status/);
-  assert.match(recruiter, /verification\.status !== "verified"/);
+  assert.match(recruiter, /assertRecruiterCanPublishJob/);
+  const plans = await read("../utils/recruiterPlans.js");
+  assert.match(plans, /verification\?\.\s*status !== "verified"/);
 });
 
 test("passwords use a server-side pepper with legacy upgrade support", async () => {

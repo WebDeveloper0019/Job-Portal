@@ -1,8 +1,9 @@
-﻿import crypto from "crypto";
+import crypto from "crypto";
 import axios from "axios";
 import { OAuth2Client } from "google-auth-library";
 import User from "../models/user.model.js";
 import AuthOtp from "../models/authOtp.model.js";
+import RefreshSession from "../models/RefreshSession.js";
 import { generateAccessToken } from "../utils/generateToken.js";
 import {
   deleteExistingPendingRegistrations,
@@ -23,12 +24,24 @@ import {
   sanitizeRegistrationInput,
   sanitizeRole,
 } from "../utils/sanitizeAuthInput.js";
-import { clearAccessCookie, setAccessCookie } from "../utils/authCookies.js";
+import {
+  clearAccessCookie,
+  clearRefreshCookie,
+  refreshCookieName,
+  setAccessCookie,
+  setRefreshCookie,
+} from "../utils/authCookies.js";
 import { clearCsrfCookie, setCsrfCookie } from "../utils/csrfToken.js";
 import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
 import { hashPassword } from "../utils/passwordSecurity.js";
 import { sendEmailSafely } from "../utils/sendEmail.js";
 import { welcomeEmail } from "../utils/emailTemplates.js";
+import {
+  createRefreshSession,
+  hashRefreshToken,
+  revokeRefreshFamily,
+  revokeUserRefreshSessions,
+} from "../utils/refreshSessions.js";
 
 const PUBLIC_ROLES = ["candidate", "recruiter"];
 const OTP_EXPIRY_MINUTES = Number(process.env.REGISTRATION_OTP_EXPIRY_MINUTES || 5);
@@ -163,10 +176,18 @@ const buildUserPayload = (user) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
-  avatar: user.avatar,
+  avatar: user.avatarKey ? "/api/v1/candidate/avatar" : user.avatar,
   authProvider: user.authProvider,
   isPhoneVerified: Boolean(user.isPhoneVerified),
 });
+
+const issuePublicAuthSession = async ({ req, res, user }) => {
+  const accessToken = generateAccessToken(user);
+  const { token: refreshToken } = await createRefreshSession({ user, req });
+
+  setAccessCookie(res, accessToken);
+  setRefreshCookie(res, refreshToken);
+};
 
 const roleLabel = (role) => (role === "recruiter" ? "recruiter" : "candidate");
 
@@ -464,8 +485,7 @@ export const verifyRegistrationOtp = async (req, res) => {
     phone: pendingRegistration.phone,
   });
 
-  const accessToken = generateAccessToken(user);
-  setAccessCookie(res, accessToken);
+  await issuePublicAuthSession({ req, res, user });
 
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   await sendEmailSafely(
@@ -557,8 +577,7 @@ export const verifyLoginOtp = async (req, res) => {
 
   await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
 
-  const accessToken = generateAccessToken(user);
-  setAccessCookie(res, accessToken);
+  await issuePublicAuthSession({ req, res, user });
 
   return res.status(200).json({
     success: true,
@@ -914,7 +933,7 @@ export const googleAuth = async (req, res) => {
 
     let user = await User.findOne({
       $or: [{ googleId: googleUser.sub }, { email: normalizedEmail }],
-    }).select("+googleId +tokenVersion");
+    }).select("+googleId +tokenVersion +avatarKey");
 
     if (user) {
       if (user.status !== "active") {
@@ -951,10 +970,6 @@ export const googleAuth = async (req, res) => {
         shouldSave = true;
       }
 
-      if (googleUser.picture && user.avatar !== googleUser.picture) {
-        user.avatar = googleUser.picture;
-        shouldSave = true;
-      }
 
       if (shouldSave) await user.save();
     } else {
@@ -972,14 +987,12 @@ export const googleAuth = async (req, res) => {
         role,
         authProvider: "google",
         googleId: googleUser.sub,
-        avatar: googleUser.picture,
         isEmailVerified: true,
       });
       isNewGoogleUser = true;
     }
 
-    const accessToken = generateAccessToken(user);
-    setAccessCookie(res, accessToken);
+    await issuePublicAuthSession({ req, res, user });
 
     if (isNewGoogleUser) {
       const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
@@ -1022,6 +1035,102 @@ export const googleAuth = async (req, res) => {
   }
 };
 
+export const refreshSession = async (req, res) => {
+  const refreshToken = req.cookies?.[refreshCookieName];
+
+  if (!refreshToken) {
+    clearAccessCookie(res);
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      success: false,
+      code: "REFRESH_REQUIRED",
+      message: "Please sign in to continue.",
+    });
+  }
+
+  const tokenHash = hashRefreshToken(refreshToken);
+  const session = await RefreshSession.findOne({ tokenHash });
+
+  if (!session) {
+    clearAccessCookie(res);
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      success: false,
+      code: "REFRESH_INVALID",
+      message: "Please sign in again.",
+    });
+  }
+
+  if (session.revokedAt) {
+    await revokeRefreshFamily(session.familyId);
+    clearAccessCookie(res);
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      success: false,
+      code: "REFRESH_REUSED",
+      message: "For your security, please sign in again.",
+    });
+  }
+
+  if (session.expiresAt <= new Date()) {
+    session.revokedAt = new Date();
+    await session.save();
+    clearAccessCookie(res);
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      success: false,
+      code: "REFRESH_EXPIRED",
+      message: "Your session expired. Please sign in again.",
+    });
+  }
+
+  const user = await User.findById(session.user).select("+tokenVersion +avatarKey");
+
+  if (!user || user.status !== "active") {
+    await revokeRefreshFamily(session.familyId);
+    clearAccessCookie(res);
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      success: false,
+      code: "REFRESH_ACCOUNT_UNAVAILABLE",
+      message: "Please sign in again.",
+    });
+  }
+
+  if (Number(session.tokenVersion || 0) !== Number(user.tokenVersion || 0)) {
+    await revokeRefreshFamily(session.familyId);
+    clearAccessCookie(res);
+    clearRefreshCookie(res);
+    return res.status(401).json({
+      success: false,
+      code: "REFRESH_REVOKED",
+      message: "Your session is no longer active. Please sign in again.",
+    });
+  }
+
+  const { token: nextRefreshToken, session: nextSession } = await createRefreshSession({
+    user,
+    req,
+    familyId: session.familyId,
+  });
+
+  session.revokedAt = new Date();
+  session.replacedBy = nextSession._id;
+  session.lastUsedAt = new Date();
+  await session.save();
+
+  const accessToken = generateAccessToken(user);
+  setAccessCookie(res, accessToken);
+  setRefreshCookie(res, nextRefreshToken);
+
+  return res.status(200).json({
+    success: true,
+    message: "Session refreshed successfully.",
+    data: {
+      user: buildUserPayload(user),
+    },
+  });
+};
 export const logout = async (req, res) => {
   await User.updateOne(
     { _id: req.user._id },
@@ -1055,3 +1164,10 @@ export const getMe = async (req, res) => {
     },
   });
 };
+
+
+
+
+
+
+

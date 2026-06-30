@@ -45,10 +45,12 @@ export default function JobActions({ jobId, title, compact = false }) {
     };
   }, [hasHydrated, isAuthenticated, isCandidate, jobId]);
 
-  const requireCandidate = () => {
+  const requireCandidate = (intent) => {
     if (!hasHydrated) return false;
     if (!isAuthenticated) {
-      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      const callbackUrl = `${window.location.pathname}${window.location.search}`;
+      const query = new URLSearchParams({ callbackUrl, intent });
+      router.push(`/login?${query.toString()}`);
       return false;
     }
     if (!isCandidate) {
@@ -59,7 +61,7 @@ export default function JobActions({ jobId, title, compact = false }) {
   };
 
   const toggleSaved = async () => {
-    if (!requireCandidate() || busy) return;
+    if (!requireCandidate("save") || busy) return;
     setBusy("save");
     setMessage("");
 
@@ -83,7 +85,7 @@ export default function JobActions({ jobId, title, compact = false }) {
   };
 
   const apply = async () => {
-    if (!requireCandidate() || busy || applied) return;
+    if (!requireCandidate("apply") || busy || applied) return;
     setBusy("apply");
     setMessage("");
 

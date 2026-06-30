@@ -125,8 +125,10 @@ const buildApiQuery = (filters, keyword, sort, cursor = "") => {
   return query;
 };
 
-function SaveJobButton({ job }) {
+function JobCardActions({ job }) {
   const {
+    applied,
+    apply,
     authPrompt,
     busy,
     dismissAuthPrompt,
@@ -150,6 +152,18 @@ function SaveJobButton({ job }) {
         aria-label={saved ? "Remove saved job" : "Save job"}
       >
         <Bookmark size={18} className={saved ? "fill-current" : ""} />
+      </button>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          apply();
+        }}
+        disabled={busy === "apply" || applied}
+        className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-emerald-600"
+      >
+        {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
       </button>
       <GuestActionAuthPrompt
         {...authPrompt}
@@ -637,10 +651,7 @@ export default function JobsPage() {
                 </div>
 
                 <div className="flex shrink-0 items-center gap-3 xl:flex-col xl:items-end">
-                  <SaveJobButton job={job} />
-                  <span className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition group-hover:bg-orange-600">
-                    Apply Now
-                  </span>
+                  <JobCardActions job={job} />
                 </div>
               </div>
             </Link>

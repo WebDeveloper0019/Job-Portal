@@ -29,49 +29,30 @@ const fallbackStats = [
 
 const statusTabs = ["All", "Applied", "Under Review", "Interview", "Offer"];
 
-const fallbackApplications = [
-  {
-    jobTitle: "Sous Chef",
-    company: "Taj Hotels",
-    location: "Delhi",
-    appliedDate: "12 June 2026",
-    status: "Under Review",
-    type: "Full Time",
-    salary: "₹35k - ₹50k/month",
-    experience: "2-4 years",
-    recruiterActivity: "Recruiter viewed your application 2 days ago",
-    progress: 2,
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    jobTitle: "Commis Chef",
-    company: "The Grand Kitchen",
-    location: "Gurugram",
-    appliedDate: "10 June 2026",
-    status: "Applied",
-    type: "Full Time",
-    salary: "₹18k - ₹25k/month",
-    experience: "0-2 years",
-    recruiterActivity: "Application submitted successfully",
-    progress: 1,
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    jobTitle: "Bakery Assistant",
-    company: "Fresh Oven Cafe",
-    location: "Noida",
-    appliedDate: "08 June 2026",
-    status: "Interview Scheduled",
-    type: "Internship",
-    salary: "₹8k - ₹12k/month",
-    experience: "Fresher",
-    recruiterActivity: "Interview scheduled for 18 June 2026",
-    progress: 3,
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
-
 const steps = ["Applied", "Viewed", "Interview", "Offer"];
+
+const modeLabels = {
+  online: "Online",
+  in_person: "In person",
+  phone: "Phone call",
+};
+
+const formatDateTime = (value) => {
+  if (!value) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+};
+
+const getLatestInterviewNote = (item) =>
+  [...(item.timeline || [])]
+    .reverse()
+    .find((entry) => entry.status === "interview_scheduled" && entry.note)
+    ?.note || "";
 
 function getStatusClass(status) {
   switch (status) {
@@ -124,7 +105,7 @@ export default function CandidateApplicationsPage() {
         })
         .catch((requestError) => {
           setError(requestError.message);
-          setApplications(fallbackApplications);
+          setApplications([]);
         })
         .finally(() => setLoading(false));
     }, 250);
@@ -142,11 +123,18 @@ export default function CandidateApplicationsPage() {
     : fallbackStats.map((item) => ({ ...item, value: 0 }));
   const upcomingInterview = useMemo(
     () =>
-      applications.find(
-        (item) =>
-          item.rawStatus === "interview_scheduled" &&
-          item.interview?.scheduledAt
-      ),
+      applications
+        .filter(
+          (item) =>
+            item.rawStatus === "interview_scheduled" &&
+            item.interview?.scheduledAt &&
+            new Date(item.interview.scheduledAt) >= new Date()
+        )
+        .sort(
+          (a, b) =>
+            new Date(a.interview.scheduledAt) -
+            new Date(b.interview.scheduledAt)
+        )[0],
     [applications]
   );
 
@@ -272,22 +260,31 @@ export default function CandidateApplicationsPage() {
 
               <p className="mt-2 text-sm text-gray-500">
                 {upcomingInterview
-                  ? `${new Date(
-                      upcomingInterview.interview.scheduledAt
-                    ).toLocaleString("en-IN")} • ${
-                      upcomingInterview.interview.mode || "Interview"
+                  ? `${formatDateTime(upcomingInterview.interview.scheduledAt)} • ${
+                      modeLabels[upcomingInterview.interview.mode] || "Interview"
                     }`
                   : "Interview details will appear here when scheduled."}
               </p>
             </div>
           </div>
 
-          <Link
-            href="/candidate/applications"
-            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
-          >
-            View Interview Details
-          </Link>
+          {upcomingInterview?.interview?.meetingLink ? (
+            <a
+              href={upcomingInterview.interview.meetingLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+            >
+              Open Meeting Link
+            </a>
+          ) : (
+            <Link
+              href="/candidate/applications"
+              className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+            >
+              View Interview Details
+            </Link>
+          )}
         </div>
       </section>
 
@@ -381,20 +378,67 @@ export default function CandidateApplicationsPage() {
 
                 <div className="flex flex-wrap gap-3 xl:justify-end">
                   <Link
-                    href="/jobs"
+                    href={item.jobSlug ? `/jobs/${item.jobSlug}` : "/jobs"}
                     className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
                   >
                     View Job
                   </Link>
 
-                  <Link
-                    href="/candidate/applications"
-                    className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
-                  >
-                    View Application
-                  </Link>
+                  {item.interview?.meetingLink ? (
+                    <a
+                      href={item.interview.meetingLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                    >
+                      Join Interview
+                    </a>
+                  ) : null}
                 </div>
               </div>
+
+              {item.rawStatus === "interview_scheduled" && item.interview ? (
+                <div className="mt-6 rounded-[24px] border border-emerald-100 bg-emerald-50/80 p-5">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                    <div>
+                      <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm">
+                        <Video size={14} />
+                        Interview Scheduled
+                      </div>
+                      <h4 className="mt-3 text-lg font-bold text-[#1F2937]">
+                        {formatDateTime(item.interview.scheduledAt) ||
+                          "Date/time will be shared soon"}
+                      </h4>
+                      <p className="mt-2 text-sm text-gray-600">
+                        {modeLabels[item.interview.mode] || "Interview"}
+                        {item.interview.location
+                          ? ` • ${item.interview.location}`
+                          : ""}
+                      </p>
+                    </div>
+
+                    {item.interview.meetingLink ? (
+                      <a
+                        href={item.interview.meetingLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-100"
+                      >
+                        Open Meeting Link
+                      </a>
+                    ) : null}
+                  </div>
+
+                  {(item.interview.notes || getLatestInterviewNote(item)) && (
+                    <div className="mt-4 rounded-2xl bg-white p-4 text-sm leading-6 text-gray-600">
+                      <span className="font-bold text-gray-800">
+                        Recruiter note:{" "}
+                      </span>
+                      {item.interview.notes || getLatestInterviewNote(item)}
+                    </div>
+                  )}
+                </div>
+              ) : null}
 
               {/* Progress */}
               <div className="mt-6 border-t border-orange-100 pt-5">

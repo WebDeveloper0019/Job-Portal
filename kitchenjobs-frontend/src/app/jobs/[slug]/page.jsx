@@ -36,33 +36,15 @@ const fallbackJob = {
  
   logo: "/images/dashboard/company-logo1.svg",
   skills: ["Indian Cuisine", "Kitchen Operations", "Food Safety", "Menu Planning"],
-  socialLinks: [
-  {
-    name: "Website",
-    href: "#",
-    icon: Globe2,
-  },
-  {
-    name: "LinkedIn",
-    href: "#",
-    icon: FaLinkedinIn,
-  },
-  {
-    name: "Instagram",
-    href: "#",
-    icon: FaInstagram,
-  },
-  {
-    name: "Facebook",
-    href: "#",
-    icon: FaFacebookF,
-  },
-  {
-    name: "Twitter",
-    href: "#",
-    icon: LinkIcon,
-  },
-],
+  companyLinks: [],
+};
+
+const companyLinkIcons = {
+  Website: Globe2,
+  LinkedIn: FaLinkedinIn,
+  Instagram: FaInstagram,
+  Facebook: FaFacebookF,
+  Twitter: LinkIcon,
 };
 
 export default function JobDetailsPage() {
@@ -72,9 +54,7 @@ export default function JobDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notFoundData, setNotFoundData] = useState(null);
-  const job = jobData
-    ? { ...jobData, socialLinks: fallbackJob.socialLinks }
-    : fallbackJob;
+  const job = jobData || fallbackJob;
   const {
     applied,
     apply,
@@ -308,7 +288,7 @@ export default function JobDetailsPage() {
                 type="button"
                 onClick={apply}
                 disabled={applied || busy === "apply"}
-                className="flex h-12 items-center w-full justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
+                className="flex h-12 items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
               >
                 {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
               </button>
@@ -337,19 +317,27 @@ export default function JobDetailsPage() {
   </p>
 
   <div className="mt-5 grid grid-cols-2 gap-3">
-    {job.socialLinks.map((item) => {
-      const Icon = item.icon || LinkIcon;
-      return (
-        <Link
-          key={item.name}
-          href={item.href}
-          className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-orange-50 hover:text-[#F97316]"
-        >
-          <Icon size={17} className="text-[#F97316]" />
-          {item.name}
-        </Link>
-      );
-    })}
+    {job.companyLinks?.length ? (
+      job.companyLinks.map((item) => {
+        const Icon = companyLinkIcons[item.name] || LinkIcon;
+        return (
+          <Link
+            key={item.name}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-orange-50 hover:text-[#F97316]"
+          >
+            <Icon size={17} className="text-[#F97316]" />
+            {item.name}
+          </Link>
+        );
+      })
+    ) : (
+      <div className="col-span-2 rounded-2xl border border-dashed border-orange-200 bg-orange-50/50 px-4 py-4 text-sm text-gray-500">
+        The company has not added verified social links yet.
+      </div>
+    )}
   </div>
 </section>
 

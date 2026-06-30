@@ -16,107 +16,15 @@ import {
   FileText,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
-
-const fallbackRecommendedJobs = [
-  {
-    title: "Commis Chef",
-    company: "The Grand Kitchen",
-    location: "Delhi",
-    type: "Full Time",
-    salary: "Rs. 18k - Rs. 25k",
-    rating: "4.1",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Sous Chef",
-    company: "Urban Spice Hotels",
-    location: "Gurugram",
-    type: "Full Time",
-    salary: "Rs. 35k - Rs. 50k",
-    rating: "4.0",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Bakery Assistant",
-    company: "Fresh Oven Cafe",
-    location: "Noida",
-    type: "Internship",
-    salary: "Rs. 8k - Rs. 12k",
-    rating: "3.8",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Tandoor Chef",
-    company: "Royal Spice Kitchen",
-    location: "Delhi",
-    type: "Full Time",
-    salary: "Rs. 25k - Rs. 38k",
-    rating: "4.2",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Continental Cook",
-    company: "Blue Plate Cafe",
-    location: "Mumbai",
-    type: "Full Time",
-    salary: "Rs. 22k - Rs. 35k",
-    rating: "4.0",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Kitchen Helper",
-    company: "Quick Bowl Cloud Kitchen",
-    location: "Bengaluru",
-    type: "Full Time",
-    salary: "Rs. 14k - Rs. 18k",
-    rating: "3.9",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
-
-const fallbackTopCompanies = [
-  {
-    name: "Taj Hotels",
-    category: "Luxury Hotel Chain",
-    rating: "4.2",
-    openJobs: "128 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Oberoi Group",
-    category: "Premium Hospitality",
-    rating: "4.3",
-    openJobs: "86 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Barbeque Nation",
-    category: "Restaurant Chain",
-    rating: "4.0",
-    openJobs: "64 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Fresh Oven Cafe",
-    category: "Cafe & Bakery",
-    rating: "3.9",
-    openJobs: "42 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Urban Spice Hotels",
-    category: "Hotels & Resorts",
-    rating: "4.1",
-    openJobs: "73 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
+import { buildJobFilterPath } from "@/lib/jobFilterUrl";
 
 export default function CandidateDashboardPage() {
   const jobSliderRef = useRef(null);
   const companySliderRef = useRef(null);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
   const [topCompanies, setTopCompanies] = useState([]);
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -128,6 +36,7 @@ export default function CandidateDashboardPage() {
       })
       .then((jobs) => {
         if (!mounted) return;
+        setLoadError("");
         setRecommendedJobs(jobs);
         const companies = Array.from(
           new Map(
@@ -147,8 +56,9 @@ export default function CandidateDashboardPage() {
       })
       .catch(() => {
         if (!mounted) return;
-        setRecommendedJobs(fallbackRecommendedJobs);
-        setTopCompanies(fallbackTopCompanies);
+        setLoadError("We could not load recommended jobs right now.");
+        setRecommendedJobs([]);
+        setTopCompanies([]);
       });
 
     return () => {
@@ -164,6 +74,10 @@ export default function CandidateDashboardPage() {
       behavior: "smooth",
     });
   };
+
+  const searchHref = searchKeyword.trim()
+    ? buildJobFilterPath({ keyword: searchKeyword.trim() })
+    : "/jobs";
 
   return (
     <div className="mt-2 space-y-8">
@@ -192,12 +106,20 @@ export default function CandidateDashboardPage() {
 
               <input
                 type="text"
+                value={searchKeyword}
+                onChange={(event) => setSearchKeyword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    window.location.href = searchHref;
+                  }
+                }}
                 placeholder="Search chef, hotel, restaurant jobs..."
                 className="w-full bg-transparent text-sm text-gray-700 outline-none"
               />
 
               <Link
-                href="/jobs"
+                href={searchHref}
                 className="hidden rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 sm:inline-flex"
               >
                 Search
@@ -268,6 +190,16 @@ export default function CandidateDashboardPage() {
           ref={jobSliderRef}
           className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {loadError && (
+            <div className="w-full rounded-2xl border border-red-100 bg-red-50 p-5 text-sm text-red-600">
+              {loadError}
+            </div>
+          )}
+          {!loadError && recommendedJobs.length === 0 && (
+            <div className="w-full rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-sm text-gray-500">
+              No recommended jobs found yet.
+            </div>
+          )}
           {recommendedJobs.map((job) => (
             <Link
               key={job.id || `${job.title}-${job.company}`}
@@ -365,6 +297,11 @@ export default function CandidateDashboardPage() {
           ref={companySliderRef}
           className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {!loadError && topCompanies.length === 0 && (
+            <div className="w-full rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-sm text-gray-500">
+              No hiring companies found yet.
+            </div>
+          )}
           {topCompanies.map((company) => (
             <Link
               key={company.name}

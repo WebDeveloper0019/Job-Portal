@@ -1,12 +1,15 @@
 import Candidate from "../models/Candidate.js";
 import Application from "../models/Application.js";
+import SavedJob from "../models/SavedJob.js";
 import User from "../models/user.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import axios from "axios";
+import { Readable } from "stream";
 import {
   buildR2Key,
   deleteFromR2,
+  getR2Object,
   getR2SignedUrl,
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
@@ -21,6 +24,10 @@ const allowedProfileFields = [
   "languages",
   "bio",
   "openToWork",
+  "hospitalityDepartments",
+  "cuisineSpecializations",
+  "certificates",
+  "englishLevel",
   "jobPreferences",
   "education",
   "experience",
@@ -54,6 +61,17 @@ const sanitizeText = (value, maxLength = 1000) =>
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLength);
+
+const sanitizeName = (value) => {
+  const name = sanitizeText(value, 80);
+  if (!name) return "";
+
+  if (!/^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u.test(name)) {
+    throw new ApiError(400, "Enter a valid full name.");
+  }
+
+  return name;
+};
 
 const sanitizeResumeDraft = (draft = {}) => ({
   name: sanitizeText(draft.name, 80),
@@ -104,21 +122,24 @@ const extractGeminiJson = (text = "") => {
 const calculateProfileCompletion = (candidate) => {
   let score = 0;
 
-  if (candidate.headline) score += 10;
-  if (candidate.currentCity) score += 10;
-  if (candidate.jobPreferences?.preferredRoles?.length) score += 12;
-  if (candidate.jobPreferences?.preferredLocations?.length) score += 10;
-  if (
-    candidate.jobPreferences?.expectedSalaryMin ||
-    candidate.jobPreferences?.expectedSalaryMax
-  ) {
-    score += 8;
-  }
-  if (candidate.jobPreferences?.jobTypes?.length) score += 8;
-  if (candidate.skills?.length) score += 15;
-  if (candidate.experience?.length) score += 12;
-  if (candidate.education?.length) score += 10;
-  if (candidate.resume?.url) score += 15;
+  if (candidate.user?.name) score += 5;
+  if (candidate.currentCity) score += 8;
+  if (candidate.headline) score += 8;
+  if (candidate.jobPreferences?.preferredRoles?.length) score += 8;
+  if (candidate.jobPreferences?.preferredLocations?.length) score += 8;
+  if (candidate.jobPreferences?.jobTypes?.length) score += 5;
+  if (candidate.jobPreferences?.expectedSalaryMin || candidate.jobPreferences?.expectedSalaryMax) score += 6;
+  if (candidate.jobPreferences?.noticePeriod || candidate.jobPreferences?.availableFrom) score += 6;
+  if (candidate.jobPreferences?.shiftTypes?.length) score += 4;
+  if (candidate.jobPreferences?.willingToRelocate || candidate.jobPreferences?.openToLiveIn) score += 4;
+  if (candidate.hospitalityDepartments?.length) score += 6;
+  if (candidate.cuisineSpecializations?.length) score += 6;
+  if (candidate.skills?.length) score += 10;
+  if (candidate.experience?.length) score += 8;
+  if (candidate.education?.length) score += 6;
+  if (candidate.languages?.length || candidate.englishLevel) score += 4;
+  if (candidate.certificates?.length) score += 3;
+  if (candidate.resume?.url || candidate.resume?.publicId) score += 15;
 
   return Math.min(score, 100);
 };
@@ -290,6 +311,7 @@ ${JSON.stringify(existingDraft)}
 
 export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
   const updateData = pickAllowedFields(req.body, allowedProfileFields);
+  const accountName = req.body.name !== undefined ? sanitizeName(req.body.name) : "";
 
   if (updateData.skills) {
     updateData.skills = sanitizeStringArray(updateData.skills, 40);
@@ -297,6 +319,18 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
 
   if (updateData.languages) {
     updateData.languages = sanitizeStringArray(updateData.languages, 20);
+  }
+
+  if (updateData.hospitalityDepartments) {
+    updateData.hospitalityDepartments = sanitizeStringArray(updateData.hospitalityDepartments, 10);
+  }
+
+  if (updateData.cuisineSpecializations) {
+    updateData.cuisineSpecializations = sanitizeStringArray(updateData.cuisineSpecializations, 15);
+  }
+
+  if (updateData.certificates) {
+    updateData.certificates = sanitizeStringArray(updateData.certificates, 15);
   }
 
   if (updateData.jobPreferences) {
@@ -310,7 +344,15 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
         updateData.jobPreferences.preferredLocations,
         20
       ),
+      preferredWorkplaces: sanitizeStringArray(
+        updateData.jobPreferences.preferredWorkplaces,
+        10
+      ),
     };
+  }
+
+  if (accountName) {
+    await User.findByIdAndUpdate(req.user._id, { $set: { name: accountName } }, { runValidators: true });
   }
 
   let candidate = await Candidate.findOneAndUpdate(
@@ -321,17 +363,18 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
 
   candidate.profileCompletion = calculateProfileCompletion(candidate);
   await candidate.save();
+  candidate = await getOrCreateCandidate(req.user._id);
 
   res.status(200).json({
     success: true,
     message: "Candidate profile updated successfully.",
-    data: { candidate },
+    data: { candidate: buildCandidatePayload(candidate) },
   });
 });
 
 export const getCandidateDashboard = asyncHandler(async (req, res) => {
   const candidate = await getOrCreateCandidate(req.user._id);
-  const [applicationStats, latestApplications] = await Promise.all([
+  const [applicationStats, latestApplications, savedJobsCount] = await Promise.all([
     Application.aggregate([
       { $match: { candidateUser: req.user._id } },
       {
@@ -345,6 +388,7 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
       .sort({ appliedAt: -1 })
       .limit(5)
       .lean(),
+    SavedJob.countDocuments({ candidateUser: req.user._id }),
   ]);
 
   const statsMap = applicationStats.reduce((acc, item) => {
@@ -375,6 +419,7 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
         interviews: statsMap.interview_scheduled || 0,
         offers: statsMap.offer || 0,
         resumeViews: candidate.resume?.views || 0,
+        savedJobs: savedJobsCount || 0,
       },
       recommendedJobs: [],
       topCompanies: [],
@@ -515,6 +560,7 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
     originalName: req.file.originalname,
   });
 
+  const previousAvatarKey = user.avatarKey;
   const uploadedFile = await uploadBufferToR2({
     key,
     buffer: req.file.buffer,
@@ -527,15 +573,24 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
     },
   });
 
-  if (user.avatarKey) {
-    await deleteFromR2(user.avatarKey);
-  }
-
   const avatarUrl = "/api/v1/candidate/avatar";
 
-  user.avatar = avatarUrl;
-  user.avatarKey = uploadedFile.key;
-  await user.save();
+  try {
+    user.avatar = avatarUrl;
+    user.avatarKey = uploadedFile.key;
+    await user.save();
+  } catch (error) {
+    await deleteFromR2(uploadedFile.key).catch((cleanupError) => {
+      console.error("Failed to cleanup unused uploaded avatar:", cleanupError.message);
+    });
+    throw error;
+  }
+
+  if (previousAvatarKey && previousAvatarKey !== uploadedFile.key) {
+    deleteFromR2(previousAvatarKey).catch((cleanupError) => {
+      console.error("Failed to delete previous candidate avatar:", cleanupError.message);
+    });
+  }
 
   res.status(200).json({
     success: true,
@@ -555,9 +610,35 @@ export const getCandidateAvatar = asyncHandler(async (req, res) => {
   }
 
   if (user.avatarKey) {
-    const signedUrl = await getR2SignedUrl(user.avatarKey);
-    res.set("Cache-Control", "private, no-store");
-    return res.redirect(302, signedUrl);
+    const avatarObject = await getR2Object(user.avatarKey);
+    const contentType = avatarObject.ContentType || "image/jpeg";
+
+    res.set({
+      "Content-Type": contentType,
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": "inline",
+      "X-Content-Type-Options": "nosniff",
+    });
+
+    if (avatarObject.ContentLength) {
+      res.set("Content-Length", String(avatarObject.ContentLength));
+    }
+
+    const body = avatarObject.Body;
+
+    if (body?.pipe) {
+      return body.pipe(res);
+    }
+
+    if (body?.getReader) {
+      return Readable.fromWeb(body).pipe(res);
+    }
+
+    if (body) {
+      return Readable.from(body).pipe(res);
+    }
+
+    throw new ApiError(404, "Avatar file not found.");
   }
 
   if (user.avatar?.startsWith("http")) {
@@ -582,3 +663,9 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
     data: { settings: candidate.settings },
   });
 });
+
+
+
+
+
+

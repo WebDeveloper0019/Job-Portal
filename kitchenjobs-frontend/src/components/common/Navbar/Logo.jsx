@@ -1,4 +1,4 @@
-import Image from "next/image";
+﻿import Image from "next/image";
 import Link from "next/link";
 
 export default function Logo() {
@@ -9,13 +9,15 @@ export default function Logo() {
       aria-label="KitchenJobs home"
     >
       <Image
-        src="/images/logo/kitchenjobs-logo.svg"
+        src="/images/logo/kitchenjobs.svg"
         alt="KitchenJobs.in"
-        width={220}
-        height={62}
+        width={110}
+        height={80}
         priority
-        className="h-12 w-auto object-contain transition duration-300 group-hover:scale-[1.02] lg:h-14"
+        className="  object-contain transition duration-300 group-hover:scale-[1.02] "
       />
     </Link>
   );
 }
+
+

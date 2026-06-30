@@ -170,8 +170,10 @@ function Autocomplete({
   );
 }
 
-function SaveButton({ internship }) {
+function InternshipCardActions({ internship }) {
   const {
+    applied,
+    apply,
     authPrompt,
     busy,
     dismissAuthPrompt,
@@ -194,6 +196,18 @@ function SaveButton({ internship }) {
         className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50"
       >
         <Bookmark size={18} className={saved ? "fill-current" : ""} />
+      </button>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          apply();
+        }}
+        disabled={busy === "apply" || applied}
+        className="inline-flex h-11 items-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-emerald-600"
+      >
+        {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
       </button>
       <GuestActionAuthPrompt
         {...authPrompt}
@@ -571,10 +585,7 @@ export default function InternshipsPage() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-3 xl:flex-col xl:items-end">
-                  <SaveButton internship={internship} />
-                  <span className="inline-flex h-11 items-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200">
-                    Apply Now
-                  </span>
+                  <InternshipCardActions internship={internship} />
                 </div>
               </div>
             </Link>

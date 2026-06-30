@@ -214,9 +214,9 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
   return (
     <div className="w-full max-w-md heading-font">
       <div className="w-full rounded-[24px] border bg-white/95 p-8 backdrop-blur-xl transition-all duration-500">
-        <div className="mb-6 flex justify-center">
+        {/* <div className="mb-6 flex justify-center">
           <AuthBrandLogo />
-        </div>
+        </div> */}
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">

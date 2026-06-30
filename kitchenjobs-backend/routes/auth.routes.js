@@ -1,10 +1,11 @@
-﻿import express from "express";
+import express from "express";
 import {
   getMe,
   getCsrfToken,
   googleAuth,
   login,
   logout,
+  refreshSession,
   register,
   resetPasswordWithOtp,
   sendLoginOtp,
@@ -30,8 +31,12 @@ router.post("/password/reset-with-otp", resetPasswordWithOtp);
 router.post("/phone/send-otp", protect, sendPhoneVerificationOtp);
 router.post("/phone/verify-otp", protect, verifyPhoneVerificationOtp);
 router.post("/google", googleAuth);
+router.post("/refresh", refreshSession);
 router.post("/logout", protect, logout);
 router.get("/csrf", getCsrfToken);
 router.get("/me", protect, getMe);
 
 export default router;
+
+
+

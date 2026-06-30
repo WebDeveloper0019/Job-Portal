@@ -28,6 +28,7 @@ const interviewSchema = new mongoose.Schema(
     location: { type: String, trim: true },
     meetingLink: { type: String, trim: true },
     notes: { type: String, trim: true, maxlength: 1000 },
+    reminderSentAt: Date,
   },
   { _id: false }
 );

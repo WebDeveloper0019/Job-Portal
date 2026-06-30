@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import {
+  assertRecruiterCanPublishJob,
+  assertRecruiterCanScheduleInterview,
+  getRecruiterPlanEntitlements,
+} from "../utils/recruiterPlans.js";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("recruiter plan catalog exposes job, unlock and AI entitlements", () => {
+  const growth = getRecruiterPlanEntitlements({ name: "Growth" });
+
+  assert.equal(growth.activeJobLimit, 20);
+  assert.equal(growth.featuredJobCredits, 5);
+  assert.equal(growth.candidateUnlocks, 200);
+  assert.equal(growth.aiCredits, 1000);
+  assert.equal(growth.analyticsLevel, "advanced");
+});
+
+test("recruiter cannot publish without verification or job credits", () => {
+  assert.throws(
+    () =>
+      assertRecruiterCanPublishJob({
+        recruiter: {
+          verification: { status: "pending" },
+          plan: { name: "Growth", availableJobCredits: 10 },
+        },
+      }),
+    /Complete company verification/
+  );
+
+  assert.throws(
+    () =>
+      assertRecruiterCanPublishJob({
+        recruiter: {
+          verification: { status: "verified" },
+          plan: { name: "Growth", availableJobCredits: 0 },
+        },
+      }),
+    /job posting credits/
+  );
+});
+
+test("recruiter create job flow uses atomic credit deduction and refund guard", async () => {
+  const recruiter = await read("../controllers/recruiterController.js");
+  const model = await read("../models/Recruiter.js");
+
+  assert.match(recruiter, /assertRecruiterCanPublishJob/);
+  assert.match(recruiter, /"plan\.availableJobCredits": \{ \$gt: 0 \}/);
+  assert.match(recruiter, /\$inc: \{ "plan\.availableJobCredits": -1 \}/);
+  assert.match(recruiter, /\$inc: \{ "plan\.availableJobCredits": 1 \}/);
+  assert.match(model, /candidateUnlocks/);
+  assert.match(model, /aiCredits/);
+  assert.match(model, /featuredJobCredits/);
+});
+
+test("recruiter interview scheduling requires credits except unlimited plans", () => {
+  assert.throws(
+    () =>
+      assertRecruiterCanScheduleInterview({
+        plan: { name: "Starter", interviewCredits: 0 },
+      }),
+    /interview scheduling credits/
+  );
+
+  assert.equal(
+    assertRecruiterCanScheduleInterview({
+      plan: { name: "Starter", interviewCredits: 2 },
+    }).availableInterviewCredits,
+    2
+  );
+
+  assert.equal(
+    assertRecruiterCanScheduleInterview({
+      plan: { name: "Professional", interviewCredits: 0 },
+    }).availableInterviewCredits,
+    Number.POSITIVE_INFINITY
+  );
+});
+
+test("recruiter interview flow uses atomic credit deduction and interview email", async () => {
+  const recruiter = await read("../controllers/recruiterController.js");
+  const templates = await read("../utils/emailTemplates.js");
+
+  assert.match(recruiter, /assertRecruiterCanScheduleInterview/);
+  assert.match(recruiter, /"plan\.interviewCredits": \{ \$gt: 0 \}/);
+  assert.match(recruiter, /\$inc: \{ "plan\.interviewCredits": -1 \}/);
+  assert.match(recruiter, /\$inc: \{ "plan\.interviewCredits": 1 \}/);
+  assert.match(recruiter, /interviewScheduledEmail/);
+  assert.match(templates, /export const interviewScheduledEmail/);
+});
+
+test("recruiter interviews endpoint lists only scheduled recruiter interviews", async () => {
+  const recruiter = await read("../controllers/recruiterController.js");
+  const routes = await read("../routes/recruiterRoutes.js");
+
+  assert.match(routes, /router\.get\("\/interviews", getRecruiterInterviews\)/);
+  assert.match(recruiter, /export const getRecruiterInterviews/);
+  assert.match(recruiter, /status: "interview_scheduled"/);
+  assert.match(recruiter, /"interview\.scheduledAt": \{ \$exists: true \}/);
+  assert.match(recruiter, /getSafeSearchRegex\(req\.query\.keyword\)/);
+  assert.match(recruiter, /formatRecruiterInterview/);
+});
+
+test("interview reminder scheduler sends one candidate reminder per interview", async () => {
+  const model = await read("../models/Application.js");
+  const notification = await read("../models/Notification.js");
+  const reminders = await read("../utils/interviewReminders.js");
+  const templates = await read("../utils/emailTemplates.js");
+  const server = await read("../server.js");
+
+  assert.match(model, /reminderSentAt: Date/);
+  assert.match(notification, /"interview_reminder"/);
+  assert.match(templates, /export const interviewReminderEmail/);
+  assert.match(reminders, /export const runInterviewReminderSweep/);
+  assert.match(reminders, /"interview\.reminderSentAt": \{ \$exists: false \}/);
+  assert.match(reminders, /"interview\.reminderSentAt": new Date\(\)/);
+  assert.match(reminders, /type: "interview_reminder"/);
+  assert.match(reminders, /sendEmailSafely/);
+  assert.match(server, /startInterviewReminderScheduler\(\)/);
+  assert.match(server, /stopInterviewReminderScheduler\(\)/);
+});

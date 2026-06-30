@@ -1,13 +1,41 @@
-import { NextResponse } from "next/server";
+﻿import { NextResponse } from "next/server";
 import { isPrettyJobFilterPath } from "@/lib/jobFilterUrl";
 import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
+import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy";
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
+  const nonce = btoa(crypto.randomUUID());
+  const contentSecurityPolicy = createContentSecurityPolicy({
+    nonce,
+    isDevelopment: process.env.NODE_ENV !== "production",
+  });
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", contentSecurityPolicy);
+
+  const secure = (response) => {
+    response.headers.set("Content-Security-Policy", contentSecurityPolicy);
+    return response;
+  };
+  const next = () =>
+    secure(
+      NextResponse.next({
+        request: { headers: requestHeaders },
+      })
+    );
+  const redirect = (path) =>
+    secure(NextResponse.redirect(new URL(path, request.url)));
 
   if (pathname === "/") {
-    return redirectAuthenticatedHomepage(request);
+    const dashboardPath = await getAuthenticatedDashboardPath(request);
+    return dashboardPath ? redirect(dashboardPath) : next();
+  }
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    const hasAdminAccess = await hasAuthenticatedAdminSession(request);
+    return hasAdminAccess ? next() : redirect("/admin-login");
   }
 
   const segments = pathname.split("/").filter(Boolean);
@@ -17,7 +45,7 @@ export async function proxy(request) {
     !isPrettyJobFilterPath(pathname) &&
     !isValidOpportunityDetailSlug(segments[1], "job")
   ) {
-    return NextResponse.redirect(new URL("/jobs", request.url));
+    return redirect("/jobs");
   }
   if (
     segments.length === 2 &&
@@ -25,14 +53,14 @@ export async function proxy(request) {
     !isPrettyInternshipFilterPath(pathname) &&
     !isValidOpportunityDetailSlug(segments[1], "internship")
   ) {
-    return NextResponse.redirect(new URL("/internships", request.url));
+    return redirect("/internships");
   }
 
   if (
     !isPrettyJobFilterPath(pathname) &&
     !isPrettyInternshipFilterPath(pathname)
   ) {
-    return NextResponse.next();
+    return next();
   }
 
   const url = request.nextUrl.clone();
@@ -41,14 +69,18 @@ export async function proxy(request) {
     : "/jobs";
   url.searchParams.set("prettyPath", pathname);
 
-  return NextResponse.rewrite(url);
+  return secure(
+    NextResponse.rewrite(url, {
+      request: { headers: requestHeaders },
+    })
+  );
 }
 
-const redirectAuthenticatedHomepage = async (request) => {
+const getAuthenticatedDashboardPath = async (request) => {
   const token = request.cookies.get("kj_access_token")?.value;
   const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
 
-  if (!token || !backendUrl) return NextResponse.next();
+  if (!token || !backendUrl) return "";
 
   try {
     const response = await fetch(`${backendUrl}/auth/me`, {
@@ -57,25 +89,53 @@ const redirectAuthenticatedHomepage = async (request) => {
       },
       cache: "no-store",
     });
-    if (!response.ok) return NextResponse.next();
+    if (!response.ok) return "";
 
     const result = await response.json();
     const role = result.data?.user?.role;
-    if (!role) return NextResponse.next();
+    if (!role) return "";
 
-    return NextResponse.redirect(
-      new URL(
-        role === "recruiter"
-          ? "/recruiter/dashboard"
-          : "/candidate/dashboard",
-        request.url
-      )
-    );
+    return role === "recruiter"
+      ? "/recruiter/dashboard"
+      : "/candidate/dashboard";
   } catch {
-    return NextResponse.next();
+    return "";
+  }
+};
+
+const hasAuthenticatedAdminSession = async (request) => {
+  const token = request.cookies.get("kj_admin_access_token")?.value;
+  const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
+
+  if (!token || !backendUrl) return false;
+
+  try {
+    const response = await fetch(`${backendUrl}/admin-auth/me`, {
+      headers: {
+        Cookie: request.headers.get("cookie") || "",
+      },
+      cache: "no-store",
+    });
+
+    if (!response.ok) return false;
+
+    const result = await response.json();
+    return result?.success === true && result.data?.admin?.role === "admin";
+  } catch {
+    return false;
   }
 };
 
 export const config = {
-  matcher: ["/", "/jobs/:path*", "/internships/:path*"],
+  matcher: [
+    {
+      source:
+        "/((?!api|_next/static|_next/image|images|favicon.ico|sitemap.xml|robots.txt).*)",
+      missing: [
+        { type: "header", key: "next-router-prefetch" },
+        { type: "header", key: "purpose", value: "prefetch" },
+      ],
+    },
+  ],
 };
+
