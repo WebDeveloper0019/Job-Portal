@@ -2,7 +2,7 @@
 import { isPrettyJobFilterPath } from "@/lib/jobFilterUrl";
 import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
-import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy";
+import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
