@@ -68,19 +68,18 @@ export default function MegaMenu({
             top-full
             mt-2
             flex
-            w-[90vw]
-            max-w-[900px]
-            bg-white/95
-            backdrop-blur-xl
-            rounded-3xl
-            shadow-2xl
+            w-[82vw]
+            max-w-[760px]
+            bg-white
+            rounded-2xl
+            shadow-[0_18px_45px_rgba(15,23,42,0.14)]
             border
             border-orange-100
             overflow-hidden
             z-50
           "
         >
-          <div className={`${leftWidth} bg-orange-50 p-5`}>
+          <div className={`${leftWidth} bg-orange-50 p-3`}>
             {Object.entries(menuData).map(([key, category]) => {
               const Icon = category.icon;
 
@@ -91,9 +90,10 @@ export default function MegaMenu({
                   className={`
                     flex
                     items-center
-                    gap-3
-                    p-4
-                    rounded-2xl
+                    gap-2.5
+                    px-3
+                    py-2.5
+                    rounded-xl
                     cursor-pointer
                     transition
 
@@ -118,12 +118,12 @@ export default function MegaMenu({
             })}
           </div>
 
-          <div className="flex-1 p-8">
-            <h3 className="text-lg heading-font font-semibold mb-5">
+          <div className="flex-1 p-5">
+            <h3 className="text-base heading-font font-semibold mb-3">
               {rightTitle}
             </h3>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               {menuData[activeCategory][rightKey].map((item) => {
                 const isString = typeof item === "string";
                 const label = isString ? item : item.label;
@@ -137,8 +137,9 @@ export default function MegaMenu({
                     className="
                       flex
                       items-center
-                      gap-3
-                      p-3
+                      gap-2.5
+                      px-3
+                      py-2.5
                       rounded-xl
                       hover:bg-orange-50
                       transition
@@ -158,7 +159,7 @@ export default function MegaMenu({
               })}
             </div>
 
-            <div className="mt-6 pt-6 border-t">
+            <div className="mt-4 pt-4 border-t">
               <Link
                 href={browseHref}
                 className="

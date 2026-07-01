@@ -159,6 +159,7 @@ const createEducationEntry = () => ({
 const normalizeAvatarUrl = (value = "") => {
   const avatar = String(value || "").trim();
   if (!avatar) return "";
+  if (/googleusercontent\.com/i.test(avatar)) return "";
   if (avatar.startsWith("blob:") || avatar.startsWith("data:") || avatar.startsWith("http")) {
     return avatar;
   }
@@ -200,15 +201,71 @@ const formatSalaryPreference = (preferences = {}) => {
   return "Rs. " + (min || max).toLocaleString("en-IN") + "/" + period;
 };
 
+const parseSalaryAmount = (value = "", label = "salary") => {
+  const raw = String(value || "").trim();
+  if (!raw) return undefined;
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new Error(`Enter a valid ${label} amount.`);
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
+  const match = normalized.match(/\d+(?:\.\d+)?/);
+  if (!match) throw new Error(`Enter a valid ${label} amount.`);
+
+  let amount = Number(match[0]);
+  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
+  else if (/\bk\b/.test(normalized)) amount *= 1000;
+
+  amount = Math.round(amount);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`Enter a valid ${label} amount.`);
+  }
+  if (amount > 12000000) {
+    throw new Error(`${label} looks too high. Please enter a realistic amount.`);
+  }
+
+  return amount;
+};
+
 const parseSalaryPreference = (value = "") => {
+  const raw = String(value || "").trim();
+  if (!raw) {
+    return {
+      expectedSalaryMin: undefined,
+      expectedSalaryMax: undefined,
+      salaryPeriod: "monthly",
+    };
+  }
+
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new Error("Enter salary amount only. Links or HTML are not allowed.");
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
   const numbers =
-    String(value)
-      .match(/\d[\d,]*/g)
-      ?.map((item) => Number(item.replace(/,/g, ""))) || [];
-  const hasYearly = /year|lpa|annual/i.test(value);
+    normalized.match(/\d+(?:\.\d+)?/g)?.map((item) => {
+      let amount = Number(item);
+      if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
+      else if (/\bk\b/.test(normalized)) amount *= 1000;
+      return Math.round(amount);
+    }) || [];
+  const hasYearly = /year|lpa|annual/i.test(raw);
+  const min = numbers[0];
+  const max = numbers[1] || numbers[0];
+
+  if (!min || !Number.isFinite(min) || min < 0) {
+    throw new Error("Enter a valid expected salary amount.");
+  }
+  if (max > 12000000) {
+    throw new Error("Expected salary looks too high. Please enter a realistic amount.");
+  }
+  if (max < min) {
+    throw new Error("Maximum expected salary must be higher than minimum expected salary.");
+  }
+
   return {
-    expectedSalaryMin: numbers[0] || undefined,
-    expectedSalaryMax: numbers[1] || numbers[0] || undefined,
+    expectedSalaryMin: min,
+    expectedSalaryMax: max,
     salaryPeriod: hasYearly ? "yearly" : "monthly",
   };
 };
@@ -450,11 +507,13 @@ export default function CandidateProfilePage() {
   );
 
   const persistProfile = async (nextData = formData) => {
-    setIsSavingProfile(true);
     setProfileError("");
     setProfileMessage("");
 
     const salaryPreference = parseSalaryPreference(nextData.expectedSalary);
+    const currentSalary = parseSalaryAmount(nextData.currentSalary, "current salary");
+
+    setIsSavingProfile(true);
 
     try {
       const response = await apiFetch("/candidate/me", {
@@ -494,7 +553,7 @@ export default function CandidateProfilePage() {
             jobTypes: [normalizeJobType(nextData.jobType)],
             shiftTypes: nextData.preferredShift ? [nextData.preferredShift] : [],
             preferredWorkplaces: splitList(nextData.preferredWorkplace),
-            currentSalary: Number(nextData.currentSalary) || undefined,
+            currentSalary,
             noticePeriod: nextData.noticePeriod || undefined,
             availableFrom: nextData.availableFrom || undefined,
             availabilityStatus: nextData.availabilityStatus || "actively_looking",

@@ -16,6 +16,7 @@ import {
   MapPin,
   Share2,
   Sparkles,
+  Users,
   Wallet,
 } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn } from "react-icons/fa";
@@ -23,6 +24,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
 import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
+import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 
 const formatDate = (value) => {
@@ -34,6 +36,46 @@ const formatDate = (value) => {
   }).format(new Date(value));
 };
 
+const formatRelativeTime = (value, fallback = "", now = Date.now()) => {
+  if (!value) return fallback;
+  if (!now) return fallback;
+  const time = new Date(value).getTime();
+  if (!Number.isFinite(time)) return fallback;
+
+  const diffSeconds = Math.max(0, Math.floor((now - time) / 1000));
+  if (diffSeconds < 60) return "Just now";
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) {
+    return `${diffMinutes} ${diffMinutes === 1 ? "minute" : "minutes"} ago`;
+  }
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `${diffHours} ${diffHours === 1 ? "hour" : "hours"} ago`;
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) {
+    return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
+  }
+
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths < 12) {
+    return `${diffMonths} ${diffMonths === 1 ? "month" : "months"} ago`;
+  }
+
+  const diffYears = Math.floor(diffMonths / 12);
+  return `${diffYears} ${diffYears === 1 ? "year" : "years"} ago`;
+};
+
+const formatApplicantCount = (count = 0) => {
+  const total = Number(count) || 0;
+  return `${total.toLocaleString("en-IN")} ${
+    total === 1 ? "applicant" : "applicants"
+  }`;
+};
+
 export default function InternshipDetailsPage() {
   const { slug } = useParams();
   const router = useRouter();
@@ -41,6 +83,16 @@ export default function InternshipDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notFoundData, setNotFoundData] = useState(null);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(0);
+  const postedLabel = internship
+    ? formatRelativeTime(
+        internship.publishedAt || internship.createdAt,
+        internship.posted,
+        nowTick
+      )
+    : "";
+  const applicantLabel = formatApplicantCount(internship?.applicationsCount);
   const {
     applied,
     apply,
@@ -49,9 +101,13 @@ export default function InternshipDetailsPage() {
     dismissAuthPrompt,
     message,
     saved,
+    startApply,
     toggleSaved,
   } =
-    useJobActions(internship?.id);
+    useJobActions(internship?.id, {
+      callbackUrl: `/internships/${slug}`,
+      onApplyIntent: () => setApplyModalOpen(true),
+    });
 
   useEffect(() => {
     if (!slug) return;
@@ -89,6 +145,30 @@ export default function InternshipDetailsPage() {
       active = false;
     };
   }, [router, slug]);
+
+  useEffect(() => {
+    const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);
+    const interval = window.setInterval(() => setNowTick(Date.now()), 60000);
+    return () => {
+      window.clearTimeout(initialTick);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const submitApplication = async (payload) => {
+    const success = await apply(payload);
+    if (success) {
+      setInternship((current) =>
+        current
+          ? {
+              ...current,
+              applicationsCount: Number(current.applicationsCount || 0) + 1,
+            }
+          : current
+      );
+    }
+    return success;
+  };
 
   const share = async () => {
     try {
@@ -147,8 +227,8 @@ export default function InternshipDetailsPage() {
   return (
     <main className="min-h-screen bg-[#F6FBFF]">
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-6">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-6">
             <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex gap-4">
@@ -186,7 +266,11 @@ export default function InternshipDetailsPage() {
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        {internship.posted}
+                        {postedLabel}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Users size={15} />
+                        {applicantLabel}
                       </span>
                     </div>
                   </div>
@@ -260,7 +344,9 @@ export default function InternshipDetailsPage() {
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <button
                 type="button"
-                onClick={apply}
+                onClick={() => {
+                  if (startApply()) setApplyModalOpen(true);
+                }}
                 disabled={applied || busy === "apply"}
                 className="flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600 disabled:opacity-70"
               >
@@ -369,6 +455,14 @@ export default function InternshipDetailsPage() {
       <GuestActionAuthPrompt
         {...authPrompt}
         onClose={dismissAuthPrompt}
+      />
+      <ApplyOpportunityModal
+        open={applyModalOpen}
+        opportunity={internship}
+        type="internship"
+        busy={busy}
+        onClose={() => setApplyModalOpen(false)}
+        onSubmit={submitApplication}
       />
     </main>
   );

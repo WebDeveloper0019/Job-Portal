@@ -121,6 +121,88 @@ const formatCompanyLinks = (company = {}) =>
 
 export const formatCompanyLinksForTest = formatCompanyLinks;
 
+const defaultJobScreeningQuestions = [
+  {
+    id: "default-total-experience",
+    question: "How many years of relevant hospitality experience do you have?",
+    type: "single_select",
+    options: ["Fresher", "0-1 Years", "1-2 Years", "2-4 Years", "5+ Years"],
+    required: true,
+  },
+  {
+    id: "default-notice-period",
+    question: "When can you join?",
+    type: "single_select",
+    options: ["Immediate", "Within 7 days", "Within 15 days", "Within 30 days", "More than 30 days"],
+    required: true,
+  },
+  {
+    id: "default-shift",
+    question: "Are you comfortable with rotational or late shifts?",
+    type: "yes_no",
+    options: ["Yes", "No"],
+    required: true,
+  },
+  {
+    id: "default-expected-salary",
+    question: "What is your expected salary?",
+    type: "short_text",
+    options: [],
+    required: false,
+  },
+];
+
+const defaultInternshipScreeningQuestions = [
+  {
+    id: "default-education",
+    question: "What are you currently studying or recently completed?",
+    type: "short_text",
+    options: [],
+    required: true,
+  },
+  {
+    id: "default-start-date",
+    question: "When can you start the internship?",
+    type: "date",
+    options: [],
+    required: true,
+  },
+  {
+    id: "default-duration",
+    question: "How long are you available for this internship?",
+    type: "single_select",
+    options: ["1 Month", "2-3 Months", "4-6 Months", "6+ Months"],
+    required: true,
+  },
+  {
+    id: "default-interest",
+    question: "Why do you want this internship?",
+    type: "long_text",
+    options: [],
+    required: false,
+  },
+];
+
+const formatScreeningQuestions = (job) => {
+  const customQuestions = Array.isArray(job.screeningQuestions)
+    ? job.screeningQuestions
+    : [];
+
+  if (customQuestions.length) {
+    return customQuestions.map((question) => ({
+      id: String(question._id || question.id),
+      question: question.question,
+      type: question.type || "short_text",
+      options: Array.isArray(question.options) ? question.options : [],
+      required: Boolean(question.required),
+    }));
+  }
+
+  return job.jobType === "internship"
+    ? defaultInternshipScreeningQuestions
+    : defaultJobScreeningQuestions;
+};
+
 const formatJobCard = (job) => ({
   id: job._id,
   publicId: job.publicId,
@@ -132,6 +214,8 @@ const formatJobCard = (job) => ({
   experience: formatExperience(job.experience),
   type: jobTypeLabels[job.jobType] || job.jobType,
   posted: formatPosted(job.publishedAt),
+  publishedAt: job.publishedAt,
+  createdAt: job.createdAt,
   rating: job.company.rating?.toFixed?.(1) || "0.0",
   reviews: formatReviews(job.company.reviewsCount),
   logo: job.company.logo || "/images/dashboard/company-logo1.svg",
@@ -161,6 +245,7 @@ const formatJobDetails = (job) => ({
   aboutCompany: job.company.description,
   companyIndustry: job.company.industry,
   companyLinks: formatCompanyLinks(job.company),
+  screeningQuestions: formatScreeningQuestions(job),
   hiringTimeline: "Recruiter usually responds within 3-5 working days.",
   views: job.views,
   expiresAt: job.expiresAt,
@@ -296,6 +381,8 @@ const buildJobFilter = (query) => {
     filter.jobType = jobTypes[0];
   } else if (jobTypes.length > 1) {
     filter.jobType = { $in: jobTypes };
+  } else if (query.opportunityType === "jobs") {
+    filter.jobType = { $ne: "internship" };
   }
 
   const categories = parseAllowedList(query.category, allowedCategories);
@@ -570,6 +657,7 @@ export const getJobs = asyncHandler(async (req, res) => {
     salaryMin: normalizedSalaryMinimums.join(","),
     salaryMax: req.query.salaryMax,
     salaryUnit: req.query.salaryUnit === "annual" ? "annual" : undefined,
+    opportunityType: req.query.opportunityType === "jobs" ? "jobs" : undefined,
     sort: sortDefinition.name,
     cursor: req.query.cursor,
     page: useLegacyPagination ? page : undefined,

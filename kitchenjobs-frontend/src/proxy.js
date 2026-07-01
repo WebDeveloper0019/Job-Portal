@@ -80,7 +80,10 @@ const getAuthenticatedDashboardPath = async (request) => {
   const token = request.cookies.get("kj_access_token")?.value;
   const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
 
-  if (!token || !backendUrl) return "";
+  if (!token) return "";
+
+  const fallbackDashboardPath = getDashboardPathFromAccessToken(token);
+  if (!backendUrl) return fallbackDashboardPath;
 
   try {
     const response = await fetch(`${backendUrl}/auth/me`, {
@@ -98,6 +101,22 @@ const getAuthenticatedDashboardPath = async (request) => {
     return role === "recruiter"
       ? "/recruiter/dashboard"
       : "/candidate/dashboard";
+  } catch {
+    return fallbackDashboardPath;
+  }
+};
+
+const getDashboardPathFromAccessToken = (token = "") => {
+  try {
+    const [, payload] = token.split(".");
+    if (!payload) return "";
+
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = JSON.parse(atob(base64));
+
+    if (decoded.role === "recruiter") return "/recruiter/dashboard";
+    if (decoded.role === "candidate") return "/candidate/dashboard";
+    return "";
   } catch {
     return "";
   }

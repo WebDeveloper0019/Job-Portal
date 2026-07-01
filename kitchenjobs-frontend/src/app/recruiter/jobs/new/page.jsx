@@ -370,7 +370,7 @@ export default function NewRecruiterJobPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <form onSubmit={handleSubmit} className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,360px)]">
         <div className="space-y-6">
           <Section
             title="Role basics"

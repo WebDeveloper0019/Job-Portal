@@ -2,7 +2,6 @@ export const JOB_TYPE_OPTIONS = [
   { label: "Full Time", value: "full_time" },
   { label: "Part Time", value: "part_time" },
   { label: "Contract", value: "contract" },
-  { label: "Internship", value: "internship" },
 ];
 
 export const EXPERIENCE_OPTIONS = [

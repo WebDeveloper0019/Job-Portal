@@ -11,7 +11,7 @@ export default function Navbar() {
         sticky top-0 z-[9999]
         w-full
         border-b border-orange-100
-        bg-white/80 backdrop-blur-xl
+        bg-white
         overflow-visible
       "
     >

@@ -9,10 +9,10 @@ export default async function RecruitersLayout({ children }) {
 
   return (
     <AuthBootstrap user={user}>
-      <div className="min-h-screen">
+      <div className="min-h-screen overflow-x-hidden">
         <RecruiterNavbar />
 
-        <main className="mx-auto max-w-[1536px] ">
+        <main className="mx-auto w-full max-w-[1536px] min-w-0">
           {children}
         </main>
 

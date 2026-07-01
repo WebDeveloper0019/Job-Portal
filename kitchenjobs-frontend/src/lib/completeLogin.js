@@ -18,5 +18,11 @@ export const verifyLoginSession = async () => {
 export const completeLoginNavigation = ({ user, destination }) => {
   localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
   localStorage.removeItem("kitchenjobs_access_token");
+
+  const currentPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (destination === currentPath) {
+    return;
+  }
+
   window.location.assign(destination);
 };

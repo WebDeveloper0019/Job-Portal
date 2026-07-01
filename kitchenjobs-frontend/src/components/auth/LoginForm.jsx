@@ -37,6 +37,7 @@ const LoginForm = ({ callbackUrl = "", intent = "" }) => {
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
     redirectTo: callbackUrl || undefined,
+    intent,
   });
 
   const handleChange = (e) => {

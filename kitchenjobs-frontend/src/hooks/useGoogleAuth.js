@@ -5,6 +5,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
+import { getPostLoginPath } from "@/lib/authNavigation";
 import {
   completeLoginNavigation,
   verifyLoginSession,
@@ -56,10 +57,7 @@ const loadGoogleScript = () => {
   return googleScriptPromise;
 };
 
-const getRedirectPath = (role) =>
-  role === "recruiter" ? "/recruiter/dashboard" : "/candidate/dashboard";
-
-export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
+export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "" } = {}) => {
   const dispatch = useAppDispatch();
   const timeoutRef = useRef(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -96,11 +94,14 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
       dispatch(setCredentials({ user: verifiedUser }));
       completeLoginNavigation({
         user: verifiedUser,
-        destination:
-          redirectTo || getRedirectPath(verifiedUser.role || role),
+        destination: getPostLoginPath({
+          callbackUrl: redirectTo,
+          intent,
+          role: verifiedUser.role || role,
+        }),
       });
     },
-    [dispatch, redirectTo, role]
+    [dispatch, intent, redirectTo, role]
   );
 
   const startGoogleAuth = useCallback(async () => {

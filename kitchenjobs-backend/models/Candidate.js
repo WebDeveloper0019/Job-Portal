@@ -58,8 +58,22 @@ const jobPreferencesSchema = new mongoose.Schema(
   {
     preferredRoles: [{ type: String, trim: true, maxlength: 80 }],
     preferredLocations: [{ type: String, trim: true, maxlength: 80 }],
-    expectedSalaryMin: { type: Number, min: 0 },
-    expectedSalaryMax: { type: Number, min: 0 },
+    expectedSalaryMin: { type: Number, min: 0, max: 12000000 },
+    expectedSalaryMax: {
+      type: Number,
+      min: 0,
+      max: 12000000,
+      validate: {
+        validator(value) {
+          return (
+            value === undefined ||
+            this.expectedSalaryMin === undefined ||
+            value >= this.expectedSalaryMin
+          );
+        },
+        message: "Maximum expected salary must be higher than minimum expected salary.",
+      },
+    },
     salaryPeriod: {
       type: String,
       enum: ["monthly", "yearly"],
@@ -80,7 +94,7 @@ const jobPreferencesSchema = new mongoose.Schema(
     availableFrom: Date,
     willingToRelocate: { type: Boolean, default: false },
     preferredWorkplaces: [{ type: String, trim: true, maxlength: 80 }],
-    currentSalary: { type: Number, min: 0 },
+    currentSalary: { type: Number, min: 0, max: 12000000 },
     noticePeriod: { type: String, trim: true, maxlength: 60 },
     availabilityStatus: {
       type: String,

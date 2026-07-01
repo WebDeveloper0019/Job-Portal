@@ -80,18 +80,18 @@ export default function CandidateDashboardPage() {
     : "/jobs";
 
   return (
-    <div className="mt-2 space-y-8">
-      <section className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-orange-100 bg-white px-8 py-10 shadow-sm lg:px-12">
+    <div className="mt-2 min-w-0 space-y-8">
+      <section className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-orange-100 bg-white px-5 py-8 shadow-sm sm:px-8 sm:py-10 lg:px-12">
         <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-orange-100/60 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 h-44 w-44 rounded-full bg-orange-50 blur-3xl" />
 
-        <div className="relative z-10 grid items-center gap-12 lg:grid-cols-2">
-          <div className="max-w-xl">
+        <div className="relative z-10 grid min-w-0 items-center gap-12 lg:grid-cols-2">
+          <div className="min-w-0 max-w-xl">
             <span className="inline-flex body-font items-center rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
               Welcome Back
             </span>
 
-            <h1 className="mt-5 text-4xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
+            <h1 className="mt-5 text-3xl font-bold leading-tight text-[#1F2937] sm:text-4xl lg:text-5xl">
               Find Your Next
               <span className="block text-[#F97316]">Kitchen Job</span>
             </h1>
@@ -101,7 +101,7 @@ export default function CandidateDashboardPage() {
               match your skills and career goals.
             </p>
 
-            <div className="mt-7 flex items-center rounded-2xl border border-orange-100 bg-white px-5 py-4 shadow-sm">
+            <div className="mt-7 flex min-w-0 items-center rounded-2xl border border-orange-100 bg-white px-4 py-3 shadow-sm sm:px-5 sm:py-4">
               <Search size={20} className="mr-3 shrink-0 text-gray-400" />
 
               <input
@@ -159,7 +159,7 @@ export default function CandidateDashboardPage() {
       </section>
 
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center justify-between gap-4">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
               Recommended jobs for you
@@ -265,7 +265,7 @@ export default function CandidateDashboardPage() {
         </div>
       </section>
 
-      <section className="rounded-[30px] bg-white p-6 shadow-sm">
+      {/* <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
@@ -349,9 +349,9 @@ export default function CandidateDashboardPage() {
             </Link>
           ))}
         </div>
-      </section>
+      </section> */}
 
-      <section className="rounded-[30px] bg-white p-6 shadow-sm">
+      <section className="rounded-[30px] bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-6">
           <h2 className=" text-xl font-bold text-[#1F2937]">
             Career Insights

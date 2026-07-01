@@ -67,6 +67,33 @@ const companySnapshotSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const screeningQuestionSchema = new mongoose.Schema(
+  {
+    question: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 300,
+    },
+    type: {
+      type: String,
+      enum: [
+        "short_text",
+        "long_text",
+        "yes_no",
+        "single_select",
+        "multi_select",
+        "number",
+        "date",
+      ],
+      default: "short_text",
+    },
+    options: [{ type: String, trim: true, maxlength: 120 }],
+    required: { type: Boolean, default: false },
+  },
+  { _id: true }
+);
+
 const jobSchema = new mongoose.Schema(
   {
     title: {
@@ -151,6 +178,7 @@ const jobSchema = new mongoose.Schema(
     responsibilities: [{ type: String, trim: true, maxlength: 300 }],
     requirements: [{ type: String, trim: true, maxlength: 300 }],
     benefits: [{ type: String, trim: true, maxlength: 300 }],
+    screeningQuestions: [screeningQuestionSchema],
     company: {
       type: companySnapshotSchema,
       required: true,

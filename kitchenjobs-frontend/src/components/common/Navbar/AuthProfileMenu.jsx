@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import {
   Bookmark,
@@ -20,9 +19,28 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch } from "@/lib/apiClient";
+import { apiFetch, apiPath } from "@/lib/apiClient";
 import { useAppDispatch } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
+
+const normalizeAvatarUrl = (value = "") => {
+  const avatar = String(value || "").trim();
+  if (!avatar) return "";
+  if (/googleusercontent\.com/i.test(avatar)) return "";
+  if (
+    avatar.startsWith("blob:") ||
+    avatar.startsWith("data:") ||
+    avatar.startsWith("http")
+  ) {
+    return avatar;
+  }
+  if (avatar.startsWith("/api/proxy/")) return avatar;
+  if (avatar.startsWith("/api/v1/")) {
+    return apiPath(avatar.replace(/^\/api\/v1\/?/, ""));
+  }
+  if (avatar.startsWith("/candidate/avatar")) return apiPath(avatar);
+  return avatar;
+};
 
 const candidateLinks = [
   {
@@ -49,12 +67,12 @@ const candidateLinks = [
     icon: Bookmark,
     description: "Jobs to review later",
   },
-  {
-    name: "Resume",
-    href: "/candidate/resume",
-    icon: FileText,
-    description: "Upload and improve resume",
-  },
+  // {
+  //   name: "Resume",
+  //   href: "/candidate/resume",
+  //   icon: FileText,
+  //   description: "Upload and improve resume",
+  // },
   {
     name: "Settings",
     href: "/candidate/settings",
@@ -365,6 +383,8 @@ function RecruiterMenuContent({
 
 function Avatar({ user, name, initials, candidate = false, large = false }) {
   const size = large ? "h-14 w-14" : candidate ? "h-10 w-10" : "h-9 w-9";
+  const avatarSrc = normalizeAvatarUrl(user?.avatar);
+
   return (
     <span
       className={`relative grid ${size} shrink-0 place-items-center overflow-hidden rounded-full ${
@@ -373,13 +393,16 @@ function Avatar({ user, name, initials, candidate = false, large = false }) {
           : "bg-orange-100 text-sm font-bold text-[#F97316]"
       }`}
     >
-      {user?.avatar ? (
-        <Image
-          src={user.avatar}
+      {avatarSrc ? (
+        <img
+          src={avatarSrc}
           alt={name}
-          fill
-          sizes={large ? "56px" : "40px"}
-          className="object-cover"
+          className="h-full w-full object-cover"
+          loading="eager"
+          referrerPolicy="no-referrer"
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
         />
       ) : (
         initials || <UserRound size={large ? 22 : 18} />

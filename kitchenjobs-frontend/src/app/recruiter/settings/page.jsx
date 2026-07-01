@@ -4,7 +4,7 @@ import { Bell, Lock, Mail, Save, ShieldCheck, UserCog } from "lucide-react";
 
 export default function RecruiterAccountSettingsPage() {
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900">
           Account Settings
@@ -14,7 +14,7 @@ export default function RecruiterAccountSettingsPage() {
         </p>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,340px)]">
         <main className="space-y-6">
           <section className="rounded-lg border border-gray-200 bg-white">
             <div className="flex items-center gap-3 border-b border-gray-100 px-6 py-4">
