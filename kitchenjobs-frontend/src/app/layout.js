@@ -20,6 +20,7 @@ export default async function RootLayout({
         className={`
           ${plusJakarta.variable}
           ${inter.variable}
+          overflow-x-hidden
         `}
       >
        

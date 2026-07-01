@@ -41,7 +41,7 @@ const verificationSteps = [
 
 export default function RecruiterVerificationPage() {
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-lg border border-orange-100 bg-orange-50 p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
@@ -64,7 +64,7 @@ export default function RecruiterVerificationPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_340px]">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,340px)]">
         <main className="space-y-6">
           <section className="rounded-lg border border-gray-200 bg-white">
             <div className="border-b border-gray-100 px-6 py-4">

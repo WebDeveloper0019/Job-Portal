@@ -45,7 +45,7 @@ export default function HeroSection() {
         className="
           relative
 
-          max-w-[1400px]
+          max-w-7xl
           mx-auto
 
           px-4

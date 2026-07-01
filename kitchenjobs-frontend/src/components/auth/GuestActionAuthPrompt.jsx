@@ -15,6 +15,7 @@ export default function GuestActionAuthPrompt({
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
     redirectTo: callbackUrl,
+    intent,
   });
 
   useEffect(() => {

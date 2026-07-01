@@ -62,6 +62,79 @@ const sanitizeText = (value, maxLength = 1000) =>
     .trim()
     .slice(0, maxLength);
 
+const parseSalaryAmount = (value, label = "salary") => {
+  if (value === undefined || value === null || value === "") return undefined;
+
+  const raw = String(value).trim();
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new ApiError(400, `Enter a valid ${label} amount.`);
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
+  const match = normalized.match(/\d+(?:\.\d+)?/);
+  if (!match) {
+    throw new ApiError(400, `Enter a valid ${label} amount.`);
+  }
+
+  let amount = Number(match[0]);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new ApiError(400, `Enter a valid ${label} amount.`);
+  }
+
+  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) {
+    amount *= 100000;
+  } else if (/\bk\b/.test(normalized)) {
+    amount *= 1000;
+  }
+
+  amount = Math.round(amount);
+  if (amount > 12000000) {
+    throw new ApiError(400, `${label} looks too high. Please enter a realistic amount.`);
+  }
+
+  return amount;
+};
+
+const sanitizeJobPreferences = (preferences = {}) => {
+  const salaryPeriod =
+    preferences.salaryPeriod === "yearly" ? "yearly" : "monthly";
+  const expectedSalaryMin = parseSalaryAmount(
+    preferences.expectedSalaryMin,
+    "minimum expected salary"
+  );
+  const expectedSalaryMax = parseSalaryAmount(
+    preferences.expectedSalaryMax,
+    "maximum expected salary"
+  );
+  const currentSalary = parseSalaryAmount(
+    preferences.currentSalary,
+    "current salary"
+  );
+
+  if (
+    expectedSalaryMin !== undefined &&
+    expectedSalaryMax !== undefined &&
+    expectedSalaryMax < expectedSalaryMin
+  ) {
+    throw new ApiError(
+      400,
+      "Maximum expected salary must be higher than minimum expected salary."
+    );
+  }
+
+  return {
+    ...preferences,
+    preferredRoles: sanitizeStringArray(preferences.preferredRoles, 20),
+    preferredLocations: sanitizeStringArray(preferences.preferredLocations, 20),
+    preferredWorkplaces: sanitizeStringArray(preferences.preferredWorkplaces, 10),
+    expectedSalaryMin,
+    expectedSalaryMax,
+    currentSalary,
+    salaryPeriod,
+    noticePeriod: sanitizeText(preferences.noticePeriod, 60),
+  };
+};
+
 const sanitizeName = (value) => {
   const name = sanitizeText(value, 80);
   if (!name) return "";
@@ -334,21 +407,7 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
   }
 
   if (updateData.jobPreferences) {
-    updateData.jobPreferences = {
-      ...updateData.jobPreferences,
-      preferredRoles: sanitizeStringArray(
-        updateData.jobPreferences.preferredRoles,
-        20
-      ),
-      preferredLocations: sanitizeStringArray(
-        updateData.jobPreferences.preferredLocations,
-        20
-      ),
-      preferredWorkplaces: sanitizeStringArray(
-        updateData.jobPreferences.preferredWorkplaces,
-        10
-      ),
-    };
+    updateData.jobPreferences = sanitizeJobPreferences(updateData.jobPreferences);
   }
 
   if (accountName) {

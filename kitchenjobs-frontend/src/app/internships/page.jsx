@@ -13,7 +13,6 @@ import {
   MapPin,
   Search,
   Sparkles,
-  Star,
 } from "lucide-react";
 import InternshipFilterSidebar from "@/components/internships/InternshipFilterSidebar";
 import InternshipMobileFilterDrawer from "@/components/internships/InternshipMobileFilterDrawer";
@@ -44,6 +43,11 @@ const toArray = (value) => {
   return String(value).split(",").map((item) => item.trim()).filter(Boolean);
 };
 
+const queryValue = (params, key) => {
+  const values = params.getAll(key);
+  return values.length > 1 ? values : params.get(key);
+};
+
 const readRouteState = (pathname) => {
   const params = new URLSearchParams(
     typeof window === "undefined" ? "" : window.location.search
@@ -51,17 +55,22 @@ const readRouteState = (pathname) => {
   const parsed = parseInternshipFilterPath(
     params.get("prettyPath") || pathname
   );
+  const value = (key) => parsed[key] ?? queryValue(params, key);
+  const stipendMin = Number(value("stipendMin") ?? value("salaryMin"));
+  const stipendMax = Number(value("stipendMax") ?? value("salaryMax"));
+
   return {
     filters: {
-      durationBands: toArray(parsed.durationBands),
-      stipendMin: Number(parsed.stipendMin) || 0,
-      stipendMax: Number(parsed.stipendMax) || 50000,
-      locations: toArray(parsed.location),
-      categories: toArray(parsed.departments),
-      postedDate: parsed.postedDate || "any",
+      durationBands: toArray(value("durationBands")),
+      stipendMin: Number.isFinite(stipendMin) ? stipendMin : 0,
+      stipendMax:
+        Number.isFinite(stipendMax) && stipendMax > 0 ? stipendMax : 50000,
+      locations: toArray(value("location")),
+      categories: toArray(value("departments")),
+      postedDate: value("postedDate") || "any",
     },
-    keyword: parsed.keyword || "",
-    sort: parsed.sort || "latest",
+    keyword: value("keyword") || "",
+    sort: value("sort") || "latest",
   };
 };
 
@@ -172,8 +181,6 @@ function Autocomplete({
 
 function InternshipCardActions({ internship }) {
   const {
-    applied,
-    apply,
     authPrompt,
     busy,
     dismissAuthPrompt,
@@ -196,18 +203,6 @@ function InternshipCardActions({ internship }) {
         className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50"
       >
         <Bookmark size={18} className={saved ? "fill-current" : ""} />
-      </button>
-      <button
-        type="button"
-        onClick={(event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          apply();
-        }}
-        disabled={busy === "apply" || applied}
-        className="inline-flex h-11 items-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600 disabled:cursor-not-allowed disabled:bg-emerald-600"
-      >
-        {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
       </button>
       <GuestActionAuthPrompt
         {...authPrompt}
@@ -305,6 +300,8 @@ export default function InternshipsPage() {
           if (requestError.name === "AbortError") return;
           setError(requestError.message);
           setInternships([]);
+          setNextCursor(null);
+          setHasMore(false);
         })
         .finally(() => setLoading(false));
     }, 180);
@@ -317,6 +314,7 @@ export default function InternshipsPage() {
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
     setLoadingMore(true);
+    setError("");
     try {
       const response = await apiFetch(
         `/jobs?${buildQuery(filters, keyword, sort, nextCursor)}`
@@ -365,7 +363,7 @@ export default function InternshipsPage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F6FBFF]">
+    <main className="min-h-screen overflow-x-hidden bg-[#F6FBFF]">
       <section className="border-b border-orange-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="relative overflow-visible rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
@@ -439,7 +437,7 @@ export default function InternshipsPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[310px_1fr] lg:px-8">
+      <section className="mx-auto grid max-w-7xl min-w-0 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:px-8">
         <aside className="hidden lg:block">
           <div className="sticky top-28 space-y-5">
             <InternshipFilterSidebar
@@ -564,10 +562,6 @@ export default function InternshipsPage() {
                         <Clock3 size={15} />
                         {internship.posted}
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Star size={15} className="fill-[#F97316] text-[#F97316]" />
-                        {internship.rating} · {internship.reviews}
-                      </span>
                     </div>
                     <p className="mt-4 font-bold text-[#1F2937]">
                       {internship.salary}
@@ -584,7 +578,7 @@ export default function InternshipsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-3 xl:flex-col xl:items-end">
+                <div className="flex shrink-0 items-center gap-3 xl:items-end">
                   <InternshipCardActions internship={internship} />
                 </div>
               </div>

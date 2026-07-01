@@ -63,7 +63,7 @@ function ShellContent({ children }) {
   }
 
   return (
-    <div className={`${outfit.className} min-h-screen xl:flex`}>
+    <div className={`${outfit.className} min-h-screen overflow-x-hidden xl:flex`}>
       <AppSidebar />
       <Backdrop />
 
@@ -72,7 +72,7 @@ function ShellContent({ children }) {
       >
         <AppHeader />
 
-        <main className="mx-auto w-full max-w-[1536px] min-w-0 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-[1536px] min-w-0 overflow-x-hidden p-4 md:p-6">
           {children}
         </main>
       </div>

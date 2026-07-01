@@ -33,6 +33,28 @@ const interviewSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const applicationAnswerSchema = new mongoose.Schema(
+  {
+    questionId: { type: String, trim: true },
+    question: { type: String, trim: true, maxlength: 300 },
+    type: {
+      type: String,
+      enum: [
+        "short_text",
+        "long_text",
+        "yes_no",
+        "single_select",
+        "multi_select",
+        "number",
+        "date",
+      ],
+      default: "short_text",
+    },
+    answer: mongoose.Schema.Types.Mixed,
+  },
+  { _id: false }
+);
+
 const applicationSchema = new mongoose.Schema(
   {
     candidate: {
@@ -79,6 +101,7 @@ const applicationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 1000,
     },
+    screeningAnswers: [applicationAnswerSchema],
     jobSnapshot: {
       title: String,
       slug: String,

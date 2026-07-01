@@ -281,6 +281,7 @@ const formatRecruiterApplication = (application) => ({
     skills: application.candidateSnapshot.skills || [],
   },
   resume: application.resumeSnapshot,
+  screeningAnswers: application.screeningAnswers || [],
   job: application.jobSnapshot,
   recruiterActivity: application.recruiterActivity,
   interview: application.interview,

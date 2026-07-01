@@ -66,12 +66,12 @@ const drawerLinks = [
     icon: Bookmark,
     description: "Jobs to review later",
   },
-  {
-    name: "Resume",
-    href: "/candidate/resume",
-    icon: FileText,
-    description: "Upload and improve resume",
-  },
+  // {
+  //   name: "Resume",
+  //   href: "/candidate/resume",
+  //   icon: FileText,
+  //   description: "Upload and improve resume",
+  // },
   {
     name: "Settings",
     href: "/candidate/settings",
@@ -172,9 +172,9 @@ export default function CandidateHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-[1000] border-b border-orange-100 bg-white/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-[1000] overflow-visible border-b border-orange-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-20 items-center justify-between">
+          <div className="flex h-20 min-w-0 items-center justify-between">
             <Link
               href="/candidate/dashboard"
               className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
@@ -217,7 +217,7 @@ export default function CandidateHeader() {
               <Dropdown title="Resources" links={resourceLinks} width="w-64" />
             </nav>
 
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
               <div className="hidden lg:block">
                 <DashboardNotificationButton activityHref="/notifications" />
               </div>
@@ -230,12 +230,12 @@ export default function CandidateHeader() {
                   flex
                   min-h-12
                   items-center
-                  gap-3
+                  gap-2
                   rounded-[18px]
                   border
                   border-orange-100
                   bg-white
-                  px-2.5
+                  px-2
                   py-2
                   shadow-[0_10px_30px_rgba(249,115,22,0.08)]
                   transition-all
@@ -267,7 +267,7 @@ export default function CandidateHeader() {
                 
                 </span>
 
-                <span className="hidden min-w-[128px] text-left sm:block">
+                <span className="hidden min-w-0 text-left sm:block sm:w-[128px]">
                   <span className="flex items-center gap-1.5">
                     {isAuthReady ? (
                       <>

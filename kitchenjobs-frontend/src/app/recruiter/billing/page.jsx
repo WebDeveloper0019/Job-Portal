@@ -246,7 +246,7 @@ export default function RecruiterBillingPage() {
   return (
     <div className="space-y-8">
       <section className="overflow-hidden rounded-[28px] border border-orange-100 bg-white shadow-sm">
-        <div className="grid gap-6 bg-gradient-to-br from-orange-50 via-white to-white p-6 lg:grid-cols-[1fr_380px]">
+        <div className="grid min-w-0 gap-6 bg-gradient-to-br from-orange-50 via-white to-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
           <div>
             <div className="flex items-center gap-3">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#F97316] text-white shadow-lg shadow-orange-200">
@@ -446,7 +446,7 @@ export default function RecruiterBillingPage() {
       </section>
 
       <section className="overflow-hidden rounded-[28px] border border-gray-900 bg-gray-950 text-white shadow-xl">
-        <div className="grid gap-8 p-6 lg:grid-cols-[1fr_420px]">
+        <div className="grid min-w-0 gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
           <div>
             <div className="flex items-center gap-3">
               <span className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10 text-orange-200">
@@ -482,7 +482,7 @@ export default function RecruiterBillingPage() {
         </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1fr_380px]">
+      <section className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
         <div className="rounded-[24px] border border-orange-100 bg-white p-6 shadow-sm">
           <div className="flex items-center gap-3">
             <ShieldCheck className="text-[#F97316]" size={24} />
