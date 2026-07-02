@@ -200,7 +200,7 @@ export default function RecruitersLandingPage() {
 
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                href="/recruiter/post-job"
+                href="/recruiter/jobs/new"
                 className="inline-flex h-13 items-center justify-center rounded-xl bg-[#F97316] px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
               >
                 Post a Job Free
@@ -618,7 +618,7 @@ export default function RecruitersLandingPage() {
 
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                href="/recruiter/post-job"
+                href="/recruiter/jobs/new"
                 className="rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#F97316]"
               >
                 Post Job Free

@@ -1,10 +1,25 @@
 import express from "express";
 import {
+  confirmRecruiterCheckoutSession,
+  createRecruiterCheckoutSession,
+  getRecruiterBillingTransactions,
+} from "../controllers/recruiterBillingController.js";
+import {
+  downloadRecruiterCandidateResume,
+  markRecruiterCandidateViewed,
+  saveRecruiterCandidate,
+  searchRecruiterCandidates,
+  unlockRecruiterCandidate,
+  updateRecruiterCandidateMeta,
+} from "../controllers/recruiterCandidateController.js";
+import {
   closeRecruiterJob,
   createRecruiterJob,
   deleteRecruiterCompanyLogo,
   deleteRecruiterVerificationDocument,
+  getRecruiterAnalytics,
   getRecruiterDashboard,
+  getRecruiterAtsPipeline,
   getRecruiterApplicationById,
   getRecruiterInterviews,
   getRecruiterJobApplications,
@@ -12,6 +27,7 @@ import {
   getMyRecruiterJobById,
   getMyRecruiterJobs,
   getMyRecruiterProfile,
+  manageRecruiterApplicationInterview,
   updateRecruiterApplicationStatus,
   updateMyRecruiterProfile,
   updateRecruiterJob,
@@ -31,6 +47,22 @@ router.use(protect);
 router.use(allowRoles("recruiter"));
 
 router.get("/dashboard", getRecruiterDashboard);
+router.get("/analytics", getRecruiterAnalytics);
+router.get("/ats/pipeline", getRecruiterAtsPipeline);
+
+router.post("/billing/checkout", createRecruiterCheckoutSession);
+router.post("/billing/confirm", confirmRecruiterCheckoutSession);
+router.get("/billing/transactions", getRecruiterBillingTransactions);
+
+router.get("/candidates", searchRecruiterCandidates);
+router.post("/candidates/:candidateId/view", markRecruiterCandidateViewed);
+router.post("/candidates/:candidateId/save", saveRecruiterCandidate);
+router.patch("/candidates/:candidateId/meta", updateRecruiterCandidateMeta);
+router.post("/candidates/:candidateId/unlock", unlockRecruiterCandidate);
+router.post(
+  "/candidates/:candidateId/resume-download",
+  downloadRecruiterCandidateResume
+);
 
 router.get("/profile", getMyRecruiterProfile);
 router.patch("/profile", updateMyRecruiterProfile);
@@ -59,5 +91,9 @@ router.get("/jobs/:jobId/applications", getRecruiterJobApplications);
 router.get("/interviews", getRecruiterInterviews);
 router.get("/applications/:applicationId", getRecruiterApplicationById);
 router.patch("/applications/:applicationId/status", updateRecruiterApplicationStatus);
+router.patch(
+  "/applications/:applicationId/interview",
+  manageRecruiterApplicationInterview
+);
 
 export default router;

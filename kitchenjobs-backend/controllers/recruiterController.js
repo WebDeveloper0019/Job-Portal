@@ -2,6 +2,8 @@ import slugify from "slugify";
 import Recruiter from "../models/Recruiter.js";
 import Job from "../models/Job.js";
 import Application from "../models/Application.js";
+import RecruiterCandidate from "../models/RecruiterCandidate.js";
+import RecruiterTransaction from "../models/RecruiterTransaction.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import {
@@ -66,6 +68,9 @@ const recruiterApplicationStatuses = [
   "rejected",
 ];
 
+const interviewModes = ["online", "in_person", "phone"];
+const interviewRecommendations = ["", "strong_hire", "hire", "hold", "reject"];
+
 const statusLabels = {
   applied: "Applied",
   viewed: "Viewed",
@@ -75,6 +80,52 @@ const statusLabels = {
   offer: "Offer",
   hired: "Hired",
   rejected: "Rejected",
+};
+
+const atsPipelineStages = [
+  {
+    key: "applied",
+    label: "Applied",
+    description: "New candidates waiting for recruiter review.",
+  },
+  {
+    key: "under_review",
+    label: "Screening",
+    description: "Candidates being screened for fit.",
+  },
+  {
+    key: "shortlisted",
+    label: "Shortlisted",
+    description: "Profiles selected for next step.",
+  },
+  {
+    key: "interview_scheduled",
+    label: "Interview",
+    description: "Candidates with interview action.",
+  },
+  {
+    key: "offer",
+    label: "Offer",
+    description: "Candidates moved to offer stage.",
+  },
+  {
+    key: "hired",
+    label: "Hired",
+    description: "Candidates successfully hired.",
+  },
+  {
+    key: "rejected",
+    label: "Rejected",
+    description: "Candidates no longer moving forward.",
+  },
+];
+
+const analyticsRangeOptions = {
+  "7d": { days: 7, label: "Last 7 days" },
+  "30d": { days: 30, label: "Last 30 days" },
+  "90d": { days: 90, label: "Last 90 days" },
+  "180d": { days: 180, label: "Last 180 days" },
+  "365d": { days: 365, label: "Last 12 months" },
 };
 
 const sanitizeStringArray = (items, maxItems = 30) => {
@@ -98,6 +149,96 @@ const pickAllowedFields = (body, allowedFields) => {
   });
 
   return data;
+};
+
+const getAnalyticsRange = (value) => {
+  const key = analyticsRangeOptions[value] ? value : "30d";
+  const option = analyticsRangeOptions[key];
+  const toDate = new Date();
+  const fromDate = new Date(toDate);
+  fromDate.setDate(fromDate.getDate() - option.days + 1);
+  fromDate.setHours(0, 0, 0, 0);
+
+  return {
+    key,
+    label: option.label,
+    days: option.days,
+    interval: option.days <= 45 ? "day" : "month",
+    fromDate,
+    toDate,
+  };
+};
+
+const getDateBucketKey = (date, interval) => {
+  const iso = new Date(date).toISOString();
+  return interval === "month" ? iso.slice(0, 7) : iso.slice(0, 10);
+};
+
+const getDateBucketLabel = (date, interval) => {
+  const formatter =
+    interval === "month"
+      ? new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit" })
+      : new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" });
+
+  return formatter.format(new Date(date));
+};
+
+const buildDateBuckets = ({ fromDate, toDate, interval }) => {
+  const buckets = [];
+  const cursor =
+    interval === "month"
+      ? new Date(fromDate.getFullYear(), fromDate.getMonth(), 1)
+      : new Date(fromDate);
+
+  while (cursor <= toDate) {
+    buckets.push({
+      key: getDateBucketKey(cursor, interval),
+      label: getDateBucketLabel(cursor, interval),
+      value: 0,
+    });
+
+    if (interval === "month") {
+      cursor.setMonth(cursor.getMonth() + 1);
+    } else {
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+
+  return buckets;
+};
+
+const fillDateBuckets = (baseBuckets, rows = [], valueField = "count") => {
+  const rowMap = rows.reduce((acc, row) => {
+    acc[row._id] = Number(row[valueField] || 0);
+    return acc;
+  }, {});
+
+  return baseBuckets.map((bucket) => ({
+    ...bucket,
+    value: rowMap[bucket.key] || 0,
+  }));
+};
+
+const countMapFromAggregate = (rows = []) =>
+  rows.reduce((acc, row) => {
+    acc[row._id || "unknown"] = Number(row.count || 0);
+    return acc;
+  }, {});
+
+const currencySumMapFromAggregate = (rows = []) =>
+  rows.reduce((acc, row) => {
+    acc[row._id || "unknown"] = {
+      count: Number(row.count || 0),
+      amount: Number(row.amount || 0),
+    };
+    return acc;
+  }, {});
+
+const safeRate = (part, total) => {
+  const numerator = Number(part || 0);
+  const denominator = Number(total || 0);
+  if (!denominator) return 0;
+  return Math.round((numerator / denominator) * 1000) / 10;
 };
 
 const normalizeHttpsUrl = (value, allowedHosts = []) => {
@@ -328,6 +469,59 @@ const formatRecruiterInterview = (application) => ({
   interview: application.interview,
   recruiterActivity: application.recruiterActivity,
 });
+
+const sanitizeText = (value, maxLength = 500) =>
+  String(value || "").trim().slice(0, maxLength);
+
+const normalizeInterviewPayload = (payload = {}) => {
+  const mode = interviewModes.includes(payload.mode) ? payload.mode : "online";
+  const scheduledAt = payload.scheduledAt ? new Date(payload.scheduledAt) : null;
+
+  if (!scheduledAt || Number.isNaN(scheduledAt.getTime())) {
+    throw new ApiError(400, "Choose a valid interview date and time.");
+  }
+
+  return {
+    scheduledAt,
+    mode,
+    location: sanitizeText(payload.location, 300),
+    meetingLink: sanitizeText(payload.meetingLink, 500),
+    notes: sanitizeText(payload.notes, 1000),
+  };
+};
+
+const debitInterviewCreditIfNeeded = async ({ application, recruiterUser }) => {
+  const shouldConsumeInterviewCredit =
+    application.status !== "interview_scheduled" &&
+    !application.interview?.scheduledAt;
+
+  if (!shouldConsumeInterviewCredit) return null;
+
+  const recruiterForInterview = await getOrCreateRecruiter(recruiterUser);
+  const { entitlements } = assertRecruiterCanScheduleInterview(recruiterForInterview);
+
+  if (entitlements.interviewCredits === Number.POSITIVE_INFINITY) {
+    return null;
+  }
+
+  const creditUpdate = await Recruiter.findOneAndUpdate(
+    {
+      _id: recruiterForInterview._id,
+      "plan.interviewCredits": { $gt: 0 },
+    },
+    { $inc: { "plan.interviewCredits": -1 } },
+    { new: true }
+  );
+
+  if (!creditUpdate) {
+    throw new ApiError(
+      402,
+      "You do not have interview scheduling credits left. Upgrade your recruiter plan to schedule more interviews."
+    );
+  }
+
+  return recruiterForInterview;
+};
 
 export const getMyRecruiterProfile = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
@@ -675,6 +869,338 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
   });
 });
 
+export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+  const range = getAnalyticsRange(req.query.range);
+  const baseBuckets = buildDateBuckets(range);
+  const dateFormat = range.interval === "month" ? "%Y-%m" : "%Y-%m-%d";
+  const rangeMatch = { $gte: range.fromDate, $lte: range.toDate };
+
+  const [
+    jobStatusRows,
+    jobsCreatedCount,
+    applicationStatusRows,
+    applicationTrendRows,
+    jobTrendRows,
+    revenueTrendRows,
+    topApplicationJobs,
+    engagementJobs,
+    jobTypeRows,
+    categoryRows,
+    interviewRows,
+    candidateActivityRows,
+    billingRows,
+  ] = await Promise.all([
+    Job.aggregate([
+      { $match: { postedBy: req.user._id } },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+          applications: { $sum: "$applicationsCount" },
+          views: { $sum: "$views" },
+          openings: { $sum: "$openings" },
+        },
+      },
+    ]),
+    Job.countDocuments({
+      postedBy: req.user._id,
+      createdAt: rangeMatch,
+    }),
+    Application.aggregate([
+      { $match: { recruiter: req.user._id, appliedAt: rangeMatch } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+    Application.aggregate([
+      { $match: { recruiter: req.user._id, appliedAt: rangeMatch } },
+      {
+        $group: {
+          _id: { $dateToString: { format: dateFormat, date: "$appliedAt" } },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+    Job.aggregate([
+      { $match: { postedBy: req.user._id, createdAt: rangeMatch } },
+      {
+        $group: {
+          _id: { $dateToString: { format: dateFormat, date: "$createdAt" } },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+    RecruiterTransaction.aggregate([
+      {
+        $match: {
+          user: req.user._id,
+          status: "paid",
+          paidAt: rangeMatch,
+        },
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: dateFormat, date: "$paidAt" } },
+          amount: { $sum: "$amount" },
+        },
+      },
+      { $sort: { _id: 1 } },
+    ]),
+    Application.aggregate([
+      { $match: { recruiter: req.user._id, appliedAt: rangeMatch } },
+      {
+        $group: {
+          _id: "$job",
+          title: { $first: "$jobSnapshot.title" },
+          companyName: { $first: "$jobSnapshot.companyName" },
+          location: { $first: "$jobSnapshot.location" },
+          applications: { $sum: 1 },
+          shortlisted: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "shortlisted"] }, 1, 0],
+            },
+          },
+          interviews: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "interview_scheduled"] }, 1, 0],
+            },
+          },
+          hired: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "hired"] }, 1, 0],
+            },
+          },
+        },
+      },
+      { $sort: { applications: -1, hired: -1 } },
+      { $limit: 8 },
+    ]),
+    Job.find({ postedBy: req.user._id })
+      .select("_id title status views applicationsCount openings jobType category location createdAt")
+      .sort({ applicationsCount: -1, views: -1, createdAt: -1 })
+      .limit(8)
+      .lean(),
+    Job.aggregate([
+      { $match: { postedBy: req.user._id } },
+      { $group: { _id: "$jobType", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
+    Job.aggregate([
+      { $match: { postedBy: req.user._id } },
+      { $group: { _id: "$category", count: { $sum: 1 } } },
+      { $sort: { count: -1 } },
+    ]),
+    Application.aggregate([
+      {
+        $match: {
+          recruiter: req.user._id,
+          "interview.scheduledAt": rangeMatch,
+        },
+      },
+      { $group: { _id: "$interview.status", count: { $sum: 1 } } },
+    ]),
+    RecruiterCandidate.aggregate([
+      { $match: { recruiterUser: req.user._id } },
+      {
+        $facet: {
+          viewed: [
+            { $match: { viewedAt: rangeMatch } },
+            { $count: "count" },
+          ],
+          unlocked: [
+            { $match: { unlockedAt: rangeMatch } },
+            { $count: "count" },
+          ],
+          downloaded: [
+            { $match: { downloadedAt: rangeMatch } },
+            { $count: "count" },
+          ],
+          saved: [{ $match: { saved: true } }, { $count: "count" }],
+        },
+      },
+    ]),
+    RecruiterTransaction.aggregate([
+      { $match: { user: req.user._id, createdAt: rangeMatch } },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+          amount: { $sum: "$amount" },
+        },
+      },
+    ]),
+  ]);
+
+  const jobStatusMap = jobStatusRows.reduce((acc, item) => {
+    acc[item._id || "unknown"] = {
+      count: Number(item.count || 0),
+      applications: Number(item.applications || 0),
+      views: Number(item.views || 0),
+      openings: Number(item.openings || 0),
+    };
+    return acc;
+  }, {});
+  const applicationStatusMap = countMapFromAggregate(applicationStatusRows);
+  const interviewMap = countMapFromAggregate(interviewRows);
+  const billingMap = currencySumMapFromAggregate(billingRows);
+  const candidateFacet = candidateActivityRows[0] || {};
+  const facetCount = (key) => Number(candidateFacet[key]?.[0]?.count || 0);
+
+  const totalJobs = Object.values(jobStatusMap).reduce(
+    (sum, item) => sum + item.count,
+    0
+  );
+  const totalViews = Object.values(jobStatusMap).reduce(
+    (sum, item) => sum + item.views,
+    0
+  );
+  const totalApplications = Object.values(applicationStatusMap).reduce(
+    (sum, count) => sum + count,
+    0
+  );
+  const successfulOutcomes =
+    Number(applicationStatusMap.hired || 0) + Number(applicationStatusMap.offer || 0);
+  const totalRevenueInPaise = Number(billingMap.paid?.amount || 0);
+
+  const pipeline = atsPipelineStages.map((stage) => ({
+    key: stage.key,
+    label: stage.label,
+    count: applicationStatusMap[stage.key] || 0,
+    percentage: safeRate(applicationStatusMap[stage.key], totalApplications),
+  }));
+
+  const byStatus = ["active", "draft", "paused", "closed", "expired"].map(
+    (status) => ({
+      key: status,
+      label: statusLabels[status] || status.replace(/_/g, " "),
+      count: jobStatusMap[status]?.count || 0,
+    })
+  );
+
+  const normalizeBreakdown = (rows) =>
+    rows.map((row) => ({
+      key: row._id || "unknown",
+      label: String(row._id || "Unknown")
+        .replace(/_/g, " ")
+        .replace(/\b\w/g, (char) => char.toUpperCase()),
+      count: Number(row.count || 0),
+      percentage: safeRate(row.count, totalJobs),
+    }));
+
+  const insights = [];
+  if (!jobStatusMap.active?.count) {
+    insights.push("Post or activate a job to start receiving applications.");
+  }
+  if (totalViews > 0 && safeRate(totalApplications, totalViews) < 2) {
+    insights.push("Applications are low compared to views. Improve job title, salary clarity, and requirements.");
+  }
+  if (totalApplications > 0 && safeRate(applicationStatusMap.shortlisted, totalApplications) < 10) {
+    insights.push("Shortlisting rate is low. Review screening criteria or widen candidate fit.");
+  }
+  if (totalApplications > 0 && !applicationStatusMap.interview_scheduled) {
+    insights.push("Schedule interviews from ATS to move qualified candidates faster.");
+  }
+  if (!insights.length) {
+    insights.push("Hiring activity looks healthy for the selected period. Keep reviewing applicants quickly.");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {
+      range: {
+        key: range.key,
+        label: range.label,
+        days: range.days,
+        interval: range.interval,
+        fromDate: range.fromDate,
+        toDate: range.toDate,
+      },
+      recruiter: {
+        id: recruiter._id,
+        companyName: recruiter.companyName,
+        verificationStatus: recruiter.verification.status,
+        profileCompletion: recruiter.profileCompletion,
+        plan: recruiter.plan,
+      },
+      summary: {
+        totalJobs,
+        activeJobs: jobStatusMap.active?.count || 0,
+        jobsCreated: jobsCreatedCount,
+        totalViews,
+        totalApplications,
+        applicationRate: safeRate(totalApplications, totalViews),
+        shortlisted: applicationStatusMap.shortlisted || 0,
+        interviews: applicationStatusMap.interview_scheduled || 0,
+        offers: applicationStatusMap.offer || 0,
+        hired: applicationStatusMap.hired || 0,
+        rejected: applicationStatusMap.rejected || 0,
+        outcomeRate: safeRate(successfulOutcomes, totalApplications),
+        candidateViews: facetCount("viewed"),
+        candidateUnlocks: facetCount("unlocked"),
+        resumeDownloads: facetCount("downloaded"),
+        savedCandidates: facetCount("saved"),
+        totalRevenueInPaise,
+        paidTransactions: billingMap.paid?.count || 0,
+      },
+      trends: {
+        applications: fillDateBuckets(baseBuckets, applicationTrendRows),
+        jobs: fillDateBuckets(baseBuckets, jobTrendRows),
+        revenue: fillDateBuckets(baseBuckets, revenueTrendRows, "amount"),
+      },
+      pipeline,
+      jobs: {
+        byStatus,
+        byType: normalizeBreakdown(jobTypeRows),
+        byCategory: normalizeBreakdown(categoryRows),
+        topByApplications: topApplicationJobs.map((job) => ({
+          id: job._id,
+          title: job.title || "Job post",
+          companyName: job.companyName || "",
+          location: job.location || "",
+          applications: Number(job.applications || 0),
+          shortlisted: Number(job.shortlisted || 0),
+          interviews: Number(job.interviews || 0),
+          hired: Number(job.hired || 0),
+          conversionRate: safeRate(job.hired, job.applications),
+        })),
+        topByEngagement: engagementJobs.map((job) => ({
+          id: job._id,
+          title: job.title,
+          status: job.status,
+          views: Number(job.views || 0),
+          applications: Number(job.applicationsCount || 0),
+          openings: Number(job.openings || 0),
+          jobType: job.jobType,
+          category: job.category,
+          city: job.location?.city || "",
+          applicationRate: safeRate(job.applicationsCount, job.views),
+        })),
+      },
+      candidateDatabase: {
+        viewed: facetCount("viewed"),
+        unlocked: facetCount("unlocked"),
+        downloaded: facetCount("downloaded"),
+        saved: facetCount("saved"),
+      },
+      interviews: {
+        scheduled: interviewMap.scheduled || 0,
+        rescheduled: interviewMap.rescheduled || 0,
+        cancelled: interviewMap.cancelled || 0,
+        completed: interviewMap.completed || 0,
+      },
+      billing: {
+        totalPaidInPaise: totalRevenueInPaise,
+        paid: billingMap.paid || { count: 0, amount: 0 },
+        created: billingMap.created || { count: 0, amount: 0 },
+        failed: billingMap.failed || { count: 0, amount: 0 },
+        cancelled: billingMap.cancelled || { count: 0, amount: 0 },
+      },
+      insights,
+    },
+  });
+});
+
 export const getMyRecruiterJobs = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query);
 
@@ -866,6 +1392,88 @@ export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
   });
 });
 
+export const getRecruiterAtsPipeline = asyncHandler(async (req, res) => {
+  const perStageLimit = Math.min(
+    Math.max(Number(req.query.limit) || 20, 1),
+    50
+  );
+  const filter = { recruiter: req.user._id };
+
+  if (req.query.jobId && req.query.jobId !== "all") {
+    const job = await ensureRecruiterOwnsJob(req.query.jobId, req.user._id);
+    filter.job = job._id;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
+    filter.$or = [
+      { "candidateSnapshot.name": keyword },
+      { "candidateSnapshot.email": keyword },
+      { "candidateSnapshot.phone": keyword },
+      { "candidateSnapshot.currentCity": keyword },
+      { "candidateSnapshot.skills": keyword },
+      { "jobSnapshot.title": keyword },
+      { "jobSnapshot.companyName": keyword },
+    ];
+  }
+
+  const [counts, stageResults, jobs] = await Promise.all([
+    Application.aggregate([
+      { $match: filter },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+    Promise.all(
+      atsPipelineStages.map(async (stage) => {
+        const applications = await Application.find({
+          ...filter,
+          status: stage.key,
+        })
+          .sort({ "recruiterActivity.lastActionAt": -1, appliedAt: -1 })
+          .limit(perStageLimit)
+          .lean();
+
+        return {
+          ...stage,
+          applications: applications.map(formatRecruiterApplication),
+        };
+      })
+    ),
+    Job.find({ postedBy: req.user._id })
+      .select("_id title status applicationsCount createdAt")
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean(),
+  ]);
+
+  const countsMap = counts.reduce((acc, item) => {
+    acc[item._id] = item.count;
+    return acc;
+  }, {});
+
+  const stages = stageResults.map((stage) => ({
+    ...stage,
+    count: countsMap[stage.key] || 0,
+  }));
+
+  res.status(200).json({
+    success: true,
+    data: {
+      stages,
+      counts: {
+        total: Object.values(countsMap).reduce((sum, count) => sum + count, 0),
+        ...countsMap,
+      },
+      jobs: jobs.map((job) => ({
+        id: job._id,
+        title: job.title,
+        status: job.status,
+        applicationsCount: job.applicationsCount || 0,
+      })),
+      limit: perStageLimit,
+    },
+  });
+});
+
 export const getRecruiterApplicationById = asyncHandler(async (req, res) => {
   const application = await getRecruiterApplicationOrThrow(
     req.params.applicationId,
@@ -994,7 +1602,8 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
   const shouldConsumeInterviewCredit =
     status === "interview_scheduled" &&
-    application.status !== "interview_scheduled";
+    application.status !== "interview_scheduled" &&
+    Boolean(interview?.scheduledAt);
 
   let recruiterForInterview;
   let interviewCreditDebited = false;
@@ -1028,7 +1637,15 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   application.status = status;
 
   if (status === "interview_scheduled" && interview) {
-    application.interview = interview;
+    const existingInterview = application.interview?.toObject?.() || application.interview || {};
+    application.interview = {
+      ...existingInterview,
+      ...interview,
+      status: existingInterview.scheduledAt ? "rescheduled" : "scheduled",
+      rescheduledAt: existingInterview.scheduledAt ? new Date() : undefined,
+      cancelledAt: undefined,
+      cancellationReason: undefined,
+    };
   }
 
   application.timeline.push({
@@ -1117,6 +1734,235 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   res.status(200).json({
     success: true,
     message: "Application status updated successfully.",
+    data: {
+      application: formatRecruiterApplication(application),
+    },
+  });
+});
+
+export const manageRecruiterApplicationInterview = asyncHandler(async (req, res) => {
+  const action = String(req.body?.action || "").trim().toLowerCase();
+  const application = await getRecruiterApplicationOrThrow(
+    req.params.applicationId,
+    req.user._id
+  );
+
+  if (!["reschedule", "cancel", "feedback"].includes(action)) {
+    throw new ApiError(400, "Choose a valid interview action.");
+  }
+
+  let debitedRecruiter = null;
+  let notifyCandidate = false;
+  let emailSubject = "";
+  let emailHtml = "";
+
+  if (action === "reschedule") {
+    const interviewPayload = normalizeInterviewPayload(
+      req.body?.interview || req.body
+    );
+    const hadInterview = Boolean(application.interview?.scheduledAt);
+    debitedRecruiter = await debitInterviewCreditIfNeeded({
+      application,
+      recruiterUser: req.user,
+    });
+
+    const existingInterview =
+      application.interview?.toObject?.() || application.interview || {};
+
+    application.status = "interview_scheduled";
+    application.interview = {
+      ...existingInterview,
+      ...interviewPayload,
+      status: hadInterview ? "rescheduled" : "scheduled",
+      rescheduledAt: hadInterview ? new Date() : undefined,
+      cancelledAt: undefined,
+      cancellationReason: undefined,
+    };
+
+    const label = hadInterview ? "Interview Rescheduled" : "Interview Scheduled";
+    const note =
+      sanitizeText(req.body?.note, 500) ||
+      sanitizeText(interviewPayload.notes, 500) ||
+      label;
+
+    application.timeline.push({
+      status: "interview_scheduled",
+      label,
+      note,
+      at: new Date(),
+      by: req.user._id,
+    });
+
+    application.recruiterActivity = {
+      ...application.recruiterActivity,
+      lastActionAt: new Date(),
+      lastActionLabel: label,
+      lastViewedAt: application.recruiterActivity?.lastViewedAt || new Date(),
+    };
+
+    notifyCandidate = true;
+    emailSubject = `${label}: ${application.jobSnapshot.title}`;
+    emailHtml = interviewScheduledEmail({
+      candidateName: application.candidateSnapshot.name,
+      jobTitle: application.jobSnapshot.title,
+      interview: application.interview,
+      note,
+      dashboardUrl: process.env.CLIENT_URL
+        ? `${process.env.CLIENT_URL.replace(/\/$/, "")}/candidate/applications`
+        : undefined,
+    });
+  }
+
+  if (action === "cancel") {
+    if (!application.interview?.scheduledAt) {
+      throw new ApiError(400, "No interview is scheduled for this application.");
+    }
+
+    const reason = sanitizeText(req.body?.reason || req.body?.note, 500);
+    const existingInterview =
+      application.interview?.toObject?.() || application.interview || {};
+
+    application.status = "under_review";
+    application.interview = {
+      ...existingInterview,
+      status: "cancelled",
+      cancelledAt: new Date(),
+      cancellationReason: reason,
+    };
+
+    application.timeline.push({
+      status: "under_review",
+      label: "Interview Cancelled",
+      note: reason || "Interview cancelled by recruiter.",
+      at: new Date(),
+      by: req.user._id,
+    });
+
+    application.recruiterActivity = {
+      ...application.recruiterActivity,
+      lastActionAt: new Date(),
+      lastActionLabel: "Interview Cancelled",
+      lastViewedAt: application.recruiterActivity?.lastViewedAt || new Date(),
+    };
+
+    notifyCandidate = true;
+    emailSubject = `Interview cancelled: ${application.jobSnapshot.title}`;
+    emailHtml = applicationStatusEmail({
+      candidateName: application.candidateSnapshot.name,
+      jobTitle: application.jobSnapshot.title,
+      status: "Interview Cancelled",
+      note: reason || "The recruiter has cancelled the scheduled interview.",
+      dashboardUrl: process.env.CLIENT_URL
+        ? `${process.env.CLIENT_URL.replace(/\/$/, "")}/candidate/applications`
+        : undefined,
+    });
+  }
+
+  if (action === "feedback") {
+    if (!application.interview?.scheduledAt) {
+      throw new ApiError(400, "Schedule an interview before adding feedback.");
+    }
+
+    const feedback = req.body?.feedback || {};
+    const rating = Math.min(Math.max(Number(feedback.rating) || 0, 0), 5);
+    const recommendation = interviewRecommendations.includes(
+      String(feedback.recommendation || "")
+    )
+      ? String(feedback.recommendation || "")
+      : "";
+    const existingInterview =
+      application.interview?.toObject?.() || application.interview || {};
+
+    application.interview = {
+      ...existingInterview,
+      status: feedback.markCompleted ? "completed" : existingInterview.status || "scheduled",
+      completedAt: feedback.markCompleted ? new Date() : existingInterview.completedAt,
+      feedback: {
+        rating,
+        recommendation,
+        notes: sanitizeText(feedback.notes, 1500),
+        strengths: sanitizeText(feedback.strengths, 1000),
+        concerns: sanitizeText(feedback.concerns, 1000),
+        submittedAt: new Date(),
+        submittedBy: req.user._id,
+      },
+    };
+
+    application.timeline.push({
+      status: application.status,
+      label: feedback.markCompleted
+        ? "Interview Feedback Added"
+        : "Interview Feedback Updated",
+      note:
+        sanitizeText(feedback.notes, 500) ||
+        "Recruiter added interview feedback.",
+      at: new Date(),
+      by: req.user._id,
+    });
+
+    application.recruiterActivity = {
+      ...application.recruiterActivity,
+      lastActionAt: new Date(),
+      lastActionLabel: "Interview Feedback Added",
+      lastViewedAt: application.recruiterActivity?.lastViewedAt || new Date(),
+    };
+  }
+
+  try {
+    await application.save();
+  } catch (error) {
+    if (debitedRecruiter?._id) {
+      await Recruiter.updateOne(
+        { _id: debitedRecruiter._id },
+        { $inc: { "plan.interviewCredits": 1 } }
+      );
+    }
+    throw error;
+  }
+
+  if (notifyCandidate) {
+    await createNotification({
+      recipient: application.candidateUser,
+      type: "application_status_updated",
+      title: action === "cancel" ? "Interview cancelled" : "Interview updated",
+      message:
+        action === "cancel"
+          ? `Your interview for ${application.jobSnapshot.title} was cancelled.`
+          : `Your interview for ${application.jobSnapshot.title} has been updated.`,
+      entityType: "application",
+      entityId: application._id,
+      actionUrl: "/candidate/applications",
+    });
+
+    await sendEmailSafely(
+      {
+        to: application.candidateSnapshot.email,
+        subject: emailSubject,
+        html: emailHtml,
+        tags: [
+          {
+            name: "category",
+            value:
+              action === "cancel"
+                ? "interview_cancelled"
+                : "interview_rescheduled",
+          },
+        ],
+      },
+      action === "cancel"
+        ? "interview cancellation notification"
+        : "interview update notification"
+    );
+  }
+
+  res.status(200).json({
+    success: true,
+    message:
+      action === "cancel"
+        ? "Interview cancelled successfully."
+        : action === "feedback"
+          ? "Interview feedback saved successfully."
+          : "Interview updated successfully.",
     data: {
       application: formatRecruiterApplication(application),
     },

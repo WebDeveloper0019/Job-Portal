@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BriefcaseBusiness,
+  BarChart3,
   ChevronDown,
   CreditCard,
   FileText,
@@ -35,6 +36,9 @@ const resourceLinks = [
 const profileLinks = [
   { name: "Dashboard", href: "/recruiter/dashboard", icon: LayoutDashboard },
   { name: "Manage Job Posts", href: "/recruiter/dashboard", icon: BriefcaseBusiness },
+  { name: "ATS Pipeline", href: "/recruiter/ats", icon: FileText },
+  { name: "Analytics & Reports", href: "/recruiter/analytics", icon: BarChart3 },
+  { name: "Candidate Database", href: "/recruiter/candidates", icon: Users },
   { name: "Edit Profile", href: "/recruiter/profile/edit", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },

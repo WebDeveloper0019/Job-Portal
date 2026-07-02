@@ -14,7 +14,10 @@ import {
   Mail,
   MapPin,
   Phone,
+  Save,
+  Star,
   UserRound,
+  XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
@@ -63,6 +66,14 @@ const formatExperience = (months) => {
 const getJobIdFromApplication = (application) =>
   application?.job?.id || application?.job?._id || application?.jobId || "";
 
+const toDateTimeLocalValue = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+};
+
 function InfoRow({ icon: Icon, label, value, href }) {
   const content = (
     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
@@ -110,6 +121,7 @@ export default function RecruiterApplicationDetailPage() {
   const [message, setMessage] = useState("");
   const [billingAction, setBillingAction] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [interviewAction, setInterviewAction] = useState("");
   const [form, setForm] = useState({
     status: "under_review",
     note: "",
@@ -118,6 +130,18 @@ export default function RecruiterApplicationDetailPage() {
     location: "",
     meetingLink: "",
     interviewNotes: "",
+    rescheduleMode: "online",
+    rescheduleAt: "",
+    rescheduleLocation: "",
+    rescheduleMeetingLink: "",
+    rescheduleNotes: "",
+    cancelReason: "",
+    feedbackRating: "0",
+    feedbackRecommendation: "",
+    feedbackNotes: "",
+    feedbackStrengths: "",
+    feedbackConcerns: "",
+    feedbackMarkCompleted: true,
   });
 
   useEffect(() => {
@@ -136,6 +160,20 @@ export default function RecruiterApplicationDetailPage() {
             loadedApplication?.status && loadedApplication.status !== "applied"
               ? loadedApplication.status
               : "under_review",
+          rescheduleMode: loadedApplication?.interview?.mode || "online",
+          rescheduleAt: toDateTimeLocalValue(loadedApplication?.interview?.scheduledAt),
+          rescheduleLocation: loadedApplication?.interview?.location || "",
+          rescheduleMeetingLink: loadedApplication?.interview?.meetingLink || "",
+          rescheduleNotes: loadedApplication?.interview?.notes || "",
+          feedbackRating: String(loadedApplication?.interview?.feedback?.rating || 0),
+          feedbackRecommendation:
+            loadedApplication?.interview?.feedback?.recommendation || "",
+          feedbackNotes: loadedApplication?.interview?.feedback?.notes || "",
+          feedbackStrengths: loadedApplication?.interview?.feedback?.strengths || "",
+          feedbackConcerns: loadedApplication?.interview?.feedback?.concerns || "",
+          feedbackMarkCompleted:
+            loadedApplication?.interview?.status === "completed" ||
+            current.feedbackMarkCompleted,
         }));
       } catch (requestError) {
         setError(requestError.message || "Unable to load applicant details.");
@@ -153,6 +191,8 @@ export default function RecruiterApplicationDetailPage() {
   const jobId = getJobIdFromApplication(application);
   const selectedStatus = form.status;
   const needsInterviewFields = selectedStatus === "interview_scheduled";
+  const interview = application?.interview || {};
+  const hasScheduledInterview = Boolean(interview.scheduledAt);
 
   const timeline = useMemo(
     () => [...(application?.timeline || [])].sort((a, b) => new Date(b.at || 0) - new Date(a.at || 0)),
@@ -199,6 +239,80 @@ export default function RecruiterApplicationDetailPage() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  const manageInterview = async (action) => {
+    if (!applicationId || interviewAction) return;
+
+    setInterviewAction(action);
+    setMessage("");
+    setError("");
+    setBillingAction(false);
+
+    try {
+      const payload = { action };
+
+      if (action === "reschedule") {
+        payload.interview = {
+          mode: form.rescheduleMode,
+          scheduledAt: form.rescheduleAt || undefined,
+          location: form.rescheduleLocation.trim(),
+          meetingLink: form.rescheduleMeetingLink.trim(),
+          notes: form.rescheduleNotes.trim(),
+        };
+        payload.note = form.rescheduleNotes.trim();
+      }
+
+      if (action === "cancel") {
+        payload.reason = form.cancelReason.trim();
+      }
+
+      if (action === "feedback") {
+        payload.feedback = {
+          rating: Number(form.feedbackRating || 0),
+          recommendation: form.feedbackRecommendation,
+          notes: form.feedbackNotes.trim(),
+          strengths: form.feedbackStrengths.trim(),
+          concerns: form.feedbackConcerns.trim(),
+          markCompleted: Boolean(form.feedbackMarkCompleted),
+        };
+      }
+
+      const response = await apiFetch(
+        `/recruiter/applications/${applicationId}/interview`,
+        {
+          method: "PATCH",
+          body: JSON.stringify(payload),
+        }
+      );
+      const result = await readApiJson(response, "Unable to update interview.");
+      const updatedApplication = result.data?.application || application;
+      setApplication(updatedApplication);
+      setMessage(result.message || "Interview updated successfully.");
+      setForm((current) => ({
+        ...current,
+        cancelReason: "",
+        rescheduleMode: updatedApplication?.interview?.mode || current.rescheduleMode,
+        rescheduleAt: toDateTimeLocalValue(updatedApplication?.interview?.scheduledAt),
+        rescheduleLocation: updatedApplication?.interview?.location || "",
+        rescheduleMeetingLink: updatedApplication?.interview?.meetingLink || "",
+        rescheduleNotes: updatedApplication?.interview?.notes || "",
+        feedbackRating: String(updatedApplication?.interview?.feedback?.rating || 0),
+        feedbackRecommendation:
+          updatedApplication?.interview?.feedback?.recommendation || "",
+        feedbackNotes: updatedApplication?.interview?.feedback?.notes || "",
+        feedbackStrengths: updatedApplication?.interview?.feedback?.strengths || "",
+        feedbackConcerns: updatedApplication?.interview?.feedback?.concerns || "",
+      }));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update interview.");
+      setBillingAction(
+        requestError.status === 402 ||
+          /credit|plan|upgrade|subscription/i.test(requestError.message || "")
+      );
+    } finally {
+      setInterviewAction("");
     }
   };
 
@@ -444,6 +558,242 @@ export default function RecruiterApplicationDetailPage() {
               </button>
             </form>
           </Card>
+
+          {hasScheduledInterview ? (
+            <Card title="Interview Management">
+              <div className="space-y-5">
+                <div className="rounded-2xl bg-[#FFFCFA] p-4 text-sm text-slate-600">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {formatDate(interview.scheduledAt, true)}
+                      </p>
+                      <p className="mt-1 capitalize">
+                        {(interview.status || "scheduled").replace("_", " ")} ·{" "}
+                        {(interview.mode || "online").replace("_", " ")}
+                      </p>
+                    </div>
+                    {interview.feedback?.rating ? (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">
+                        <Star className="h-3.5 w-3.5" />
+                        {interview.feedback.rating}/5
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
+
+                <div className="space-y-3 rounded-2xl border border-orange-100 bg-orange-50/40 p-4">
+                  <p className="text-sm font-black text-slate-900">
+                    Reschedule Interview
+                  </p>
+                  <select
+                    value={form.rescheduleMode}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        rescheduleMode: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm outline-none"
+                  >
+                    <option value="online">Online</option>
+                    <option value="in_person">In person</option>
+                    <option value="phone">Phone</option>
+                  </select>
+                  <input
+                    type="datetime-local"
+                    value={form.rescheduleAt}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        rescheduleAt: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm outline-none"
+                  />
+                  <input
+                    value={
+                      form.rescheduleMode === "online"
+                        ? form.rescheduleMeetingLink
+                        : form.rescheduleLocation
+                    }
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        [form.rescheduleMode === "online"
+                          ? "rescheduleMeetingLink"
+                          : "rescheduleLocation"]: event.target.value,
+                      }))
+                    }
+                    placeholder={
+                      form.rescheduleMode === "online"
+                        ? "Meeting link"
+                        : "Interview location"
+                    }
+                    className="w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm outline-none"
+                  />
+                  <textarea
+                    value={form.rescheduleNotes}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        rescheduleNotes: event.target.value,
+                      }))
+                    }
+                    maxLength={1000}
+                    placeholder="Notes for candidate"
+                    className="min-h-20 w-full rounded-xl border border-orange-100 bg-white px-3 py-2 text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={interviewAction === "reschedule"}
+                    onClick={() => manageInterview("reschedule")}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-black text-white shadow-lg shadow-orange-100 disabled:opacity-70"
+                  >
+                    {interviewAction === "reschedule" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <CalendarDays className="h-4 w-4" />
+                    )}
+                    Reschedule
+                  </button>
+                </div>
+
+                <div className="space-y-3 rounded-2xl border border-orange-100 bg-white p-4">
+                  <p className="text-sm font-black text-slate-900">
+                    Interview Feedback
+                  </p>
+                  <select
+                    value={form.feedbackRating}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        feedbackRating: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 py-2 text-sm outline-none"
+                  >
+                    <option value="0">Rating not selected</option>
+                    <option value="1">1 - Poor</option>
+                    <option value="2">2 - Average</option>
+                    <option value="3">3 - Good</option>
+                    <option value="4">4 - Very good</option>
+                    <option value="5">5 - Excellent</option>
+                  </select>
+                  <select
+                    value={form.feedbackRecommendation}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        feedbackRecommendation: event.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 py-2 text-sm outline-none"
+                  >
+                    <option value="">Recommendation</option>
+                    <option value="strong_hire">Strong hire</option>
+                    <option value="hire">Hire</option>
+                    <option value="hold">Hold</option>
+                    <option value="reject">Reject</option>
+                  </select>
+                  <textarea
+                    value={form.feedbackStrengths}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        feedbackStrengths: event.target.value,
+                      }))
+                    }
+                    maxLength={1000}
+                    placeholder="Strengths"
+                    className="min-h-16 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 py-2 text-sm outline-none"
+                  />
+                  <textarea
+                    value={form.feedbackConcerns}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        feedbackConcerns: event.target.value,
+                      }))
+                    }
+                    maxLength={1000}
+                    placeholder="Concerns"
+                    className="min-h-16 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 py-2 text-sm outline-none"
+                  />
+                  <textarea
+                    value={form.feedbackNotes}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        feedbackNotes: event.target.value,
+                      }))
+                    }
+                    maxLength={1500}
+                    placeholder="Internal feedback notes"
+                    className="min-h-20 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 py-2 text-sm outline-none"
+                  />
+                  <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={form.feedbackMarkCompleted}
+                      onChange={(event) =>
+                        setForm((current) => ({
+                          ...current,
+                          feedbackMarkCompleted: event.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 accent-[#F97316]"
+                    />
+                    Mark interview as completed
+                  </label>
+                  <button
+                    type="button"
+                    disabled={interviewAction === "feedback"}
+                    onClick={() => manageInterview("feedback")}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-orange-200 px-4 text-sm font-black text-[#F97316] hover:bg-orange-50 disabled:opacity-70"
+                  >
+                    {interviewAction === "feedback" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Save className="h-4 w-4" />
+                    )}
+                    Save Feedback
+                  </button>
+                </div>
+
+                <div className="space-y-3 rounded-2xl border border-red-100 bg-red-50 p-4">
+                  <p className="text-sm font-black text-red-700">
+                    Cancel Interview
+                  </p>
+                  <textarea
+                    value={form.cancelReason}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        cancelReason: event.target.value,
+                      }))
+                    }
+                    maxLength={500}
+                    placeholder="Reason for cancellation"
+                    className="min-h-16 w-full rounded-xl border border-red-100 bg-white px-3 py-2 text-sm outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={interviewAction === "cancel"}
+                    onClick={() => manageInterview("cancel")}
+                    className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-black text-white hover:bg-red-700 disabled:opacity-70"
+                  >
+                    {interviewAction === "cancel" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <XCircle className="h-4 w-4" />
+                    )}
+                    Cancel Interview
+                  </button>
+                </div>
+              </div>
+            </Card>
+          ) : null}
 
           <Card title="Resume">
             {resume.url ? (

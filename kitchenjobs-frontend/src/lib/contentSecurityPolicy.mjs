@@ -44,7 +44,11 @@ export const createContentSecurityPolicy = ({ nonce, isDevelopment }) =>
     joinDirective("manifest-src", ["'self'"]),
     joinDirective("object-src", ["'none'"]),
     joinDirective("base-uri", ["'self'"]),
-    joinDirective("form-action", ["'self'"]),
+    joinDirective("form-action", [
+      "'self'",
+      "https://secure.ccavenue.com",
+      "https://test.ccavenue.com",
+    ]),
     joinDirective("frame-ancestors", ["'self'"]),
     !isDevelopment && "upgrade-insecure-requests",
   ]

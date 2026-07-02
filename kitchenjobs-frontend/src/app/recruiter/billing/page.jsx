@@ -22,6 +22,7 @@ import { apiFetch } from "@/lib/apiClient";
 
 const jobPostingPlans = [
   {
+    key: null,
     name: "Free",
     price: "₹0",
     note: "For trying KitchenJobs hiring.",
@@ -36,6 +37,7 @@ const jobPostingPlans = [
     cta: "Current / Start Free",
   },
   {
+    key: "starter",
     name: "Starter",
     price: "₹999",
     note: "For small teams hiring occasionally.",
@@ -50,6 +52,7 @@ const jobPostingPlans = [
     cta: "Choose Starter",
   },
   {
+    key: "growth",
     name: "Growth",
     price: "₹2,999",
     note: "Best for monthly hospitality hiring.",
@@ -65,6 +68,7 @@ const jobPostingPlans = [
     cta: "Choose Growth",
   },
   {
+    key: "professional",
     name: "Professional",
     price: "₹29,999",
     note: "For high-volume annual hiring.",
@@ -197,24 +201,45 @@ function Pill({ children }) {
 
 export default function RecruiterBillingPage() {
   const [dashboard, setDashboard] = useState(null);
+  const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
+  const [checkoutPlanKey, setCheckoutPlanKey] = useState("");
 
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError("");
-      apiFetch("/recruiter/dashboard")
+      Promise.all([
+        apiFetch("/recruiter/dashboard"),
+        apiFetch("/recruiter/billing/transactions"),
+      ])
         .then(async (response) => {
-          const result = await response.json().catch(() => ({}));
-          if (!response.ok) {
-            throw new Error(result.message || "Unable to load billing details.");
+          const [dashboardResponse, transactionsResponse] = response;
+          const dashboardResult = await dashboardResponse.json().catch(() => ({}));
+          const transactionsResult = await transactionsResponse.json().catch(() => ({}));
+
+          if (!dashboardResponse.ok) {
+            throw new Error(dashboardResult.message || "Unable to load billing details.");
           }
-          return result.data || null;
+
+          if (!transactionsResponse.ok) {
+            throw new Error(
+              transactionsResult.message || "Unable to load billing transactions."
+            );
+          }
+
+          return {
+            dashboard: dashboardResult.data || null,
+            transactions: transactionsResult.data?.transactions || [],
+          };
         })
         .then((data) => {
-          if (active) setDashboard(data);
+          if (!active) return;
+          setDashboard(data.dashboard);
+          setTransactions(data.transactions);
         })
         .catch((requestError) => {
           if (active) setError(requestError.message || "Unable to load billing details.");
@@ -230,6 +255,69 @@ export default function RecruiterBillingPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const sessionId = searchParams.get("session_id") || searchParams.get("order_id");
+    const payment = searchParams.get("payment");
+
+    if (payment && payment !== "success") {
+      const timer = window.setTimeout(() => {
+        setError(
+          payment === "cancelled"
+            ? "Payment was cancelled. Your plan was not changed."
+            : "Payment could not be completed. Please try again."
+        );
+      }, 0);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (!sessionId || payment !== "success") return;
+
+    let active = true;
+
+    apiFetch("/recruiter/billing/confirm", {
+      method: "POST",
+      body: JSON.stringify({ sessionId }),
+    })
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to confirm your payment.");
+        }
+        return result;
+      })
+      .then((result) => {
+        if (!active) return;
+        setSuccessMessage(result.message || "Recruiter plan activated successfully.");
+        return Promise.all([
+          apiFetch("/recruiter/dashboard"),
+          apiFetch("/recruiter/billing/transactions"),
+        ]);
+      })
+      .then(async (responses) => {
+        if (!active || !responses) return;
+        const [dashboardResponse, transactionsResponse] = responses;
+        const dashboardResult = await dashboardResponse.json().catch(() => ({}));
+        const transactionsResult = await transactionsResponse.json().catch(() => ({}));
+
+        if (dashboardResponse.ok) setDashboard(dashboardResult.data || null);
+        if (transactionsResponse.ok) {
+          setTransactions(transactionsResult.data?.transactions || []);
+        }
+      })
+      .catch((requestError) => {
+        if (active) {
+          setError(requestError.message || "Unable to confirm your payment.");
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const recruiter = dashboard?.recruiter || {};
   const currentPlanName = getPlanName(recruiter.plan);
   const availableJobCredits = getJobCredits(recruiter.plan);
@@ -242,6 +330,54 @@ export default function RecruiterBillingPage() {
     }),
     [availableJobCredits, recruiter.plan]
   );
+
+  const handlePlanCheckout = async (plan) => {
+    if (!plan?.key) return;
+
+    setCheckoutPlanKey(plan.key);
+    setError("");
+    setSuccessMessage("");
+
+    try {
+      const response = await apiFetch("/recruiter/billing/checkout", {
+        method: "POST",
+        body: JSON.stringify({ planKey: plan.key }),
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to start checkout.");
+      }
+
+      if (!result.data?.url) {
+        throw new Error("Checkout could not be started. Please try again.");
+      }
+
+      if (result.data.method === "POST" && result.data.fields) {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = result.data.url;
+        form.style.display = "none";
+
+        Object.entries(result.data.fields).forEach(([name, value]) => {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = name;
+          input.value = String(value || "");
+          form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+        return;
+      }
+
+      window.location.assign(result.data.url);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to start checkout.");
+      setCheckoutPlanKey("");
+    }
+  };
 
   return (
     <div className="space-y-8">
@@ -270,6 +406,12 @@ export default function RecruiterBillingPage() {
             {error && (
               <div className="mt-5 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-600">
                 {error}
+              </div>
+            )}
+
+            {successMessage && (
+              <div className="mt-5 rounded-xl border border-green-100 bg-green-50 px-4 py-3 text-sm text-green-700">
+                {successMessage}
               </div>
             )}
 
@@ -401,13 +543,15 @@ export default function RecruiterBillingPage() {
 
                 <button
                   type="button"
+                  onClick={() => handlePlanCheckout(plan)}
+                  disabled={!plan.key || checkoutPlanKey === plan.key}
                   className={`mt-7 w-full rounded-xl px-4 py-3 text-sm font-semibold transition ${
                     dark
                       ? "bg-white text-gray-950 hover:bg-orange-50"
                       : "bg-[#F97316] text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
                   }`}
                 >
-                  {plan.cta}
+                  {checkoutPlanKey === plan.key ? "Starting checkout..." : plan.cta}
                 </button>
               </div>
             );
@@ -520,11 +664,40 @@ export default function RecruiterBillingPage() {
             Billing history
           </h2>
           <p className="mt-2 text-sm leading-6 text-gray-600">
-            No real payment provider is connected yet. After Razorpay/Stripe integration,
-            this area should show invoices, transactions and plan changes.
+            Your latest recruiter payments and plan changes appear here.
           </p>
           <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-white/70 p-4 text-sm text-gray-500">
-            Invoice history will appear here after payment integration.
+            {transactions.length === 0 ? (
+              "No billing transactions yet."
+            ) : (
+              <div className="space-y-3">
+                {transactions.map((transaction) => (
+                  <div
+                    key={transaction.id}
+                    className="flex items-start justify-between gap-4 border-b border-orange-100 pb-3 last:border-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="font-semibold text-gray-800">
+                        {transaction.planName}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {transaction.provider} · {transaction.status}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-semibold text-gray-800">
+                        ₹{Math.round(Number(transaction.amount || 0) / 100).toLocaleString("en-IN")}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-500">
+                        {transaction.paidAt || transaction.createdAt
+                          ? new Date(transaction.paidAt || transaction.createdAt).toLocaleDateString("en-IN")
+                          : "Pending"}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>

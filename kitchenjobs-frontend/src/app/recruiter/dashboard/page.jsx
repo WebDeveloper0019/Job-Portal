@@ -205,6 +205,18 @@ export default function RecruiterDashboardPage() {
             >
               Interviews
             </Link>
+            <Link
+              href="/recruiter/ats"
+              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+            >
+              ATS Pipeline
+            </Link>
+            <Link
+              href="/recruiter/analytics"
+              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+            >
+              Analytics & Reports
+            </Link>
           </div>
         </div>
 
