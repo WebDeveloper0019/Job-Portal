@@ -1,177 +1,210 @@
-import {
-  Search, Filter, Download, Eye, CheckCircle2, XCircle, MoreVertical,
-  FileText, Clock3, UserCheck, CalendarCheck, BriefcaseBusiness, MapPin, Mail, Phone,
-} from "lucide-react";
+"use client";
+
 import Link from "next/link";
-import { adminApplications } from "@/data/adminApplications";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  BriefcaseBusiness,
+  CalendarCheck,
+  CheckCircle2,
+  Clock3,
+  Eye,
+  FileText,
+  Loader2,
+  Mail,
+  Phone,
+  Search,
+  UserCheck,
+  XCircle,
+} from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { readApiJson } from "@/lib/apiErrors";
 
-const stats = [
-  { title: "Total Applications", value: "18,420", change: "+21.5%", icon: FileText },
-  { title: "Pending Review", value: "2,846", change: "+9.2%", icon: Clock3 },
-  { title: "Shortlisted", value: "4,392", change: "+14.8%", icon: UserCheck },
-  { title: "Interviews Scheduled", value: "1,128", change: "+11.4%", icon: CalendarCheck },
-];
+const formatNumber = (value = 0) => new Intl.NumberFormat("en-IN").format(Number(value || 0));
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value))
+    : "-";
+const formatStatus = (value = "") => String(value || "").replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 
-// const applications = [
-//   { candidate: "Rahul Sharma", email: "rahul.sharma@example.com", phone: "+91 98765 43210", job: "Sous Chef", company: "Taj Hotels", location: "Delhi", applied: "2 Hours Ago", experience: "6 Years", match: "92%", status: "Shortlisted" },
-//   { candidate: "Priya Mehta", email: "priya.mehta@example.com", phone: "+91 98765 11223", job: "Pastry Chef", company: "The Oberoi", location: "Mumbai", applied: "Today", experience: "4 Years", match: "86%", status: "Pending" },
-//   { candidate: "Aman Verma", email: "aman.verma@example.com", phone: "+91 99887 76655", job: "Commis Chef", company: "Barbeque Nation", location: "Bengaluru", applied: "Yesterday", experience: "2 Years", match: "78%", status: "Reviewed" },
-//   { candidate: "Neha Kapoor", email: "neha.kapoor@example.com", phone: "+91 91234 56780", job: "Kitchen Supervisor", company: "Spice Villa", location: "Jaipur", applied: "2 Days Ago", experience: "7 Years", match: "64%", status: "Rejected" },
-// ];
+function StatCard({ title, value, icon: Icon, tone = "orange" }) {
+  const toneClass =
+    tone === "green"
+      ? "bg-emerald-50 text-emerald-700"
+      : tone === "amber"
+        ? "bg-amber-50 text-amber-700"
+        : "bg-orange-50 text-orange-700";
+  return (
+    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className={`grid h-11 w-11 place-items-center rounded-xl ${toneClass}`}>
+        <Icon size={21} />
+      </div>
+      <p className="mt-4 text-sm font-medium text-gray-500">{title}</p>
+      <p className="mt-1 text-2xl font-black text-gray-900">{value}</p>
+    </div>
+  );
+}
 
 export default function AdminApplicationsPage() {
+  const [applications, setApplications] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [pagination, setPagination] = useState({});
+  const [keyword, setKeyword] = useState("");
+  const [status, setStatus] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [actionId, setActionId] = useState("");
+
+  const loadApplications = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ limit: "50" });
+      if (keyword.trim()) query.set("keyword", keyword.trim());
+      if (status !== "all") query.set("status", status);
+      const response = await apiFetch(`/admin/applications?${query.toString()}`);
+      const result = await readApiJson(response, "Unable to load applications.");
+      setApplications(result.data?.applications || []);
+      setStats(result.data?.stats || null);
+      setPagination(result.data?.pagination || {});
+    } catch (requestError) {
+      setError(requestError.message || "Unable to load applications.");
+      setApplications([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword, status]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadApplications, 250);
+    return () => window.clearTimeout(timer);
+  }, [loadApplications]);
+
+  const statValues = useMemo(
+    () => ({
+      total: stats?.total ?? pagination.total ?? 0,
+      review: (stats?.viewed || 0) + (stats?.under_review || 0),
+      shortlisted: stats?.shortlisted || 0,
+      interviews: stats?.interview_scheduled || 0,
+    }),
+    [pagination.total, stats]
+  );
+
+  const updateStatus = async (application, nextStatus) => {
+    setActionId(`${application.id}-${nextStatus}`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/applications/${application.id}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus, note: "Updated by admin." }),
+      });
+      const result = await readApiJson(response, "Unable to update application.");
+      setMessage(result.message || "Application updated.");
+      await loadApplications();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update application.");
+    } finally {
+      setActionId("");
+    }
+  };
+
   return (
-    <div className="space-y-4 text-[13px]">
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
         <div>
-          <p className="text-xs font-medium text-orange-600">Applications</p>
-          <h1 className="mt-1 text-lg font-bold text-gray-900">Job Applications</h1>
-          <p className="mt-1 max-w-xl text-xs text-gray-500">
-            Track applications, recruiter responses, interviews, resume match score and hiring pipeline activity.
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Applications</p>
+          <h1 className="mt-1 text-2xl font-black text-gray-900">Job Applications</h1>
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
+            Track real applications, candidate details, recruiter pipeline status and hiring progress.
           </p>
         </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:border-orange-200 hover:text-orange-600">
-            <Download size={14} /> Export
-          </button>
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:bg-orange-600">
-            <CheckCircle2 size={14} /> Mark Reviewed
-          </button>
-        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div key={item.title} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm hover:shadow-md">
-              <div className="flex items-center justify-between">
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-                  <Icon size={17} />
-                </div>
-                <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-600">
-                  {item.change}
-                </span>
-              </div>
-              <p className="mt-4 text-xs font-medium text-gray-500">{item.title}</p>
-              <h3 className="mt-1 text-lg font-bold text-gray-900">{item.value}</h3>
-            </div>
-          );
-        })}
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard title="Total applications" value={formatNumber(statValues.total)} icon={FileText} />
+        <StatCard title="In review" value={formatNumber(statValues.review)} icon={Clock3} tone="amber" />
+        <StatCard title="Shortlisted" value={formatNumber(statValues.shortlisted)} icon={UserCheck} tone="green" />
+        <StatCard title="Interviews" value={formatNumber(statValues.interviews)} icon={CalendarCheck} />
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
+      {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
+
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-base font-bold text-gray-900">Application Pipeline</h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Monitor candidate progress from applied stage to final hiring decision.
-            </p>
+            <h2 className="text-lg font-black text-gray-900">Application pipeline</h2>
+            <p className="mt-1 text-sm text-gray-500">Search and update application status from admin.</p>
           </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative">
-              <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <label className="relative">
+              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
               <input
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
                 type="text"
-                placeholder="Search applications..."
-                className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 sm:w-56"
+                placeholder="Search candidate, job, company..."
+                className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-100 sm:w-80"
               />
-            </div>
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-orange-200 hover:text-orange-600">
-              <Filter size={14} /> Filter
-            </button>
+            </label>
+            <select
+              value={status}
+              onChange={(event) => setStatus(event.target.value)}
+              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+            >
+              <option value="all">All status</option>
+              <option value="applied">Applied</option>
+              <option value="under_review">Under review</option>
+              <option value="shortlisted">Shortlisted</option>
+              <option value="interview_scheduled">Interview scheduled</option>
+              <option value="hired">Hired</option>
+              <option value="rejected">Rejected</option>
+            </select>
           </div>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left">
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[1120px] text-left">
             <thead>
-              <tr className="border-b border-gray-100 bg-gray-50 text-[10px] uppercase tracking-wide text-gray-500">
-                {["Candidate", "Contact", "Job", "Company", "Location", "Exp.", "Match", "Applied", "Status", "Actions"].map((h) => (
-                  <th key={h} className="px-3 py-3 font-semibold">{h}</th>
+              <tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                {["Candidate", "Contact", "Job", "Company", "Applied", "Status", "Actions"].map((heading) => (
+                  <th key={heading} className="px-4 py-4 font-semibold">{heading}</th>
                 ))}
               </tr>
             </thead>
-
             <tbody>
-              {adminApplications.map((item) => (
-                <tr key={`${item.candidate}-${item.job}`} className="border-b border-gray-100 hover:bg-orange-50/40">
-                  <td className="px-3 py-3">
+              {loading ? <tr><td colSpan={7} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">Loading applications...</td></tr> : null}
+              {!loading && applications.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">No applications found.</td></tr> : null}
+              {!loading && applications.map((application) => (
+                <tr key={application.id} className="border-b border-gray-100 hover:bg-orange-50/30">
+                  <td className="px-4 py-4">
+                    <p className="font-bold text-gray-900">{application.candidateUser?.name || application.candidateSnapshot?.name || "Candidate"}</p>
+                    <p className="text-xs text-gray-500">{application.candidateSnapshot?.headline || "Candidate"}</p>
+                  </td>
+                  <td className="px-4 py-4">
+                    <p className="flex items-center gap-1 text-sm font-semibold text-gray-800"><Mail size={13} className="text-gray-400" /> {application.candidateUser?.email || application.candidateSnapshot?.email || "-"}</p>
+                    <p className="mt-1 flex items-center gap-1 text-sm text-gray-500"><Phone size={13} className="text-gray-400" /> {application.candidateUser?.phone || application.candidateSnapshot?.phone || "-"}</p>
+                  </td>
+                  <td className="px-4 py-4">
+                    <p className="flex items-center gap-1 text-sm font-bold text-gray-900"><BriefcaseBusiness size={14} className="text-orange-500" /> {application.jobSnapshot?.title || application.job?.title || "-"}</p>
+                  </td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{application.jobSnapshot?.companyName || application.job?.company?.name || "-"}</td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{formatDate(application.appliedAt)}</td>
+                  <td className="px-4 py-4">
+                    <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{formatStatus(application.status)}</span>
+                  </td>
+                  <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-orange-100 to-orange-200 text-xs font-bold text-orange-700">
-                        {item.candidate.charAt(0)}
-                      </div>
-                      <div>
-                        <p className="text-xs font-semibold text-gray-900">{item.candidate}</p>
-                        <p className="text-[11px] text-gray-500">Candidate</p>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-[11px] font-medium text-gray-800">
-                      <Mail size={12} className="text-gray-400" /> {item.email}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1 text-[11px] text-gray-500">
-                      <Phone size={12} className="text-gray-400" /> {item.phone}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-xs font-semibold text-gray-900">
-                      <BriefcaseBusiness size={13} className="text-orange-500" /> {item.job}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3 text-xs font-medium text-gray-800">{item.company}</td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-xs text-gray-700">
-                      <MapPin size={13} className="text-gray-400" /> {item.location}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3 text-xs text-gray-700">{item.experience}</td>
-
-                  <td className="px-3 py-3 text-xs font-semibold text-gray-800">{item.match}</td>
-
-                  <td className="px-3 py-3 text-xs text-gray-700">{item.applied}</td>
-
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                        item.status === "Shortlisted"
-                          ? "bg-green-50 text-green-600"
-                          : item.status === "Pending"
-                          ? "bg-yellow-50 text-yellow-600"
-                          : item.status === "Reviewed"
-                          ? "bg-blue-50 text-blue-600"
-                          : "bg-red-50 text-red-600"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <button className="rounded-md border border-gray-200 p-1.5 text-gray-600 hover:border-orange-200 hover:text-orange-600">
-                       <Link
- href={`/admin/applications/${item.id}`}
->
-  <Eye size={13} />
-</Link>
+                      <Link href={`/admin/applications/${application.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:border-orange-200 hover:text-orange-600"><Eye size={16} /></Link>
+                      <button onClick={() => updateStatus(application, "under_review")} className="rounded-lg border border-gray-200 p-2 text-amber-600 hover:bg-amber-50" aria-label="Mark under review">
+                        {actionId === `${application.id}-under_review` ? <Loader2 size={16} className="animate-spin" /> : <Clock3 size={16} />}
                       </button>
-                      <button className="rounded-md border border-gray-200 p-1.5 text-green-600 hover:bg-green-50">
-                        <CheckCircle2 size={13} />
+                      <button onClick={() => updateStatus(application, "shortlisted")} className="rounded-lg border border-gray-200 p-2 text-emerald-600 hover:bg-emerald-50" aria-label="Shortlist">
+                        <CheckCircle2 size={16} />
                       </button>
-                      <button className="rounded-md border border-gray-200 p-1.5 text-red-500 hover:bg-red-50">
-                        <XCircle size={13} />
-                      </button>
-                      <button className="rounded-md border border-gray-200 p-1.5 text-gray-500 hover:bg-gray-50">
-                        <MoreVertical size={13} />
+                      <button onClick={() => updateStatus(application, "rejected")} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50" aria-label="Reject">
+                        <XCircle size={16} />
                       </button>
                     </div>
                   </td>
@@ -180,19 +213,6 @@ export default function AdminApplicationsPage() {
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        {[
-          ["Hiring Conversion", "23.8% of reviewed applications moved to shortlist or interview stage this month."],
-          ["Recruiter Response", "Average recruiter response time is 14.6 hours after receiving a new application."],
-          ["Top Application Source", "61% of applications came from job search results and featured listings."],
-        ].map(([title, desc]) => (
-          <div key={title} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-            <h3 className="text-sm font-bold text-gray-900">{title}</h3>
-            <p className="mt-1.5 text-xs text-gray-500">{desc}</p>
-          </div>
-        ))}
       </div>
     </div>
   );

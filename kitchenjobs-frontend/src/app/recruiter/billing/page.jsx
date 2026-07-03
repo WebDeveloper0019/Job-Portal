@@ -164,8 +164,11 @@ const enterpriseFeatures = [
 
 const usageCards = [
   { key: "availableJobCredits", label: "Job credits left", icon: BriefcaseBusiness },
+  { key: "featuredJobCredits", label: "Featured credits", icon: Crown },
   { key: "candidateUnlocks", label: "Candidate unlocks", icon: UsersRound },
+  { key: "interviewCredits", label: "Interview credits", icon: BadgeCheck },
   { key: "aiCredits", label: "AI credits", icon: Sparkles },
+  { key: "endorsementCredits", label: "Endorsements", icon: ShieldCheck },
 ];
 
 const getPlanName = (plan) => {
@@ -199,6 +202,65 @@ function Pill({ children }) {
   );
 }
 
+const formatRupees = (amount) =>
+  `₹${Math.round(Number(amount || 0) / 100).toLocaleString("en-IN")}`;
+
+const buildInvoiceHtml = (invoice) => `
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>${invoice.invoiceNumber}</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #111827; padding: 32px; }
+      .card { max-width: 820px; margin: 0 auto; border: 1px solid #fed7aa; border-radius: 24px; overflow: hidden; }
+      .top { border-top: 8px solid #f97316; padding: 28px; }
+      h1 { margin: 0; font-size: 28px; }
+      .muted { color: #6b7280; font-size: 13px; line-height: 1.7; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
+      .box { background: #fff7ed; border-radius: 16px; padding: 18px; }
+      table { width: 100%; border-collapse: collapse; margin-top: 24px; }
+      th, td { border-bottom: 1px solid #ffedd5; padding: 14px; text-align: left; }
+      th { background: #fff7ed; font-size: 12px; text-transform: uppercase; color: #6b7280; }
+      .total { text-align: right; font-size: 22px; font-weight: 800; padding: 24px; }
+      @media print { body { padding: 0; } .card { border: 0; } }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="top">
+        <h1>KitchenJobs.in Invoice</h1>
+        <p class="muted">Invoice No: ${invoice.invoiceNumber}<br/>Order ID: ${invoice.orderId || "-"}</p>
+        <div class="grid">
+          <div class="box">
+            <strong>Bill From</strong>
+            <p class="muted">${invoice.billFrom.name}<br/>${invoice.billFrom.address}<br/>GST: ${invoice.billFrom.gst}<br/>${invoice.billFrom.email}</p>
+          </div>
+          <div class="box">
+            <strong>Bill To</strong>
+            <p class="muted">${invoice.billTo.name}<br/>${invoice.billTo.email || "-"}<br/>${invoice.billTo.phone || "-"}</p>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Service</th><th>Provider</th><th>Status</th><th>Amount</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>${invoice.plan.name}</td>
+              <td>${invoice.provider}</td>
+              <td>${invoice.paymentStatus}</td>
+              <td>${formatRupees(invoice.amount)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="total">Total: ${formatRupees(invoice.amount)}</div>
+        <p class="muted">${invoice.notes}</p>
+      </div>
+    </div>
+  </body>
+</html>`;
+
 export default function RecruiterBillingPage() {
   const [dashboard, setDashboard] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -206,6 +268,8 @@ export default function RecruiterBillingPage() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [checkoutPlanKey, setCheckoutPlanKey] = useState("");
+  const [transactionActionId, setTransactionActionId] = useState("");
+  const [cancellingPlan, setCancellingPlan] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -325,8 +389,11 @@ export default function RecruiterBillingPage() {
   const usage = useMemo(
     () => ({
       availableJobCredits,
+      featuredJobCredits: recruiter.plan?.featuredJobCredits ?? 0,
       candidateUnlocks: recruiter.plan?.candidateUnlocks ?? 0,
+      interviewCredits: recruiter.plan?.interviewCredits ?? 0,
       aiCredits: recruiter.plan?.aiCredits ?? 0,
+      endorsementCredits: recruiter.plan?.endorsementCredits ?? 0,
     }),
     [availableJobCredits, recruiter.plan]
   );
@@ -354,9 +421,17 @@ export default function RecruiterBillingPage() {
       }
 
       if (result.data.method === "POST" && result.data.fields) {
+        if (!result.data.fields.encRequest || !result.data.fields.access_code) {
+          throw new Error(
+            "Payment gateway details are incomplete. Please contact support."
+          );
+        }
+
         const form = document.createElement("form");
         form.method = "POST";
         form.action = result.data.url;
+        form.enctype = "application/x-www-form-urlencoded";
+        form.acceptCharset = "UTF-8";
         form.style.display = "none";
 
         Object.entries(result.data.fields).forEach(([name, value]) => {
@@ -376,6 +451,100 @@ export default function RecruiterBillingPage() {
     } catch (requestError) {
       setError(requestError.message || "Unable to start checkout.");
       setCheckoutPlanKey("");
+    }
+  };
+
+  const downloadInvoice = async (transaction) => {
+    if (!transaction?.id) return;
+    setTransactionActionId(`invoice-${transaction.id}`);
+    setError("");
+
+    try {
+      const response = await apiFetch(`/recruiter/billing/invoices/${transaction.id}`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to download invoice.");
+
+      const invoice = result.data?.invoice;
+      const html = buildInvoiceHtml(invoice);
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${invoice.invoiceNumber}.html`;
+      link.click();
+      window.URL.revokeObjectURL(url);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to download invoice.");
+    } finally {
+      setTransactionActionId("");
+    }
+  };
+
+  const requestRefund = async (transaction) => {
+    if (!transaction?.id) return;
+    const reason = window.prompt("Reason for refund request?");
+    if (reason === null) return;
+
+    setTransactionActionId(`refund-${transaction.id}`);
+    setError("");
+    setSuccessMessage("");
+
+    try {
+      const response = await apiFetch(`/recruiter/billing/transactions/${transaction.id}/refund`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to request refund.");
+
+      setSuccessMessage(result.message || "Refund request submitted.");
+      setTransactions((items) =>
+        items.map((item) =>
+          item.id === transaction.id ? result.data?.transaction || item : item
+        )
+      );
+    } catch (requestError) {
+      setError(requestError.message || "Unable to request refund.");
+    } finally {
+      setTransactionActionId("");
+    }
+  };
+
+  const requestCancellation = async () => {
+    const reason = window.prompt("Reason for cancellation request?");
+    if (reason === null) return;
+
+    setCancellingPlan(true);
+    setError("");
+    setSuccessMessage("");
+
+    try {
+      const response = await apiFetch("/recruiter/billing/cancellation-request", {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to request cancellation.");
+
+      setSuccessMessage(result.message || "Cancellation request submitted.");
+      setDashboard((current) =>
+        current
+          ? {
+              ...current,
+              recruiter: {
+                ...current.recruiter,
+                plan: {
+                  ...current.recruiter?.plan,
+                  cancellation: result.data?.cancellation,
+                },
+              },
+            }
+          : current
+      );
+    } catch (requestError) {
+      setError(requestError.message || "Unable to request cancellation.");
+    } finally {
+      setCancellingPlan(false);
     }
   };
 
@@ -415,7 +584,7 @@ export default function RecruiterBillingPage() {
               </div>
             )}
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-3">
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {usageCards.map((card) => {
                 const Icon = card.icon;
                 return (
@@ -444,15 +613,29 @@ export default function RecruiterBillingPage() {
 
             <div className="mt-5 rounded-2xl bg-[#FFFCFA] p-4">
               <p className="text-sm font-semibold text-gray-900">
-                Recommended next step
+                Plan governance
               </p>
               <p className="mt-2 text-sm leading-6 text-gray-600">
-                Build plan enforcement next so job credits, featured jobs, candidate unlocks,
-                and AI usage are controlled before checkout goes live.
+                Job credits, featured jobs, candidate unlocks, AI usage,
+                interview credits, and endorsement credits are now enforced from
+                your active plan.
               </p>
+              {recruiter.plan?.cancellation?.status === "requested" && (
+                <p className="mt-3 rounded-xl bg-orange-50 px-3 py-2 text-xs font-semibold text-[#F97316]">
+                  Cancellation request is under admin review.
+                </p>
+              )}
             </div>
 
             <div className="mt-5 grid gap-3">
+              <button
+                type="button"
+                onClick={requestCancellation}
+                disabled={cancellingPlan || recruiter.plan?.cancellation?.status === "requested"}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-orange-200 px-5 py-3 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {cancellingPlan ? "Submitting..." : "Request cancellation"}
+              </button>
               <Link
                 href="/contact-sales"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
@@ -635,17 +818,17 @@ export default function RecruiterBillingPage() {
                 Next flow after this page
               </h2>
               <p className="text-sm text-gray-500">
-                This is the order we should implement after plans UI.
+                Your active plan controls every premium recruiter action.
               </p>
             </div>
           </div>
 
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {[
-              ["1", "Plan enforcement service", "Backend checks active jobs, credits, unlocks and AI usage."],
-              ["2", "Create job page", "Recruiter posts job only if verified and credits are available."],
-              ["3", "Candidate unlock page", "Search candidates and deduct unlock credits."],
-              ["4", "Interview scheduling", "Create interview slots and notify candidates."],
+              ["1", "Featured jobs", "Feature active jobs only when featured credits are available."],
+              ["2", "Candidate unlocks", "Unlock contact/resume access only when unlock credits are available."],
+              ["3", "AI hiring", "AI ranking and screening consume AI credits."],
+              ["4", "Billing controls", "Invoices, refund requests and cancellation requests are tracked."],
             ].map(([step, title, desc]) => (
               <div key={step} className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-[#F97316] text-sm font-bold text-white">
@@ -680,6 +863,30 @@ export default function RecruiterBillingPage() {
                       <p className="font-semibold text-gray-800">
                         {transaction.planName}
                       </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => downloadInvoice(transaction)}
+                          disabled={transactionActionId === `invoice-${transaction.id}`}
+                          className="rounded-lg border border-orange-200 px-3 py-1.5 text-xs font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-60"
+                        >
+                          {transactionActionId === `invoice-${transaction.id}`
+                            ? "Preparing..."
+                            : "Invoice"}
+                        </button>
+                        {transaction.refundEligible && (
+                          <button
+                            type="button"
+                            onClick={() => requestRefund(transaction)}
+                            disabled={transactionActionId === `refund-${transaction.id}`}
+                            className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                          >
+                            {transactionActionId === `refund-${transaction.id}`
+                              ? "Submitting..."
+                              : "Request refund"}
+                          </button>
+                        )}
+                      </div>
                       <p className="mt-1 text-xs text-gray-500">
                         {transaction.provider} · {transaction.status}
                       </p>

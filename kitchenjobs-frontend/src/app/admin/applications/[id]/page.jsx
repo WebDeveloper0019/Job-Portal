@@ -1,347 +1,214 @@
+"use client";
+
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   BriefcaseBusiness,
-  Building2,
-  CalendarDays,
   CheckCircle2,
   Clock3,
   Download,
-  FileText,
+  Loader2,
   Mail,
-  MapPin,
-  MessageSquareText,
   Phone,
-  ShieldCheck,
-  Star,
   User,
-  UserCheck,
   XCircle,
 } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { readApiJson } from "@/lib/apiErrors";
 
-import { adminApplications } from "@/data/adminApplications";
+const formatDate = (value) =>
+  value
+    ? new Intl.DateTimeFormat("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(value))
+    : "-";
 
-const timeline = [
-  ["Application Submitted", "Candidate applied for this job.", "24 Jun 2026, 10:30 AM"],
-  ["Resume Parsed", "ATS resume score generated successfully.", "24 Jun 2026, 10:32 AM"],
-  ["Recruiter Viewed", "Recruiter opened candidate resume.", "24 Jun 2026, 01:15 PM"],
-  ["Shortlisted", "Candidate moved to shortlisted stage.", "24 Jun 2026, 03:20 PM"],
-];
+const formatStatus = (value = "") => String(value || "").replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 
-const matchingSkills = ["Indian Cuisine", "Kitchen Operations", "Menu Planning", "Food Safety"];
-const missingSkills = ["Inventory Control", "Team Training"];
-
-function slugify(value = "") {
-  return value.toLowerCase().trim().replaceAll(" ", "-");
+function SectionCard({ title, description, children }) {
+  return (
+    <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <h2 className="text-lg font-black text-gray-900">{title}</h2>
+      {description ? <p className="mt-1 text-sm text-gray-500">{description}</p> : null}
+      <div className="mt-5">{children}</div>
+    </section>
+  );
 }
 
-function InfoCard({ icon: Icon, title, value }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-          <Icon size={17} />
-        </div>
-        <div>
-          <p className="text-[11px] font-medium text-gray-500">{title}</p>
-          <h3 className="mt-0.5 text-sm font-bold text-gray-900">{value}</h3>
+export default function AdminApplicationDetailPage() {
+  const params = useParams();
+  const applicationId = params?.id;
+  const [application, setApplication] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [action, setAction] = useState("");
+
+  const loadApplication = useCallback(async () => {
+    if (!applicationId) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/admin/applications/${applicationId}`);
+      const result = await readApiJson(response, "Unable to load application.");
+      setApplication(result.data?.application || null);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to load application.");
+      setApplication(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [applicationId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadApplication, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadApplication]);
+
+  const updateStatus = async (status) => {
+    setAction(status);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/applications/${applicationId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, note: "Updated by admin." }),
+      });
+      const result = await readApiJson(response, "Unable to update application.");
+      setMessage(result.message || "Application updated.");
+      await loadApplication();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update application.");
+    } finally {
+      setAction("");
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="grid min-h-[420px] place-items-center rounded-2xl border border-gray-200 bg-white">
+        <div className="text-center">
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-orange-600" />
+          <p className="mt-3 text-sm font-bold text-gray-600">Loading application...</p>
         </div>
       </div>
-    </div>
-  );
-}
-
-function SectionCard({ title, description, children, action }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-sm font-bold text-gray-900">{title}</h2>
-          {description && <p className="mt-1 text-xs text-gray-500">{description}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-export default async function ViewApplicationPage({ params }) {
-  const { id } = await params;
-
-  const application = adminApplications.find(
-    (item) => item.id === id || slugify(item.candidate) === id
-  );
-
-  if (!application) {
-    notFound();
+    );
   }
 
-  const atsScore = Number(String(application.match || "0").replace("%", ""));
-
-  const candidate = {
-    id: slugify(application.candidate),
-    name: application.candidate,
-    email: application.email,
-    phone: application.phone,
-    location: application.location,
-    experience: application.experience,
-    role: application.job,
-  };
-
-  const job = {
-    id: slugify(application.job),
-    title: application.job,
-    company: application.company,
-    location: application.location,
-    salary: "₹35k - ₹60k/month",
-    department: "Kitchen Operations",
-  };
-
-  const recruiter = {
-    id: slugify(application.company),
-    company: application.company,
-    name: "Recruiter Manager",
-    email: `hr@${application.company.toLowerCase().replaceAll(" ", "")}.com`,
-    verification: "Verified",
-    plan: "Growth Plan",
-  };
+  if (!application) {
+    return (
+      <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
+        <Link href="/admin/applications" className="inline-flex items-center gap-2 text-sm font-bold text-red-700">
+          <ArrowLeft size={16} />
+          Back to applications
+        </Link>
+        <h1 className="mt-4 text-2xl font-black text-red-900">Application not found</h1>
+        <p className="mt-2 text-sm text-red-700">{error || "This application is unavailable."}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4 text-[13px]">
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Link href="/admin/applications" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600">
+          <ArrowLeft size={16} />
+          Back to applications
+        </Link>
+        <div className="mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
           <div>
-            <Link
-              href="/admin/applications"
-              className="mb-2 inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
-            >
-              <ArrowLeft size={14} />
-              Back to Applications
-            </Link>
-
-            <p className="mt-3 text-xs font-medium text-orange-600">Application Details</p>
-            <h1 className="mt-1 text-lg font-bold text-gray-900">
-              {candidate.name} applied for {job.title}
-            </h1>
-            <p className="mt-1 text-xs text-gray-500">
-              Application ID: {application.id} • Applied {application.applied}
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Application Detail</p>
+            <h1 className="mt-2 text-3xl font-black text-gray-900">{application.candidateUser?.name || application.candidateSnapshot?.name || "Candidate"}</h1>
+            <p className="mt-2 text-sm text-gray-500">
+              Applied for {application.jobSnapshot?.title || application.job?.title || "Job"} · {formatDate(application.appliedAt)}
             </p>
+            <span className="mt-3 inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{formatStatus(application.status)}</span>
           </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:border-orange-200 hover:text-orange-600">
-              <Download size={14} />
-              Download Resume
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button onClick={() => updateStatus("under_review")} disabled={action === "under_review"} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-100 px-5 text-sm font-black text-amber-700 hover:bg-amber-50 disabled:opacity-60">
+              <Clock3 size={16} /> Under review
             </button>
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700">
-              <CheckCircle2 size={14} />
-              Shortlist
+            <button onClick={() => updateStatus("shortlisted")} disabled={action === "shortlisted"} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60">
+              <CheckCircle2 size={16} /> Shortlist
             </button>
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-red-500 px-3 py-2 text-xs font-semibold text-white hover:bg-red-600">
-              <XCircle size={14} />
-              Reject
+            <button onClick={() => updateStatus("rejected")} disabled={action === "rejected"} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-100 px-5 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60">
+              <XCircle size={16} /> Reject
             </button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <InfoCard icon={FileText} title="Application Status" value={application.status} />
-        <InfoCard icon={Star} title="ATS Match Score" value={`${atsScore}%`} />
-        <InfoCard icon={Clock3} title="Recruiter Status" value="Resume Viewed" />
-        <InfoCard icon={CalendarDays} title="Applied" value={application.applied} />
-      </div>
+      {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
+      {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
-      <div className="grid gap-4 xl:grid-cols-3">
-        <SectionCard
-          title="Candidate Information"
-          description="Basic candidate profile and contact details."
-          action={
-            <Link
-              href={`/admin/users/candidates/${candidate.id}`}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700"
-            >
-              View Candidate →
-            </Link>
-          }
-        >
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-orange-100 to-orange-200 text-sm font-bold text-orange-700">
-              {candidate.name.charAt(0)}
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">{candidate.name}</h3>
-              <p className="text-xs text-gray-500">{candidate.role}</p>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-2 text-xs">
-            <p className="flex items-center gap-2 text-gray-700">
-              <Mail size={13} className="text-gray-400" /> {candidate.email}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <Phone size={13} className="text-gray-400" /> {candidate.phone}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <MapPin size={13} className="text-gray-400" /> {candidate.location}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <User size={13} className="text-gray-400" /> {candidate.experience}
-            </p>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <SectionCard title="Candidate" description="Applicant contact and profile snapshot.">
+          <div className="space-y-3 text-sm text-gray-700">
+            <p className="flex items-center gap-2"><User size={15} className="text-orange-600" /> {application.candidateUser?.name || application.candidateSnapshot?.name || "-"}</p>
+            <p className="flex items-center gap-2"><Mail size={15} className="text-orange-600" /> {application.candidateUser?.email || application.candidateSnapshot?.email || "-"}</p>
+            <p className="flex items-center gap-2"><Phone size={15} className="text-orange-600" /> {application.candidateUser?.phone || application.candidateSnapshot?.phone || "-"}</p>
+            <p>City: <span className="font-bold">{application.candidateSnapshot?.currentCity || application.candidate?.currentCity || "-"}</span></p>
           </div>
         </SectionCard>
 
-        <SectionCard
-          title="Applied Job"
-          description="Job details connected with this application."
-          action={
-            <Link
-              href={`/admin/jobs/all/${job.id}`}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700"
-            >
-              View Job →
-            </Link>
-          }
-        >
-          <div className="space-y-2 text-xs">
-            <h3 className="text-sm font-bold text-gray-900">{job.title}</h3>
-            <p className="flex items-center gap-2 text-gray-700">
-              <Building2 size={13} className="text-gray-400" /> {job.company}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <BriefcaseBusiness size={13} className="text-gray-400" /> {job.department}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <MapPin size={13} className="text-gray-400" /> {job.location}
-            </p>
-            <p className="font-semibold text-gray-900">{job.salary}</p>
+        <SectionCard title="Job" description="Job and company snapshot from application time.">
+          <div className="space-y-3 text-sm text-gray-700">
+            <p className="flex items-center gap-2"><BriefcaseBusiness size={15} className="text-orange-600" /> {application.jobSnapshot?.title || application.job?.title || "-"}</p>
+            <p>Company: <span className="font-bold">{application.jobSnapshot?.companyName || application.job?.company?.name || "-"}</span></p>
+            <p>Location: <span className="font-bold">{application.jobSnapshot?.location || application.job?.locationLabel || "-"}</span></p>
+            <p>Recruiter: <span className="font-bold">{application.recruiter?.email || "-"}</span></p>
           </div>
         </SectionCard>
 
-        <SectionCard
-          title="Recruiter Information"
-          description="Employer and company profile."
-          action={
-            <Link
-              href={`/admin/users/recruiters/${recruiter.id}`}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700"
-            >
-              View Recruiter →
-            </Link>
-          }
-        >
-          <div className="space-y-2 text-xs">
-            <h3 className="text-sm font-bold text-gray-900">{recruiter.company}</h3>
-            <p className="flex items-center gap-2 text-gray-700">
-              <UserCheck size={13} className="text-gray-400" /> {recruiter.name}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <Mail size={13} className="text-gray-400" /> {recruiter.email}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <ShieldCheck size={13} className="text-green-500" /> {recruiter.verification}
-            </p>
-            <p className="font-semibold text-orange-600">{recruiter.plan}</p>
-          </div>
+        <SectionCard title="Resume" description="Resume submitted with this application.">
+          {application.resumeSnapshot?.url ? (
+            <a href={application.resumeSnapshot.url} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white hover:bg-orange-600">
+              <Download size={16} />
+              Open resume
+            </a>
+          ) : (
+            <p className="text-sm text-gray-500">No resume snapshot attached.</p>
+          )}
         </SectionCard>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-2">
-        <SectionCard title="ATS Analysis" description="Resume matching result against job requirements.">
-          <div className="mb-4">
-            <div className="mb-1 flex justify-between text-xs font-semibold">
-              <span className="text-gray-700">ATS Match Score</span>
-              <span className="text-orange-600">{atsScore}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-gray-100">
-              <div className="h-2 rounded-full bg-orange-500" style={{ width: `${atsScore}%` }} />
-            </div>
+      <SectionCard title="Screening answers" description="Candidate answers submitted during apply flow.">
+        {(application.screeningAnswers || []).length === 0 ? (
+          <p className="text-sm text-gray-500">No screening answers submitted.</p>
+        ) : (
+          <div className="space-y-3">
+            {application.screeningAnswers.map((answer, index) => (
+              <div key={`${answer.question}-${index}`} className="rounded-xl border border-gray-100 bg-gray-50 p-4">
+                <p className="text-sm font-black text-gray-900">{answer.question}</p>
+                <p className="mt-2 text-sm text-gray-700">{Array.isArray(answer.answer) ? answer.answer.join(", ") : String(answer.answer || "-")}</p>
+              </div>
+            ))}
           </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <h4 className="text-xs font-bold text-gray-900">Matching Skills</h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {matchingSkills.map((skill) => (
-                  <span key={skill} className="rounded-full bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-600">
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h4 className="text-xs font-bold text-gray-900">Missing Skills</h4>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {missingSkills.map((skill) => (
-                  <span key={skill} className="rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600">
-                    {skill}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </SectionCard>
-
-        <SectionCard title="Resume & Notes" description="Admin review notes and resume actions.">
-          <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <FileText size={18} className="text-orange-600" />
-                <div>
-                  <p className="text-xs font-bold text-gray-900">
-                    {candidate.name.replaceAll(" ", "-")}-Resume.pdf
-                  </p>
-                  <p className="text-[11px] text-gray-500">Uploaded 24 Jun 2026</p>
-                </div>
-              </div>
-              <button className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-[11px] font-semibold text-gray-700 hover:text-orange-600">
-                Open
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <label className="text-xs font-semibold text-gray-700">Internal Admin Note</label>
-            <textarea
-              rows={4}
-              defaultValue={`${candidate.name} profile looks suitable for ${job.title}. Recruiter should review resume and schedule next step if required.`}
-              className="mt-1.5 w-full rounded-lg border border-gray-200 p-3 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-            />
-          </div>
-        </SectionCard>
-      </div>
-
-      <SectionCard title="Application Timeline" description="Complete activity history for this application.">
-        <div className="space-y-3">
-          {timeline.map(([title, desc, time]) => (
-            <div key={title} className="flex gap-3 rounded-lg border border-gray-100 p-3">
-              <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-                <CheckCircle2 size={14} />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-gray-900">{title}</h4>
-                <p className="mt-1 text-xs text-gray-500">{desc}</p>
-                <p className="mt-1 text-[11px] font-medium text-gray-400">{time}</p>
-              </div>
-            </div>
-          ))}
-        </div>
+        )}
       </SectionCard>
 
-      <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
-        <div className="flex items-start gap-3">
-          <MessageSquareText size={18} className="mt-0.5 text-orange-600" />
-          <div>
-            <h3 className="text-sm font-bold text-gray-900">Interlinked Admin Flow</h3>
-            <p className="mt-1 text-xs text-gray-600">
-              This page connects Application → Candidate → Job → Recruiter, so admin can review the full hiring context from one place.
-            </p>
+      <SectionCard title="Timeline" description="Application status history.">
+        {(application.timeline || []).length === 0 ? (
+          <p className="text-sm text-gray-500">No timeline yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {application.timeline.map((item, index) => (
+              <div key={`${item.label}-${index}`} className="rounded-xl border border-gray-100 p-4">
+                <p className="text-sm font-black text-gray-900">{item.label || formatStatus(item.status)}</p>
+                <p className="mt-1 text-xs text-gray-500">{formatDate(item.at)}</p>
+                {item.note ? <p className="mt-2 text-sm text-gray-700">{item.note}</p> : null}
+              </div>
+            ))}
           </div>
-        </div>
-      </div>
+        )}
+      </SectionCard>
     </div>
   );
 }

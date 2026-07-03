@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, FileText, MapPin, Search, UserRound } from "lucide-react";
+import { CalendarDays, FileText, MapPin, Search, Sparkles, UserRound } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 
 const statusOptions = [
@@ -69,6 +69,8 @@ export default function JobInnerDashboardPage() {
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState("");
   const [message, setMessage] = useState("");
+  const [rankingLoading, setRankingLoading] = useState(false);
+  const [aiRankings, setAiRankings] = useState({});
 
   const fetchApplications = useCallback(async ({ showLoading = true } = {}) => {
     if (!jobId) return;
@@ -129,6 +131,40 @@ export default function JobInnerDashboardPage() {
       setMessage(requestError.message || "Unable to update application.");
     } finally {
       setUpdatingId("");
+    }
+  };
+
+  const generateAiRanking = async () => {
+    if (!jobId || rankingLoading) return;
+    setRankingLoading(true);
+    setMessage("");
+    setError("");
+
+    try {
+      const response = await apiFetch(`/recruiter/jobs/${jobId}/ai-ranking`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to generate AI ranking.");
+      }
+
+      const rankingMap = (result.data?.rankedApplications || []).reduce(
+        (acc, item, index) => {
+          acc[item.application?.id] = {
+            rank: index + 1,
+            matchScore: item.insight?.matchScore || 0,
+            reasons: item.insight?.rankingReasons || [],
+          };
+          return acc;
+        },
+        {}
+      );
+
+      setAiRankings(rankingMap);
+      setMessage(result.message || "AI candidate ranking generated.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to generate AI ranking.");
+    } finally {
+      setRankingLoading(false);
     }
   };
 
@@ -240,17 +276,28 @@ export default function JobInnerDashboardPage() {
                 </p>
               </div>
 
-              <select
-                value={status}
-                onChange={(event) => setStatus(event.target.value)}
-                className="h-10 rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 text-sm outline-none"
-              >
-                {statusOptions.map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={generateAiRanking}
+                  disabled={rankingLoading}
+                  className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
+                >
+                  <Sparkles size={15} />
+                  {rankingLoading ? "Ranking..." : "AI Rank"}
+                </button>
+                <select
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value)}
+                  className="h-10 rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 text-sm outline-none"
+                >
+                  {statusOptions.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -296,6 +343,11 @@ export default function JobInnerDashboardPage() {
                     >
                       {application.statusLabel}
                     </span>
+                    {aiRankings[application.id] && (
+                      <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
+                        AI #{aiRankings[application.id].rank} · {aiRankings[application.id].matchScore}% match
+                      </span>
+                    )}
                   </div>
 
                   <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-500">

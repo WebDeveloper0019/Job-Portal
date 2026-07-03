@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   BriefcaseBusiness,
   CheckCircle2,
+  FileText,
   IndianRupee,
   Loader2,
   MapPin,
@@ -71,6 +72,7 @@ const initialForm = {
   responsibilities: "",
   requirements: "",
   benefits: "",
+  screeningQuestions: [],
   durationMonths: "",
   applicationDeadline: "",
   certificateProvided: false,
@@ -83,6 +85,13 @@ const splitLines = (value) =>
     .split("\n")
     .map((item) => item.trim())
     .filter(Boolean);
+
+const splitOptions = (value) =>
+  String(value || "")
+    .split(/[,\n]/)
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .slice(0, 12);
 
 const toNumberOrUndefined = (value) => {
   if (value === "" || value === null || value === undefined) return undefined;
@@ -221,6 +230,7 @@ export default function NewRecruiterJobPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [submitMode, setSubmitMode] = useState("publish");
 
   const selectedJobType = useMemo(
     () => jobTypeOptions.find((option) => option.value === form.jobType)?.label || "Job",
@@ -293,6 +303,14 @@ export default function NewRecruiterJobPage() {
       responsibilities: splitLines(form.responsibilities),
       requirements: splitLines(form.requirements),
       benefits: splitLines(form.benefits),
+      screeningQuestions: form.screeningQuestions
+        .map((question) => ({
+          question: question.question?.trim(),
+          type: question.type || "short_text",
+          options: splitOptions(question.options),
+          required: Boolean(question.required),
+        }))
+        .filter((question) => question.question),
     };
 
     if (form.jobType === "internship") {
@@ -315,13 +333,21 @@ export default function NewRecruiterJobPage() {
     setSubmitError(null);
     if (!validate()) return;
 
+    const action = event.nativeEvent?.submitter?.dataset?.mode || submitMode;
+    setSubmitMode(action);
+    const shouldPublish = action !== "draft";
     setSubmitting(true);
     try {
       const response = await apiFetch("/recruiter/jobs", {
         method: "POST",
-        body: JSON.stringify(buildPayload()),
+        body: JSON.stringify({ ...buildPayload(), publish: shouldPublish }),
       });
-      const result = await readApiJson(response, "Unable to publish this job right now.");
+      const result = await readApiJson(
+        response,
+        shouldPublish
+          ? "Unable to publish this job right now."
+          : "Unable to save this draft right now."
+      );
       const createdJob = result.data?.job || result.data;
       router.push(createdJob?._id ? `/recruiter/dashboard/${createdJob._id}` : "/recruiter/dashboard");
     } catch (error) {
@@ -331,6 +357,34 @@ export default function NewRecruiterJobPage() {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const addScreeningQuestion = () => {
+    updateField("screeningQuestions", [
+      ...form.screeningQuestions,
+      {
+        question: "",
+        type: "short_text",
+        options: "",
+        required: false,
+      },
+    ]);
+  };
+
+  const updateScreeningQuestion = (index, field, value) => {
+    updateField(
+      "screeningQuestions",
+      form.screeningQuestions.map((question, questionIndex) =>
+        questionIndex === index ? { ...question, [field]: value } : question
+      )
+    );
+  };
+
+  const removeScreeningQuestion = (index) => {
+    updateField(
+      "screeningQuestions",
+      form.screeningQuestions.filter((_, questionIndex) => questionIndex !== index)
+    );
   };
 
   return (
@@ -573,6 +627,106 @@ export default function NewRecruiterJobPage() {
             </div>
           </Section>
 
+          <Section
+            title="Application questions"
+            description="Ask candidates role-specific questions before they apply."
+            icon={CheckCircle2}
+          >
+            <div className="space-y-4">
+              {form.screeningQuestions.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-orange-200 bg-orange-50/40 p-4 text-sm text-slate-600">
+                  No custom questions added. KitchenJobs will still ask smart default questions during apply.
+                </div>
+              ) : null}
+
+              {form.screeningQuestions.map((question, index) => (
+                <div
+                  key={`question-${index}`}
+                  className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-black text-slate-900">
+                      Question {index + 1}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => removeScreeningQuestion(index)}
+                      className="rounded-full p-1 text-slate-400 hover:bg-orange-100 hover:text-orange-600"
+                      aria-label={`Remove question ${index + 1}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <div className="mt-4 grid gap-4 md:grid-cols-2">
+                    <div className="md:col-span-2">
+                      <Field label="Question">
+                        <TextInput
+                          value={question.question}
+                          onChange={(event) =>
+                            updateScreeningQuestion(index, "question", event.target.value)
+                          }
+                          placeholder="Example: Are you comfortable with rotational shifts?"
+                          maxLength={300}
+                        />
+                      </Field>
+                    </div>
+                    <Field label="Answer type">
+                      <SelectInput
+                        value={question.type}
+                        onChange={(event) =>
+                          updateScreeningQuestion(index, "type", event.target.value)
+                        }
+                      >
+                        <option value="short_text">Short text</option>
+                        <option value="long_text">Long text</option>
+                        <option value="yes_no">Yes / No</option>
+                        <option value="single_select">Single select</option>
+                        <option value="multi_select">Multi select</option>
+                        <option value="number">Number</option>
+                        <option value="date">Date</option>
+                      </SelectInput>
+                    </Field>
+                    <label className="flex items-center gap-3 rounded-2xl border border-orange-100 bg-white px-4 py-3 text-sm font-semibold text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={Boolean(question.required)}
+                        onChange={(event) =>
+                          updateScreeningQuestion(index, "required", event.target.checked)
+                        }
+                        className="h-4 w-4 accent-orange-600"
+                      />
+                      Required question
+                    </label>
+                    {["single_select", "multi_select"].includes(question.type) ? (
+                      <div className="md:col-span-2">
+                        <Field label="Options" hint="Separate options with comma or new line.">
+                          <TextArea
+                            value={question.options}
+                            onChange={(event) =>
+                              updateScreeningQuestion(index, "options", event.target.value)
+                            }
+                            placeholder={"Immediate\nWithin 15 days\nWithin 30 days"}
+                          />
+                        </Field>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+
+              <button
+                type="button"
+                onClick={addScreeningQuestion}
+                disabled={form.screeningQuestions.length >= 8}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-orange-200 px-4 py-3 text-sm font-black text-orange-600 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" />
+                Add question
+              </button>
+            </div>
+          </Section>
+
           {form.jobType === "internship" ? (
             <Section title="Internship details" description="Extra fields for internship listings." icon={CheckCircle2}>
               <div className="grid gap-4 md:grid-cols-2">
@@ -645,16 +799,38 @@ export default function NewRecruiterJobPage() {
                 ))}
               </div>
             ) : null}
-            <button
-              type="submit"
-              disabled={submitting}
-              className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70"
-            >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
-              {submitting ? "Publishing..." : "Publish Job"}
-            </button>
+            <div className="mt-6 grid gap-3">
+              <button
+                type="submit"
+                data-mode="publish"
+                onClick={() => setSubmitMode("publish")}
+                disabled={submitting}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {submitting && submitMode === "publish" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-4 w-4" />
+                )}
+                {submitting && submitMode === "publish" ? "Publishing..." : "Publish Job"}
+              </button>
+              <button
+                type="submit"
+                data-mode="draft"
+                onClick={() => setSubmitMode("draft")}
+                disabled={submitting}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-orange-200 bg-white px-5 py-3 text-sm font-black text-orange-600 transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {submitting && submitMode === "draft" ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <FileText className="h-4 w-4" />
+                )}
+                {submitting && submitMode === "draft" ? "Saving draft..." : "Save Draft"}
+              </button>
+            </div>
             <p className="mt-3 text-center text-xs text-slate-500">
-              Publishing uses 1 job credit after backend validation.
+              Publishing uses 1 job credit after backend validation. Drafts do not consume credits or appear publicly.
             </p>
           </div>
         </aside>

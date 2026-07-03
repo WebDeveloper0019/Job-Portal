@@ -2,7 +2,10 @@ import express from "express";
 import {
   confirmRecruiterCheckoutSession,
   createRecruiterCheckoutSession,
+  getRecruiterBillingInvoice,
   getRecruiterBillingTransactions,
+  requestRecruiterPlanCancellation,
+  requestRecruiterTransactionRefund,
 } from "../controllers/recruiterBillingController.js";
 import {
   downloadRecruiterCandidateResume,
@@ -14,14 +17,18 @@ import {
 } from "../controllers/recruiterCandidateController.js";
 import {
   closeRecruiterJob,
+  createRecruiterEmploymentEndorsement,
   createRecruiterJob,
   deleteRecruiterCompanyLogo,
   deleteRecruiterVerificationDocument,
   getRecruiterAnalytics,
+  getRecruiterApplicationAiInsights,
   getRecruiterDashboard,
   getRecruiterAtsPipeline,
   getRecruiterApplicationById,
+  getRecruiterEmploymentEndorsements,
   getRecruiterInterviews,
+  getRecruiterJobAiRanking,
   getRecruiterJobApplications,
   getRecruiterVerification,
   getMyRecruiterJobById,
@@ -29,6 +36,7 @@ import {
   getMyRecruiterProfile,
   manageRecruiterApplicationInterview,
   updateRecruiterApplicationStatus,
+  updateRecruiterJobFeaturedStatus,
   updateMyRecruiterProfile,
   updateRecruiterJob,
   submitRecruiterVerification,
@@ -49,10 +57,15 @@ router.use(allowRoles("recruiter"));
 router.get("/dashboard", getRecruiterDashboard);
 router.get("/analytics", getRecruiterAnalytics);
 router.get("/ats/pipeline", getRecruiterAtsPipeline);
+router.get("/endorsements", getRecruiterEmploymentEndorsements);
+router.post("/endorsements", createRecruiterEmploymentEndorsement);
 
 router.post("/billing/checkout", createRecruiterCheckoutSession);
 router.post("/billing/confirm", confirmRecruiterCheckoutSession);
 router.get("/billing/transactions", getRecruiterBillingTransactions);
+router.get("/billing/invoices/:transactionId", getRecruiterBillingInvoice);
+router.post("/billing/transactions/:transactionId/refund", requestRecruiterTransactionRefund);
+router.post("/billing/cancellation-request", requestRecruiterPlanCancellation);
 
 router.get("/candidates", searchRecruiterCandidates);
 router.post("/candidates/:candidateId/view", markRecruiterCandidateViewed);
@@ -86,10 +99,13 @@ router.post("/jobs", createRecruiterJob);
 router.get("/jobs/:jobId", getMyRecruiterJobById);
 router.patch("/jobs/:jobId", updateRecruiterJob);
 router.patch("/jobs/:jobId/close", closeRecruiterJob);
+router.patch("/jobs/:jobId/featured", updateRecruiterJobFeaturedStatus);
+router.get("/jobs/:jobId/ai-ranking", getRecruiterJobAiRanking);
 router.get("/jobs/:jobId/applications", getRecruiterJobApplications);
 
 router.get("/interviews", getRecruiterInterviews);
 router.get("/applications/:applicationId", getRecruiterApplicationById);
+router.get("/applications/:applicationId/ai-insights", getRecruiterApplicationAiInsights);
 router.patch("/applications/:applicationId/status", updateRecruiterApplicationStatus);
 router.patch(
   "/applications/:applicationId/interview",

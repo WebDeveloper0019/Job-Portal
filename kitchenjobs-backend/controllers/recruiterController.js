@@ -1,4 +1,6 @@
 import slugify from "slugify";
+import Candidate from "../models/Candidate.js";
+import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
 import Recruiter from "../models/Recruiter.js";
 import Job from "../models/Job.js";
 import Application from "../models/Application.js";
@@ -54,9 +56,20 @@ const allowedJobFields = [
   "responsibilities",
   "requirements",
   "benefits",
+  "screeningQuestions",
   "internshipDetails",
   "expiresAt",
 ];
+
+const allowedScreeningQuestionTypes = new Set([
+  "short_text",
+  "long_text",
+  "yes_no",
+  "single_select",
+  "multi_select",
+  "number",
+  "date",
+]);
 
 const recruiterApplicationStatuses = [
   "viewed",
@@ -139,6 +152,35 @@ const sanitizeStringArray = (items, maxItems = 30) => {
         .filter(Boolean)
     ),
   ].slice(0, maxItems);
+};
+
+const normalizeScreeningQuestions = (questions) => {
+  if (!Array.isArray(questions)) return [];
+
+  return questions
+    .map((question) => {
+      const text = sanitizeText(question?.question, 300);
+      if (!text) return null;
+
+      const type = allowedScreeningQuestionTypes.has(question?.type)
+        ? question.type
+        : "short_text";
+      const options = sanitizeStringArray(question?.options, 12).slice(0, 12);
+
+      return {
+        question: text,
+        type,
+        options:
+          ["single_select", "multi_select"].includes(type) && options.length
+            ? options
+            : type === "yes_no"
+              ? ["Yes", "No"]
+              : [],
+        required: Boolean(question?.required),
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 8);
 };
 
 const pickAllowedFields = (body, allowedFields) => {
@@ -341,6 +383,11 @@ const normalizeJobData = (data) => {
   if (jobData.benefits) {
     jobData.benefits = sanitizeStringArray(jobData.benefits, 30);
   }
+  if (jobData.screeningQuestions) {
+    jobData.screeningQuestions = normalizeScreeningQuestions(
+      jobData.screeningQuestions
+    );
+  }
   if (jobData.internshipDetails) {
     jobData.internshipDetails = {
       ...jobData.internshipDetails,
@@ -487,6 +534,113 @@ const normalizeInterviewPayload = (payload = {}) => {
     location: sanitizeText(payload.location, 300),
     meetingLink: sanitizeText(payload.meetingLink, 500),
     notes: sanitizeText(payload.notes, 1000),
+  };
+};
+
+const tokenizeForMatch = (values = []) =>
+  [
+    ...new Set(
+      values
+        .flat()
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .map((item) => item.trim())
+        .filter((item) => item.length >= 3)
+    ),
+  ];
+
+const debitRecruiterPlanCredit = async ({
+  recruiterId,
+  field,
+  emptyMessage,
+}) => {
+  const recruiter = await Recruiter.findById(recruiterId);
+  if (!recruiter) throw new ApiError(404, "Recruiter profile not found.");
+
+  const currentValue = Number(recruiter.plan?.[field] || 0);
+  if (currentValue <= 0) {
+    throw new ApiError(402, emptyMessage);
+  }
+
+  const updatedRecruiter = await Recruiter.findOneAndUpdate(
+    {
+      _id: recruiterId,
+      [`plan.${field}`]: { $gt: 0 },
+    },
+    { $inc: { [`plan.${field}`]: -1 } },
+    { new: true }
+  );
+
+  if (!updatedRecruiter) {
+    throw new ApiError(402, emptyMessage);
+  }
+
+  return updatedRecruiter;
+};
+
+const buildCandidateMatchInsight = ({ job, application }) => {
+  const candidate = application.candidateSnapshot || {};
+  const candidateSkills = candidate.skills || [];
+  const jobTokens = tokenizeForMatch([
+    job?.title,
+    job?.skills || [],
+    job?.tags || [],
+    job?.requirements || [],
+    job?.responsibilities || [],
+    job?.category,
+  ]);
+  const candidateTokens = tokenizeForMatch([
+    candidate.headline,
+    candidate.currentCity,
+    candidateSkills,
+    application.coverNote,
+    application.screeningAnswers?.map((answer) => answer.answer),
+  ]);
+  const matchedTokens = jobTokens.filter((token) => candidateTokens.includes(token));
+  const missingTokens = jobTokens.filter((token) => !candidateTokens.includes(token));
+  const skillOverlap = jobTokens.length
+    ? Math.round((matchedTokens.length / jobTokens.length) * 70)
+    : 20;
+  const experienceMonths = Number(candidate.totalExperienceMonths || 0);
+  const requiredExperienceMonths = Number(job?.experience?.min || 0) * 12;
+  const experienceScore =
+    !requiredExperienceMonths || experienceMonths >= requiredExperienceMonths
+      ? 20
+      : Math.max(5, Math.round((experienceMonths / requiredExperienceMonths) * 20));
+  const resumeScore = application.resumeSnapshot?.url ? 10 : 0;
+  const matchScore = Math.min(100, Math.max(5, skillOverlap + experienceScore + resumeScore));
+  const displayMatches = matchedTokens.slice(0, 8);
+  const displayGaps = missingTokens.slice(0, 8);
+
+  return {
+    matchScore,
+    resumeSummary: `${candidate.name || "This candidate"} is a ${candidate.headline || "hospitality candidate"} with ${Math.max(
+      Math.round(experienceMonths / 12),
+      0
+    )} year(s) of relevant experience and ${candidateSkills.length} listed skill(s).`,
+    strengths: displayMatches.length
+      ? displayMatches.map((token) => `Matches ${token.replace(/_/g, " ")} requirement`)
+      : ["Profile has basic hospitality fit based on application details."],
+    skillGaps: displayGaps.length
+      ? displayGaps.map((token) => token.replace(/_/g, " "))
+      : ["No major skill gap detected from the available job data."],
+    rankingReasons: [
+      `${displayMatches.length} relevant keyword/skill match(es) found.`,
+      application.resumeSnapshot?.url
+        ? "Resume is available for review."
+        : "Resume is not attached, so confidence is lower.",
+      experienceMonths >= requiredExperienceMonths
+        ? "Experience meets or exceeds the role requirement."
+        : "Experience may be below the preferred requirement.",
+    ],
+    suggestedQuestions: [
+      `Tell us about your most relevant experience for ${job?.title || "this role"}.`,
+      "Which kitchen/hospitality tools, cuisines, or service workflows are you strongest in?",
+      "What is your joining availability and preferred shift pattern?",
+    ],
   };
 };
 
@@ -1235,35 +1389,42 @@ export const getMyRecruiterJobs = asyncHandler(async (req, res) => {
 export const createRecruiterJob = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const jobData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
+  const shouldPublish = req.body?.publish !== false;
 
   if (!jobData.title || !jobData.description || !jobData.location?.city) {
     throw new ApiError(400, "Title, description and location.city are required.");
   }
 
-  const activeJobsCount = await Job.countDocuments({
-    postedBy: req.user._id,
-    status: "active",
-  });
+  let entitlements = null;
+  let creditUpdate = null;
 
-  const { entitlements } = assertRecruiterCanPublishJob({
-    recruiter,
-    activeJobsCount,
-  });
+  if (shouldPublish) {
+    const activeJobsCount = await Job.countDocuments({
+      postedBy: req.user._id,
+      status: "active",
+    });
 
-  const creditUpdate = await Recruiter.findOneAndUpdate(
-    {
-      _id: recruiter._id,
-      "plan.availableJobCredits": { $gt: 0 },
-    },
-    { $inc: { "plan.availableJobCredits": -1 } },
-    { new: true }
-  );
+    const publishCheck = assertRecruiterCanPublishJob({
+      recruiter,
+      activeJobsCount,
+    });
+    entitlements = publishCheck.entitlements;
 
-  if (!creditUpdate) {
-    throw new ApiError(
-      402,
-      "You do not have job posting credits left. Buy or upgrade a recruiter plan to publish this job."
+    creditUpdate = await Recruiter.findOneAndUpdate(
+      {
+        _id: recruiter._id,
+        "plan.availableJobCredits": { $gt: 0 },
+      },
+      { $inc: { "plan.availableJobCredits": -1 } },
+      { new: true }
     );
+
+    if (!creditUpdate) {
+      throw new ApiError(
+        402,
+        "You do not have job posting credits left. Buy or upgrade a recruiter plan to publish this job."
+      );
+    }
   }
 
   let job;
@@ -1272,32 +1433,42 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
       ...jobData,
       postedBy: req.user._id,
       company: buildCompanySnapshot(recruiter),
-      status: "active",
+      status: shouldPublish ? "active" : "draft",
       isFeatured: false,
       isUrgent: false,
-      publishedAt: new Date(),
+      publishedAt: shouldPublish ? new Date() : null,
       expiresAt:
-        jobData.expiresAt ||
-        new Date(Date.now() + entitlements.jobDurationDays * 24 * 60 * 60 * 1000),
+        shouldPublish
+          ? jobData.expiresAt ||
+            new Date(
+              Date.now() + entitlements.jobDurationDays * 24 * 60 * 60 * 1000
+            )
+          : jobData.expiresAt,
     });
   } catch (error) {
-    await Recruiter.updateOne(
-      { _id: recruiter._id },
-      { $inc: { "plan.availableJobCredits": 1 } }
-    );
+    if (creditUpdate) {
+      await Recruiter.updateOne(
+        { _id: recruiter._id },
+        { $inc: { "plan.availableJobCredits": 1 } }
+      );
+    }
     throw error;
   }
-  await bumpCacheVersion("jobs");
+  if (shouldPublish) await bumpCacheVersion("jobs");
 
   res.status(201).json({
     success: true,
-    message: "Job post created successfully.",
+    message: shouldPublish
+      ? "Job post published successfully."
+      : "Job draft saved successfully.",
     data: {
       job,
-      plan: {
-        ...creditUpdate.plan.toObject?.(),
-        availableJobCredits: creditUpdate.plan.availableJobCredits,
-      },
+      plan: creditUpdate
+        ? {
+            ...creditUpdate.plan.toObject?.(),
+            availableJobCredits: creditUpdate.plan.availableJobCredits,
+          }
+        : recruiter.plan,
     },
   });
 });
@@ -1316,17 +1487,71 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
   const updateData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
+  const shouldPublish = req.body?.publish === true && job.status !== "active";
+  let creditUpdate = null;
+  let entitlements = null;
+
+  if (shouldPublish) {
+    const activeJobsCount = await Job.countDocuments({
+      postedBy: req.user._id,
+      status: "active",
+      _id: { $ne: job._id },
+    });
+
+    const publishCheck = assertRecruiterCanPublishJob({
+      recruiter,
+      activeJobsCount,
+    });
+    entitlements = publishCheck.entitlements;
+
+    creditUpdate = await Recruiter.findOneAndUpdate(
+      {
+        _id: recruiter._id,
+        "plan.availableJobCredits": { $gt: 0 },
+      },
+      { $inc: { "plan.availableJobCredits": -1 } },
+      { new: true }
+    );
+
+    if (!creditUpdate) {
+      throw new ApiError(
+        402,
+        "You do not have job posting credits left. Buy or upgrade a recruiter plan to publish this job."
+      );
+    }
+  }
 
   Object.assign(job, updateData);
   job.company = buildCompanySnapshot(recruiter);
+  if (shouldPublish) {
+    job.status = "active";
+    job.publishedAt = job.publishedAt || new Date();
+    job.expiresAt =
+      updateData.expiresAt ||
+      job.expiresAt ||
+      new Date(Date.now() + entitlements.jobDurationDays * 24 * 60 * 60 * 1000);
+  }
 
-  await job.save();
-  await bumpCacheVersion("jobs");
+  try {
+    await job.save();
+  } catch (error) {
+    if (creditUpdate) {
+      await Recruiter.updateOne(
+        { _id: recruiter._id },
+        { $inc: { "plan.availableJobCredits": 1 } }
+      );
+    }
+    throw error;
+  }
+
+  if (job.status === "active" || shouldPublish) await bumpCacheVersion("jobs");
 
   res.status(200).json({
     success: true,
-    message: "Job post updated successfully.",
-    data: { job },
+    message: shouldPublish
+      ? "Job post published successfully."
+      : "Job post updated successfully.",
+    data: { job, plan: creditUpdate?.plan },
   });
 });
 
@@ -1341,6 +1566,59 @@ export const closeRecruiterJob = asyncHandler(async (req, res) => {
     success: true,
     message: "Job post closed successfully.",
     data: { job },
+  });
+});
+
+export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+  const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  const shouldFeature = req.body?.featured !== false;
+
+  if (job.status !== "active") {
+    throw new ApiError(400, "Only active jobs can be featured.");
+  }
+
+  if (!shouldFeature) {
+    job.isFeatured = false;
+    await job.save();
+    await bumpCacheVersion("jobs");
+
+    return res.status(200).json({
+      success: true,
+      message: "Job removed from featured placement.",
+      data: { job },
+    });
+  }
+
+  if (!job.isFeatured) {
+    const updatedRecruiter = await debitRecruiterPlanCredit({
+      recruiterId: recruiter._id,
+      field: "featuredJobCredits",
+      emptyMessage:
+        "You do not have featured job credits left. Upgrade your plan to feature this job.",
+    });
+
+    job.isFeatured = true;
+    await job.save();
+    await bumpCacheVersion("jobs");
+
+    return res.status(200).json({
+      success: true,
+      message: "Job featured successfully.",
+      data: {
+        job,
+        creditsRemaining: updatedRecruiter.plan.featuredJobCredits,
+      },
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: "Job is already featured.",
+    data: {
+      job,
+      creditsRemaining: recruiter.plan.featuredJobCredits,
+    },
   });
 });
 
@@ -1389,6 +1667,164 @@ export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
         totalPages: Math.ceil(total / limit),
       },
     },
+  });
+});
+
+export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+  const application = await getRecruiterApplicationOrThrow(
+    req.params.applicationId,
+    req.user._id
+  );
+  const job = await Job.findOne({
+    _id: application.job,
+    postedBy: req.user._id,
+  }).lean();
+
+  if (!job) {
+    throw new ApiError(404, "Job not found for this application.");
+  }
+
+  const updatedRecruiter = await debitRecruiterPlanCredit({
+    recruiterId: recruiter._id,
+    field: "aiCredits",
+    emptyMessage: "You do not have AI credits left. Upgrade your plan to use AI screening.",
+  });
+
+  const insight = buildCandidateMatchInsight({ job, application });
+
+  res.status(200).json({
+    success: true,
+    message: "AI screening insight generated successfully.",
+    data: {
+      insight,
+      creditsRemaining: updatedRecruiter.plan.aiCredits,
+    },
+  });
+});
+
+export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+  const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  const applications = await Application.find({
+    job: job._id,
+    recruiter: req.user._id,
+    status: { $ne: "withdrawn" },
+  })
+    .sort({ appliedAt: -1 })
+    .limit(100)
+    .lean();
+
+  const updatedRecruiter = await debitRecruiterPlanCredit({
+    recruiterId: recruiter._id,
+    field: "aiCredits",
+    emptyMessage: "You do not have AI credits left. Upgrade your plan to rank candidates.",
+  });
+
+  const rankedApplications = applications
+    .map((application) => ({
+      application: formatRecruiterApplication(application),
+      insight: buildCandidateMatchInsight({ job, application }),
+    }))
+    .sort((a, b) => b.insight.matchScore - a.insight.matchScore);
+
+  res.status(200).json({
+    success: true,
+    message: "AI candidate ranking generated successfully.",
+    data: {
+      job: {
+        id: job._id,
+        title: job.title,
+        status: job.status,
+      },
+      rankedApplications,
+      creditsRemaining: updatedRecruiter.plan.aiCredits,
+    },
+  });
+});
+
+export const createRecruiterEmploymentEndorsement = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+
+  if (recruiter.verification?.status !== "verified") {
+    throw new ApiError(403, "Only verified recruiters can submit employment endorsements.");
+  }
+
+  const candidate = await Candidate.findById(req.body?.candidateId).populate(
+    "user",
+    "name email status"
+  );
+
+  if (!candidate || candidate.user?.status !== "active") {
+    throw new ApiError(404, "Candidate not found or inactive.");
+  }
+
+  const roleTitle = sanitizeText(req.body?.roleTitle, 120);
+  const companyName = sanitizeText(
+    req.body?.companyName || recruiter.companyName,
+    160
+  );
+
+  if (!roleTitle || !companyName) {
+    throw new ApiError(400, "Company name and role title are required.");
+  }
+
+  const updatedRecruiter = await debitRecruiterPlanCredit({
+    recruiterId: recruiter._id,
+    field: "endorsementCredits",
+    emptyMessage:
+      "You do not have employment endorsement credits left. Upgrade your plan to submit endorsements.",
+  });
+
+  const endorsement = await EmploymentEndorsement.create({
+    candidate: candidate._id,
+    candidateUser: candidate.user._id,
+    recruiterUser: req.user._id,
+    recruiterProfile: recruiter._id,
+    candidateExperienceId: sanitizeText(req.body?.candidateExperienceId, 80),
+    companyName,
+    roleTitle,
+    startDate: req.body?.startDate ? new Date(req.body.startDate) : undefined,
+    endDate: req.body?.endDate ? new Date(req.body.endDate) : undefined,
+    currentlyWorking: Boolean(req.body?.currentlyWorking),
+    rating: Math.min(Math.max(Number(req.body?.rating || 0), 0), 5),
+    note: sanitizeText(req.body?.note, 1000),
+    status: "pending",
+  });
+
+  await createNotification({
+    recipient: candidate.user._id,
+    type: "employment_endorsement_submitted",
+    title: "Employment endorsement submitted",
+    message: `${recruiter.companyName || "A verified recruiter"} submitted an employment endorsement for your profile.`,
+    entityType: "employment_endorsement",
+    entityId: endorsement._id,
+    actionUrl: "/candidate/profile",
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Employment endorsement submitted for admin review.",
+    data: {
+      endorsement,
+      creditsRemaining: updatedRecruiter.plan.endorsementCredits,
+    },
+  });
+});
+
+export const getRecruiterEmploymentEndorsements = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+  const endorsements = await EmploymentEndorsement.find({
+    recruiterProfile: recruiter._id,
+  })
+    .populate("candidateUser", "name email")
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .lean();
+
+  res.status(200).json({
+    success: true,
+    data: { endorsements },
   });
 });
 

@@ -15,7 +15,6 @@ import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import inquiryRoutes from "./routes/inquiryRoutes.js";
 import {
-  handleRecruiterBillingWebhook,
   handleRecruiterCcavenueReturn,
 } from "./controllers/recruiterBillingController.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
@@ -42,14 +41,8 @@ app.use(
 );
 
 app.post(
-  "/api/v1/recruiter/billing/webhook",
-  express.raw({ type: "application/json", limit: "1mb" }),
-  handleRecruiterBillingWebhook
-);
-
-app.post(
   "/api/v1/recruiter/billing/ccavenue/return",
-  express.urlencoded({ extended: false, limit: "100kb" }),
+  express.urlencoded({ extended: false, limit: "32kb" }),
   handleRecruiterCcavenueReturn
 );
 

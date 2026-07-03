@@ -51,7 +51,6 @@
     "slugify": "^1.6.9",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",
-    "stripe": "^22.2.0",
     "winston": "^3.19.0",
     "xss-clean": "^0.1.4",
     "zod": "^4.4.3"

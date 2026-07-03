@@ -15,6 +15,7 @@ import {
   MapPin,
   Phone,
   Save,
+  Sparkles,
   Star,
   UserRound,
   XCircle,
@@ -112,6 +113,22 @@ function Card({ title, children, action }) {
   );
 }
 
+function InsightList({ title, items = [] }) {
+  return (
+    <div className="rounded-2xl border border-orange-100 bg-white p-4">
+      <h3 className="text-sm font-black text-slate-950">{title}</h3>
+      <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
+        {(items.length ? items : ["No data available yet."]).map((item) => (
+          <li key={item} className="flex gap-2">
+            <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#F97316]" />
+            <span>{item}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function RecruiterApplicationDetailPage() {
   const params = useParams();
   const applicationId = params?.applicationId;
@@ -121,6 +138,8 @@ export default function RecruiterApplicationDetailPage() {
   const [message, setMessage] = useState("");
   const [billingAction, setBillingAction] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [aiInsight, setAiInsight] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
   const [interviewAction, setInterviewAction] = useState("");
   const [form, setForm] = useState({
     status: "under_review",
@@ -316,6 +335,31 @@ export default function RecruiterApplicationDetailPage() {
     }
   };
 
+  const generateAiInsight = async () => {
+    if (!applicationId || aiLoading) return;
+    setAiLoading(true);
+    setError("");
+    setMessage("");
+    setBillingAction(false);
+
+    try {
+      const response = await apiFetch(
+        `/recruiter/applications/${applicationId}/ai-insights`
+      );
+      const result = await readApiJson(response, "Unable to generate AI insight.");
+      setAiInsight(result.data?.insight || null);
+      setMessage(result.message || "AI screening insight generated.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to generate AI insight.");
+      setBillingAction(
+        requestError.status === 402 ||
+          /credit|plan|upgrade|subscription/i.test(requestError.message || "")
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="rounded-[28px] border border-orange-100 bg-white p-8 text-center text-sm font-semibold text-slate-500 shadow-sm">
@@ -444,6 +488,53 @@ export default function RecruiterApplicationDetailPage() {
                 <p className="mt-2 text-sm leading-6 text-slate-600">{application.coverNote}</p>
               </div>
             ) : null}
+          </Card>
+
+          <Card
+            title="AI Screening"
+            action={
+              <button
+                type="button"
+                onClick={generateAiInsight}
+                disabled={aiLoading}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60"
+              >
+                {aiLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Sparkles className="h-4 w-4" />
+                )}
+                {aiLoading ? "Generating..." : "Generate AI insight"}
+              </button>
+            }
+          >
+            {!aiInsight ? (
+              <div className="rounded-2xl border border-dashed border-orange-200 bg-[#FFFCFA] p-5 text-sm leading-6 text-slate-500">
+                Use AI credits to summarize the applicant, rank role fit, find skill
+                gaps, and prepare better interview questions.
+              </div>
+            ) : (
+              <div className="space-y-5">
+                <div className="rounded-2xl bg-orange-50 p-5">
+                  <p className="text-xs font-black uppercase tracking-wide text-[#F97316]">
+                    Match Score
+                  </p>
+                  <p className="mt-2 text-4xl font-black text-slate-950">
+                    {aiInsight.matchScore}%
+                  </p>
+                  <p className="mt-3 text-sm leading-6 text-slate-600">
+                    {aiInsight.resumeSummary}
+                  </p>
+                </div>
+
+                <div className="grid gap-4 md:grid-cols-2">
+                  <InsightList title="Strengths" items={aiInsight.strengths} />
+                  <InsightList title="Skill gaps" items={aiInsight.skillGaps} />
+                  <InsightList title="Ranking reasons" items={aiInsight.rankingReasons} />
+                  <InsightList title="Suggested questions" items={aiInsight.suggestedQuestions} />
+                </div>
+              </div>
+            )}
           </Card>
 
           <Card title="Status Timeline">
