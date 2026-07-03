@@ -68,6 +68,7 @@ export default function RecruiterDashboardPage() {
   const [jobError, setJobError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
   const [closingJobId, setClosingJobId] = useState("");
+  const [featureJobId, setFeatureJobId] = useState("");
 
   const fetchDashboard = useCallback(async ({ showLoading = true } = {}) => {
     if (showLoading) setLoading(true);
@@ -170,6 +171,33 @@ export default function RecruiterDashboardPage() {
     }
   };
 
+  const toggleFeaturedJob = async (job) => {
+    if (!job?._id || featureJobId) return;
+    setFeatureJobId(job._id);
+    setActionMessage("");
+
+    try {
+      const response = await apiFetch(`/recruiter/jobs/${job._id}/featured`, {
+        method: "PATCH",
+        body: JSON.stringify({ featured: !job.isFeatured }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(result.message || "Unable to update featured placement.");
+      }
+
+      setActionMessage(result.message || "Featured placement updated.");
+      await Promise.all([
+        fetchDashboard({ showLoading: false }),
+        fetchJobs({ showLoading: false }),
+      ]);
+    } catch (requestError) {
+      setActionMessage(requestError.message || "Unable to update featured placement.");
+    } finally {
+      setFeatureJobId("");
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">
@@ -204,6 +232,18 @@ export default function RecruiterDashboardPage() {
               className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
             >
               Interviews
+            </Link>
+            <Link
+              href="/recruiter/ats"
+              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+            >
+              ATS Pipeline
+            </Link>
+            <Link
+              href="/recruiter/analytics"
+              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+            >
+              Analytics & Reports
             </Link>
           </div>
         </div>
@@ -371,6 +411,11 @@ export default function RecruiterDashboardPage() {
                     >
                       {job.title}
                     </Link>
+                    {job.isFeatured && (
+                      <span className="mt-2 inline-flex rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-bold text-[#F97316]">
+                        Featured
+                      </span>
+                    )}
                     <p className="mt-1 text-xs text-gray-500">
                       {getJobTypeLabel(job.jobType)} · {job.location?.city || "Location not added"}
                     </p>
@@ -411,7 +456,7 @@ export default function RecruiterDashboardPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                <div className="mt-4 grid gap-2 sm:grid-cols-2">
                   <Link
                     href={`/recruiter/dashboard/${job._id}`}
                     className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-4 text-sm font-semibold text-white hover:bg-orange-600"
@@ -424,6 +469,20 @@ export default function RecruiterDashboardPage() {
                   >
                     Edit job
                   </Link>
+                  {job.status === "active" && (
+                    <button
+                      type="button"
+                      onClick={() => toggleFeaturedJob(job)}
+                      disabled={featureJobId === job._id}
+                      className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-60"
+                    >
+                      {featureJobId === job._id
+                        ? "Updating..."
+                        : job.isFeatured
+                          ? "Remove featured"
+                          : "Feature job"}
+                    </button>
+                  )}
                   {job.status !== "closed" && (
                     <button
                       type="button"
@@ -480,6 +539,11 @@ export default function RecruiterDashboardPage() {
                       >
                         {job.title}
                       </Link>
+                      {job.isFeatured && (
+                        <span className="mt-2 inline-flex rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-bold text-[#F97316]">
+                          Featured
+                        </span>
+                      )}
                       <p className="mt-1 text-xs text-gray-500">
                         {getJobTypeLabel(job.jobType)} · {job.location?.city || "Location not added"}
                       </p>
@@ -528,6 +592,20 @@ export default function RecruiterDashboardPage() {
                         >
                           Edit
                         </Link>
+                        {job.status === "active" && (
+                          <button
+                            type="button"
+                            onClick={() => toggleFeaturedJob(job)}
+                            disabled={featureJobId === job._id}
+                            className="rounded-xl border border-orange-200 px-4 py-2 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-60"
+                          >
+                            {featureJobId === job._id
+                              ? "Updating..."
+                              : job.isFeatured
+                                ? "Unfeature"
+                                : "Feature"}
+                          </button>
+                        )}
                         {job.status !== "closed" && (
                           <button
                             type="button"

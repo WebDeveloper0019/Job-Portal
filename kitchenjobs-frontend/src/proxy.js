@@ -2,7 +2,7 @@
 import { isPrettyJobFilterPath } from "@/lib/jobFilterUrl";
 import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
-import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy";
+import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
@@ -33,9 +33,26 @@ export async function proxy(request) {
     return dashboardPath ? redirect(dashboardPath) : next();
   }
 
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  if (pathname === "/admin-login") {
     const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-    return hasAdminAccess ? next() : redirect("/admin-login");
+    return hasAdminAccess ? redirect("/admin/dashboard") : next();
+  }
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (
+      pathname === "/admin/signin" ||
+      pathname === "/admin/signup" ||
+      pathname === "/admin/(full-width-pages)/(auth)/signin" ||
+      pathname === "/admin/(full-width-pages)/(auth)/signup"
+    ) {
+      const hasAdminAccess = await hasAuthenticatedAdminSession(request);
+      return hasAdminAccess ? redirect("/admin/dashboard") : redirect("/admin-login");
+    }
+
+    const hasAdminAccess = await hasAuthenticatedAdminSession(request);
+    if (!hasAdminAccess) return redirect("/admin-login");
+    if (pathname === "/admin") return redirect("/admin/dashboard");
+    return next();
   }
 
   const segments = pathname.split("/").filter(Boolean);

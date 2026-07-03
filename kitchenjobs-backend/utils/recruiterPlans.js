@@ -9,6 +9,7 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     interviewCredits: 0,
     candidateUnlocks: 0,
     aiCredits: 0,
+    endorsementCredits: 0,
     analyticsLevel: "basic",
   },
   starter: {
@@ -19,6 +20,7 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     interviewCredits: 3,
     candidateUnlocks: 25,
     aiCredits: 0,
+    endorsementCredits: 0,
     analyticsLevel: "basic",
   },
   growth: {
@@ -29,6 +31,7 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     interviewCredits: 10,
     candidateUnlocks: 200,
     aiCredits: 1000,
+    endorsementCredits: 5,
     analyticsLevel: "advanced",
   },
   professional: {
@@ -39,6 +42,7 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     interviewCredits: Number.POSITIVE_INFINITY,
     candidateUnlocks: Number.POSITIVE_INFINITY,
     aiCredits: Number.POSITIVE_INFINITY,
+    endorsementCredits: 20,
     analyticsLevel: "advanced",
   },
   enterprise: {
@@ -49,6 +53,7 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     interviewCredits: Number.POSITIVE_INFINITY,
     candidateUnlocks: Number.POSITIVE_INFINITY,
     aiCredits: Number.POSITIVE_INFINITY,
+    endorsementCredits: Number.POSITIVE_INFINITY,
     analyticsLevel: "enterprise",
   },
 });
@@ -119,6 +124,7 @@ export const buildRecruiterPlanSnapshot = (planKey) => {
     featuredJobCredits: storedCreditValue(catalogPlan.featuredJobCredits, 0),
     candidateUnlocks: storedCreditValue(catalogPlan.candidateUnlocks, 0),
     aiCredits: storedCreditValue(catalogPlan.aiCredits, 0),
+    endorsementCredits: storedCreditValue(catalogPlan.endorsementCredits, 0),
     interviewCredits: storedCreditValue(catalogPlan.interviewCredits, 0),
     jobDurationDays: storedCreditValue(catalogPlan.jobDurationDays, 15),
     analyticsLevel: catalogPlan.analyticsLevel,
@@ -146,6 +152,10 @@ export const getRecruiterPlanEntitlements = (plan = {}) => {
         : safeNumber(plan.interviewCredits, catalogPlan.interviewCredits),
     candidateUnlocks: safeNumber(plan.candidateUnlocks, catalogPlan.candidateUnlocks),
     aiCredits: safeNumber(plan.aiCredits, catalogPlan.aiCredits),
+    endorsementCredits: safeNumber(
+      plan.endorsementCredits,
+      catalogPlan.endorsementCredits
+    ),
     analyticsLevel: plan.analyticsLevel || catalogPlan.analyticsLevel,
   };
 };

@@ -129,6 +129,12 @@ export default function Footer() {
             <Link href="/terms-conditions" className="hover:text-orange-400">
               Terms &amp; Conditions
             </Link>
+            <Link
+              href="/cancellation-refund-policy"
+              className="hover:text-orange-400"
+            >
+              Cancellation &amp; Refund Policy
+            </Link>
             <Link href="/cookie-policy" className="hover:text-orange-400">
               Cookie Policy
             </Link>

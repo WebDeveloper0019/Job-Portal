@@ -104,6 +104,7 @@ const recruiterProfileSchema = new mongoose.Schema(
       featuredJobCredits: { type: Number, default: 0, min: 0 },
       candidateUnlocks: { type: Number, default: 0, min: 0 },
       aiCredits: { type: Number, default: 0, min: 0 },
+      endorsementCredits: { type: Number, default: 0, min: 0 },
       interviewCredits: { type: Number, default: 0, min: 0 },
       jobDurationDays: { type: Number, default: 15, min: 1 },
       analyticsLevel: {
@@ -112,6 +113,21 @@ const recruiterProfileSchema = new mongoose.Schema(
         default: "basic",
       },
       expiresAt: Date,
+      sourceTransactionId: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "RecruiterTransaction",
+      },
+      cancellation: {
+        status: {
+          type: String,
+          enum: ["none", "requested", "approved", "rejected"],
+          default: "none",
+        },
+        reason: { type: String, trim: true, maxlength: 500 },
+        requestedAt: Date,
+        resolvedAt: Date,
+        resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      },
     },
     rating: { type: Number, default: 0, min: 0, max: 5 },
     reviewsCount: { type: Number, default: 0, min: 0 },

@@ -18,7 +18,6 @@ import {
   ChevronDown,
   MoreHorizontal,
 } from "lucide-react";
-import SidebarWidget from "./SidebarWidget";
 const navItems = [
   {
     icon: <LayoutDashboard size={20} />,
@@ -319,7 +318,6 @@ const AppSidebar = () => {
           </div>
         </nav>
 
-        {isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null}
       </div>
     </aside>
   );

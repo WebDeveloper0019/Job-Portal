@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Ban,
   Building2,
   CheckCircle2,
   Eye,
@@ -10,6 +12,7 @@ import {
   Loader2,
   Search,
   ShieldCheck,
+  UserCheck,
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
@@ -68,6 +71,7 @@ function StatCard({ label, value, icon: Icon, tone = "orange" }) {
 export default function AdminRecruitersPage() {
   const [recruiters, setRecruiters] = useState([]);
   const [pagination, setPagination] = useState({});
+  const [syncedCounts, setSyncedCounts] = useState(null);
   const [status, setStatus] = useState("pending");
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
@@ -90,9 +94,11 @@ export default function AdminRecruitersPage() {
       const result = await readApiJson(response, "Unable to load recruiter verifications.");
       setRecruiters(result.data?.recruiters || []);
       setPagination(result.data?.pagination || {});
+      setSyncedCounts(result.data?.stats || null);
     } catch (requestError) {
       setError(requestError.message || "Unable to load recruiter verifications.");
       setRecruiters([]);
+      setSyncedCounts(null);
     } finally {
       setLoading(false);
     }
@@ -104,16 +110,16 @@ export default function AdminRecruitersPage() {
   }, [fetchRecruiters]);
 
   const stats = useMemo(() => {
-    const counts = recruiters.reduce(
-      (acc, recruiter) => {
-        const currentStatus = recruiter.verification?.status || "not_started";
-        acc[currentStatus] = (acc[currentStatus] || 0) + 1;
-        return acc;
-      },
-      { pending: 0, verified: 0, rejected: 0, not_started: 0 }
-    );
-    return counts;
-  }, [recruiters]);
+    const verification = syncedCounts?.verification || {};
+    const users = syncedCounts?.users || {};
+    return {
+      total: syncedCounts?.total ?? pagination.total ?? recruiters.length,
+      pending: verification.pending || 0,
+      verified: verification.verified || 0,
+      rejected: verification.rejected || 0,
+      blocked: users.blocked || 0,
+    };
+  }, [pagination.total, recruiters.length, syncedCounts]);
 
   const approveRecruiter = async (recruiter) => {
     setActionId(recruiter.id);
@@ -166,6 +172,32 @@ export default function AdminRecruitersPage() {
     }
   };
 
+  const updateUserStatus = async (recruiter, nextStatus) => {
+    const userId = recruiter.user?.id || recruiter.user?._id;
+    if (!userId) {
+      setError("Recruiter user account is missing. Cannot update account status.");
+      return;
+    }
+
+    setActionId(`${recruiter.id}-${nextStatus}`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/${userId}/status`, {
+        method: "PATCH",
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const result = await readApiJson(response, "Unable to update recruiter account.");
+      setMessage(result.message || `Recruiter account ${nextStatus}.`);
+      setSelectedRecruiter(null);
+      await fetchRecruiters();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update recruiter account.");
+    } finally {
+      setActionId("");
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
@@ -183,11 +215,12 @@ export default function AdminRecruitersPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Visible results" value={pagination.total ?? recruiters.length} icon={Building2} />
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
+        <StatCard label="Total recruiters" value={stats.total} icon={Building2} />
         <StatCard label="Pending" value={stats.pending || 0} icon={AlertTriangle} tone="amber" />
         <StatCard label="Verified" value={stats.verified || 0} icon={ShieldCheck} tone="green" />
         <StatCard label="Rejected" value={stats.rejected || 0} icon={XCircle} tone="red" />
+        <StatCard label="Blocked users" value={stats.blocked || 0} icon={Ban} tone="red" />
       </div>
 
       {message ? (
@@ -240,7 +273,7 @@ export default function AdminRecruitersPage() {
         </div>
 
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full min-w-[980px] text-left">
+          <table className="w-full min-w-[1080px] text-left">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
                 <th className="px-4 py-4 font-semibold">Company</th>
@@ -249,13 +282,14 @@ export default function AdminRecruitersPage() {
                 <th className="px-4 py-4 font-semibold">Documents</th>
                 <th className="px-4 py-4 font-semibold">Submitted</th>
                 <th className="px-4 py-4 font-semibold">Status</th>
+                <th className="px-4 py-4 font-semibold">Account</th>
                 <th className="px-4 py-4 font-semibold">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">
                     Loading recruiter verifications...
                   </td>
                 </tr>
@@ -263,7 +297,7 @@ export default function AdminRecruitersPage() {
 
               {!loading && recruiters.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500">
                     No recruiter verifications found.
                   </td>
                 </tr>
@@ -274,6 +308,8 @@ export default function AdminRecruitersPage() {
                   const verification = recruiter.verification || {};
                   const currentStatus = verification.status || "not_started";
                   const documents = verification.documents || [];
+                  const accountStatus = recruiter.user?.status || "active";
+                  const isBlocked = accountStatus === "blocked";
 
                   return (
                     <tr
@@ -321,15 +357,25 @@ export default function AdminRecruitersPage() {
                         </span>
                       </td>
                       <td className="px-4 py-4">
+                        <span
+                          className={`inline-flex rounded-full px-3 py-1 text-xs font-black ${
+                            isBlocked
+                              ? "bg-red-50 text-red-700"
+                              : "bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          {formatStatus(accountStatus)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-4">
                         <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedRecruiter(recruiter)}
+                          <Link
+                            href={`/admin/users/recruiters/${recruiter.id}`}
                             className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-orange-200 hover:text-orange-600"
                             aria-label="View recruiter"
                           >
                             <Eye size={16} />
-                          </button>
+                          </Link>
                           <button
                             type="button"
                             disabled={actionId === recruiter.id || currentStatus === "verified"}
@@ -350,6 +396,25 @@ export default function AdminRecruitersPage() {
                             aria-label="Reject recruiter"
                           >
                             <XCircle size={16} />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actionId === `${recruiter.id}-${isBlocked ? "active" : "blocked"}`}
+                            onClick={() => updateUserStatus(recruiter, isBlocked ? "active" : "blocked")}
+                            className={`rounded-lg border border-gray-200 p-2 transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                              isBlocked
+                                ? "text-emerald-600 hover:bg-emerald-50"
+                                : "text-red-500 hover:bg-red-50"
+                            }`}
+                            aria-label={isBlocked ? "Unblock recruiter" : "Block recruiter"}
+                          >
+                            {actionId === `${recruiter.id}-${isBlocked ? "active" : "blocked"}` ? (
+                              <Loader2 size={16} className="animate-spin" />
+                            ) : isBlocked ? (
+                              <UserCheck size={16} />
+                            ) : (
+                              <Ban size={16} />
+                            )}
                           </button>
                         </div>
                       </td>
@@ -459,6 +524,29 @@ export default function AdminRecruitersPage() {
               >
                 {actionId === selectedRecruiter.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
                 Approve recruiter
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateUserStatus(
+                    selectedRecruiter,
+                    selectedRecruiter.user?.status === "blocked" ? "active" : "blocked"
+                  )
+                }
+                disabled={
+                  actionId ===
+                  `${selectedRecruiter.id}-${
+                    selectedRecruiter.user?.status === "blocked" ? "active" : "blocked"
+                  }`
+                }
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 px-5 text-sm font-black text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              >
+                {selectedRecruiter.user?.status === "blocked" ? (
+                  <UserCheck className="h-4 w-4" />
+                ) : (
+                  <Ban className="h-4 w-4" />
+                )}
+                {selectedRecruiter.user?.status === "blocked" ? "Unblock account" : "Block account"}
               </button>
             </div>
           </div>

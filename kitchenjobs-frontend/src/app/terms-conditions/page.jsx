@@ -177,6 +177,41 @@ export default function TermsConditions() {
             </div>
           </div>
 
+          {/* Business Details */}
+          <div className="mt-10 rounded-3xl border border-orange-100 bg-[#FFFBF7] p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
+                <FileText size={22} />
+              </div>
+
+              <div>
+                <h2 className="heading-font text-xl font-bold text-[#111827]">
+                  Operator & Business Details
+                </h2>
+
+                <div className="mt-3 space-y-2 text-sm leading-7 text-gray-600">
+                  <p>
+                    KitchenJobs.in is operated by{" "}
+                    <span className="font-semibold text-gray-800">
+                      BRAND COEUS c/o Rajeev Goyal
+                    </span>
+                    .
+                  </p>
+                  <p>
+                    Registered address: 199-A, East Azad Nagar, Street No. 10,
+                    Delhi 110051, India.
+                  </p>
+                  <p>
+                    GST:{" "}
+                    <span className="font-semibold text-gray-800">
+                      07AKJPG8100A3ZQ
+                    </span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Contact */}
           <div className="mt-10 rounded-[2rem] bg-[#111827] p-8 text-white">
             <Mail className="text-[#F97316]" size={32} />

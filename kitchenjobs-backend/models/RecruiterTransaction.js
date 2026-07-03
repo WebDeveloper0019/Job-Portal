@@ -39,8 +39,8 @@ const recruiterTransactionSchema = new mongoose.Schema(
     },
     provider: {
       type: String,
-      enum: ["stripe"],
-      default: "stripe",
+      enum: ["stripe", "ccavenue"],
+      default: "ccavenue",
     },
     providerSessionId: {
       type: String,
@@ -53,11 +53,33 @@ const recruiterTransactionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["created", "paid", "failed", "cancelled"],
+      enum: [
+        "created",
+        "paid",
+        "failed",
+        "cancelled",
+        "refund_requested",
+        "refunded",
+        "refund_rejected",
+      ],
       default: "created",
       index: true,
     },
     paidAt: Date,
+    invoice: {
+      number: { type: String, trim: true, index: true },
+      generatedAt: Date,
+      sentAt: Date,
+    },
+    refund: {
+      requestedAt: Date,
+      requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      reason: { type: String, trim: true, maxlength: 500 },
+      reviewedAt: Date,
+      reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      adminNote: { type: String, trim: true, maxlength: 500 },
+      gatewayReference: { type: String, trim: true, maxlength: 120 },
+    },
     metadata: {
       type: mongoose.Schema.Types.Mixed,
       default: {},
