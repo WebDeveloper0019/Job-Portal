@@ -35,6 +35,11 @@ const adminAssignmentSchema = new mongoose.Schema(
       default: "team_member",
       index: true,
     },
+    isOwner: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     modules: [
       {
         type: String,
@@ -67,6 +72,13 @@ const adminAssignmentSchema = new mongoose.Schema(
 
 adminAssignmentSchema.index({ status: 1, updatedAt: -1 });
 adminAssignmentSchema.index({ modules: 1 });
+adminAssignmentSchema.index(
+  { isOwner: 1 },
+  {
+    unique: true,
+    partialFilterExpression: { isOwner: true },
+  }
+);
 
 const AdminAssignment = mongoose.model("AdminAssignment", adminAssignmentSchema);
 

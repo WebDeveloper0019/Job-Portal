@@ -1,55 +1,54 @@
 import "dotenv/config";
 import connectDB from "../config/connectDB.js";
 import User from "../models/user.model.js";
-
-const requiredEnv = [
-  "ADMIN_NAME",
-  "ADMIN_EMAIL",
-  "ADMIN_PHONE",
-  "ADMIN_PASSWORD",
-];
-
-const missingEnv = requiredEnv.filter((key) => !process.env[key]);
-
-if (missingEnv.length) {
-  console.error(`Missing admin env values: ${missingEnv.join(", ")}`);
-  process.exit(1);
-}
+import AdminAssignment, {
+  ADMIN_ASSIGNMENT_MODULES,
+} from "../models/AdminAssignment.js";
 
 await connectDB();
 
-const email = process.env.ADMIN_EMAIL.trim().toLowerCase();
+const existingOwner = await AdminAssignment.findOne({ isOwner: true })
+  .populate("adminUser", "name email role status")
+  .lean();
 
-const existingAdmin = await User.findOne({ email }).select("+password");
-
-if (existingAdmin) {
-  existingAdmin.name = process.env.ADMIN_NAME;
-  existingAdmin.phone = process.env.ADMIN_PHONE;
-  existingAdmin.role = "admin";
-  existingAdmin.status = "active";
-  existingAdmin.isEmailVerified = true;
-  existingAdmin.isPhoneVerified = true;
-
-  if (process.env.ADMIN_PASSWORD) {
-    existingAdmin.password = process.env.ADMIN_PASSWORD;
-  }
-
-  await existingAdmin.save();
-
-  console.log(`Admin updated: ${email}`);
+if (existingOwner?.adminUser) {
+  console.log(`Main admin already configured: ${existingOwner.adminUser.email}`);
   process.exit(0);
 }
 
-await User.create({
-  name: process.env.ADMIN_NAME,
-  email,
-  phone: process.env.ADMIN_PHONE,
-  password: process.env.ADMIN_PASSWORD,
+const firstActiveAdmin = await User.findOne({
   role: "admin",
   status: "active",
-  isEmailVerified: true,
-  isPhoneVerified: true,
-});
+})
+  .sort({ createdAt: 1, _id: 1 })
+  .select("_id name email role status")
+  .lean();
 
-console.log(`Admin created: ${email}`);
+if (!firstActiveAdmin) {
+  console.error(
+    "No active admin user found in DB. Create the main admin user in MongoDB first, then run this script."
+  );
+  process.exit(1);
+}
+
+await AdminAssignment.findOneAndUpdate(
+  { adminUser: firstActiveAdmin._id },
+  {
+    $set: {
+      title: "Main Administrative",
+      accessLevel: "administrative",
+      isOwner: true,
+      modules: ADMIN_ASSIGNMENT_MODULES,
+      status: "active",
+      updatedBy: firstActiveAdmin._id,
+    },
+    $setOnInsert: {
+      adminUser: firstActiveAdmin._id,
+      assignedBy: firstActiveAdmin._id,
+    },
+  },
+  { upsert: true, runValidators: true }
+);
+
+console.log(`Main admin owner configured from DB: ${firstActiveAdmin.email}`);
 process.exit(0);

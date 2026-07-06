@@ -1,5 +1,45 @@
 import AdminAssignment from "../models/AdminAssignment.js";
+import User from "../models/user.model.js";
 import ApiError from "../utils/ApiError.js";
+import { ADMIN_ASSIGNMENT_MODULES } from "../models/AdminAssignment.js";
+
+const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
+  if (!adminUser?._id || adminUser.role !== "admin") return null;
+
+  const existingOwner = await AdminAssignment.findOne({ isOwner: true }).lean();
+  if (existingOwner) return existingOwner;
+
+  const firstAdmin = await User.findOne({
+    role: "admin",
+    status: "active",
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .select("_id")
+    .lean();
+
+  if (!firstAdmin || String(firstAdmin._id) !== String(adminUser._id)) {
+    return null;
+  }
+
+  return AdminAssignment.findOneAndUpdate(
+    { adminUser: adminUser._id },
+    {
+      $set: {
+        title: "Main Administrative",
+        accessLevel: "administrative",
+        isOwner: true,
+        modules: ADMIN_ASSIGNMENT_MODULES,
+        status: "active",
+        updatedBy: adminUser._id,
+      },
+      $setOnInsert: {
+        adminUser: adminUser._id,
+        assignedBy: adminUser._id,
+      },
+    },
+    { new: true, upsert: true, runValidators: true }
+  ).lean();
+};
 
 export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
   try {
@@ -7,21 +47,16 @@ export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
       return next(new ApiError(403, "Admin access required."));
     }
 
-    const assignment = await AdminAssignment.findOne({
+    let assignment = await AdminAssignment.findOne({
       adminUser: req.user._id,
       status: "active",
     }).lean();
 
-    // Only the configured main Administrative admin can use fallback access.
-    // Assigned admins whose assignment was removed must not become full admins.
     if (!assignment) {
-      const mainAdminEmail = String(process.env.ADMIN_EMAIL || "")
-        .trim()
-        .toLowerCase();
-      const currentEmail = String(req.user.email || "").trim().toLowerCase();
+      assignment = await ensureOwnerAssignmentForFirstAdmin(req.user);
+    }
 
-      if (mainAdminEmail && currentEmail === mainAdminEmail) return next();
-
+    if (!assignment) {
       return next(
         new ApiError(
           403,
@@ -30,7 +65,7 @@ export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
       );
     }
 
-    if (assignment.accessLevel === "administrative") return next();
+    if (assignment.isOwner || assignment.accessLevel === "administrative") return next();
 
     if (assignment.modules?.includes(moduleName)) return next();
 

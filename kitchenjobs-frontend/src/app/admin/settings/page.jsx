@@ -537,7 +537,7 @@ export default function AdminSettingsPage() {
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <Link
-                      href={`/admin/activity-logs?actor=${assignment.adminUser?.id || ""}`}
+                      href={`/kj-ops-console/activity-logs?actor=${assignment.adminUser?.id || ""}`}
                       className="rounded-full border border-blue-100 bg-white px-3 py-2 text-xs font-black text-blue-700 hover:border-blue-300"
                     >
                       View logs
@@ -549,21 +549,27 @@ export default function AdminSettingsPage() {
                     >
                       Edit
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteAssignment(assignment.id)}
-                      disabled={saving}
-                      className="rounded-full border border-red-100 bg-white px-3 py-2 text-xs font-black text-red-600 hover:border-red-300"
-                      aria-label="Remove assignment"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {!assignment.isOwner ? (
+                      <button
+                        type="button"
+                        onClick={() => deleteAssignment(assignment.id)}
+                        disabled={saving}
+                        className="rounded-full border border-red-100 bg-white px-3 py-2 text-xs font-black text-red-600 hover:border-red-300"
+                        aria-label="Remove assignment"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    ) : null}
                   </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <StatPill tone={assignment.accessLevel === "administrative" ? "green" : "orange"}>
-                    {assignment.accessLevel === "administrative" ? "Administrative" : "Assigned member"}
+                    {assignment.isOwner
+                      ? "Main Administrative"
+                      : assignment.accessLevel === "administrative"
+                        ? "Administrative"
+                        : "Assigned member"}
                   </StatPill>
                   {(assignment.modules || []).map((moduleName) => (
                     <StatPill key={moduleName}>{moduleLabel(moduleName)}</StatPill>

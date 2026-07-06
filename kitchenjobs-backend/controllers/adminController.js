@@ -84,6 +84,7 @@ const formatAdminAssignment = (assignment) => ({
   adminUser: formatUserSummary(assignment.adminUser),
   title: assignment.title || "Operations assignment",
   accessLevel: assignment.accessLevel || "team_member",
+  isOwner: Boolean(assignment.isOwner),
   modules: assignment.modules || [],
   notes: assignment.notes || "",
   status: assignment.status || "active",
@@ -106,6 +107,56 @@ const getClientUrl = () =>
 const createRandomAdminPasswordHash = async () => {
   const temporaryPassword = `${crypto.randomBytes(32).toString("base64url")}Aa1!`;
   return hashPassword(temporaryPassword);
+};
+
+const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
+  if (!adminUser?._id || adminUser.role !== "admin") return null;
+
+  const existingOwner = await AdminAssignment.findOne({ isOwner: true }).lean();
+  if (existingOwner) return existingOwner;
+
+  const firstAdmin = await User.findOne({
+    role: "admin",
+    status: "active",
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .select("_id")
+    .lean();
+
+  if (!firstAdmin || String(firstAdmin._id) !== String(adminUser._id)) {
+    return null;
+  }
+
+  return AdminAssignment.findOneAndUpdate(
+    { adminUser: adminUser._id },
+    {
+      $set: {
+        title: "Main Administrative",
+        accessLevel: "administrative",
+        isOwner: true,
+        modules: ADMIN_ASSIGNMENT_MODULES,
+        status: "active",
+        updatedBy: adminUser._id,
+      },
+      $setOnInsert: {
+        adminUser: adminUser._id,
+        assignedBy: adminUser._id,
+      },
+    },
+    { new: true, upsert: true, runValidators: true }
+  ).lean();
+};
+
+const isOwnerAdminUser = async (user) => {
+  if (!user?._id || user.role !== "admin") return false;
+  const assignment =
+    (await AdminAssignment.findOne({
+      adminUser: user._id,
+      isOwner: true,
+      status: "active",
+    }).lean()) || (await ensureOwnerAssignmentForFirstAdmin(user));
+
+  return Boolean(assignment?.isOwner && assignment.status === "active");
 };
 
 const formatLocation = (location) => {
@@ -2142,16 +2193,16 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
   const email = sanitizeEmail(req.body?.email);
   const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
   const shouldCreateAdmin = !adminUserId;
-  const requesterIsSupreme = isSupremeAdminUser(req.user);
+  const requesterIsOwner = await isOwnerAdminUser(req.user);
 
   if (!shouldCreateAdmin && !mongoose.Types.ObjectId.isValid(adminUserId)) {
     throw new ApiError(400, "Select a valid admin team member.");
   }
 
-  if (accessLevel === "administrative" && !requesterIsSupreme) {
+  if (accessLevel === "administrative" && !requesterIsOwner) {
     throw new ApiError(
       403,
-      "Only the supreme Administrative admin can grant Administrative access."
+      "Only the main Administrative admin can grant Administrative access."
     );
   }
 
@@ -2236,8 +2287,13 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Active admin team member not found.");
   }
 
-  if (isSupremeAdminUser(adminUser) && !requesterIsSupreme) {
-    throw new ApiError(403, "Only the supreme Administrative admin can update this owner account.");
+  const targetIsOwner = await isOwnerAdminUser(adminUser);
+  if (targetIsOwner && !requesterIsOwner) {
+    throw new ApiError(403, "Only the main Administrative admin can update this owner account.");
+  }
+
+  if (targetIsOwner && (accessLevel !== "administrative" || status !== "active")) {
+    throw new ApiError(403, "The main Administrative admin must remain active with Administrative access.");
   }
 
   const assignment = await AdminAssignment.findOneAndUpdate(
@@ -2347,10 +2403,10 @@ export const deleteAdminAssignment = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Assigned admin user not found.");
   }
 
-  const requesterIsSupreme = isSupremeAdminUser(req.user);
-  const assignedIsSupreme = isSupremeAdminUser(adminUser);
+  const requesterIsOwner = await isOwnerAdminUser(req.user);
+  const assignedIsOwner = Boolean(assignment.isOwner) || (await isOwnerAdminUser(adminUser));
 
-  if (assignedIsSupreme) {
+  if (assignedIsOwner) {
     throw new ApiError(403, "The main Administrative admin cannot be deleted.");
   }
 
@@ -2358,10 +2414,10 @@ export const deleteAdminAssignment = asyncHandler(async (req, res) => {
     throw new ApiError(403, "You cannot delete your own admin account.");
   }
 
-  if (assignment.accessLevel === "administrative" && !requesterIsSupreme) {
+  if (assignment.accessLevel === "administrative" && !requesterIsOwner) {
     throw new ApiError(
       403,
-      "Only the supreme Administrative admin can delete another Administrative admin."
+      "Only the main Administrative admin can delete another Administrative admin."
     );
   }
 
@@ -2391,17 +2447,6 @@ export const deleteAdminAssignment = asyncHandler(async (req, res) => {
     message: "Admin member deleted from database successfully.",
   });
 });
-
-const getSupremeAdminEmail = () =>
-  String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-
-const isSupremeAdminUser = (user) => {
-  const supremeEmail = getSupremeAdminEmail();
-  return (
-    Boolean(supremeEmail) &&
-    String(user?.email || "").trim().toLowerCase() === supremeEmail
-  );
-};
 
 export const getAdminRoles = asyncHandler(async (req, res) => {
   res.status(200).json({
