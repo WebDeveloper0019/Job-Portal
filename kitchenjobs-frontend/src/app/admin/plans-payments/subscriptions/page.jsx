@@ -1,347 +1,89 @@
-import {
-  Search,
-  Filter,
-  Download,
-  Eye,
-  MoreVertical,
-  CheckCircle2,
-  XCircle,
-  Clock3,
-  Crown,
-  IndianRupee,
-  Users,
-  CalendarClock,
-  CreditCard,
-  Mail,
-  Phone,
-  BadgeCheck,
-} from "lucide-react";
+"use client";
 
-const stats = [
-  { title: "Active Subscriptions", value: "1,286", change: "+18.4%", icon: Users },
-  { title: "Monthly Recurring Revenue", value: "₹3.42L", change: "+21.6%", icon: IndianRupee },
-  { title: "Renewals Due", value: "184", change: "Next 7 Days", icon: CalendarClock },
-  { title: "Failed Payments", value: "27", change: "+4", icon: XCircle },
-];
+import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Building2, Loader2, Search } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { readApiJson } from "@/lib/apiErrors";
 
-const subscriptions = [
-  {
-    user: "Rahul Sharma",
-    email: "rahul.sharma@example.com",
-    phone: "+91 98765 43210",
-    plan: "Premium",
-    billing: "Yearly",
-    amount: "₹4,999",
-    startDate: "12 Jun 2026",
-    renewalDate: "12 Jun 2027",
-    payment: "Paid",
-    status: "Active",
-  },
-  {
-    user: "Priya Mehta",
-    email: "priya.mehta@example.com",
-    phone: "+91 98765 11223",
-    plan: "Pro",
-    billing: "Monthly",
-    amount: "₹199",
-    startDate: "18 Jun 2026",
-    renewalDate: "18 Jul 2026",
-    payment: "Paid",
-    status: "Active",
-  },
-  {
-    user: "Aman Verma",
-    email: "aman.verma@example.com",
-    phone: "+91 99887 76655",
-    plan: "Premium",
-    billing: "Monthly",
-    amount: "₹499",
-    startDate: "20 Jun 2026",
-    renewalDate: "20 Jul 2026",
-    payment: "Failed",
-    status: "Payment Due",
-  },
-  {
-    user: "Neha Kapoor",
-    email: "neha.kapoor@example.com",
-    phone: "+91 91234 56780",
-    plan: "Pro",
-    billing: "Yearly",
-    amount: "₹1,499",
-    startDate: "04 May 2026",
-    renewalDate: "04 May 2027",
-    payment: "Refunded",
-    status: "Cancelled",
-  },
-];
+const formatDate = (value) =>
+  value ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value)) : "-";
 
 export default function AdminSubscriptionsPage() {
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [keyword, setKeyword] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadSubscriptions = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ limit: "50" });
+      if (keyword.trim()) query.set("keyword", keyword.trim());
+      const response = await apiFetch(`/admin/subscriptions?${query.toString()}`);
+      const result = await readApiJson(response, "Unable to load subscriptions.");
+      setSubscriptions(result.data?.subscriptions || []);
+      setStats(result.data?.stats || null);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to load subscriptions.");
+      setSubscriptions([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadSubscriptions, 250);
+    return () => window.clearTimeout(timer);
+  }, [loadSubscriptions]);
+
   return (
-    <div className="space-y-5 text-[13px]">
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
-        <div>
-          <p className="text-xs font-medium text-orange-600">
-            Plans & Payments
-          </p>
-          <h1 className="mt-1 text-xl font-bold text-gray-900">
-            Subscriptions
-          </h1>
-          <p className="mt-1.5 max-w-xl text-xs text-gray-500">
-            Monitor candidate plan subscriptions, billing cycle, renewal dates,
-            payment status, cancellations and revenue linked with Pro and
-            Premium plans.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600">
-            <Download size={14} />
-            Export
-          </button>
-
-          <button className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600">
-            <CheckCircle2 size={14} />
-            Renew Selected
-          </button>
-        </div>
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Plans & Payments</p>
+        <h1 className="mt-1 text-2xl font-black text-gray-900">Recruiter Subscriptions</h1>
+        <p className="mt-2 max-w-2xl text-sm text-gray-500">Live recruiter plan assignment, credits and cancellation state.</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div
-              key={item.title}
-              className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-                  <Icon size={18} />
-                </div>
-
-                <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                    item.title === "Failed Payments"
-                      ? "bg-red-50 text-red-600"
-                      : "bg-green-50 text-green-600"
-                  }`}
-                >
-                  {item.change}
-                </span>
-              </div>
-
-              <p className="mt-4 text-xs font-medium text-gray-500">
-                {item.title}
-              </p>
-
-              <h3 className="mt-1 text-xl font-bold text-gray-900">
-                {item.value}
-              </h3>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-base font-bold text-gray-900">
-              Subscription Management
-            </h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Review active subscriptions, plan usage, billing type and renewal
-              health across all candidate plans.
-            </p>
+            <h2 className="text-lg font-black text-gray-900">Subscriptions</h2>
+            <p className="mt-1 text-sm text-gray-500">Total: {stats?.total || 0}</p>
           </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative">
-              <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                placeholder="Search subscriptions..."
-                className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 sm:w-60"
-              />
-            </div>
-
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:border-orange-200 hover:text-orange-600">
-              <Filter size={14} />
-              Filter
-            </button>
-          </div>
+          <label className="relative">
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Search company, plan..." className="w-full rounded-xl border border-gray-200 bg-white py-2.5 pl-10 pr-4 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100 sm:w-80" />
+          </label>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[1120px] text-left">
-            <thead>
-              <tr className="border-b border-gray-100 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
-                <th className="px-3 py-3 font-semibold">Subscriber</th>
-                <th className="px-3 py-3 font-semibold">Contact</th>
-                <th className="px-3 py-3 font-semibold">Plan</th>
-                <th className="px-3 py-3 font-semibold">Billing</th>
-                <th className="px-3 py-3 font-semibold">Amount</th>
-                <th className="px-3 py-3 font-semibold">Start Date</th>
-                <th className="px-3 py-3 font-semibold">Renewal Date</th>
-                <th className="px-3 py-3 font-semibold">Payment</th>
-                <th className="px-3 py-3 font-semibold">Status</th>
-                <th className="px-3 py-3 font-semibold">Actions</th>
-              </tr>
-            </thead>
+        {error ? <div className="mt-4 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[960px] text-left">
+            <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">{["Company", "Recruiter", "Plan", "Credits", "Verification", "Expires", "Cancellation"].map((h) => <th key={h} className="px-4 py-4 font-semibold">{h}</th>)}</tr></thead>
             <tbody>
-              {subscriptions.map((item) => (
-                <tr
-                  key={`${item.user}-${item.plan}`}
-                  className="border-b border-gray-100 transition hover:bg-orange-50/40"
-                >
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-orange-100 to-orange-200 font-bold text-orange-700">
-                        {item.user.charAt(0)}
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-semibold text-gray-900">
-                          {item.user}
-                        </p>
-                        <p className="text-[11px] text-gray-500">
-                          Candidate Account
-                        </p>
-                      </div>
-                    </div>
+              {loading ? <tr><td colSpan={7} className="px-4 py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-orange-600" /></td></tr> : null}
+              {!loading && subscriptions.length === 0 ? <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-gray-500">No subscriptions found.</td></tr> : null}
+              {!loading && subscriptions.map((item) => (
+                <tr key={item.id} className="border-b border-gray-100 hover:bg-orange-50/30">
+                  <td className="px-4 py-4">
+                    <Link href={`/admin/users/recruiters/${item.id}`} className="flex items-center gap-2 font-bold text-gray-900 hover:text-orange-600">
+                      <Building2 size={16} className="text-orange-600" /> {item.companyName}
+                    </Link>
                   </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-[11px] font-medium text-gray-800">
-                      <Mail size={12} className="text-gray-400" />
-                      {item.email}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1 text-[11px] text-gray-500">
-                      <Phone size={12} className="text-gray-400" />
-                      {item.phone}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                        item.plan === "Premium"
-                          ? "bg-orange-50 text-orange-600"
-                          : "bg-blue-50 text-blue-600"
-                      }`}
-                    >
-                      {item.plan === "Premium" ? (
-                        <Crown size={12} />
-                      ) : (
-                        <BadgeCheck size={12} />
-                      )}
-                      {item.plan}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3 text-xs text-gray-700">
-                    {item.billing}
-                  </td>
-
-                  <td className="px-3 py-3 text-xs font-semibold text-gray-900">
-                    {item.amount}
-                  </td>
-
-                  <td className="px-3 py-3 text-xs text-gray-700">
-                    {item.startDate}
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-xs text-gray-700">
-                      <CalendarClock size={12} className="text-gray-400" />
-                      {item.renewalDate}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                        item.payment === "Paid"
-                          ? "bg-green-50 text-green-600"
-                          : item.payment === "Failed"
-                          ? "bg-red-50 text-red-600"
-                          : "bg-gray-100 text-gray-600"
-                      }`}
-                    >
-                      <CreditCard size={12} />
-                      {item.payment}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
-                        item.status === "Active"
-                          ? "bg-green-50 text-green-600"
-                          : item.status === "Payment Due"
-                          ? "bg-red-50 text-red-600"
-                          : "bg-gray-100 text-gray-600"
-                      }`}
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <button className="rounded-md border border-gray-200 p-1.5 text-gray-600 transition hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={13} />
-                      </button>
-
-                      <button className="rounded-md border border-gray-200 p-1.5 text-green-600 transition hover:bg-green-50">
-                        <CheckCircle2 size={13} />
-                      </button>
-
-                      <button className="rounded-md border border-gray-200 p-1.5 text-red-500 transition hover:bg-red-50">
-                        <XCircle size={13} />
-                      </button>
-
-                      <button className="rounded-md border border-gray-200 p-1.5 text-gray-500 transition hover:bg-gray-50">
-                        <MoreVertical size={13} />
-                      </button>
-                    </div>
-                  </td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{item.user?.email || "-"}</td>
+                  <td className="px-4 py-4 text-sm font-black text-gray-900">{item.plan?.name || "Free"}</td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{item.plan?.availableJobCredits ?? 0} job · {item.plan?.candidateUnlocks ?? 0} unlocks</td>
+                  <td className="px-4 py-4"><span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{item.verificationStatus}</span></td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{formatDate(item.plan?.expiresAt)}</td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{item.plan?.cancellation?.status || "none"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-900">Renewal Health</h3>
-          <p className="mt-1.5 text-xs text-gray-500">
-            184 subscriptions are due for renewal in the next 7 days. Send
-            reminders to reduce churn.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-900">
-            Plan Distribution
-          </h3>
-          <p className="mt-1.5 text-xs text-gray-500">
-            Premium users mostly use AI resume builder, ATS score, cover letter
-            generator and interview prep AI.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-900">Payment Recovery</h3>
-          <p className="mt-1.5 text-xs text-gray-500">
-            Failed subscription payments should trigger email, SMS and dashboard
-            payment recovery reminders.
-          </p>
         </div>
       </div>
     </div>

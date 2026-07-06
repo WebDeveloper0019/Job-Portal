@@ -1,304 +1,121 @@
-import {
-  Search,
-  Filter,
-  Download,
-  Eye,
-  Edit3,
-  MoreVertical,
-  Plus,
-  FileText,
-  BookOpen,
-  Clock3,
-  TrendingUp,
-  CalendarDays,
-  User,
-  ImageIcon,
-  CheckCircle2,
-} from "lucide-react";
+"use client";
+
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
+import { Archive, Edit, Loader2, Plus, Search } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { readApiJson } from "@/lib/apiErrors";
 
-const stats = [
-  { title: "Total Blogs", value: "4", change: "+4 live", icon: FileText },
-  { title: "Published Blogs", value: "4", change: "100%", icon: CheckCircle2 },
-  { title: "Avg. Read Time", value: "5.8 min", change: "+SEO", icon: Clock3 },
-  { title: "Career Categories", value: "4", change: "Active", icon: BookOpen },
-];
-
-const blogs = [
-  {
-    slug: "how-to-write-chef-resume",
-    title: "How To Write A Professional Chef Resume",
-    category: "Resume Tips",
-    date: "June 18, 2026",
-    readTime: "6 min read",
-    author: "KitchenJobs Team",
-    image: "/images/blogs/chef-resume.jpg",
-    sections: 4,
-    status: "Published",
-  },
-  {
-    slug: "top-interview-questions-for-cooks",
-    title: "Top Interview Questions For Cooks And Kitchen Staff",
-    category: "Interview Guide",
-    date: "June 15, 2026",
-    readTime: "5 min read",
-    author: "KitchenJobs Team",
-    image: "/images/blogs/cook-interview.jpg",
-    sections: 3,
-    status: "Published",
-  },
-  {
-    slug: "how-to-get-hotel-job-in-india",
-    title: "How To Get A Hotel Job In India",
-    category: "Career Advice",
-    date: "June 10, 2026",
-    readTime: "7 min read",
-    author: "KitchenJobs Team",
-    image: "/images/blogs/hotel-job.jpg",
-    sections: 3,
-    status: "Published",
-  },
-  {
-    slug: "bakery-career-guide",
-    title: "Bakery Career Guide For Beginners",
-    category: "Bakery Jobs",
-    date: "June 05, 2026",
-    readTime: "5 min read",
-    author: "KitchenJobs Team",
-    image: "/images/blogs/bakery-career.jpg",
-    sections: 2,
-    status: "Published",
-  },
-];
+const formatDate = (value) =>
+  value ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric" }).format(new Date(value)) : "-";
 
 export default function AdminBlogsPage() {
+  const [posts, setPosts] = useState([]);
+  const [stats, setStats] = useState(null);
+  const [keyword, setKeyword] = useState("");
+  const [status, setStatus] = useState("all");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const loadPosts = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const query = new URLSearchParams({ limit: "50" });
+      if (keyword.trim()) query.set("keyword", keyword.trim());
+      if (status !== "all") query.set("status", status);
+      const response = await apiFetch(`/admin/cms/blogs?${query.toString()}`);
+      const result = await readApiJson(response, "Unable to load blog posts.");
+      setPosts(result.data?.posts || []);
+      setStats(result.data?.stats || null);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to load blog posts.");
+    } finally {
+      setLoading(false);
+    }
+  }, [keyword, status]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadPosts, 250);
+    return () => window.clearTimeout(timer);
+  }, [loadPosts]);
+
+  const archivePost = async (post) => {
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/cms/blogs/${post.id}`, { method: "DELETE" });
+      const result = await readApiJson(response, "Unable to archive post.");
+      setMessage(result.message || "Post archived.");
+      await loadPosts();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to archive post.");
+    }
+  };
+
   return (
-    <div className="space-y-5 text-[13px]">
-      <div className="flex flex-col justify-between gap-3 rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
         <div>
-          <p className="text-xs font-medium text-orange-600">CMS</p>
-          <h1 className="mt-1 text-xl font-bold text-gray-900">Blogs</h1>
-          <p className="mt-1.5 max-w-xl text-xs text-gray-500">
-            Manage KitchenJobs career content, resume guides, interview articles,
-            hotel job resources and SEO blogs used to bring organic candidate
-            traffic.
-          </p>
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">CMS</p>
+          <h1 className="mt-1 text-2xl font-black text-gray-900">Blog Posts</h1>
+          <p className="mt-2 max-w-2xl text-sm text-gray-500">Create, publish and archive KitchenJobs blog content.</p>
         </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:border-orange-200 hover:text-orange-600">
-            <Download size={14} />
-            Export
-          </button>
-
-        <Link href="/admin/cms/blogs/add">
-                 <button className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-orange-600">
-                 <Plus size={14} />
-                Add Blog
-                </button>
+        <Link href="/admin/cms/blogs/add" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white hover:bg-orange-600">
+          <Plus size={16} /> Add blog
         </Link>
-        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div
-              key={item.title}
-              className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-                  <Icon size={18} />
-                </div>
-
-                <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-600">
-                  {item.change}
-                </span>
-              </div>
-
-              <p className="mt-4 text-xs font-medium text-gray-500">
-                {item.title}
-              </p>
-
-              <h3 className="mt-1 text-xl font-bold text-gray-900">
-                {item.value}
-              </h3>
-            </div>
-          );
-        })}
+      <div className="grid gap-5 sm:grid-cols-3">
+        {["total", "published", "draft"].map((key) => (
+          <div key={key} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <p className="text-sm text-gray-500">{key}</p>
+            <p className="mt-1 text-2xl font-black text-gray-900">{stats?.[key] || 0}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h2 className="text-base font-bold text-gray-900">
-              Blog Content Library
-            </h2>
-            <p className="mt-1 text-xs text-gray-500">
-              Review published articles, categories, slugs, images and content
-              sections used on the public blog pages.
-            </p>
-          </div>
+      {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
+      {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="relative">
-              <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-              />
-              <input
-                type="text"
-                placeholder="Search blogs..."
-                className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-xs outline-none transition focus:border-orange-400 focus:ring-2 focus:ring-orange-100 sm:w-60"
-              />
-            </div>
-
-            <button className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:border-orange-200 hover:text-orange-600">
-              <Filter size={14} />
-              Filter
-            </button>
-          </div>
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <label className="relative">
+            <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Search blogs..." className="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100 sm:w-80" />
+          </label>
+          <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100">
+            <option value="all">All status</option>
+            <option value="draft">Draft</option>
+            <option value="published">Published</option>
+            <option value="archived">Archived</option>
+          </select>
         </div>
 
-        <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[1080px] text-left">
-            <thead>
-              <tr className="border-b border-gray-100 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
-                <th className="px-3 py-3 font-semibold">Blog</th>
-                <th className="px-3 py-3 font-semibold">Slug</th>
-                <th className="px-3 py-3 font-semibold">Category</th>
-                <th className="px-3 py-3 font-semibold">Author</th>
-                <th className="px-3 py-3 font-semibold">Date</th>
-                <th className="px-3 py-3 font-semibold">Read Time</th>
-                <th className="px-3 py-3 font-semibold">Sections</th>
-                <th className="px-3 py-3 font-semibold">Status</th>
-                <th className="px-3 py-3 font-semibold">Actions</th>
-              </tr>
-            </thead>
-
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[900px] text-left">
+            <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">{["Title", "Category", "Status", "Views", "Published", "Actions"].map((h) => <th key={h} className="px-4 py-4 font-semibold">{h}</th>)}</tr></thead>
             <tbody>
-              {blogs.map((blog) => (
-                <tr
-                  key={blog.slug}
-                  className="border-b border-gray-100 transition hover:bg-orange-50/40"
-                >
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-orange-100 to-orange-200 text-orange-700">
-                        <ImageIcon size={18} />
-                      </div>
-
-                      <div>
-                        <p className="max-w-[260px] truncate text-xs font-semibold text-gray-900">
-                          {blog.title}
-                        </p>
-                        <p className="text-[11px] text-gray-500">
-                          {blog.image}
-                        </p>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-[10px] font-semibold text-gray-600">
-                      {blog.slug}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span className="inline-flex rounded-full bg-orange-50 px-2.5 py-0.5 text-[10px] font-semibold text-orange-600">
-                      {blog.category}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-xs text-gray-700">
-                      <User size={12} className="text-gray-400" />
-                      {blog.author}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-xs text-gray-700">
-                      <CalendarDays size={12} className="text-gray-400" />
-                      {blog.date}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <p className="flex items-center gap-1 text-xs text-gray-700">
-                      <Clock3 size={12} className="text-gray-400" />
-                      {blog.readTime}
-                    </p>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10px] font-semibold text-blue-600">
-                      <BookOpen size={12} />
-                      {blog.sections}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <span className="inline-flex rounded-full bg-green-50 px-2.5 py-0.5 text-[10px] font-semibold text-green-600">
-                      {blog.status}
-                    </span>
-                  </td>
-
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-1.5">
-                      <button className="rounded-md border border-gray-200 p-1.5 text-gray-600 transition hover:border-orange-200 hover:text-orange-600">
-                        <Eye size={13} />
-                      </button>
-
-                      <button className="rounded-md border border-gray-200 p-1.5 text-blue-600 transition hover:bg-blue-50">
-                        <Edit3 size={13} />
-                      </button>
-
-                      <button className="rounded-md border border-gray-200 p-1.5 text-gray-500 transition hover:bg-gray-50">
-                        <MoreVertical size={13} />
-                      </button>
+              {loading ? <tr><td colSpan={6} className="px-4 py-8 text-center"><Loader2 className="mx-auto h-5 w-5 animate-spin text-orange-600" /></td></tr> : null}
+              {!loading && posts.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">No blog posts found.</td></tr> : null}
+              {!loading && posts.map((post) => (
+                <tr key={post.id} className="border-b border-gray-100 hover:bg-orange-50/30">
+                  <td className="px-4 py-4"><p className="font-bold text-gray-900">{post.title}</p><p className="text-xs text-gray-500">{post.slug}</p></td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{post.category}</td>
+                  <td className="px-4 py-4"><span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{post.status}</span></td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{post.views || 0}</td>
+                  <td className="px-4 py-4 text-sm text-gray-700">{formatDate(post.publishedAt)}</td>
+                  <td className="px-4 py-4">
+                    <div className="flex gap-2">
+                      <Link href={`/admin/cms/blogs/add?id=${post.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit size={16} /></Link>
+                      <button onClick={() => archivePost(post)} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50"><Archive size={16} /></button>
                     </div>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-900">
-            SEO Content Focus
-          </h3>
-          <p className="mt-1.5 text-xs text-gray-500">
-            Blogs should target chef resumes, hotel jobs, kitchen interviews,
-            bakery careers and hospitality hiring keywords.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-900">
-            Candidate Growth
-          </h3>
-          <p className="mt-1.5 text-xs text-gray-500">
-            Career blogs help candidates improve resumes, prepare for interviews
-            and discover hospitality jobs on KitchenJobs.
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <h3 className="text-sm font-bold text-gray-900">
-            Publishing Rule
-          </h3>
-          <p className="mt-1.5 text-xs text-gray-500">
-            Every blog should have a unique slug, clear category, featured image,
-            excerpt and structured content sections.
-          </p>
         </div>
       </div>
     </div>

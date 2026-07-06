@@ -1,391 +1,127 @@
+"use client";
+
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Ban,
-  BriefcaseBusiness,
-  Building2,
-  CalendarDays,
-  CheckCircle2,
-  Clock3,
-  FileText,
-  Flag,
-  Mail,
-  MapPin,
-  MessageSquareText,
-  Phone,
-  ShieldAlert,
-  ShieldCheck,
-  User,
-  UserCheck,
-  XCircle,
-} from "lucide-react";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { readApiJson } from "@/lib/apiErrors";
 
-const complaints = [
-  {
-    id: "cmp-1001",
-    title: "Fake salary mentioned in job post",
-    type: "Misleading Salary",
-    severity: "High",
-    status: "Open",
-    created: "24 Jun 2026",
-    reporter: {
-      id: "rahul-sharma",
-      name: "Rahul Sharma",
-      email: "rahul.sharma@example.com",
-      phone: "+91 98765 43210",
-      role: "Candidate",
-      location: "Delhi",
-    },
-    against: {
-      type: "Recruiter",
-      id: "taj-hotels",
-      name: "Taj Hotels",
-      contact: "Amit Malhotra",
-    },
-    job: {
-      id: "sous-chef",
-      title: "Sous Chef",
-      company: "Taj Hotels",
-      location: "Delhi",
-    },
-    applicationId: "rahul-sharma",
-    description:
-      "Candidate reported that the salary range shown on the job listing does not match the salary discussed during recruiter call.",
-  },
-  {
-    id: "cmp-1002",
-    title: "Recruiter asked for payment before interview",
-    type: "Payment Request",
-    severity: "Critical",
-    status: "Under Investigation",
-    created: "23 Jun 2026",
-    reporter: {
-      id: "priya-mehta",
-      name: "Priya Mehta",
-      email: "priya.mehta@example.com",
-      phone: "+91 98765 11223",
-      role: "Candidate",
-      location: "Mumbai",
-    },
-    against: {
-      type: "Recruiter",
-      id: "the-oberoi",
-      name: "The Oberoi",
-      contact: "Priya HR Team",
-    },
-    job: {
-      id: "pastry-chef",
-      title: "Pastry Chef",
-      company: "The Oberoi",
-      location: "Mumbai",
-    },
-    applicationId: "priya-mehta",
-    description:
-      "Candidate claims that someone pretending to be recruiter requested a registration fee before interview scheduling.",
-  },
-  {
-    id: "cmp-1003",
-    title: "Fake candidate profile detected",
-    type: "Fake Candidate",
-    severity: "Medium",
-    status: "Pending Review",
-    created: "22 Jun 2026",
-    reporter: {
-      id: "barbeque-nation",
-      name: "Barbeque Nation",
-      email: "jobs@barbequenation.com",
-      phone: "+91 99887 76655",
-      role: "Recruiter",
-      location: "Bengaluru",
-    },
-    against: {
-      type: "Candidate",
-      id: "aman-verma",
-      name: "Aman Verma",
-      contact: "Candidate Profile",
-    },
-    job: {
-      id: "commis-chef",
-      title: "Commis Chef",
-      company: "Barbeque Nation",
-      location: "Bengaluru",
-    },
-    applicationId: "aman-verma",
-    description:
-      "Recruiter reported that candidate documents and work experience details appear inconsistent during screening.",
-  },
-];
+const formatDate = (value) =>
+  value ? new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value)) : "-";
 
-const evidence = [
-  ["Screenshot", "Salary discussion screenshot uploaded by candidate.", "Uploaded"],
-  ["Call Note", "Recruiter call summary added by support admin.", "Reviewed"],
-  ["Job Snapshot", "Original job post snapshot captured for investigation.", "Attached"],
-];
+export default function AdminComplaintDetailPage() {
+  const params = useParams();
+  const complaintId = params?.id;
+  const [complaint, setComplaint] = useState(null);
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
 
-const timeline = [
-  ["Complaint Submitted", "Complaint was submitted from candidate support form.", "24 Jun 2026, 10:30 AM"],
-  ["Auto Risk Flagged", "System flagged complaint as high priority due to trust & safety category.", "24 Jun 2026, 10:31 AM"],
-  ["Assigned To Support", "Complaint assigned to Trust & Safety team.", "24 Jun 2026, 11:10 AM"],
-  ["Investigation Started", "Admin started reviewing job, recruiter and application history.", "24 Jun 2026, 12:40 PM"],
-];
+  const loadComplaint = useCallback(async () => {
+    if (!complaintId) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/admin/complaints/${complaintId}`);
+      const result = await readApiJson(response, "Unable to load complaint.");
+      setComplaint(result.data?.complaint || null);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to load complaint.");
+      setComplaint(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [complaintId]);
 
-function statusClass(status) {
-  if (status === "Open") return "bg-yellow-50 text-yellow-700";
-  if (status === "Under Investigation") return "bg-blue-50 text-blue-700";
-  if (status === "Resolved") return "bg-green-50 text-green-700";
-  return "bg-gray-50 text-gray-700";
-}
+  useEffect(() => {
+    const timer = window.setTimeout(loadComplaint, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadComplaint]);
 
-function severityClass(severity) {
-  if (severity === "Critical") return "bg-red-50 text-red-700";
-  if (severity === "High") return "bg-orange-50 text-orange-700";
-  if (severity === "Medium") return "bg-yellow-50 text-yellow-700";
-  return "bg-gray-50 text-gray-700";
-}
+  const updateStatus = async (status) => {
+    setSaving(status);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/complaints/${complaintId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status, note: note || `Marked ${status} by admin.` }),
+      });
+      const result = await readApiJson(response, "Unable to update complaint.");
+      setMessage(result.message || "Complaint updated.");
+      setNote("");
+      await loadComplaint();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update complaint.");
+    } finally {
+      setSaving("");
+    }
+  };
 
-function StatCard({ icon: Icon, title, value }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-50 text-orange-600">
-          <Icon size={17} />
-        </div>
-        <div>
-          <p className="text-[11px] font-medium text-gray-500">{title}</p>
-          <h3 className="mt-0.5 text-sm font-bold text-gray-900">{value}</h3>
-        </div>
+  if (loading) return <div className="grid min-h-[420px] place-items-center rounded-2xl bg-white"><Loader2 className="h-8 w-8 animate-spin text-orange-600" /></div>;
+
+  if (!complaint) {
+    return (
+      <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
+        <Link href="/admin/support/complaints" className="inline-flex items-center gap-2 text-sm font-bold text-red-700"><ArrowLeft size={16} /> Back to complaints</Link>
+        <h1 className="mt-4 text-2xl font-black text-red-900">Complaint not found</h1>
+        <p className="mt-2 text-sm text-red-700">{error || "This complaint is unavailable."}</p>
       </div>
-    </div>
-  );
-}
-
-function SectionCard({ title, description, children, action }) {
-  return (
-    <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-      <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="text-sm font-bold text-gray-900">{title}</h2>
-          {description && <p className="mt-1 text-xs text-gray-500">{description}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-export default async function ViewComplaintPage({ params }) {
-  const { id } = await params;
-  const complaint = complaints.find((item) => item.id === id) || complaints[0];
-
-  const reporterProfileLink =
-    complaint.reporter.role === "Recruiter"
-      ? `/admin/users/recruiters/${complaint.reporter.id}`
-      : `/admin/users/candidates/${complaint.reporter.id}`;
-
-  const againstProfileLink =
-    complaint.against.type === "Candidate"
-      ? `/admin/users/candidates/${complaint.against.id}`
-      : `/admin/users/recruiters/${complaint.against.id}`;
+    );
+  }
 
   return (
-    <div className="space-y-4 text-[13px]">
-      <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <Link
-          href="/admin/support/complaints"
-          className="mb-3 inline-flex items-center gap-1 text-xs font-semibold text-orange-600 hover:text-orange-700"
-        >
-          <ArrowLeft size={14} />
-          Back to Complaints
-        </Link>
+    <div className="min-w-0 space-y-6 overflow-x-hidden">
+      <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <Link href="/admin/support/complaints" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Back to complaints</Link>
+        <p className="mt-5 text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Complaint Detail</p>
+        <h1 className="mt-1 text-2xl font-black text-gray-900">{complaint.subject}</h1>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{complaint.status}</span>
+          <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">{complaint.severity}</span>
+          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-700">{complaint.category}</span>
+        </div>
+      </div>
 
-        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
-          <div>
-            <p className="text-xs font-medium text-orange-600">Complaint Details</p>
-            <h1 className="mt-1 text-xl font-bold text-gray-900">{complaint.title}</h1>
-            <p className="mt-1 text-xs text-gray-500">
-              Complaint ID: {complaint.id} • Created {complaint.created}
-            </p>
+      {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
+      {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass(complaint.status)}`}>
-                {complaint.status}
-              </span>
-              <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${severityClass(complaint.severity)}`}>
-                {complaint.severity} Severity
-              </span>
-              <span className="rounded-full bg-gray-50 px-2.5 py-1 text-[11px] font-semibold text-gray-700">
-                {complaint.type}
-              </span>
-            </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black text-gray-900">Complaint</h2>
+          <div className="mt-5 space-y-3 text-sm text-gray-700">
+            <p>From: <span className="font-black">{complaint.complainantEmail || complaint.complainant?.email || "-"}</span></p>
+            <p>Against: <span className="font-black">{complaint.againstLabel || complaint.againstUser?.email || "-"}</span></p>
+            <p>Created: <span className="font-black">{formatDate(complaint.createdAt)}</span></p>
+            <p className="leading-6">{complaint.message}</p>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-green-600 px-3 py-2 text-xs font-semibold text-white hover:bg-green-700">
-              <CheckCircle2 size={14} />
-              Resolve
-            </button>
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-3 py-2 text-xs font-semibold text-white hover:bg-orange-600">
-              <ShieldAlert size={14} />
-              Escalate
-            </button>
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-red-500 px-3 py-2 text-xs font-semibold text-white hover:bg-red-600">
-              <Ban size={14} />
-              Suspend
-            </button>
+        </div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-black text-gray-900">Admin action</h2>
+          <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={5} placeholder="Add note or resolution..." className="mt-5 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
+          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <button onClick={() => updateStatus("in_review")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-100 px-5 text-sm font-black text-amber-700 hover:bg-amber-50 disabled:opacity-60">In review</button>
+            <button onClick={() => updateStatus("resolved")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60"><CheckCircle2 size={16} /> Resolve</button>
+            <button onClick={() => updateStatus("dismissed")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-100 px-5 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60"><XCircle size={16} /> Dismiss</button>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Flag} title="Complaint Type" value={complaint.type} />
-        <StatCard icon={AlertTriangle} title="Severity" value={complaint.severity} />
-        <StatCard icon={Clock3} title="Status" value={complaint.status} />
-        <StatCard icon={CalendarDays} title="Created" value={complaint.created} />
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-3">
-        <SectionCard
-          title="Reporter Information"
-          description="User who submitted this complaint."
-          action={
-            <Link href={reporterProfileLink} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
-              View Reporter →
-            </Link>
-          }
-        >
-          <div className="space-y-2 text-xs">
-            <p className="flex items-center gap-2 text-gray-700">
-              <User size={13} className="text-gray-400" /> {complaint.reporter.name}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <Mail size={13} className="text-gray-400" /> {complaint.reporter.email}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <Phone size={13} className="text-gray-400" /> {complaint.reporter.phone}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <MapPin size={13} className="text-gray-400" /> {complaint.reporter.location}
-            </p>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          title="Reported Entity"
-          description="User, recruiter or company under investigation."
-          action={
-            <Link href={againstProfileLink} className="text-xs font-semibold text-orange-600 hover:text-orange-700">
-              View Profile →
-            </Link>
-          }
-        >
-          <div className="space-y-2 text-xs">
-            <p className="flex items-center gap-2 text-gray-700">
-              {complaint.against.type === "Candidate" ? (
-                <UserCheck size={13} className="text-gray-400" />
-              ) : (
-                <Building2 size={13} className="text-gray-400" />
-              )}
-              {complaint.against.name}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <ShieldCheck size={13} className="text-gray-400" /> {complaint.against.type}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <MessageSquareText size={13} className="text-gray-400" /> {complaint.against.contact}
-            </p>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          title="Related Job"
-          description="Job listing connected with this complaint."
-          action={
-            <Link
-              href={`/admin/jobs/all/${complaint.job.id}`}
-              className="text-xs font-semibold text-orange-600 hover:text-orange-700"
-            >
-              View Job →
-            </Link>
-          }
-        >
-          <div className="space-y-2 text-xs">
-            <h3 className="text-sm font-bold text-gray-900">{complaint.job.title}</h3>
-            <p className="flex items-center gap-2 text-gray-700">
-              <BriefcaseBusiness size={13} className="text-gray-400" /> {complaint.job.company}
-            </p>
-            <p className="flex items-center gap-2 text-gray-700">
-              <MapPin size={13} className="text-gray-400" /> {complaint.job.location}
-            </p>
-            <Link
-              href={`/admin/applications/${complaint.applicationId}`}
-              className="inline-flex text-xs font-semibold text-orange-600 hover:text-orange-700"
-            >
-              View Related Application →
-            </Link>
-          </div>
-        </SectionCard>
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <SectionCard title="Complaint Description" description="Original complaint message submitted by user.">
-          <div className="rounded-lg border border-gray-100 bg-gray-50 p-3">
-            <p className="text-xs leading-5 text-gray-700">{complaint.description}</p>
-          </div>
-
-          <div className="mt-4">
-            <label className="text-xs font-semibold text-gray-700">Internal Investigation Note</label>
-            <textarea
-              rows={5}
-              defaultValue="Review job post, recruiter communication, application history and evidence before taking final action."
-              className="mt-1.5 w-full rounded-lg border border-gray-200 p-3 text-xs outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
-            />
-          </div>
-        </SectionCard>
-
-        <SectionCard title="Evidence & Attachments" description="Files and records connected with the complaint.">
-          <div className="space-y-3">
-            {evidence.map(([title, desc, status]) => (
-              <div key={title} className="flex items-center justify-between gap-3 rounded-lg border border-gray-100 p-3">
-                <div className="flex items-center gap-2">
-                  <FileText size={16} className="text-orange-600" />
-                  <div>
-                    <p className="text-xs font-bold text-gray-900">{title}</p>
-                    <p className="mt-1 text-[11px] text-gray-500">{desc}</p>
-                  </div>
-                </div>
-                <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-600">
-                  {status}
-                </span>
-              </div>
-            ))}
-          </div>
-        </SectionCard>
-      </div>
-
-      <SectionCard title="Investigation Timeline" description="Trust & safety action history.">
-        <div className="space-y-3">
-          {timeline.map(([title, desc, time]) => (
-            <div key={title} className="flex gap-3 rounded-lg border border-gray-100 p-3">
-              <div className="mt-0.5 flex h-7 w-7 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-                <CheckCircle2 size={14} />
-              </div>
-              <div>
-                <h4 className="text-xs font-bold text-gray-900">{title}</h4>
-                <p className="mt-1 text-xs text-gray-500">{desc}</p>
-                <p className="mt-1 text-[11px] font-medium text-gray-400">{time}</p>
-              </div>
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-black text-gray-900">Timeline</h2>
+        <div className="mt-5 space-y-3">
+          {(complaint.timeline || []).length === 0 ? <p className="text-sm text-gray-500">No timeline yet.</p> : null}
+          {(complaint.timeline || []).map((item, index) => (
+            <div key={`${item.label}-${index}`} className="rounded-xl border border-gray-100 p-4">
+              <p className="text-sm font-black text-gray-900">{item.label}</p>
+              <p className="mt-1 text-xs text-gray-500">{formatDate(item.at)}</p>
+              {item.note ? <p className="mt-2 text-sm text-gray-700">{item.note}</p> : null}
             </div>
           ))}
         </div>
-      </SectionCard>
-
-      <div className="rounded-xl border border-orange-100 bg-orange-50 p-4">
-        <h3 className="text-sm font-bold text-gray-900">Connected Admin Flow</h3>
-        <p className="mt-1 text-xs text-gray-600">
-          Complaint page connects Support → Candidate → Recruiter → Job → Application, so admin can investigate the complete issue from one place.
-        </p>
       </div>
     </div>
   );
