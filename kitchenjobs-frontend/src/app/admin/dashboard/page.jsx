@@ -13,7 +13,7 @@ export default async function AdminDashboardPage() {
   const admin = await getServerAdminUser();
 
   if (!admin) {
-    redirect("/admin-login");
+    redirect("/kj-ops-access");
   }
 
   return <AdminDashboardClient />;

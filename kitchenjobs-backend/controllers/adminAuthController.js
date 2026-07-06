@@ -14,6 +14,7 @@ import {
   isValidEmail,
   isValidIndianPhone,
   isValidOtp,
+  isStrongEnoughPassword,
   sanitizeEmail,
   sanitizeOtp,
 } from "../utils/sanitizeAuthInput.js";
@@ -26,6 +27,9 @@ const ADMIN_OTP_EXPIRY_MINUTES = Number(
 );
 const ADMIN_PROFILE_CHANGE_EXPIRY_MINUTES = Number(
   process.env.ADMIN_PROFILE_CHANGE_OTP_EXPIRY_MINUTES || 10
+);
+const ADMIN_PASSWORD_RESET_EXPIRY_MINUTES = Number(
+  process.env.ADMIN_PASSWORD_RESET_OTP_EXPIRY_MINUTES || 10
 );
 
 const buildAdminPayload = (user) => ({
@@ -117,6 +121,152 @@ const createAndSendAdminOtp = async (user) => {
       }),
   };
 };
+
+const createAndSendAdminPasswordResetOtp = async (user) => {
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = hashOtp(user.phone, otp);
+  const otpExpiresAt = new Date(
+    Date.now() + ADMIN_PASSWORD_RESET_EXPIRY_MINUTES * 60 * 1000
+  );
+
+  await AuthOtp.findOneAndUpdate(
+    { purpose: "reset_password", phone: user.phone },
+    {
+      purpose: "reset_password",
+      phone: user.phone,
+      user: user._id,
+      otpHash,
+      otpExpiresAt,
+      attempts: 0,
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
+
+  const hasMsg91 = isMsg91OtpConfigured("reset_password");
+  if (hasMsg91) {
+    await sendOtp(user.phone, otp, "reset_password");
+  } else if (process.env.NODE_ENV === "production") {
+    throw new ApiError(
+      503,
+      "Admin password reset OTP delivery is not configured."
+    );
+  }
+
+  return {
+    provider: hasMsg91 ? "msg91" : "development",
+    ...(process.env.NODE_ENV !== "production" &&
+      process.env.EXPOSE_TEST_OTP === "true" && {
+        testOtp: otp,
+      }),
+  };
+};
+
+export const sendAdminPasswordResetOtp = asyncHandler(async (req, res) => {
+  const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
+
+  if (!isValidIndianPhone(phone)) {
+    throw new ApiError(400, "Enter a valid 10-digit admin mobile number.");
+  }
+
+  const user = await User.findOne({
+    phone,
+    role: "admin",
+    status: "active",
+  }).select("_id name phone role status");
+
+  if (!user) {
+    // Do not expose whether an admin phone number exists.
+    return res.status(200).json({
+      success: true,
+      message: "If this admin mobile number is active, a reset OTP has been sent.",
+      data: {
+        expiresInMinutes: ADMIN_PASSWORD_RESET_EXPIRY_MINUTES,
+      },
+    });
+  }
+
+  const otpMeta = await createAndSendAdminPasswordResetOtp(user);
+
+  return res.status(200).json({
+    success: true,
+    message: "Admin password reset OTP sent successfully.",
+    data: {
+      phone,
+      maskedPhone: `******${String(phone).slice(-4)}`,
+      expiresInMinutes: ADMIN_PASSWORD_RESET_EXPIRY_MINUTES,
+      ...otpMeta,
+    },
+  });
+});
+
+export const resetAdminPasswordWithOtp = asyncHandler(async (req, res) => {
+  const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
+  const otp = sanitizeOtp(req.body?.otp);
+  const password = typeof req.body?.password === "string" ? req.body.password : "";
+
+  if (!isValidIndianPhone(phone) || !isValidOtp(otp) || !password) {
+    throw new ApiError(400, "Enter your admin mobile number, OTP and new password.");
+  }
+
+  if (!isStrongEnoughPassword(password)) {
+    throw new ApiError(
+      400,
+      "Use 8-72 characters with uppercase, lowercase, number and special character."
+    );
+  }
+
+  const otpRecord = await AuthOtp.findOne({
+    phone,
+    purpose: "reset_password",
+  }).select("+otpHash");
+
+  if (!otpRecord) {
+    throw new ApiError(400, "No admin reset OTP found. Please request a new OTP.");
+  }
+
+  if (otpRecord.otpExpiresAt < new Date()) {
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    throw new ApiError(400, "Admin reset OTP expired. Please request a new OTP.");
+  }
+
+  if (otpRecord.attempts >= 5) {
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    throw new ApiError(429, "Too many wrong attempts. Please request OTP again.");
+  }
+
+  const user = await User.findOne({
+    _id: otpRecord.user,
+    phone,
+    role: "admin",
+    status: "active",
+  }).select("+password +tokenVersion");
+
+  if (!user) {
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    throw new ApiError(401, "Admin account is no longer active.");
+  }
+
+  const submittedHash = hashOtp(phone, otp);
+  if (!isMatchingOtpHash(otpRecord.otpHash, submittedHash)) {
+    otpRecord.attempts += 1;
+    await otpRecord.save();
+    throw new ApiError(401, "That admin reset OTP is incorrect. Please try again.");
+  }
+
+  user.password = await hashPassword(password);
+  user.passwordAlreadyHashed = true;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+  await AuthOtp.deleteOne({ _id: otpRecord._id });
+
+  clearAdminAccessCookie(res);
+  clearCsrfCookie(res);
+
+  return res.status(200).json({
+    success: true,
+    message: "Admin password reset successfully. Please sign in with your new password.",
+  });
+});
 
 export const adminLogin = asyncHandler(async (req, res) => {
   const email = sanitizeEmail(req.body?.email);

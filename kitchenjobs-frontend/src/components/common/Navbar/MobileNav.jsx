@@ -96,6 +96,8 @@ export default function MobileNav() {
 
       <button
         onClick={() => setOpen(true)}
+        type="button"
+        aria-label="Open navigation menu"
         className="
           lg:hidden
 

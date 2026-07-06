@@ -57,6 +57,10 @@ export const SidebarProvider = ({ children }) => {
     setIsMobileOpen((prev) => !prev);
   };
 
+  const closeMobileSidebar = () => {
+    setIsMobileOpen(false);
+  };
+
   const toggleSubmenu = (item) => {
     setOpenSubmenu((prev) => (prev === item ? null : item));
   };
@@ -71,6 +75,7 @@ export const SidebarProvider = ({ children }) => {
         openSubmenu,
         toggleSidebar,
         toggleMobileSidebar,
+        closeMobileSidebar,
         setIsHovered,
         setActiveItem,
         toggleSubmenu,

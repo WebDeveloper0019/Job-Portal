@@ -38,7 +38,7 @@ function ShellContent({ children }) {
         if (active) setIsCheckingAdmin(false);
       } catch {
         if (!active) return;
-        window.location.replace("/admin-login");
+        window.location.replace("/kj-ops-access");
       }
     };
 

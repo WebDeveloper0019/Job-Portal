@@ -6,7 +6,7 @@ export default async function AdminLayout({ children }) {
   const admin = await getServerAdminUser();
 
   if (!admin) {
-    redirect("/admin-login");
+    redirect("/kj-ops-access");
   }
 
   return <AdminShell>{children}</AdminShell>;

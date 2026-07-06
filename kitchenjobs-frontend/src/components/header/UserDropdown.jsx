@@ -42,7 +42,7 @@ export default function UserDropdown() {
   const handleAdminLogout = async () => {
     closeDropdown();
     await apiFetch("/admin-auth/logout", { method: "POST" }).catch(() => {});
-    window.location.replace("/admin-login");
+    window.location.replace("/kj-ops-access");
   };
 
   return (
@@ -107,9 +107,9 @@ export default function UserDropdown() {
 
         <div className="mt-3 space-y-1 border-b border-gray-100 pb-3">
           {[
-            ["/admin/profile", "Edit profile", User],
-            ["/admin/settings", "Admin settings", Settings],
-            ["/admin/activity-logs", "Activity logs", ShieldCheck],
+            ["/kj-ops-console/profile", "Edit profile", User],
+            ["/kj-ops-console/settings", "Admin settings", Settings],
+            ["/kj-ops-console/activity-logs", "Activity logs", ShieldCheck],
           ].map(([href, label, Icon]) => (
             <Link
               key={href}

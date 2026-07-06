@@ -12,6 +12,7 @@ import Notification from "../models/Notification.js";
 import SavedJob from "../models/SavedJob.js";
 import AuthOtp from "../models/authOtp.model.js";
 import AdminAuditLog from "../models/AdminAuditLog.js";
+import AdminProfileChange from "../models/AdminProfileChange.js";
 import Complaint from "../models/Complaint.js";
 import BlogPost from "../models/BlogPost.js";
 import DeliveryLog from "../models/DeliveryLog.js";
@@ -2141,9 +2142,17 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
   const email = sanitizeEmail(req.body?.email);
   const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
   const shouldCreateAdmin = !adminUserId;
+  const requesterIsSupreme = isSupremeAdminUser(req.user);
 
   if (!shouldCreateAdmin && !mongoose.Types.ObjectId.isValid(adminUserId)) {
     throw new ApiError(400, "Select a valid admin team member.");
+  }
+
+  if (accessLevel === "administrative" && !requesterIsSupreme) {
+    throw new ApiError(
+      403,
+      "Only the supreme Administrative admin can grant Administrative access."
+    );
   }
 
   if (shouldCreateAdmin) {
@@ -2167,6 +2176,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
   }
 
   let createdAdmin = false;
+  let restoredExistingAdmin = false;
   let adminUser = null;
 
   if (shouldCreateAdmin) {
@@ -2175,26 +2185,45 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
     }).select("email phone role status");
 
     if (existingUser) {
-      throw new ApiError(
-        409,
-        existingUser.email === email
-          ? "This email is already linked to another account."
-          : "This mobile number is already linked to another account."
-      );
+      if (existingUser.role !== "admin") {
+        throw new ApiError(
+          409,
+          existingUser.email === email
+            ? "This email is already linked to a non-admin account."
+            : "This mobile number is already linked to a non-admin account."
+        );
+      }
+
+      if (existingUser.email !== email || existingUser.phone !== phone) {
+        throw new ApiError(
+          409,
+          "This admin already exists with different contact details. Select the existing admin from the list or use the same email and phone."
+        );
+      }
+
+      if (existingUser.status !== "active") {
+        existingUser.status = "active";
+        await existingUser.save();
+      }
+
+      adminUser = existingUser;
+      restoredExistingAdmin = true;
     }
 
-    adminUser = await User.create({
-      name,
-      email,
-      phone,
-      role: "admin",
-      status: "active",
-      isEmailVerified: true,
-      isPhoneVerified: false,
-      password: await createRandomAdminPasswordHash(),
-      passwordAlreadyHashed: true,
-    });
-    createdAdmin = true;
+    if (!adminUser) {
+      adminUser = await User.create({
+        name,
+        email,
+        phone,
+        role: "admin",
+        status: "active",
+        isEmailVerified: true,
+        isPhoneVerified: false,
+        password: await createRandomAdminPasswordHash(),
+        passwordAlreadyHashed: true,
+      });
+      createdAdmin = true;
+    }
   } else {
     adminUser = await User.findOne({
       _id: adminUserId,
@@ -2205,6 +2234,10 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
 
   if (!adminUser) {
     throw new ApiError(404, "Active admin team member not found.");
+  }
+
+  if (isSupremeAdminUser(adminUser) && !requesterIsSupreme) {
+    throw new ApiError(403, "Only the supreme Administrative admin can update this owner account.");
   }
 
   const assignment = await AdminAssignment.findOneAndUpdate(
@@ -2230,11 +2263,17 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
     .populate("updatedBy", "name email role status");
 
   await writeAdminAuditLog(req, {
-    action: createdAdmin ? "admin_member_created" : "admin_assignment_saved",
+    action: createdAdmin
+      ? "admin_member_created"
+      : restoredExistingAdmin
+        ? "admin_assignment_restored"
+        : "admin_assignment_saved",
     entityType: "system",
     entityId: assignment._id,
     message: createdAdmin
       ? `Admin team member created: ${adminUser.email}.`
+      : restoredExistingAdmin
+        ? `Admin assignment restored for ${adminUser.email}.`
       : `Admin assignment saved for ${adminUser.email}.`,
     metadata: { adminUserId: adminUser._id, modules, status, accessLevel },
   });
@@ -2261,10 +2300,10 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
         position: title || (accessLevel === "administrative" ? "Administrative" : "Admin team member"),
         modules: accessLevel === "administrative" ? ["All admin modules"] : modules,
         assignedBy: req.user?.name || req.user?.email,
-        loginUrl: `${clientUrl}/admin-login`,
-        resetUrl: `${clientUrl}/forgot-password`,
+        loginUrl: `${clientUrl}/kj-ops-access`,
+        resetUrl: `${clientUrl}/kj-ops-access/forgot-password`,
       }),
-      text: `Your KitchenJobs admin access is ready. Position: ${title || "Admin team member"}. Sign in: ${clientUrl}/admin-login`,
+      text: `Your KitchenJobs admin access is ready. Position: ${title || "Admin team member"}. Sign in: ${clientUrl}/kj-ops-access. Set or reset password: ${clientUrl}/kj-ops-access/forgot-password`,
       tags: [{ name: "category", value: "admin_access" }],
     },
     "admin access email"
@@ -2276,6 +2315,8 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
       ? emailResult
         ? "Admin team member created and access email sent."
         : "Admin team member created, but access email could not be sent."
+      : restoredExistingAdmin
+        ? "Existing admin assignment restored successfully."
       : "Admin assignment saved successfully.",
     data: {
       assignment: formatAdminAssignment(assignment.toObject()),
@@ -2291,26 +2332,76 @@ export const deleteAdminAssignment = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Invalid assignment selected.");
   }
 
-  const assignment = await AdminAssignment.findByIdAndDelete(assignmentId)
-    .populate("adminUser", "name email role status")
-    .lean();
+  const assignment = await AdminAssignment.findById(assignmentId).populate(
+    "adminUser",
+    "name email phone role status"
+  );
 
   if (!assignment) {
-    throw new ApiError(404, "Admin assignment not found.");
+    throw new ApiError(404, "Admin member assignment not found.");
   }
 
+  const adminUser = assignment.adminUser;
+  if (!adminUser || adminUser.role !== "admin") {
+    await AdminAssignment.deleteOne({ _id: assignment._id });
+    throw new ApiError(404, "Assigned admin user not found.");
+  }
+
+  const requesterIsSupreme = isSupremeAdminUser(req.user);
+  const assignedIsSupreme = isSupremeAdminUser(adminUser);
+
+  if (assignedIsSupreme) {
+    throw new ApiError(403, "The main Administrative admin cannot be deleted.");
+  }
+
+  if (String(adminUser._id) === String(req.user._id)) {
+    throw new ApiError(403, "You cannot delete your own admin account.");
+  }
+
+  if (assignment.accessLevel === "administrative" && !requesterIsSupreme) {
+    throw new ApiError(
+      403,
+      "Only the supreme Administrative admin can delete another Administrative admin."
+    );
+  }
+
+  await Promise.all([
+    AdminAssignment.deleteMany({ adminUser: adminUser._id }),
+    AdminProfileChange.deleteMany({ adminUser: adminUser._id }),
+    AuthOtp.deleteMany({ user: adminUser._id }),
+    Notification.deleteMany({ recipient: adminUser._id }),
+    User.deleteOne({ _id: adminUser._id, role: "admin" }),
+  ]);
+
   await writeAdminAuditLog(req, {
-    action: "admin_assignment_deleted",
+    action: "admin_member_deleted",
     entityType: "system",
     entityId: assignment._id,
-    message: `Admin assignment removed for ${assignment.adminUser?.email || "admin"}.`,
+    message: `Admin member deleted from database: ${adminUser.email}.`,
+    metadata: {
+      adminUserId: adminUser._id,
+      email: adminUser.email,
+      phone: adminUser.phone,
+      assignmentId: assignment._id,
+    },
   });
 
   res.status(200).json({
     success: true,
-    message: "Admin assignment removed successfully.",
+    message: "Admin member deleted from database successfully.",
   });
 });
+
+const getSupremeAdminEmail = () =>
+  String(process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+
+const isSupremeAdminUser = (user) => {
+  const supremeEmail = getSupremeAdminEmail();
+  return (
+    Boolean(supremeEmail) &&
+    String(user?.email || "").trim().toLowerCase() === supremeEmail
+  );
+};
 
 export const getAdminRoles = asyncHandler(async (req, res) => {
   res.status(200).json({

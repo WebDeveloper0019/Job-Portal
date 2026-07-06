@@ -18,6 +18,9 @@ const formatTimeAgo = (value) => {
   return `${days} day${days === 1 ? "" : "s"} ago`;
 };
 
+const toAdminUiPath = (path = "") =>
+  String(path || "/admin/activity-logs").replace(/^\/admin(?=\/|$)/, "/kj-ops-console");
+
 export default function NotificationDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -112,7 +115,7 @@ export default function NotificationDropdown() {
               notifications.map((notification) => (
                 <Link
                   key={notification.id}
-                  href={notification.actionUrl || "/admin/activity-logs"}
+                  href={toAdminUiPath(notification.actionUrl)}
                   onClick={() => setIsOpen(false)}
                   className={`mb-2 flex gap-3 rounded-xl border border-gray-100 p-3 hover:bg-orange-50 ${
                     notification.isRead ? "bg-white" : "bg-orange-50/60"
@@ -137,7 +140,7 @@ export default function NotificationDropdown() {
           </div>
 
           <Link
-            href="/admin/notifications/email-logs"
+            href="/kj-ops-console/notifications/email-logs"
             onClick={() => setIsOpen(false)}
             className="mt-3 rounded-xl border border-gray-200 px-4 py-3 text-center text-sm font-black text-gray-900 hover:border-orange-200 hover:bg-orange-50"
           >

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
@@ -221,8 +222,14 @@ export default function AdminLoginPage() {
                   </label>
 
                   <label className="block">
-                    <span className="mb-2 block text-sm font-bold text-slate-800">
-                      Password
+                    <span className="mb-2 flex items-center justify-between text-sm font-bold text-slate-800">
+                      <span>Password</span>
+                      <Link
+                        href="/kj-ops-access/forgot-password"
+                        className="text-xs font-black text-orange-600 transition hover:text-orange-700 hover:underline"
+                      >
+                        Forgot password?
+                      </Link>
                     </span>
                     <div className="relative">
                       <input

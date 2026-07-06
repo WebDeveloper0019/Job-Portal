@@ -12,8 +12,23 @@ export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
       status: "active",
     }).lean();
 
-    // Legacy/main admins created before assignment records stay Administrative.
-    if (!assignment) return next();
+    // Only the configured main Administrative admin can use fallback access.
+    // Assigned admins whose assignment was removed must not become full admins.
+    if (!assignment) {
+      const mainAdminEmail = String(process.env.ADMIN_EMAIL || "")
+        .trim()
+        .toLowerCase();
+      const currentEmail = String(req.user.email || "").trim().toLowerCase();
+
+      if (mainAdminEmail && currentEmail === mainAdminEmail) return next();
+
+      return next(
+        new ApiError(
+          403,
+          "Your admin access is not assigned. Contact the Administrative admin."
+        )
+      );
+    }
 
     if (assignment.accessLevel === "administrative") return next();
 

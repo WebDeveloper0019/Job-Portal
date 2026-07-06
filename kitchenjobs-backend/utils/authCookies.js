@@ -37,7 +37,7 @@ export const setAccessCookie = (res, token) => {
 export const setAdminAccessCookie = (res, token) => {
   res.cookie(ADMIN_ACCESS_COOKIE_NAME, token, {
     ...getAccessCookieOptions(),
-    maxAge: Number(process.env.ADMIN_ACCESS_COOKIE_MAX_AGE_MS || 10 * 60 * 1000),
+    maxAge: Number(process.env.ADMIN_ACCESS_COOKIE_MAX_AGE_MS || 30 * 60 * 1000),
   });
 };
 

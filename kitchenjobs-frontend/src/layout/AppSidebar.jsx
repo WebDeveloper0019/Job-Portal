@@ -22,39 +22,39 @@ const navItems = [
   {
     icon: <LayoutDashboard size={20} />,
     name: "Dashboard",
-    path: "/admin/dashboard",
+    path: "/kj-ops-console/dashboard",
   },
   {
     icon: <Users size={20} />,
     name: "Users",
     subItems: [
-      { name: "Candidates", path: "/admin/users/candidates", pro: false },
-      { name: "Recruiters", path: "/admin/users/recruiters", pro: false },
-      { name: "Admin Users", path: "/admin/users/admin-users", pro: false },
+      { name: "Candidates", path: "/kj-ops-console/users/candidates", pro: false },
+      { name: "Recruiters", path: "/kj-ops-console/users/recruiters", pro: false },
+      { name: "Admin Users", path: "/kj-ops-console/users/admin-users", pro: false },
     ],
   },
   {
     icon: <BriefcaseBusiness size={20} />,
     name: "Jobs",
     subItems: [
-      { name: "All Jobs", path: "/admin/jobs/all", pro: false },
-      { name: "Pending Jobs", path: "/admin/jobs/pending", pro: false },
-      { name: "Featured Jobs", path: "/admin/jobs/featured", pro: false },
-      { name: "Reported Jobs", path: "/admin/jobs/reported", pro: false },
+      { name: "All Jobs", path: "/kj-ops-console/jobs/all", pro: false },
+      { name: "Pending Jobs", path: "/kj-ops-console/jobs/pending", pro: false },
+      { name: "Featured Jobs", path: "/kj-ops-console/jobs/featured", pro: false },
+      { name: "Reported Jobs", path: "/kj-ops-console/jobs/reported", pro: false },
     ],
   },
   {
     icon: <ClipboardList size={20} />,
     name: "Applications",
-    path: "/admin/applications",
+    path: "/kj-ops-console/applications",
   },
   {
     icon: <Building2 size={20} />,
     name: "Verification",
     subItems: [
-      { name: "Recruiter Verification", path: "/admin/users/recruiters", pro: false },
-      { name: "Company Documents", path: "/admin/verification/documents", pro: false },
-      { name: "Endorsements", path: "/admin/verification/endorsements", pro: false },
+      { name: "Recruiter Verification", path: "/kj-ops-console/users/recruiters", pro: false },
+      { name: "Company Documents", path: "/kj-ops-console/verification/documents", pro: false },
+      { name: "Endorsements", path: "/kj-ops-console/verification/endorsements", pro: false },
     ],
   },
 ];
@@ -64,46 +64,46 @@ const othersItems = [
     icon: <CreditCard size={20} />,
     name: "Plans & Payments",
     subItems: [
-      { name: "Plans", path: "/admin/plans-payments/plans", pro: false },
-      { name: "Subscriptions", path: "/admin/plans-payments/subscriptions", pro: false },
-      { name: "Transactions", path: "/admin/plans-payments/transactions", pro: false },
-      { name: "Invoices", path: "/admin/plans-payments/invoices", pro: false },
+      { name: "Plans", path: "/kj-ops-console/plans-payments/plans", pro: false },
+      { name: "Subscriptions", path: "/kj-ops-console/plans-payments/subscriptions", pro: false },
+      { name: "Transactions", path: "/kj-ops-console/plans-payments/transactions", pro: false },
+      { name: "Invoices", path: "/kj-ops-console/plans-payments/invoices", pro: false },
     ],
   },
   {
     icon: <ClipboardList size={20} />,
     name: "Notifications",
     subItems: [
-      { name: "Email Logs", path: "/admin/notifications/email-logs", pro: false },
-      { name: "SMS Logs", path: "/admin/notifications/sms-logs", pro: false },
-      { name: "OTP Logs", path: "/admin/notifications/otp-logs", pro: false },
+      { name: "Email Logs", path: "/kj-ops-console/notifications/email-logs", pro: false },
+      { name: "SMS Logs", path: "/kj-ops-console/notifications/sms-logs", pro: false },
+      { name: "OTP Logs", path: "/kj-ops-console/notifications/otp-logs", pro: false },
     ],
   },
   {
     icon: <BarChart3 size={20} />,
     name: "Reports",
     subItems: [
-      { name: "Revenue Reports", path: "/admin/reports/revenue", pro: false },
-      { name: "User Reports", path: "/admin/reports/users", pro: false },
-      { name: "Job Reports", path: "/admin/reports/jobs", pro: false },
+      { name: "Revenue Reports", path: "/kj-ops-console/reports/revenue", pro: false },
+      { name: "User Reports", path: "/kj-ops-console/reports/users", pro: false },
+      { name: "Job Reports", path: "/kj-ops-console/reports/jobs", pro: false },
     ],
   },
   {
     icon: <Users size={20} />,
     name: "Support",
     subItems: [
-      { name: "Enquiries", path: "/admin/support/enquiries", pro: false },
-      { name: "Complaints", path: "/admin/support/complaints", pro: false },
+      { name: "Enquiries", path: "/kj-ops-console/support/enquiries", pro: false },
+      { name: "Complaints", path: "/kj-ops-console/support/complaints", pro: false },
     ],
   },
   {
     icon: <Settings size={20} />,
     name: "Settings",
-    path: "/admin/settings",
+    path: "/kj-ops-console/settings",
   },
 ];
 const AppSidebar = () => {
-  const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
+  const { isExpanded, isMobileOpen, isHovered, setIsHovered, closeMobileSidebar } = useSidebar();
   const pathname = usePathname();
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
@@ -160,6 +160,7 @@ const AppSidebar = () => {
             nav.path && (
               <Link
                 href={nav.path}
+                onClick={closeMobileSidebar}
                 className={`menu-item group ${
                   isActive(nav.path) ? "menu-item-active" : "menu-item-inactive"
                 }`}
@@ -191,6 +192,7 @@ const AppSidebar = () => {
                   <li key={subItem.name}>
                     <Link
                       href={subItem.path}
+                      onClick={closeMobileSidebar}
                       className={`menu-dropdown-item ${
                         isActive(subItem.path)
                           ? "menu-dropdown-item-active"
@@ -247,24 +249,25 @@ const AppSidebar = () => {
 
   return (
     <aside
-      className={`fixed left-0 top-0 z-50 mt-16 flex h-screen flex-col border-r border-gray-200 bg-white px-5 text-gray-900 transition-all duration-300 ease-in-out dark:border-gray-800 dark:bg-gray-900 lg:mt-0 ${
+      className={`fixed left-0 top-0 z-50 flex h-dvh flex-col border-r border-gray-200 bg-white px-4 text-gray-900 transition-all duration-300 ease-in-out dark:border-gray-800 dark:bg-gray-900 lg:px-5 ${
         isExpanded || isMobileOpen || isHovered ? "w-[290px]" : "w-[90px]"
       } ${isMobileOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
       <div
-        className={`flex pt-8 pb-4 ${
+        className={`flex shrink-0 border-b border-gray-100 pb-4 pt-5 lg:border-b-0 lg:pt-8 ${
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
-        <Link href="/admin/dashboard">
+        <Link href="/kj-ops-console/dashboard" onClick={closeMobileSidebar}>
           {isExpanded || isHovered || isMobileOpen ? (
             <Image
               src="/images/logo/kitchenjobs.svg"
               alt="KitchenJobs Logo"
-              width={100}
-              height={80}
+              width={118}
+              height={44}
+              className="h-auto max-h-14 w-auto max-w-[130px]"
             />
           ) : (
             <Image
@@ -272,12 +275,13 @@ const AppSidebar = () => {
               alt="KitchenJobs Logo"
               width={32}
               height={32}
+              className="h-8 w-8"
             />
           )}
         </Link>
       </div>
 
-      <div className="no-scrollbar flex flex-col overflow-y-auto duration-300 ease-linear">
+      <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-y-auto py-4 duration-300 ease-linear">
         <nav className="mb-6">
           <div className="flex flex-col gap-4">
             <div>

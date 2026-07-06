@@ -36,14 +36,14 @@ const AppHeader = () => {
 
     const lowerKeyword = keyword.toLowerCase();
     const target = lowerKeyword.includes("candidate")
-      ? "/admin/users/candidates"
+      ? "/kj-ops-console/users/candidates"
       : lowerKeyword.includes("recruiter")
-        ? "/admin/users/recruiters"
+        ? "/kj-ops-console/users/recruiters"
         : lowerKeyword.includes("application")
-          ? "/admin/applications"
+          ? "/kj-ops-console/applications"
           : lowerKeyword.includes("invoice") || lowerKeyword.includes("payment")
-            ? "/admin/plans-payments/transactions"
-            : "/admin/jobs/all";
+            ? "/kj-ops-console/plans-payments/transactions"
+            : "/kj-ops-console/jobs/all";
 
     router.push(`${target}?keyword=${encodeURIComponent(keyword)}`);
   };
@@ -93,18 +93,18 @@ const AppHeader = () => {
             )}
           </button>
 
-          <Link href="/admin/dashboard" className="lg:hidden">
+          <Link href="/kj-ops-console/dashboard" className="flex min-w-0 justify-center lg:hidden" aria-label="Admin dashboard">
             <Image
-              width={154}
-              height={32}
-              className="dark:hidden"
+              width={118}
+              height={44}
+              className="h-auto max-h-12 w-auto max-w-[125px] dark:hidden"
               src="/images/logo/kitchenjobs.svg"
               alt="Logo"
             />
             <Image
-              width={154}
-              height={32}
-              className="hidden dark:block"
+              width={118}
+              height={44}
+              className="hidden h-auto max-h-12 w-auto max-w-[125px] dark:block"
               src="/images/logo/kitchenjobs.svg"
               alt="Logo"
             />
@@ -112,6 +112,8 @@ const AppHeader = () => {
 
           <button
             onClick={toggleApplicationMenu}
+            type="button"
+            aria-label="Open admin header menu"
             className="flex items-center justify-center w-10 h-10 text-gray-700 rounded-lg z-50 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 lg:hidden"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none">

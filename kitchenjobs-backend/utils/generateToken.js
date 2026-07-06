@@ -24,7 +24,7 @@ export const generateAdminAccessToken = (user) => {
     },
     process.env.JWT_ADMIN_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET,
     {
-      expiresIn: process.env.JWT_ADMIN_ACCESS_EXPIRES || "10m",
+      expiresIn: process.env.JWT_ADMIN_ACCESS_EXPIRES || "30m",
       audience: "kitchenjobs-admin",
     }
   );

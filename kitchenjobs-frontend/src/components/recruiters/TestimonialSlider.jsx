@@ -43,6 +43,7 @@ export default function TestimonialSlider({ testimonials }) {
           <button
             type="button"
             onClick={scrollLeft}
+            aria-label="Show previous recruiter story"
             className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-100 bg-white text-[#1F2937] transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
           >
             <ChevronLeft size={20} />
@@ -51,6 +52,7 @@ export default function TestimonialSlider({ testimonials }) {
           <button
             type="button"
             onClick={scrollRight}
+            aria-label="Show next recruiter story"
             className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-100 bg-white text-[#1F2937] transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
           >
             <ChevronRight size={20} />

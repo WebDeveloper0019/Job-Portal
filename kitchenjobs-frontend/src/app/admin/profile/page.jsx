@@ -113,7 +113,7 @@ export default function AdminProfilePage() {
       setSuccess("Contact details updated. Please sign in again.");
       setPendingChange(null);
       window.setTimeout(() => {
-        window.location.replace("/admin-login");
+        window.location.replace("/kj-ops-access");
       }, 1200);
     } catch (requestError) {
       setError(requestError.message || "Unable to verify contact change.");

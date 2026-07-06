@@ -6,6 +6,8 @@ import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
 
 export async function proxy(request) {
   const { pathname } = request.nextUrl;
+  const adminLoginPath = "/kj-ops-access";
+  const adminConsolePath = "/kj-ops-console";
   const nonce = btoa(crypto.randomUUID());
   const contentSecurityPolicy = createContentSecurityPolicy({
     nonce,
@@ -33,9 +35,58 @@ export async function proxy(request) {
     return dashboardPath ? redirect(dashboardPath) : next();
   }
 
-  if (pathname === "/admin-login") {
+  if (pathname === adminLoginPath) {
     const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-    return hasAdminAccess ? redirect("/admin/dashboard") : next();
+    if (hasAdminAccess) return redirect(`${adminConsolePath}/dashboard`);
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin-login";
+    return secure(
+      NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      })
+    );
+  }
+
+  if (pathname === `${adminLoginPath}/forgot-password`) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin-forgot-password";
+    return secure(
+      NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      })
+    );
+  }
+
+  if (pathname === `${adminLoginPath}/reset-password`) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/admin-reset-password";
+    return secure(
+      NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      })
+    );
+  }
+
+  if (pathname === adminConsolePath || pathname.startsWith(`${adminConsolePath}/`)) {
+    const hasAdminAccess = await hasAuthenticatedAdminSession(request);
+    if (!hasAdminAccess) return redirect(adminLoginPath);
+
+    const url = request.nextUrl.clone();
+    const rest = pathname.slice(adminConsolePath.length);
+    url.pathname = rest && rest !== "/" ? `/admin${rest}` : "/admin/dashboard";
+    return secure(
+      NextResponse.rewrite(url, {
+        request: { headers: requestHeaders },
+      })
+    );
+  }
+
+  if (
+    pathname === "/admin-login" ||
+    pathname === "/admin-forgot-password" ||
+    pathname === "/admin-reset-password"
+  ) {
+    return redirect("/");
   }
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
@@ -46,13 +97,13 @@ export async function proxy(request) {
       pathname === "/admin/(full-width-pages)/(auth)/signup"
     ) {
       const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-      return hasAdminAccess ? redirect("/admin/dashboard") : redirect("/admin-login");
+      return hasAdminAccess ? redirect(`${adminConsolePath}/dashboard`) : redirect(adminLoginPath);
     }
 
     const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-    if (!hasAdminAccess) return redirect("/admin-login");
-    if (pathname === "/admin") return redirect("/admin/dashboard");
-    return next();
+    if (!hasAdminAccess) return redirect(adminLoginPath);
+    if (pathname === "/admin") return redirect(`${adminConsolePath}/dashboard`);
+    return redirect(pathname.replace(/^\/admin/, adminConsolePath));
   }
 
   const segments = pathname.split("/").filter(Boolean);

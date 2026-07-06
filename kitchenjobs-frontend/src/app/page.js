@@ -108,7 +108,7 @@ const page = async () => {
   if (user) redirect(getDashboardPath(user.role));
 
   return (
-    <div>
+    <main>
       
       <HeroSection />   
       <PopularCategories />
@@ -118,8 +118,7 @@ const page = async () => {
       <WhyKitchenJobs />
       <TestimonialSlider testimonials={testimonials} />
       <CTASection />
-      
-    </div>
+    </main>
   )
 }
 
