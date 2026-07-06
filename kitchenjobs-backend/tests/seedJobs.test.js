@@ -9,12 +9,13 @@ const source = await import("node:fs/promises").then(({ readFile }) =>
 
 test("100-job seed covers all active job-page filter values", () => {
   assert.match(source, /buildJobs\(100\)/);
+  assert.match(source, /publicId = `job-/);
 
   for (const value of [
     "full_time",
     "part_time",
     "contract",
-    "internship",
+    "temporary",
     "fresher",
     "Delhi",
     "Gurgaon",
@@ -39,7 +40,10 @@ test("100-job seed covers all active job-page filter values", () => {
 });
 
 test("seed replaces only jobs and invalidates the jobs cache", () => {
-  assert.match(source, /Job\.deleteMany\(\{\}\)/);
+  assert.match(
+    source,
+    /Job\.deleteMany\(\{ jobType: \{ \$ne: "internship" \} \}\)/
+  );
   assert.match(source, /Job\.collection\.insertMany/);
   assert.match(source, /bumpCacheVersion\("jobs"\)/);
   assert.doesNotMatch(source, /User\.deleteMany|Application\.deleteMany/);

@@ -14,39 +14,6 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 
-const fallbackSavedJobs = [
-  {
-    title: "Commis Chef",
-    company: "The Grand Kitchen",
-    location: "Delhi",
-    type: "Full Time",
-    salary: "₹18k - ₹25k/month",
-    savedDate: "Saved 2 days ago",
-    rating: "4.1",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Sous Chef",
-    company: "Urban Spice Hotels",
-    location: "Gurugram",
-    type: "Full Time",
-    salary: "₹35k - ₹50k/month",
-    savedDate: "Saved yesterday",
-    rating: "4.0",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Bakery Assistant",
-    company: "Fresh Oven Cafe",
-    location: "Noida",
-    type: "Internship",
-    salary: "₹8k - ₹12k/month",
-    savedDate: "Saved 5 days ago",
-    rating: "3.8",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
-
 export default function CandidateSavedJobsPage() {
   const [savedJobs, setSavedJobs] = useState([]);
   const [keyword, setKeyword] = useState("");
@@ -74,7 +41,7 @@ export default function CandidateSavedJobsPage() {
       .catch((requestError) => {
         if (!mounted) return;
         setError(requestError.message);
-        setSavedJobs(fallbackSavedJobs);
+        setSavedJobs([]);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -107,7 +74,7 @@ export default function CandidateSavedJobsPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="min-w-0 space-y-8">
       <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
         <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
 
@@ -127,7 +94,7 @@ export default function CandidateSavedJobsPage() {
       </section>
 
       <section className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm">
-        <div className="grid gap-4 lg:grid-cols-[1fr_180px_180px]">
+        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_180px] lg:grid-cols-[minmax(0,1fr)_180px_180px]">
           <div className="flex items-center rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3">
             <Search size={18} className="mr-3 text-gray-400" />
 
@@ -160,7 +127,7 @@ export default function CandidateSavedJobsPage() {
       </section>
 
       <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center justify-between">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
               Your saved jobs
@@ -190,8 +157,8 @@ export default function CandidateSavedJobsPage() {
               key={job.id || `${job.title}-${job.company}`}
               className="rounded-[28px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]"
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex gap-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex min-w-0 gap-4">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
                     <Image
                       src={job.logo}
@@ -202,7 +169,7 @@ export default function CandidateSavedJobsPage() {
                     />
                   </div>
 
-                  <div>
+                  <div className="min-w-0">
                     <h3 className=" text-lg font-bold text-[#1F2937]">
                       {job.title}
                     </h3>
@@ -248,7 +215,7 @@ export default function CandidateSavedJobsPage() {
                 {job.salary}
               </div>
 
-              <div className="mt-5 flex flex-wrap gap-3">
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                 <Link
                   href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"

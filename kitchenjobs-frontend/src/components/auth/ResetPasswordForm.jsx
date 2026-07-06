@@ -2,29 +2,63 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChefHat, Eye, EyeOff } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Eye, EyeOff } from "lucide-react";
+import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
+import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
+import OtpBoxInput from "@/components/auth/OtpBoxInput";
 
 const passwordPattern =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
+const phonePattern = /^[6-9]\d{9}$/;
 
 const ResetPasswordForm = () => {
-  const [formData, setFormData] = useState({
+  const router = useRouter();
+  const [formData, setFormData] = useState(() => ({
+    phone:
+      typeof window === "undefined"
+        ? ""
+        : new URLSearchParams(window.location.search)
+            .get("phone")
+            ?.replace(/\D/g, "")
+            .slice(-10) || "",
+    otp: "",
     password: "",
     confirmPassword: "",
-  });
+  }));
 
   const [formErrors, setFormErrors] = useState({});
+  const [statusMessage, setStatusMessage] = useState("");
+  const [submitError, setSubmitError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-    setFormErrors({ ...formErrors, [e.target.name]: "" });
+    const { name, value } = e.target;
+    const nextValue =
+      name === "phone" || name === "otp" ? value.replace(/\D/g, "") : value;
+
+    setFormData({ ...formData, [name]: nextValue });
+    setFormErrors({ ...formErrors, [name]: "" });
+    setSubmitError("");
+    setStatusMessage("");
   };
 
   const validateForm = () => {
     const errors = {};
+    const phone = formData.phone.replace(/\D/g, "").slice(-10);
+    const otp = formData.otp.replace(/\D/g, "").slice(0, 6);
     const { password, confirmPassword } = formData;
+
+    if (!phonePattern.test(phone)) {
+      errors.phone = "Enter a valid 10-digit Indian mobile number.";
+    }
+
+    if (!/^\d{6}$/.test(otp)) {
+      errors.otp = "Enter the 6-digit OTP.";
+    }
 
     if (!password.trim()) {
       errors.password = "New password is required.";
@@ -43,11 +77,65 @@ const ResetPasswordForm = () => {
     return Object.keys(errors).length === 0;
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
 
-    console.log(formData);
+    setIsSubmitting(true);
+    setSubmitError("");
+    setStatusMessage("");
+
+    try {
+      const response = await apiFetch("/auth/password/reset-with-otp", {
+        method: "POST",
+        body: JSON.stringify({
+          phone: formData.phone.replace(/\D/g, "").slice(-10),
+          otp: formData.otp.replace(/\D/g, "").slice(0, 6),
+          password: formData.password,
+        }),
+      });
+
+      await readApiJson(response, "We could not reset your password. Please try again.");
+      setStatusMessage("Password reset successfully. Redirecting to login...");
+      window.setTimeout(() => router.push("/login"), 900);
+    } catch (error) {
+      setSubmitError(
+        getFriendlyErrorMessage(
+          error,
+          "We could not reset your password. Please try again."
+        )
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    const phone = formData.phone.replace(/\D/g, "").slice(-10);
+    if (!phonePattern.test(phone)) {
+      setFormErrors({ phone: "Enter a valid 10-digit Indian mobile number." });
+      return;
+    }
+
+    setIsSubmitting(true);
+    setSubmitError("");
+    setStatusMessage("");
+
+    try {
+      const response = await apiFetch("/auth/password/send-reset-otp", {
+        method: "POST",
+        body: JSON.stringify({ phone }),
+      });
+
+      await readApiJson(response, "We could not resend OTP. Please try again.");
+      setStatusMessage("A fresh reset OTP has been sent.");
+    } catch (error) {
+      setSubmitError(
+        getFriendlyErrorMessage(error, "We could not resend OTP. Please try again.")
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputClass = `
@@ -76,22 +164,9 @@ const ResetPasswordForm = () => {
 
   return (
     <div className="w-full max-w-md heading-font">
-      <div className="w-full rounded-[24px] border  bg-white/95 p-8 backdrop-blur-xl  transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
+      <div className="w-full rounded-[24px] border bg-white/95 p-8 backdrop-blur-xl transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
         <div className="mb-6 flex justify-center">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
-              <ChefHat size={24} strokeWidth={2.2} />
-            </div>
-
-            <div className="leading-tight">
-              <h1 className="text-xl font-bold tracking-tight text-[#1F2937]">
-                KitchenJobs<span className="text-[#F97316]">.in</span>
-              </h1>
-              <p className="text-xs font-medium text-gray-500">
-                Hospitality Careers
-              </p>
-            </div>
-          </Link>
+          <AuthBrandLogo />
         </div>
 
         <div className="mb-7 text-center">
@@ -100,11 +175,63 @@ const ResetPasswordForm = () => {
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Create a new password for your KitchenJobs account.
+            Enter the OTP sent to your phone and create a new password.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          <div>
+            <label
+              htmlFor="phone"
+              className="mb-1.5 block text-sm font-medium text-gray-700"
+            >
+              Mobile Number
+            </label>
+            <input
+              type="tel"
+              name="phone"
+              id="phone"
+              value={formData.phone}
+              onChange={handleChange}
+              placeholder="Enter registered mobile number"
+              className={inputClass}
+              inputMode="numeric"
+              maxLength={10}
+            />
+            {formErrors.phone && (
+              <p className="mt-1 text-xs text-red-500">{formErrors.phone}</p>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between">
+              <label htmlFor="otp" className="text-sm font-medium text-gray-700">
+                OTP
+              </label>
+              <button
+                type="button"
+                onClick={handleResendOtp}
+                disabled={isSubmitting}
+                className="text-xs font-semibold text-[#F97316] hover:underline"
+              >
+                Resend OTP
+              </button>
+            </div>
+            <OtpBoxInput
+              value={formData.otp}
+              onChange={(nextOtp) => {
+                setFormData((current) => ({ ...current, otp: nextOtp }));
+                setFormErrors((current) => ({ ...current, otp: "" }));
+                setSubmitError("");
+                setStatusMessage("");
+              }}
+              ariaLabel="Password reset OTP"
+            />
+            {formErrors.otp && (
+              <p className="mt-1 text-xs text-red-500">{formErrors.otp}</p>
+            )}
+          </div>
+
           <div>
             <label
               htmlFor="password"
@@ -181,11 +308,23 @@ const ResetPasswordForm = () => {
             )}
           </div>
 
+          {submitError && (
+            <p className="rounded-xl bg-red-50 px-4 py-3 text-xs font-medium text-red-600">
+              {submitError}
+            </p>
+          )}
+          {statusMessage && (
+            <p className="rounded-xl bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+              {statusMessage}
+            </p>
+          )}
+
           <button
             type="submit"
+            disabled={isSubmitting}
             className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
           >
-            Reset Password
+            {isSubmitting ? "Resetting..." : "Reset Password"}
           </button>
         </form>
 

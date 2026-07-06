@@ -175,14 +175,14 @@ const faqs = [
 ];
 export default function RecruitersLandingPage() {
   return (
-   <div>
+   <div className="min-w-0 overflow-x-hidden">
       {/* Hero */}
       <section className="relative overflow-hidden bg-[#F6FBFF]">
         <div className="absolute -right-24 top-20 h-72 w-72 rounded-full  blur-3xl" />
         <div className="absolute left-10 top-40 h-72 w-72 rounded-full bg-blue-100/60 blur-3xl" />
 
-        <div className="mx-auto grid max-w-7xl gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_520px] lg:px-8 lg:py-20">
-          <div className="relative z-10">
+        <div className="mx-auto grid max-w-7xl min-w-0 gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(360px,520px)] lg:px-8 lg:py-20">
+          <div className="relative z-10 min-w-0">
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={16} />
               Hospitality Hiring Made Simple
@@ -200,7 +200,7 @@ export default function RecruitersLandingPage() {
 
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                href="/recruiter/post-job"
+                href="/recruiter/jobs/new"
                 className="inline-flex h-13 items-center justify-center rounded-xl bg-[#F97316] px-7 py-4 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
               >
                 Post a Job Free
@@ -214,7 +214,7 @@ export default function RecruitersLandingPage() {
               </Link>
             </div>
 
-            <div className="mt-10 grid max-w-xl grid-cols-3 gap-4">
+            <div className="mt-10 grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-3">
               {[
                 ["50K+", "Candidates"],
                 ["5K+", "Companies"],
@@ -353,7 +353,7 @@ export default function RecruitersLandingPage() {
   <div className="absolute -right-24 bottom-10 rounded-full bg-blue-100/60 blur-3xl" />
 
   <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <div className="mb-12 grid gap-8 lg:grid-cols-[420px_1fr] lg:items-end">
+    <div className="mb-12 grid min-w-0 gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-end">
       <div>
         <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#F97316]">
           How It Works
@@ -374,7 +374,7 @@ export default function RecruitersLandingPage() {
       </p>
     </div>
 
-    <div className="grid gap-6 lg:grid-cols-[1fr_420px]">
+    <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
       {/* Left Timeline */}
       <div className="rounded-[34px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
         <div className="space-y-6">
@@ -495,7 +495,7 @@ export default function RecruitersLandingPage() {
   <div className="absolute -right-24 bottom-10 h-72 w-72 rounded-full bg-blue-100/60 blur-3xl" />
 
   <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-    <div className="grid gap-8 lg:grid-cols-[420px_1fr] lg:items-center">
+    <div className="grid min-w-0 gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-center">
       {/* Left Content */}
       <div>
         <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#F97316]">
@@ -618,7 +618,7 @@ export default function RecruitersLandingPage() {
 
             <div className="mt-8 flex flex-wrap gap-4">
               <Link
-                href="/recruiter/post-job"
+                href="/recruiter/jobs/new"
                 className="rounded-xl bg-white px-6 py-3 text-sm font-bold text-[#F97316]"
               >
                 Post Job Free

@@ -1,25 +1,278 @@
-import Recruiter from "../models/Recruiter.js";
+﻿import Recruiter from "../models/Recruiter.js";
+import crypto from "crypto";
+import mongoose from "mongoose";
+import User from "../models/user.model.js";
+import Job from "../models/Job.js";
+import Application from "../models/Application.js";
+import RecruiterTransaction from "../models/RecruiterTransaction.js";
+import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
+import Inquiry from "../models/Inquiry.js";
+import Candidate from "../models/Candidate.js";
+import Notification from "../models/Notification.js";
+import SavedJob from "../models/SavedJob.js";
+import AuthOtp from "../models/authOtp.model.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
+import Complaint from "../models/Complaint.js";
+import BlogPost from "../models/BlogPost.js";
+import DeliveryLog from "../models/DeliveryLog.js";
+import AdminAssignment, {
+  ADMIN_ASSIGNMENT_MODULES,
+} from "../models/AdminAssignment.js";
+import {
+  RECRUITER_BILLING_PLANS,
+  RECRUITER_PLAN_CATALOG,
+} from "../utils/recruiterPlans.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
+import { getR2SignedUrl } from "../utils/r2Storage.js";
+import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
+import { adminAccessEmail } from "../utils/emailTemplates.js";
+import {
+  isValidEmail,
+  isValidIndianPhone,
+  sanitizeEmail,
+} from "../utils/sanitizeAuthInput.js";
+import { hashPassword } from "../utils/passwordSecurity.js";
+import {
+  getSafePagination,
+  getSafeSearchRegex,
+} from "../utils/querySafety.js";
 
-const formatRecruiterVerification = (recruiter) => ({
-  id: recruiter._id,
-  user: recruiter.user,
-  companyName: recruiter.companyName,
-  companyLogo: recruiter.companyLogo,
-  businessType: recruiter.businessType,
-  address: recruiter.address,
-  verification: recruiter.verification,
-  profileCompletion: recruiter.profileCompletion,
-  createdAt: recruiter.createdAt,
-  updatedAt: recruiter.updatedAt,
+const formatRecruiterVerification = async (recruiter) => {
+  const verification = recruiter.verification || {};
+  const documents = verification.documents || [];
+
+  return {
+    id: recruiter._id,
+    user: recruiter.user,
+    companyName: recruiter.companyName,
+    companyLogo: recruiter.companyLogo,
+    businessType: recruiter.businessType,
+    address: recruiter.address,
+    verification: {
+      ...verification,
+      documents: await Promise.all(
+        documents.map(async (document) => ({
+          ...document,
+          url: undefined,
+          signedUrl: document.key ? await getR2SignedUrl(document.key) : "",
+        }))
+      ),
+    },
+    profileCompletion: recruiter.profileCompletion,
+    createdAt: recruiter.createdAt,
+    updatedAt: recruiter.updatedAt,
+  };
+};
+
+const formatUserSummary = (user) => ({
+  id: user?._id,
+  name: user?.name || "",
+  email: user?.email || "",
+  phone: user?.phone || "",
+  role: user?.role || "",
+  status: user?.status || "",
+  isEmailVerified: Boolean(user?.isEmailVerified),
+  isPhoneVerified: Boolean(user?.isPhoneVerified),
+  createdAt: user?.createdAt,
 });
 
+const formatAdminAssignment = (assignment) => ({
+  id: assignment._id,
+  adminUser: formatUserSummary(assignment.adminUser),
+  title: assignment.title || "Operations assignment",
+  accessLevel: assignment.accessLevel || "team_member",
+  modules: assignment.modules || [],
+  notes: assignment.notes || "",
+  status: assignment.status || "active",
+  assignedBy: formatUserSummary(assignment.assignedBy),
+  updatedBy: formatUserSummary(assignment.updatedBy),
+  createdAt: assignment.createdAt,
+  updatedAt: assignment.updatedAt,
+});
+
+const sanitizeAdminMemberName = (value) =>
+  String(value || "")
+    .replace(/[<>]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+
+const getClientUrl = () =>
+  String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
+
+const createRandomAdminPasswordHash = async () => {
+  const temporaryPassword = `${crypto.randomBytes(32).toString("base64url")}Aa1!`;
+  return hashPassword(temporaryPassword);
+};
+
+const formatLocation = (location) => {
+  if (!location) return "";
+  if (typeof location === "string") return location;
+  return [location.city, location.state, location.country].filter(Boolean).join(", ");
+};
+
+const formatStatus = (value = "") =>
+  String(value || "")
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (char) => char.toUpperCase());
+
+const writeAdminAuditLog = async (req, { action, entityType, entityId, message, metadata = {} }) => {
+  try {
+    await AdminAuditLog.create({
+      actor: req.user?._id,
+      action,
+      entityType,
+      entityId,
+      message,
+      metadata,
+      ipAddress: req.ip,
+      userAgent: req.get?.("user-agent") || "",
+    });
+  } catch (error) {
+    console.error("Admin audit log write failed", error);
+  }
+};
+
+const formatSalary = (salary = {}) => {
+  if (!salary?.isDisclosed && salary?.isDisclosed !== undefined) return "Not disclosed";
+  const currency = salary.currency === "INR" || !salary.currency ? "₹" : `${salary.currency} `;
+  const period = salary.period ? `/${salary.period}` : "";
+  if (salary.min && salary.max) return `${currency}${salary.min} - ${currency}${salary.max}${period}`;
+  if (salary.min) return `${currency}${salary.min}+${period}`;
+  if (salary.max) return `Up to ${currency}${salary.max}${period}`;
+  return "Not disclosed";
+};
+
+const formatExperience = (experience = {}) => {
+  if (experience.level === "fresher") return "Fresher";
+  if (experience.min !== undefined && experience.max !== undefined) {
+    return `${experience.min}-${experience.max} years`;
+  }
+  if (experience.min !== undefined) return `${experience.min}+ years`;
+  return "Any";
+};
+
+const formatAdminJob = (job) => ({
+  id: job._id,
+  title: job.title,
+  slug: job.slug,
+  publicId: job.publicId,
+  category: job.category,
+  jobType: job.jobType,
+  workMode: job.workMode,
+  location: job.location,
+  locationLabel: formatLocation(job.location),
+  salary: job.salary,
+  salaryLabel: formatSalary(job.salary),
+  experience: job.experience,
+  experienceLabel: formatExperience(job.experience),
+  company: job.company,
+  postedBy: formatUserSummary(job.postedBy),
+  status: job.status,
+  isFeatured: Boolean(job.isFeatured),
+  isUrgent: Boolean(job.isUrgent),
+  views: job.views || 0,
+  applicationsCount: job.applicationsCount || 0,
+  openings: job.openings || 1,
+  publishedAt: job.publishedAt,
+  expiresAt: job.expiresAt,
+  createdAt: job.createdAt,
+  updatedAt: job.updatedAt,
+});
+
+const formatAdminCandidate = (candidate, extras = {}) => ({
+  id: candidate._id,
+  user: formatUserSummary(candidate.user),
+  headline: candidate.headline || "",
+  currentCity: candidate.currentCity || "",
+  totalExperienceMonths: candidate.totalExperienceMonths || 0,
+  experienceLabel:
+    candidate.totalExperienceMonths >= 12
+      ? `${Math.floor(candidate.totalExperienceMonths / 12)} yr ${candidate.totalExperienceMonths % 12} mo`
+      : `${candidate.totalExperienceMonths || 0} mo`,
+  skills: candidate.skills || [],
+  languages: candidate.languages || [],
+  hospitalityDepartments: candidate.hospitalityDepartments || [],
+  openToWork: Boolean(candidate.openToWork),
+  profileCompletion: candidate.profileCompletion || 0,
+  resume: candidate.resume || {},
+  jobPreferences: candidate.jobPreferences || {},
+  educationCount: candidate.education?.length || 0,
+  experienceCount: candidate.experience?.length || 0,
+  createdAt: candidate.createdAt,
+  updatedAt: candidate.updatedAt,
+  ...extras,
+});
+
+const formatAdminApplication = (application) => ({
+  id: application._id,
+  status: application.status,
+  candidate: application.candidate
+    ? formatAdminCandidate(application.candidate)
+    : undefined,
+  candidateUser: formatUserSummary(application.candidateUser),
+  recruiter: formatUserSummary(application.recruiter),
+  job: application.job ? formatAdminJob(application.job) : undefined,
+  jobSnapshot: application.jobSnapshot || {},
+  candidateSnapshot: application.candidateSnapshot || {},
+  resumeSnapshot: application.resumeSnapshot || {},
+  screeningAnswers: application.screeningAnswers || [],
+  coverNote: application.coverNote || "",
+  interview: application.interview || {},
+  timeline: application.timeline || [],
+  appliedAt: application.appliedAt,
+  createdAt: application.createdAt,
+  updatedAt: application.updatedAt,
+});
+
+const buildRecruiterManagementStats = async () => {
+  const [verificationRows, userRows, totalRecruiterProfiles] = await Promise.all([
+    Recruiter.aggregate([
+      {
+        $group: {
+          _id: "$verification.status",
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    User.aggregate([
+      { $match: { role: "recruiter" } },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    Recruiter.countDocuments({}),
+  ]);
+
+  const verification = verificationRows.reduce(
+    (acc, row) => {
+      acc[row._id || "not_started"] = row.count;
+      return acc;
+    },
+    { not_started: 0, pending: 0, verified: 0, rejected: 0 }
+  );
+  const users = userRows.reduce(
+    (acc, row) => {
+      acc[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { active: 0, blocked: 0, deleted: 0 }
+  );
+
+  return {
+    total: totalRecruiterProfiles,
+    verification,
+    users,
+  };
+};
+
 export const getRecruiterVerifications = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
 
   const filter = {};
 
@@ -27,8 +280,8 @@ export const getRecruiterVerifications = asyncHandler(async (req, res) => {
     filter["verification.status"] = req.query.status;
   }
 
-  if (req.query.keyword) {
-    const keyword = new RegExp(req.query.keyword, "i");
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
     filter.$or = [
       { companyName: keyword },
       { "verification.companyLegalName": keyword },
@@ -37,20 +290,22 @@ export const getRecruiterVerifications = asyncHandler(async (req, res) => {
     ];
   }
 
-  const [recruiters, total] = await Promise.all([
+  const [recruiters, total, stats] = await Promise.all([
     Recruiter.find(filter)
-      .populate("user", "name email phone role status")
+      .populate("user", "name email phone role status isEmailVerified isPhoneVerified createdAt")
       .sort({ "verification.submittedAt": -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)
       .lean(),
     Recruiter.countDocuments(filter),
+    buildRecruiterManagementStats(),
   ]);
 
   res.status(200).json({
     success: true,
     data: {
-      recruiters: recruiters.map(formatRecruiterVerification),
+      recruiters: await Promise.all(recruiters.map(formatRecruiterVerification)),
+      stats,
       pagination: {
         page,
         limit,
@@ -63,17 +318,128 @@ export const getRecruiterVerifications = asyncHandler(async (req, res) => {
 
 export const getRecruiterVerificationById = asyncHandler(async (req, res) => {
   const recruiter = await Recruiter.findById(req.params.recruiterId)
-    .populate("user", "name email phone role status")
+    .populate("user", "name email phone role status isEmailVerified isPhoneVerified createdAt")
     .lean();
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter not found.");
   }
 
+  const [jobs, jobStatsRows, applicationStats, transactions] = await Promise.all([
+    Job.find({ postedBy: recruiter.user?._id })
+      .select("title slug publicId jobType status location applicationsCount views createdAt publishedAt expiresAt")
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean(),
+    Job.aggregate([
+      { $match: { postedBy: recruiter.user?._id } },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+          applications: { $sum: "$applicationsCount" },
+          views: { $sum: "$views" },
+        },
+      },
+    ]),
+    Application.aggregate([
+      { $match: { recruiter: recruiter.user?._id } },
+      {
+        $group: {
+          _id: "$status",
+          count: { $sum: 1 },
+        },
+      },
+    ]),
+    RecruiterTransaction.find({ recruiter: recruiter._id })
+      .select("planName amount currency status providerSessionId providerPaymentIntentId paidAt createdAt invoice refund")
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean(),
+  ]);
+
+  const jobStats = jobStatsRows.reduce(
+    (acc, row) => {
+      acc.byStatus[row._id || "unknown"] = row.count;
+      acc.total += row.count;
+      acc.applications += row.applications || 0;
+      acc.views += row.views || 0;
+      return acc;
+    },
+    { total: 0, applications: 0, views: 0, byStatus: {} }
+  );
+  const applicationStatus = applicationStats.reduce((acc, row) => {
+    acc[row._id || "unknown"] = row.count;
+    acc.total += row.count;
+    return acc;
+  }, { total: 0 });
+  const billing = transactions.reduce(
+    (acc, transaction) => {
+      if (transaction.status === "paid") {
+        acc.paid += 1;
+        acc.revenue += Number(transaction.amount || 0);
+      }
+      return acc;
+    },
+    { paid: 0, revenue: 0 }
+  );
+
   res.status(200).json({
     success: true,
     data: {
-      recruiter: formatRecruiterVerification(recruiter),
+      recruiter: await formatRecruiterVerification(recruiter),
+      user: formatUserSummary(recruiter.user),
+      stats: {
+        jobs: jobStats,
+        applications: applicationStatus,
+        billing,
+      },
+      jobs,
+      transactions: transactions.map(formatAdminTransaction),
+    },
+  });
+});
+
+export const updateAdminUserStatus = asyncHandler(async (req, res) => {
+  const status = String(req.body?.status || "").toLowerCase();
+
+  if (!["active", "blocked"].includes(status)) {
+    throw new ApiError(400, "Choose active or blocked status.");
+  }
+
+  if (String(req.params.userId) === String(req.user._id)) {
+    throw new ApiError(400, "You cannot change your own admin account status.");
+  }
+
+  const user = await User.findById(req.params.userId).select("+tokenVersion");
+  if (!user) {
+    throw new ApiError(404, "User not found.");
+  }
+
+  if (user.role === "admin") {
+    throw new ApiError(403, "Admin accounts cannot be blocked from this screen.");
+  }
+
+  user.status = status;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+
+  await writeAdminAuditLog(req, {
+    action: "user_status_updated",
+    entityType: "user",
+    entityId: user._id,
+    message: `User ${user.email} marked ${status}.`,
+    metadata: { status, role: user.role },
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      status === "blocked"
+        ? "User blocked and active sessions revoked."
+        : "User unblocked successfully.",
+    data: {
+      user: formatUserSummary(user),
     },
   });
 });
@@ -89,6 +455,13 @@ export const approveRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.verification.verifiedAt = new Date();
   recruiter.verification.rejectionReason = undefined;
   await recruiter.save();
+
+  await writeAdminAuditLog(req, {
+    action: "recruiter_verified",
+    entityType: "recruiter",
+    entityId: recruiter._id,
+    message: "Recruiter verification approved.",
+  });
 
   await createNotification({
     recipient: recruiter.user,
@@ -127,6 +500,14 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.verification.rejectionReason = reason;
   await recruiter.save();
 
+  await writeAdminAuditLog(req, {
+    action: "recruiter_rejected",
+    entityType: "recruiter",
+    entityId: recruiter._id,
+    message: "Recruiter verification rejected.",
+    metadata: { reason },
+  });
+
   await createNotification({
     recipient: recruiter.user,
     type: "verification_rejected",
@@ -143,5 +524,2371 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
     data: {
       verification: recruiter.verification,
     },
+  });
+});
+
+const startOfDay = (date = new Date()) => {
+  const value = new Date(date);
+  value.setHours(0, 0, 0, 0);
+  return value;
+};
+
+const daysAgo = (days) => {
+  const value = startOfDay();
+  value.setDate(value.getDate() - days);
+  return value;
+};
+
+const formatCurrencyAmount = (amount = 0) => Number(amount || 0);
+
+const buildAdminInvoiceNumber = (transaction) => {
+  const date = transaction.paidAt || transaction.createdAt || new Date();
+  const year = new Date(date).getFullYear();
+  const suffix = String(transaction.providerSessionId || transaction._id)
+    .replace(/[^A-Za-z0-9]/g, "")
+    .slice(-8)
+    .toUpperCase();
+
+  return `INV-KJ-${year}-${suffix}`;
+};
+
+const formatAdminTransaction = (transaction) => ({
+  id: transaction._id,
+  orderId: transaction.providerSessionId,
+  paymentReference: transaction.providerPaymentIntentId || "",
+  planKey: transaction.planKey,
+  planName: transaction.planName,
+  amount: formatCurrencyAmount(transaction.amount),
+  currency: transaction.currency,
+  provider: transaction.provider,
+  status: transaction.status,
+  paidAt: transaction.paidAt,
+  createdAt: transaction.createdAt,
+  invoice: {
+    number: transaction.invoice?.number || buildAdminInvoiceNumber(transaction),
+    generatedAt: transaction.invoice?.generatedAt || transaction.paidAt,
+    sentAt: transaction.invoice?.sentAt,
+  },
+  refund: transaction.refund || {},
+  recruiter: transaction.recruiter,
+  user: transaction.user,
+});
+
+const transactionStatsPipeline = (match = {}) => [
+  { $match: match },
+  {
+    $group: {
+      _id: "$status",
+      count: { $sum: 1 },
+      amount: { $sum: "$amount" },
+    },
+  },
+];
+
+export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
+  const today = startOfDay();
+  const last7Days = daysAgo(7);
+  const last30Days = daysAgo(30);
+
+  const [
+    totalUsers,
+    totalCandidates,
+    totalRecruiterUsers,
+    blockedUsers,
+    newUsersToday,
+    newUsers7Days,
+    totalRecruiters,
+    pendingRecruiters,
+    verifiedRecruiters,
+    rejectedRecruiters,
+    totalJobs,
+    activeJobs,
+    draftJobs,
+    pausedJobs,
+    closedJobs,
+    totalInternships,
+    activeInternships,
+    totalApplications,
+    applicationsToday,
+    applications7Days,
+    totalRevenueAgg,
+    revenue30DaysAgg,
+    latestRecruiters,
+    latestJobs,
+    latestApplications,
+  ] = await Promise.all([
+    User.countDocuments({ role: { $in: ["candidate", "recruiter", "admin"] } }),
+    User.countDocuments({ role: "candidate" }),
+    User.countDocuments({ role: "recruiter" }),
+    User.countDocuments({ status: "blocked" }),
+    User.countDocuments({ createdAt: { $gte: today } }),
+    User.countDocuments({ createdAt: { $gte: last7Days } }),
+    Recruiter.countDocuments({}),
+    Recruiter.countDocuments({ "verification.status": "pending" }),
+    Recruiter.countDocuments({ "verification.status": "verified" }),
+    Recruiter.countDocuments({ "verification.status": "rejected" }),
+    Job.countDocuments({ jobType: { $ne: "internship" } }),
+    Job.countDocuments({ jobType: { $ne: "internship" }, status: "active" }),
+    Job.countDocuments({ jobType: { $ne: "internship" }, status: "draft" }),
+    Job.countDocuments({ jobType: { $ne: "internship" }, status: "paused" }),
+    Job.countDocuments({ jobType: { $ne: "internship" }, status: { $in: ["closed", "expired"] } }),
+    Job.countDocuments({ jobType: "internship" }),
+    Job.countDocuments({ jobType: "internship", status: "active" }),
+    Application.countDocuments({}),
+    Application.countDocuments({ appliedAt: { $gte: today } }),
+    Application.countDocuments({ appliedAt: { $gte: last7Days } }),
+    RecruiterTransaction.aggregate([
+      { $match: { status: { $in: ["paid", "succeeded", "completed"] } } },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    RecruiterTransaction.aggregate([
+      {
+        $match: {
+          status: { $in: ["paid", "succeeded", "completed"] },
+          createdAt: { $gte: last30Days },
+        },
+      },
+      { $group: { _id: null, total: { $sum: "$amount" } } },
+    ]),
+    Recruiter.find({})
+      .populate("user", "name email phone status")
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .lean(),
+    Job.find({})
+      .select("title slug publicId jobType status company location applicationsCount publishedAt createdAt")
+      .sort({ createdAt: -1 })
+      .limit(6)
+      .lean(),
+    Application.find({})
+      .select("status appliedAt jobSnapshot candidateSnapshot")
+      .sort({ appliedAt: -1 })
+      .limit(6)
+      .lean(),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      generatedAt: new Date(),
+      users: {
+        total: totalUsers,
+        candidates: totalCandidates,
+        recruiters: totalRecruiterUsers,
+        blocked: blockedUsers,
+        newToday: newUsersToday,
+        newLast7Days: newUsers7Days,
+      },
+      recruiters: {
+        total: totalRecruiters,
+        pending: pendingRecruiters,
+        verified: verifiedRecruiters,
+        rejected: rejectedRecruiters,
+      },
+      jobs: {
+        total: totalJobs,
+        active: activeJobs,
+        draft: draftJobs,
+        paused: pausedJobs,
+        closed: closedJobs,
+      },
+      internships: {
+        total: totalInternships,
+        active: activeInternships,
+      },
+      applications: {
+        total: totalApplications,
+        today: applicationsToday,
+        last7Days: applications7Days,
+      },
+      revenue: {
+        total: totalRevenueAgg[0]?.total || 0,
+        last30Days: revenue30DaysAgg[0]?.total || 0,
+      },
+      latest: {
+        recruiters: latestRecruiters.map((recruiter) => ({
+          id: recruiter._id,
+          companyName: recruiter.companyName || recruiter.verification?.companyLegalName || "Company profile",
+          status: recruiter.verification?.status || "not_started",
+          email: recruiter.user?.email || recruiter.contactPerson?.email || "",
+          createdAt: recruiter.createdAt,
+        })),
+        jobs: latestJobs.map((job) => ({
+          id: job._id,
+          title: job.title,
+          slug: job.slug,
+          publicId: job.publicId,
+          jobType: job.jobType,
+          status: job.status,
+          companyName: job.company?.name || "Company",
+          city: job.location?.city || "",
+          applicationsCount: job.applicationsCount || 0,
+          createdAt: job.createdAt,
+        })),
+        applications: latestApplications.map((application) => ({
+          id: application._id,
+          status: application.status,
+          jobTitle: application.jobSnapshot?.title || "Job",
+          candidateName: application.candidateSnapshot?.name || "Candidate",
+          companyName: application.jobSnapshot?.companyName || "Company",
+          appliedAt: application.appliedAt,
+        })),
+      },
+    },
+  });
+});
+
+const buildCandidateStats = async () => {
+  const [total, openToWork, resumeUploaded, highCompletion, userRows] = await Promise.all([
+    Candidate.countDocuments({}),
+    Candidate.countDocuments({ openToWork: true }),
+    Candidate.countDocuments({ "resume.url": { $exists: true, $ne: "" } }),
+    Candidate.countDocuments({ profileCompletion: { $gte: 70 } }),
+    User.aggregate([
+      { $match: { role: "candidate" } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const users = userRows.reduce(
+    (acc, row) => {
+      acc[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { active: 0, blocked: 0, deleted: 0 }
+  );
+
+  return { total, openToWork, resumeUploaded, highCompletion, users };
+};
+
+export const getAdminCandidates = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.openToWork && req.query.openToWork !== "all") {
+    filter.openToWork = req.query.openToWork === "true";
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    const matchingUsers = await User.find({
+      role: "candidate",
+      $or: [{ name: keyword }, { email: keyword }, { phone: keyword }],
+    })
+      .select("_id")
+      .limit(500)
+      .lean();
+
+    filter.$or = [
+      { user: { $in: matchingUsers.map((user) => user._id) } },
+      { headline: keyword },
+      { currentCity: keyword },
+      { skills: keyword },
+      { hospitalityDepartments: keyword },
+      { cuisineSpecializations: keyword },
+    ];
+  }
+
+  const [candidates, total, stats] = await Promise.all([
+    Candidate.find(filter)
+      .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt")
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Candidate.countDocuments(filter),
+    buildCandidateStats(),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      candidates: candidates.map(formatAdminCandidate),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminCandidateById = asyncHandler(async (req, res) => {
+  const candidate = await Candidate.findById(req.params.candidateId)
+    .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt")
+    .lean();
+
+  if (!candidate) {
+    throw new ApiError(404, "Candidate not found.");
+  }
+
+  const [applications, savedJobsCount] = await Promise.all([
+    Application.find({ candidate: candidate._id })
+      .populate("job", "title slug publicId status jobType company location")
+      .populate("recruiter", "name email phone status")
+      .sort({ appliedAt: -1 })
+      .limit(20)
+      .lean(),
+    SavedJob.countDocuments({ candidateUser: candidate.user?._id || candidate.user }),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      candidate: formatAdminCandidate(candidate, {
+        applicationsCount: applications.length,
+        savedJobsCount,
+      }),
+      applications: applications.map(formatAdminApplication),
+    },
+  });
+});
+
+export const getAdminUsers = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = { role: "admin" };
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [{ name: keyword }, { email: keyword }, { phone: keyword }];
+  }
+
+  const [users, total, statusRows] = await Promise.all([
+    User.find(filter)
+      .select("name email phone role status isEmailVerified isPhoneVerified createdAt updatedAt")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    User.countDocuments(filter),
+    User.aggregate([
+      { $match: { role: "admin" } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const stats = statusRows.reduce(
+    (acc, row) => {
+      acc[row._id || "unknown"] = row.count;
+      acc.total += row.count;
+      return acc;
+    },
+    { total: 0, active: 0, blocked: 0, deleted: 0 }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      admins: users.map(formatUserSummary),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+const buildJobStats = async () => {
+  const [statusRows, featured, urgent, internshipTotal, jobTotal] = await Promise.all([
+    Job.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Job.countDocuments({ isFeatured: true }),
+    Job.countDocuments({ isUrgent: true }),
+    Job.countDocuments({ jobType: "internship" }),
+    Job.countDocuments({ jobType: { $ne: "internship" } }),
+  ]);
+
+  const byStatus = statusRows.reduce(
+    (acc, row) => {
+      acc[row._id || "unknown"] = row.count;
+      acc.total += row.count;
+      return acc;
+    },
+    { total: 0, active: 0, draft: 0, paused: 0, closed: 0, expired: 0 }
+  );
+
+  return { ...byStatus, featured, urgent, internships: internshipTotal, jobs: jobTotal };
+};
+
+export const getAdminJobs = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+  if (req.query.featured === "true") {
+    filter.isFeatured = true;
+  }
+  if (req.query.kind === "job") {
+    filter.jobType = { $ne: "internship" };
+  }
+  if (req.query.kind === "internship") {
+    filter.jobType = "internship";
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [
+      { title: keyword },
+      { publicId: keyword },
+      { "company.name": keyword },
+      { "location.city": keyword },
+      { skills: keyword },
+      { tags: keyword },
+    ];
+  }
+
+  const [jobs, total, stats] = await Promise.all([
+    Job.find(filter)
+      .populate("postedBy", "name email phone role status")
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Job.countDocuments(filter),
+    buildJobStats(),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      jobs: jobs.map(formatAdminJob),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminJobById = asyncHandler(async (req, res) => {
+  const job = await Job.findById(req.params.jobId)
+    .populate("postedBy", "name email phone role status")
+    .lean();
+
+  if (!job) {
+    throw new ApiError(404, "Job not found.");
+  }
+
+  const [applications, applicationRows] = await Promise.all([
+    Application.find({ job: job._id })
+      .populate("candidate", "headline currentCity totalExperienceMonths profileCompletion skills resume")
+      .populate("candidateUser", "name email phone status")
+      .sort({ appliedAt: -1 })
+      .limit(25)
+      .lean(),
+    Application.aggregate([
+      { $match: { job: job._id } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const applicationStats = applicationRows.reduce((acc, row) => {
+    acc[row._id || "unknown"] = row.count;
+    acc.total += row.count;
+    return acc;
+  }, { total: 0 });
+
+  res.status(200).json({
+    success: true,
+    data: {
+      job: formatAdminJob(job),
+      applications: applications.map(formatAdminApplication),
+      stats: { applications: applicationStats },
+    },
+  });
+});
+
+export const updateAdminJob = asyncHandler(async (req, res) => {
+  const allowedStatuses = new Set(["draft", "active", "paused", "closed", "expired"]);
+  const updates = {};
+
+  if (req.body.status !== undefined) {
+    const status = String(req.body.status || "").toLowerCase();
+    if (!allowedStatuses.has(status)) {
+      throw new ApiError(400, "Select a valid job status.");
+    }
+    updates.status = status;
+    if (status === "active") updates.publishedAt = new Date();
+  }
+
+  if (req.body.isFeatured !== undefined) {
+    updates.isFeatured = Boolean(req.body.isFeatured);
+  }
+  if (req.body.isUrgent !== undefined) {
+    updates.isUrgent = Boolean(req.body.isUrgent);
+  }
+
+  if (Object.keys(updates).length === 0) {
+    throw new ApiError(400, "No job moderation change provided.");
+  }
+
+  const job = await Job.findByIdAndUpdate(req.params.jobId, updates, {
+    new: true,
+    runValidators: true,
+  }).populate("postedBy", "name email phone role status");
+
+  if (!job) {
+    throw new ApiError(404, "Job not found.");
+  }
+
+  if (updates.status && job.postedBy?._id) {
+    await createNotification({
+      recipient: job.postedBy._id,
+      type: "system",
+      title: "Job status updated",
+      message: `${job.title} is now ${formatStatus(job.status)}.`,
+      entityType: "job",
+      entityId: job._id,
+      actionUrl: `/recruiter/dashboard/${job._id}`,
+    });
+  }
+
+  await writeAdminAuditLog(req, {
+    action: "job_updated",
+    entityType: "job",
+    entityId: job._id,
+    message: `Job updated: ${job.title}`,
+    metadata: updates,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Job updated successfully.",
+    data: { job: formatAdminJob(job.toObject()) },
+  });
+});
+
+const buildApplicationStats = async () => {
+  const rows = await Application.aggregate([
+    { $group: { _id: "$status", count: { $sum: 1 } } },
+  ]);
+  return rows.reduce(
+    (acc, row) => {
+      acc[row._id || "unknown"] = row.count;
+      acc.total += row.count;
+      return acc;
+    },
+    {
+      total: 0,
+      applied: 0,
+      viewed: 0,
+      under_review: 0,
+      shortlisted: 0,
+      interview_scheduled: 0,
+      offer: 0,
+      hired: 0,
+      rejected: 0,
+      withdrawn: 0,
+    }
+  );
+};
+
+export const getAdminApplications = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [
+      { "jobSnapshot.title": keyword },
+      { "jobSnapshot.companyName": keyword },
+      { "candidateSnapshot.name": keyword },
+      { "candidateSnapshot.email": keyword },
+      { "candidateSnapshot.phone": keyword },
+    ];
+  }
+
+  const [applications, total, stats] = await Promise.all([
+    Application.find(filter)
+      .populate({
+        path: "candidate",
+        populate: { path: "user", select: "name email phone role status avatar" },
+      })
+      .populate("candidateUser", "name email phone role status")
+      .populate("recruiter", "name email phone role status")
+      .populate({ path: "job", populate: { path: "postedBy", select: "name email phone role status" } })
+      .sort({ appliedAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Application.countDocuments(filter),
+    buildApplicationStats(),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      applications: applications.map(formatAdminApplication),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminApplicationById = asyncHandler(async (req, res) => {
+  const application = await Application.findById(req.params.applicationId)
+    .populate({
+      path: "candidate",
+      populate: { path: "user", select: "name email phone role status avatar isEmailVerified isPhoneVerified" },
+    })
+    .populate("candidateUser", "name email phone role status")
+    .populate("recruiter", "name email phone role status")
+    .populate({ path: "job", populate: { path: "postedBy", select: "name email phone role status" } })
+    .lean();
+
+  if (!application) {
+    throw new ApiError(404, "Application not found.");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: { application: formatAdminApplication(application) },
+  });
+});
+
+export const updateAdminApplicationStatus = asyncHandler(async (req, res) => {
+  const allowedStatuses = new Set([
+    "applied",
+    "viewed",
+    "under_review",
+    "shortlisted",
+    "interview_scheduled",
+    "offer",
+    "hired",
+    "rejected",
+    "withdrawn",
+  ]);
+  const status = String(req.body?.status || "").toLowerCase();
+  const note = String(req.body?.note || "").trim().slice(0, 500);
+
+  if (!allowedStatuses.has(status)) {
+    throw new ApiError(400, "Select a valid application status.");
+  }
+
+  const application = await Application.findById(req.params.applicationId);
+  if (!application) {
+    throw new ApiError(404, "Application not found.");
+  }
+
+  application.status = status;
+  application.timeline.push({
+    status,
+    label: `Admin changed status to ${formatStatus(status)}`,
+    note,
+    by: req.user._id,
+  });
+  await application.save();
+
+  await createNotification({
+    recipient: application.candidateUser,
+    type: "application_status_updated",
+    title: "Application status updated",
+    message: `Your application is now ${formatStatus(status)}.`,
+    entityType: "application",
+    entityId: application._id,
+    actionUrl: "/candidate/applications",
+  });
+
+  await writeAdminAuditLog(req, {
+    action: "application_status_updated",
+    entityType: "application",
+    entityId: application._id,
+    message: `Application status changed to ${status}.`,
+    metadata: { status, note },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Application status updated.",
+    data: { application: formatAdminApplication(application.toObject()) },
+  });
+});
+
+export const getAdminNotifications = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.type && req.query.type !== "all") {
+    filter.type = req.query.type;
+  }
+  if (req.query.read === "true") filter.isRead = true;
+  if (req.query.read === "false") filter.isRead = false;
+
+  const [notifications, total, statsRows] = await Promise.all([
+    Notification.find(filter)
+      .populate("recipient", "name email phone role status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Notification.countDocuments(filter),
+    Notification.aggregate([
+      {
+        $group: {
+          _id: "$type",
+          count: { $sum: 1 },
+          unread: { $sum: { $cond: [{ $eq: ["$isRead", false] }, 1, 0] } },
+        },
+      },
+    ]),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc.unread += row.unread;
+      acc.byType[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { total: 0, unread: 0, byType: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      notifications: notifications.map((notification) => ({
+        id: notification._id,
+        recipient: formatUserSummary(notification.recipient),
+        type: notification.type,
+        title: notification.title,
+        message: notification.message,
+        entityType: notification.entityType,
+        actionUrl: notification.actionUrl,
+        isRead: notification.isRead,
+        readAt: notification.readAt,
+        createdAt: notification.createdAt,
+      })),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminOtpLogs = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.purpose && req.query.purpose !== "all") {
+    filter.purpose = req.query.purpose;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 40);
+  if (keyword) {
+    filter.phone = keyword;
+  }
+
+  const [otps, total, purposeRows] = await Promise.all([
+    AuthOtp.find(filter)
+      .select("purpose phone user otpExpiresAt attempts createdAt updatedAt")
+      .populate("user", "name email phone role status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    AuthOtp.countDocuments(filter),
+    AuthOtp.aggregate([
+      {
+        $group: {
+          _id: "$purpose",
+          count: { $sum: 1 },
+          attempts: { $sum: "$attempts" },
+        },
+      },
+    ]),
+  ]);
+
+  const now = Date.now();
+  const stats = purposeRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc.attempts += row.attempts || 0;
+      acc.byPurpose[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { total: 0, attempts: 0, byPurpose: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      otpLogs: otps.map((otp) => ({
+        id: otp._id,
+        purpose: otp.purpose,
+        phone: otp.phone,
+        user: formatUserSummary(otp.user),
+        attempts: otp.attempts || 0,
+        expiresAt: otp.otpExpiresAt,
+        isExpired: otp.otpExpiresAt ? new Date(otp.otpExpiresAt).getTime() <= now : true,
+        createdAt: otp.createdAt,
+        updatedAt: otp.updatedAt,
+      })),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminUsersReport = asyncHandler(async (req, res) => {
+  const [roleRows, statusRows, candidateStats, recruiterStats] = await Promise.all([
+    User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]),
+    User.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    buildCandidateStats(),
+    buildRecruiterManagementStats(),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      roles: roleRows,
+      statuses: statusRows,
+      candidates: candidateStats,
+      recruiters: recruiterStats,
+    },
+  });
+});
+
+export const getAdminJobsReport = asyncHandler(async (req, res) => {
+  const [jobStats, topJobs, cityRows] = await Promise.all([
+    buildJobStats(),
+    Job.find({})
+      .select("title publicId status jobType company location applicationsCount views createdAt")
+      .sort({ applicationsCount: -1, views: -1 })
+      .limit(10)
+      .lean(),
+    Job.aggregate([
+      { $group: { _id: "$location.city", count: { $sum: 1 }, applications: { $sum: "$applicationsCount" } } },
+      { $sort: { count: -1 } },
+      { $limit: 10 },
+    ]),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      stats: jobStats,
+      topJobs: topJobs.map(formatAdminJob),
+      cities: cityRows,
+    },
+  });
+});
+
+export const getAdminRevenueReport = asyncHandler(async (req, res) => {
+  const [statsRows, recentTransactions] = await Promise.all([
+    RecruiterTransaction.aggregate(transactionStatsPipeline({})),
+    RecruiterTransaction.find({})
+      .populate("user", "name email phone role status")
+      .populate("recruiter", "companyName")
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean(),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.totalTransactions += row.count;
+      acc.byStatus[row._id || "unknown"] = { count: row.count, amount: row.amount };
+      if (["paid", "succeeded", "completed"].includes(row._id)) {
+        acc.revenue += row.amount;
+        acc.paid += row.count;
+      }
+      if (row._id === "refunded") acc.refunded += row.amount;
+      return acc;
+    },
+    { revenue: 0, refunded: 0, paid: 0, totalTransactions: 0, byStatus: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      stats,
+      recentTransactions: recentTransactions.map(formatAdminTransaction),
+    },
+  });
+});
+
+const jsonSafePlanValue = (value) =>
+  value === Number.POSITIVE_INFINITY ? "unlimited" : value;
+
+export const getAdminPlanCatalog = asyncHandler(async (req, res) => {
+  const transactionRows = await RecruiterTransaction.aggregate([
+    { $group: { _id: "$planKey", transactions: { $sum: 1 }, revenue: { $sum: "$amount" } } },
+  ]);
+  const transactionStats = transactionRows.reduce((acc, row) => {
+    acc[row._id || "unknown"] = { transactions: row.transactions, revenue: row.revenue };
+    return acc;
+  }, {});
+
+  const plans = Object.entries(RECRUITER_PLAN_CATALOG).map(([key, plan]) => {
+    const billing = RECRUITER_BILLING_PLANS[key] || null;
+    return {
+      key,
+      ...Object.fromEntries(
+        Object.entries(plan).map(([field, value]) => [field, jsonSafePlanValue(value)])
+      ),
+      price: billing?.amountInPaise ? billing.amountInPaise : 0,
+      currency: billing?.currency || "inr",
+      interval: billing?.interval || (key === "free" ? "free" : "custom"),
+      onlineCheckout: Boolean(billing),
+      stats: transactionStats[key] || { transactions: 0, revenue: 0 },
+    };
+  });
+
+  res.status(200).json({
+    success: true,
+    data: { plans },
+  });
+});
+
+export const getAdminSubscriptions = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.plan && req.query.plan !== "all") {
+    filter["plan.name"] = new RegExp(`^${String(req.query.plan).trim()}$`, "i");
+  }
+  if (req.query.cancellation && req.query.cancellation !== "all") {
+    filter["plan.cancellation.status"] = req.query.cancellation;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [
+      { companyName: keyword },
+      { "contactPerson.email": keyword },
+      { "contactPerson.phone": keyword },
+      { "plan.name": keyword },
+    ];
+  }
+
+  const [subscriptions, total, planRows] = await Promise.all([
+    Recruiter.find(filter)
+      .populate("user", "name email phone role status")
+      .populate("plan.sourceTransactionId")
+      .sort({ "plan.expiresAt": -1, updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Recruiter.countDocuments(filter),
+    Recruiter.aggregate([
+      { $group: { _id: "$plan.name", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const stats = planRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc.byPlan[row._id || "Free"] = row.count;
+      return acc;
+    },
+    { total: 0, byPlan: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      subscriptions: subscriptions.map((recruiter) => ({
+        id: recruiter._id,
+        companyName: recruiter.companyName || recruiter.verification?.companyLegalName || "Company profile",
+        user: formatUserSummary(recruiter.user),
+        verificationStatus: recruiter.verification?.status || "not_started",
+        plan: recruiter.plan || {},
+        createdAt: recruiter.createdAt,
+        updatedAt: recruiter.updatedAt,
+      })),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminInvoiceById = asyncHandler(async (req, res) => {
+  const id = String(req.params.invoiceId || "").trim();
+  const filter = mongoose.Types.ObjectId.isValid(id)
+    ? { _id: id }
+    : {
+        $or: [
+          { providerSessionId: id },
+          { providerPaymentIntentId: id },
+          { "invoice.number": id },
+        ],
+      };
+
+  const transaction = await RecruiterTransaction.findOne(filter)
+    .populate("user", "name email phone role status")
+    .populate("recruiter", "companyName contactPerson address verification plan")
+    .lean();
+
+  if (!transaction) {
+    throw new ApiError(404, "Invoice not found.");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: {
+      invoice: {
+        ...formatAdminTransaction(transaction),
+        invoiceStatus:
+          transaction.status === "paid"
+            ? "generated"
+            : transaction.status === "refunded"
+              ? "cancelled"
+              : "pending",
+      },
+    },
+  });
+});
+
+export const getAdminActivityLogs = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+  if (req.query.entityType && req.query.entityType !== "all") {
+    filter.entityType = req.query.entityType;
+  }
+  if (req.query.action && req.query.action !== "all") {
+    filter.action = req.query.action;
+  }
+  if (
+    req.query.actor &&
+    req.query.actor !== "all" &&
+    mongoose.Types.ObjectId.isValid(String(req.query.actor))
+  ) {
+    filter.actor = req.query.actor;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [{ action: keyword }, { entityType: keyword }, { message: keyword }];
+  }
+
+  const [logs, total, statsRows] = await Promise.all([
+    AdminAuditLog.find(filter)
+      .populate("actor", "name email role status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    AdminAuditLog.countDocuments(filter),
+    AdminAuditLog.aggregate([
+      { $group: { _id: "$entityType", count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc.byEntity[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { total: 0, byEntity: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      logs: logs.map((log) => ({
+        id: log._id,
+        actor: formatUserSummary(log.actor),
+        action: log.action,
+        entityType: log.entityType,
+        entityId: log.entityId,
+        message: log.message,
+        metadata: log.metadata || {},
+        ipAddress: log.ipAddress,
+        userAgent: log.userAgent,
+        createdAt: log.createdAt,
+      })),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+const formatComplaint = (complaint) => ({
+  id: complaint._id,
+  complainant: formatUserSummary(complaint.complainant),
+  complainantName: complaint.complainantName,
+  complainantEmail: complaint.complainantEmail,
+  complainantPhone: complaint.complainantPhone,
+  againstUser: formatUserSummary(complaint.againstUser),
+  againstLabel: complaint.againstLabel,
+  entityType: complaint.entityType,
+  entityId: complaint.entityId,
+  category: complaint.category,
+  subject: complaint.subject,
+  message: complaint.message,
+  severity: complaint.severity,
+  status: complaint.status,
+  assignedTo: formatUserSummary(complaint.assignedTo),
+  resolutionNote: complaint.resolutionNote,
+  resolvedAt: complaint.resolvedAt,
+  timeline: complaint.timeline || [],
+  createdAt: complaint.createdAt,
+  updatedAt: complaint.updatedAt,
+});
+
+export const getAdminComplaints = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+  if (req.query.status && req.query.status !== "all") filter.status = req.query.status;
+  if (req.query.severity && req.query.severity !== "all") filter.severity = req.query.severity;
+  if (req.query.category && req.query.category !== "all") filter.category = req.query.category;
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [
+      { subject: keyword },
+      { message: keyword },
+      { complainantEmail: keyword },
+      { againstLabel: keyword },
+    ];
+  }
+
+  const [complaints, total, statsRows] = await Promise.all([
+    Complaint.find(filter)
+      .populate("complainant", "name email phone role status")
+      .populate("againstUser", "name email phone role status")
+      .populate("assignedTo", "name email role status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Complaint.countDocuments(filter),
+    Complaint.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { total: 0, open: 0, in_review: 0, resolved: 0, dismissed: 0 }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      complaints: complaints.map(formatComplaint),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminComplaintById = asyncHandler(async (req, res) => {
+  const complaint = await Complaint.findById(req.params.complaintId)
+    .populate("complainant", "name email phone role status")
+    .populate("againstUser", "name email phone role status")
+    .populate("assignedTo", "name email role status")
+    .lean();
+
+  if (!complaint) throw new ApiError(404, "Complaint not found.");
+
+  res.status(200).json({
+    success: true,
+    data: { complaint: formatComplaint(complaint) },
+  });
+});
+
+export const updateAdminComplaint = asyncHandler(async (req, res) => {
+  const allowedStatuses = new Set(["open", "in_review", "resolved", "dismissed"]);
+  const status = String(req.body?.status || "").trim();
+  const note = String(req.body?.note || "").trim().slice(0, 1000);
+
+  if (!allowedStatuses.has(status)) {
+    throw new ApiError(400, "Select a valid complaint status.");
+  }
+  if (["resolved", "dismissed"].includes(status) && !note) {
+    throw new ApiError(400, "Resolution note is required.");
+  }
+
+  const complaint = await Complaint.findById(req.params.complaintId);
+  if (!complaint) throw new ApiError(404, "Complaint not found.");
+
+  complaint.status = status;
+  complaint.assignedTo = req.user._id;
+  complaint.resolutionNote = ["resolved", "dismissed"].includes(status) ? note : complaint.resolutionNote;
+  complaint.resolvedAt = status === "resolved" ? new Date() : complaint.resolvedAt;
+  complaint.timeline.push({
+    action: "status_changed",
+    label: `Status changed to ${formatStatus(status)}`,
+    note,
+    by: req.user._id,
+  });
+  await complaint.save();
+
+  await writeAdminAuditLog(req, {
+    action: "complaint_status_updated",
+    entityType: "complaint",
+    entityId: complaint._id,
+    message: `Complaint status changed to ${status}.`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Complaint updated.",
+    data: { complaint: formatComplaint(complaint.toObject()) },
+  });
+});
+
+const formatBlogPost = (post) => ({
+  id: post._id,
+  title: post.title,
+  slug: post.slug,
+  excerpt: post.excerpt,
+  content: post.content,
+  category: post.category,
+  tags: post.tags || [],
+  coverImage: post.coverImage || {},
+  status: post.status,
+  author: formatUserSummary(post.author),
+  seo: post.seo || {},
+  views: post.views || 0,
+  publishedAt: post.publishedAt,
+  createdAt: post.createdAt,
+  updatedAt: post.updatedAt,
+});
+
+export const getAdminBlogPosts = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+  if (req.query.status && req.query.status !== "all") filter.status = req.query.status;
+  if (req.query.category && req.query.category !== "all") filter.category = req.query.category;
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) filter.$or = [{ title: keyword }, { excerpt: keyword }, { tags: keyword }];
+
+  const [posts, total, statsRows] = await Promise.all([
+    BlogPost.find(filter)
+      .populate("author", "name email role status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    BlogPost.countDocuments(filter),
+    BlogPost.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc[row._id || "unknown"] = row.count;
+      return acc;
+    },
+    { total: 0, draft: 0, published: 0, archived: 0 }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      posts: posts.map(formatBlogPost),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminBlogPostById = asyncHandler(async (req, res) => {
+  const post = await BlogPost.findById(req.params.postId)
+    .populate("author", "name email role status")
+    .lean();
+  if (!post) throw new ApiError(404, "Blog post not found.");
+  res.status(200).json({ success: true, data: { post: formatBlogPost(post) } });
+});
+
+const pickBlogPayload = (body = {}) => ({
+  title: String(body.title || "").trim(),
+  slug: String(body.slug || "").trim().toLowerCase(),
+  excerpt: String(body.excerpt || "").trim(),
+  content: String(body.content || "").trim(),
+  category: body.category || "career_guide",
+  tags: Array.isArray(body.tags)
+    ? body.tags.map((tag) => String(tag).trim()).filter(Boolean).slice(0, 12)
+    : String(body.tags || "")
+        .split(",")
+        .map((tag) => tag.trim())
+        .filter(Boolean)
+        .slice(0, 12),
+  status: body.status || "draft",
+  coverImage: {
+    url: String(body.coverImage?.url || body.coverImageUrl || "").trim(),
+    alt: String(body.coverImage?.alt || body.coverImageAlt || "").trim(),
+  },
+  seo: {
+    title: String(body.seo?.title || body.seoTitle || "").trim(),
+    description: String(body.seo?.description || body.seoDescription || "").trim(),
+  },
+});
+
+export const createAdminBlogPost = asyncHandler(async (req, res) => {
+  const payload = pickBlogPayload(req.body);
+  if (!payload.title || !payload.content) {
+    throw new ApiError(400, "Blog title and content are required.");
+  }
+  const post = await BlogPost.create({ ...payload, author: req.user._id });
+
+  await writeAdminAuditLog(req, {
+    action: "blog_created",
+    entityType: "blog",
+    entityId: post._id,
+    message: `Blog created: ${post.title}`,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Blog post created.",
+    data: { post: formatBlogPost(post.toObject()) },
+  });
+});
+
+export const updateAdminBlogPost = asyncHandler(async (req, res) => {
+  const payload = pickBlogPayload(req.body);
+  if (!payload.title || !payload.content) {
+    throw new ApiError(400, "Blog title and content are required.");
+  }
+
+  const post = await BlogPost.findByIdAndUpdate(req.params.postId, payload, {
+    new: true,
+    runValidators: true,
+  }).populate("author", "name email role status");
+
+  if (!post) throw new ApiError(404, "Blog post not found.");
+
+  await writeAdminAuditLog(req, {
+    action: "blog_updated",
+    entityType: "blog",
+    entityId: post._id,
+    message: `Blog updated: ${post.title}`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Blog post updated.",
+    data: { post: formatBlogPost(post.toObject()) },
+  });
+});
+
+export const deleteAdminBlogPost = asyncHandler(async (req, res) => {
+  const post = await BlogPost.findByIdAndUpdate(
+    req.params.postId,
+    { status: "archived" },
+    { new: true, runValidators: true }
+  );
+  if (!post) throw new ApiError(404, "Blog post not found.");
+
+  await writeAdminAuditLog(req, {
+    action: "blog_archived",
+    entityType: "blog",
+    entityId: post._id,
+    message: `Blog archived: ${post.title}`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Blog post archived.",
+    data: { post: formatBlogPost(post.toObject()) },
+  });
+});
+
+export const getAdminDeliveryLogs = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+  if (req.query.channel && req.query.channel !== "all") filter.channel = req.query.channel;
+  if (req.query.status && req.query.status !== "all") filter.status = req.query.status;
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [{ recipient: keyword }, { subject: keyword }, { providerMessageId: keyword }];
+  }
+
+  const [logs, total, statsRows] = await Promise.all([
+    DeliveryLog.find(filter)
+      .populate("recipientUser", "name email phone role status")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    DeliveryLog.countDocuments(filter),
+    DeliveryLog.aggregate([
+      { $group: { _id: { channel: "$channel", status: "$status" }, count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      acc.byStatus[row._id?.status || "unknown"] =
+        (acc.byStatus[row._id?.status || "unknown"] || 0) + row.count;
+      acc.byChannel[row._id?.channel || "unknown"] =
+        (acc.byChannel[row._id?.channel || "unknown"] || 0) + row.count;
+      return acc;
+    },
+    { total: 0, byStatus: {}, byChannel: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      deliveryLogs: logs.map((log) => ({
+        id: log._id,
+        channel: log.channel,
+        provider: log.provider,
+        recipient: log.recipient,
+        recipientUser: formatUserSummary(log.recipientUser),
+        template: log.template,
+        subject: log.subject,
+        messageType: log.messageType,
+        providerMessageId: log.providerMessageId,
+        status: log.status,
+        errorMessage: log.errorMessage,
+        eventAt: log.eventAt,
+        createdAt: log.createdAt,
+      })),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminSettings = asyncHandler(async (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      platform: {
+        name: "KitchenJobs",
+        supportEmail: process.env.EMAIL_SUPPORT_TO || process.env.EMAIL_FROM || "",
+        emailFrom: process.env.EMAIL_FROM || "",
+        smsProvider: "MSG91",
+        paymentProvider: "CCAvenue",
+        cacheProvider: "Valkey",
+      },
+      security: {
+        adminAuthProtected: true,
+        jwtRevocation: true,
+        rateLimiting: true,
+        cspEnabled: true,
+      },
+      features: {
+        recruiterBilling: true,
+        recruiterVerification: true,
+        candidateApplications: true,
+        resumeBuilder: true,
+        cms: true,
+      },
+    },
+  });
+});
+
+export const getAdminAssignments = asyncHandler(async (req, res) => {
+  const [assignments, admins, statsRows] = await Promise.all([
+    AdminAssignment.find({})
+      .populate("adminUser", "name email phone role status isEmailVerified isPhoneVerified")
+      .populate("assignedBy", "name email role status")
+      .populate("updatedBy", "name email role status")
+      .sort({ updatedAt: -1 })
+      .lean(),
+    User.find({ role: "admin" })
+      .select("name email phone role status isEmailVerified isPhoneVerified createdAt")
+      .sort({ name: 1 })
+      .lean(),
+    AdminAssignment.aggregate([
+      { $unwind: { path: "$modules", preserveNullAndEmptyArrays: true } },
+      {
+        $group: {
+          _id: "$modules",
+          total: { $sum: 1 },
+          active: {
+            $sum: {
+              $cond: [{ $eq: ["$status", "active"] }, 1, 0],
+            },
+          },
+        },
+      },
+    ]),
+  ]);
+
+  const moduleStats = statsRows.reduce((acc, row) => {
+    if (row._id) {
+      acc[row._id] = {
+        total: row.total,
+        active: row.active,
+      };
+    }
+    return acc;
+  }, {});
+
+  res.status(200).json({
+    success: true,
+    data: {
+      assignments: assignments.map(formatAdminAssignment),
+      admins: admins.map(formatUserSummary),
+      modules: ADMIN_ASSIGNMENT_MODULES,
+      stats: {
+        totalAssignments: assignments.length,
+        activeAssignments: assignments.filter((item) => item.status === "active").length,
+        moduleStats,
+      },
+    },
+  });
+});
+
+export const saveAdminAssignment = asyncHandler(async (req, res) => {
+  const adminUserId = String(req.body?.adminUserId || "").trim();
+  const requestedAccessLevel = String(req.body?.accessLevel || "team_member").trim();
+  const accessLevel = requestedAccessLevel === "administrative" ? "administrative" : "team_member";
+  const modules = accessLevel === "administrative"
+    ? ADMIN_ASSIGNMENT_MODULES
+    : Array.isArray(req.body?.modules)
+    ? [...new Set(req.body.modules.map((item) => String(item || "").trim()))]
+    : [];
+  const invalidModules = modules.filter(
+    (moduleName) => !ADMIN_ASSIGNMENT_MODULES.includes(moduleName)
+  );
+  const title = String(req.body?.title || "Operations assignment").trim().slice(0, 120);
+  const notes = String(req.body?.notes || "").trim().slice(0, 500);
+  const status = String(req.body?.status || "active").trim();
+  const name = sanitizeAdminMemberName(req.body?.name);
+  const email = sanitizeEmail(req.body?.email);
+  const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
+  const shouldCreateAdmin = !adminUserId;
+
+  if (!shouldCreateAdmin && !mongoose.Types.ObjectId.isValid(adminUserId)) {
+    throw new ApiError(400, "Select a valid admin team member.");
+  }
+
+  if (shouldCreateAdmin) {
+    if (name.length < 2) {
+      throw new ApiError(400, "Enter the admin team member's name.");
+    }
+    if (!isValidEmail(email)) {
+      throw new ApiError(400, "Enter a valid admin email address.");
+    }
+    if (!isValidIndianPhone(phone)) {
+      throw new ApiError(400, "Enter a valid 10-digit admin mobile number.");
+    }
+  }
+
+  if (modules.length === 0 || invalidModules.length > 0) {
+    throw new ApiError(400, "Select one or more valid work modules.");
+  }
+
+  if (!["active", "paused"].includes(status)) {
+    throw new ApiError(400, "Select a valid assignment status.");
+  }
+
+  let createdAdmin = false;
+  let adminUser = null;
+
+  if (shouldCreateAdmin) {
+    const existingUser = await User.findOne({
+      $or: [{ email }, { phone }],
+    }).select("email phone role status");
+
+    if (existingUser) {
+      throw new ApiError(
+        409,
+        existingUser.email === email
+          ? "This email is already linked to another account."
+          : "This mobile number is already linked to another account."
+      );
+    }
+
+    adminUser = await User.create({
+      name,
+      email,
+      phone,
+      role: "admin",
+      status: "active",
+      isEmailVerified: true,
+      isPhoneVerified: false,
+      password: await createRandomAdminPasswordHash(),
+      passwordAlreadyHashed: true,
+    });
+    createdAdmin = true;
+  } else {
+    adminUser = await User.findOne({
+      _id: adminUserId,
+      role: "admin",
+      status: "active",
+    });
+  }
+
+  if (!adminUser) {
+    throw new ApiError(404, "Active admin team member not found.");
+  }
+
+  const assignment = await AdminAssignment.findOneAndUpdate(
+    { adminUser: adminUser._id },
+    {
+      $set: {
+        adminUser: adminUser._id,
+        title: title || (accessLevel === "administrative" ? "Administrative" : "Operations assignment"),
+        accessLevel,
+        modules,
+        notes,
+        status,
+        updatedBy: req.user._id,
+      },
+      $setOnInsert: {
+        assignedBy: req.user._id,
+      },
+    },
+    { new: true, upsert: true, runValidators: true }
+  )
+    .populate("adminUser", "name email phone role status isEmailVerified isPhoneVerified")
+    .populate("assignedBy", "name email role status")
+    .populate("updatedBy", "name email role status");
+
+  await writeAdminAuditLog(req, {
+    action: createdAdmin ? "admin_member_created" : "admin_assignment_saved",
+    entityType: "system",
+    entityId: assignment._id,
+    message: createdAdmin
+      ? `Admin team member created: ${adminUser.email}.`
+      : `Admin assignment saved for ${adminUser.email}.`,
+    metadata: { adminUserId: adminUser._id, modules, status, accessLevel },
+  });
+
+  await createNotification({
+    recipient: adminUser._id,
+    type: "system",
+    title: "Admin work assignment updated",
+    message: `You are assigned to ${modules.join(", ")}.`,
+    entityType: "system",
+    entityId: assignment._id,
+    actionUrl: "/admin/settings",
+  });
+
+  const clientUrl = getClientUrl();
+  const emailResult = await sendEmailSafely(
+    {
+      to: adminUser.email,
+      subject: createdAdmin
+        ? "Your KitchenJobs admin access is ready"
+        : "Your KitchenJobs admin assignment was updated",
+      html: adminAccessEmail({
+        name: adminUser.name,
+        position: title || (accessLevel === "administrative" ? "Administrative" : "Admin team member"),
+        modules: accessLevel === "administrative" ? ["All admin modules"] : modules,
+        assignedBy: req.user?.name || req.user?.email,
+        loginUrl: `${clientUrl}/admin-login`,
+        resetUrl: `${clientUrl}/forgot-password`,
+      }),
+      text: `Your KitchenJobs admin access is ready. Position: ${title || "Admin team member"}. Sign in: ${clientUrl}/admin-login`,
+      tags: [{ name: "category", value: "admin_access" }],
+    },
+    "admin access email"
+  );
+
+  res.status(200).json({
+    success: true,
+    message: createdAdmin
+      ? emailResult
+        ? "Admin team member created and access email sent."
+        : "Admin team member created, but access email could not be sent."
+      : "Admin assignment saved successfully.",
+    data: {
+      assignment: formatAdminAssignment(assignment.toObject()),
+      createdAdmin,
+      emailSent: Boolean(emailResult),
+    },
+  });
+});
+
+export const deleteAdminAssignment = asyncHandler(async (req, res) => {
+  const { assignmentId } = req.params;
+  if (!mongoose.Types.ObjectId.isValid(assignmentId)) {
+    throw new ApiError(400, "Invalid assignment selected.");
+  }
+
+  const assignment = await AdminAssignment.findByIdAndDelete(assignmentId)
+    .populate("adminUser", "name email role status")
+    .lean();
+
+  if (!assignment) {
+    throw new ApiError(404, "Admin assignment not found.");
+  }
+
+  await writeAdminAuditLog(req, {
+    action: "admin_assignment_deleted",
+    entityType: "system",
+    entityId: assignment._id,
+    message: `Admin assignment removed for ${assignment.adminUser?.email || "admin"}.`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Admin assignment removed successfully.",
+  });
+});
+
+export const getAdminRoles = asyncHandler(async (req, res) => {
+  res.status(200).json({
+    success: true,
+    data: {
+      roles: [
+        {
+          key: "admin",
+          name: "Admin",
+          description: "Full KitchenJobs operations access.",
+          permissions: [
+            "dashboard.read",
+            "users.manage",
+            "jobs.manage",
+            "applications.manage",
+            "recruiters.verify",
+            "billing.review",
+            "support.reply",
+            "cms.manage",
+            "reports.read",
+            "settings.read",
+          ],
+        },
+      ],
+      note:
+        "Current backend user model supports candidate, recruiter and admin roles. Fine-grained RBAC can be added later without changing this admin surface.",
+    },
+  });
+});
+
+const inquiryStatusLabels = {
+  new: "New",
+  in_progress: "In progress",
+  resolved: "Resolved",
+  spam: "Spam",
+};
+
+const formatInquiry = (inquiry) => ({
+  id: inquiry._id,
+  type: inquiry.type,
+  name: inquiry.name,
+  email: inquiry.email,
+  phone: inquiry.phone || "",
+  subject: inquiry.subject || (inquiry.type === "sales" ? "Sales enquiry" : "Support enquiry"),
+  message: inquiry.message,
+  companyName: inquiry.companyName || "",
+  hiringRequirement: inquiry.hiringRequirement || "",
+  source: inquiry.source,
+  status: inquiry.status,
+  priority: inquiry.priority,
+  assignedTo: inquiry.assignedTo,
+  firstRespondedAt: inquiry.firstRespondedAt,
+  resolvedAt: inquiry.resolvedAt,
+  lastAdminActionAt: inquiry.lastAdminActionAt,
+  emailDelivery: inquiry.emailDelivery || {},
+  timeline: inquiry.timeline || [],
+  replies: inquiry.replies || [],
+  createdAt: inquiry.createdAt,
+  updatedAt: inquiry.updatedAt,
+});
+
+export const getAdminInquiries = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+
+  const filter = {};
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+  if (req.query.type && req.query.type !== "all") {
+    filter.type = req.query.type;
+  }
+  if (req.query.priority && req.query.priority !== "all") {
+    filter.priority = req.query.priority;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) {
+    filter.$or = [
+      { name: keyword },
+      { email: keyword },
+      { phone: keyword },
+      { subject: keyword },
+      { message: keyword },
+      { companyName: keyword },
+    ];
+  }
+
+  const [items, total, statsAgg] = await Promise.all([
+    Inquiry.find(filter)
+      .populate("assignedTo", "name email role")
+      .sort({ createdAt: -1, _id: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    Inquiry.countDocuments(filter),
+    Inquiry.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          new: { $sum: { $cond: [{ $eq: ["$status", "new"] }, 1, 0] } },
+          inProgress: { $sum: { $cond: [{ $eq: ["$status", "in_progress"] }, 1, 0] } },
+          resolved: { $sum: { $cond: [{ $eq: ["$status", "resolved"] }, 1, 0] } },
+          spam: { $sum: { $cond: [{ $eq: ["$status", "spam"] }, 1, 0] } },
+          sales: { $sum: { $cond: [{ $eq: ["$type", "sales"] }, 1, 0] } },
+          contact: { $sum: { $cond: [{ $eq: ["$type", "contact"] }, 1, 0] } },
+          highPriority: { $sum: { $cond: [{ $eq: ["$priority", "high"] }, 1, 0] } },
+        },
+      },
+    ]),
+  ]);
+
+  const stats = statsAgg[0] || {
+    total: 0,
+    new: 0,
+    inProgress: 0,
+    resolved: 0,
+    spam: 0,
+    sales: 0,
+    contact: 0,
+    highPriority: 0,
+  };
+
+  res.status(200).json({
+    success: true,
+    data: {
+      inquiries: items.map(formatInquiry),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    },
+  });
+});
+
+export const getAdminPaymentTransactions = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
+    filter.$or = [
+      { providerSessionId: keyword },
+      { providerPaymentIntentId: keyword },
+      { planName: keyword },
+      { "invoice.number": keyword },
+    ];
+  }
+
+  const [transactions, total, statsRows] = await Promise.all([
+    RecruiterTransaction.find(filter)
+      .populate("user", "name email phone role status")
+      .populate("recruiter", "companyName contactPerson plan")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    RecruiterTransaction.countDocuments(filter),
+    RecruiterTransaction.aggregate(transactionStatsPipeline(filter)),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.byStatus[row._id || "unknown"] = {
+        count: row.count,
+        amount: row.amount,
+      };
+      acc.total += row.count;
+      if (row._id === "paid") acc.successful += row.count;
+      if (row._id === "failed") acc.failed += row.count;
+      if (["paid", "refunded", "refund_requested"].includes(row._id)) {
+        acc.revenue += row.amount;
+      }
+      return acc;
+    },
+    { total: 0, successful: 0, failed: 0, revenue: 0, byStatus: {} }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      transactions: transactions.map(formatAdminTransaction),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const getAdminInvoices = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
+    filter.$or = [
+      { providerSessionId: keyword },
+      { planName: keyword },
+      { "invoice.number": keyword },
+    ];
+  }
+
+  const [transactions, total, statsRows] = await Promise.all([
+    RecruiterTransaction.find(filter)
+      .populate("user", "name email phone role status")
+      .populate("recruiter", "companyName contactPerson address verification")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    RecruiterTransaction.countDocuments(filter),
+    RecruiterTransaction.aggregate(transactionStatsPipeline(filter)),
+  ]);
+
+  const stats = statsRows.reduce(
+    (acc, row) => {
+      acc.total += row.count;
+      if (row._id === "paid") {
+        acc.paid += row.count;
+        acc.revenue += row.amount;
+      }
+      if (row._id === "created") acc.pending += row.count;
+      return acc;
+    },
+    { total: 0, paid: 0, pending: 0, revenue: 0 }
+  );
+
+  res.status(200).json({
+    success: true,
+    data: {
+      invoices: transactions.map((transaction) => ({
+        ...formatAdminTransaction(transaction),
+        invoiceStatus:
+          transaction.status === "paid"
+            ? "generated"
+            : transaction.status === "refunded"
+              ? "cancelled"
+              : "pending",
+      })),
+      stats,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
+  const action = String(req.body?.action || "").toLowerCase();
+  const adminNote = String(req.body?.adminNote || "").trim().slice(0, 500);
+  const gatewayReference = String(req.body?.gatewayReference || "").trim().slice(0, 120);
+
+  if (!["approve", "reject"].includes(action)) {
+    throw new ApiError(400, "Choose approve or reject for refund action.");
+  }
+
+  const transaction = await RecruiterTransaction.findById(req.params.transactionId);
+
+  if (!transaction) {
+    throw new ApiError(404, "Transaction not found.");
+  }
+
+  if (!["paid", "refund_requested"].includes(transaction.status)) {
+    throw new ApiError(400, "Only paid or refund-requested transactions can be reviewed.");
+  }
+
+  transaction.status = action === "approve" ? "refunded" : "refund_rejected";
+  transaction.refund = {
+    ...(transaction.refund?.toObject?.() || transaction.refund || {}),
+    reviewedAt: new Date(),
+    reviewedBy: req.user._id,
+    adminNote,
+    gatewayReference,
+  };
+
+  await transaction.save();
+
+  await writeAdminAuditLog(req, {
+    action: action === "approve" ? "refund_approved" : "refund_rejected",
+    entityType: "transaction",
+    entityId: transaction._id,
+    message:
+      action === "approve"
+        ? "Refund marked as approved."
+        : "Refund request rejected.",
+    metadata: { adminNote, gatewayReference },
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      action === "approve"
+        ? "Refund marked as approved. Complete settlement in the payment gateway if required."
+        : "Refund request rejected.",
+    data: {
+      transaction: formatAdminTransaction(transaction.toObject()),
+    },
+  });
+});
+
+export const getAdminEmploymentEndorsements = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, {
+    defaultLimit: 20,
+    maxLimit: 100,
+  });
+  const filter = {};
+
+  if (req.query.status && req.query.status !== "all") {
+    filter.status = req.query.status;
+  }
+
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
+    filter.$or = [{ companyName: keyword }, { roleTitle: keyword }, { note: keyword }];
+  }
+
+  const [endorsements, total] = await Promise.all([
+    EmploymentEndorsement.find(filter)
+      .populate("candidateUser", "name email phone status")
+      .populate("recruiterUser", "name email phone status")
+      .populate("recruiterProfile", "companyName verification")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    EmploymentEndorsement.countDocuments(filter),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      endorsements,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit) || 1,
+      },
+    },
+  });
+});
+
+export const updateAdminEmploymentEndorsement = asyncHandler(async (req, res) => {
+  const action = String(req.body?.action || "").toLowerCase();
+  const rejectionReason = String(req.body?.reason || "").trim().slice(0, 500);
+
+  if (!["approve", "reject"].includes(action)) {
+    throw new ApiError(400, "Choose approve or reject.");
+  }
+
+  if (action === "reject" && !rejectionReason) {
+    throw new ApiError(400, "Rejection reason is required.");
+  }
+
+  const endorsement = await EmploymentEndorsement.findById(req.params.endorsementId);
+  if (!endorsement) {
+    throw new ApiError(404, "Employment endorsement not found.");
+  }
+
+  endorsement.status = action === "approve" ? "approved" : "rejected";
+  endorsement.reviewedAt = new Date();
+  endorsement.reviewedBy = req.user._id;
+  endorsement.rejectionReason = action === "reject" ? rejectionReason : undefined;
+  await endorsement.save();
+
+  await writeAdminAuditLog(req, {
+    action: action === "approve" ? "endorsement_approved" : "endorsement_rejected",
+    entityType: "endorsement",
+    entityId: endorsement._id,
+    message:
+      action === "approve"
+        ? "Employment endorsement approved."
+        : "Employment endorsement rejected.",
+    metadata: { rejectionReason },
+  });
+
+  await createNotification({
+    recipient: endorsement.candidateUser,
+    type: "employment_endorsement_reviewed",
+    title:
+      action === "approve"
+        ? "Employment endorsement approved"
+        : "Employment endorsement rejected",
+    message:
+      action === "approve"
+        ? "An employment endorsement has been added to your KitchenJobs profile."
+        : rejectionReason,
+    entityType: "employment_endorsement",
+    entityId: endorsement._id,
+    actionUrl: "/candidate/profile",
+  });
+
+  res.status(200).json({
+    success: true,
+    message:
+      action === "approve"
+        ? "Employment endorsement approved."
+        : "Employment endorsement rejected.",
+    data: { endorsement },
+  });
+});
+
+export const getAdminInquiryById = asyncHandler(async (req, res) => {
+  const inquiry = await Inquiry.findById(req.params.inquiryId)
+    .populate("assignedTo", "name email role")
+    .populate("timeline.by", "name email role")
+    .populate("replies.sentBy", "name email role")
+    .lean();
+
+  if (!inquiry) {
+    throw new ApiError(404, "Enquiry not found.");
+  }
+
+  res.status(200).json({
+    success: true,
+    data: { inquiry: formatInquiry(inquiry) },
+  });
+});
+
+export const updateAdminInquiryStatus = asyncHandler(async (req, res) => {
+  const allowedStatuses = new Set(["new", "in_progress", "resolved", "spam"]);
+  const status = String(req.body.status || "").trim();
+  const note = String(req.body.note || "").trim().slice(0, 1000);
+
+  if (!allowedStatuses.has(status)) {
+    throw new ApiError(400, "Select a valid enquiry status.");
+  }
+
+  const inquiry = await Inquiry.findById(req.params.inquiryId);
+  if (!inquiry) {
+    throw new ApiError(404, "Enquiry not found.");
+  }
+
+  inquiry.status = status;
+  inquiry.assignedTo = req.user._id;
+  inquiry.lastAdminActionAt = new Date();
+  if (status === "resolved") inquiry.resolvedAt = new Date();
+  if (status !== "resolved") inquiry.resolvedAt = undefined;
+  inquiry.timeline.push({
+    action: "status_changed",
+    label: `Status changed to ${inquiryStatusLabels[status]}`,
+    note,
+    by: req.user._id,
+  });
+
+  await inquiry.save();
+
+  await writeAdminAuditLog(req, {
+    action: "inquiry_status_updated",
+    entityType: "inquiry",
+    entityId: inquiry._id,
+    message: `Enquiry status changed to ${status}.`,
+    metadata: { status, note },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Enquiry status updated.",
+    data: { inquiry: formatInquiry(inquiry.toObject()) },
+  });
+});
+
+export const addAdminInquiryNote = asyncHandler(async (req, res) => {
+  const note = String(req.body.note || "").trim();
+  if (note.length < 2 || note.length > 1000) {
+    throw new ApiError(400, "Note must be between 2 and 1000 characters.");
+  }
+
+  const inquiry = await Inquiry.findById(req.params.inquiryId);
+  if (!inquiry) {
+    throw new ApiError(404, "Enquiry not found.");
+  }
+
+  inquiry.assignedTo = req.user._id;
+  inquiry.lastAdminActionAt = new Date();
+  inquiry.timeline.push({
+    action: "note_added",
+    label: "Internal note added",
+    note,
+    by: req.user._id,
+  });
+
+  await inquiry.save();
+
+  await writeAdminAuditLog(req, {
+    action: "inquiry_note_added",
+    entityType: "inquiry",
+    entityId: inquiry._id,
+    message: "Internal enquiry note added.",
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Internal note added.",
+    data: { inquiry: formatInquiry(inquiry.toObject()) },
+  });
+});
+
+export const replyAdminInquiry = asyncHandler(async (req, res) => {
+  const message = String(req.body.message || "").trim();
+  const subject = String(req.body.subject || "KitchenJobs support update").trim().slice(0, 180);
+
+  if (message.length < 10 || message.length > 4000) {
+    throw new ApiError(400, "Reply must be between 10 and 4000 characters.");
+  }
+
+  const inquiry = await Inquiry.findById(req.params.inquiryId);
+  if (!inquiry) {
+    throw new ApiError(404, "Enquiry not found.");
+  }
+
+  await sendEmail({
+    to: inquiry.email,
+    subject,
+    text: message,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#111827"><p>${message
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "<br />")}</p></div>`,
+    replyTo: process.env.EMAIL_SUPPORT_TO?.split(",")[0]?.trim() || process.env.EMAIL_FROM,
+    tags: [{ name: "category", value: "admin_inquiry_reply" }],
+  });
+
+  const now = new Date();
+  inquiry.status = inquiry.status === "new" ? "in_progress" : inquiry.status;
+  inquiry.assignedTo = req.user._id;
+  inquiry.firstRespondedAt = inquiry.firstRespondedAt || now;
+  inquiry.lastAdminActionAt = now;
+  inquiry.replies.push({ message, subject, sentBy: req.user._id, sentAt: now });
+  inquiry.timeline.push({
+    action: "reply_sent",
+    label: "Reply sent to user",
+    note: subject,
+    by: req.user._id,
+    at: now,
+  });
+
+  await inquiry.save();
+
+  await writeAdminAuditLog(req, {
+    action: "inquiry_reply_sent",
+    entityType: "inquiry",
+    entityId: inquiry._id,
+    message: "Admin reply sent to enquiry.",
+    metadata: { subject },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Reply sent successfully.",
+    data: { inquiry: formatInquiry(inquiry.toObject()) },
   });
 });

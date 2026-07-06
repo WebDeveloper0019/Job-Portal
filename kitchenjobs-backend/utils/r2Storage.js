@@ -47,11 +47,16 @@ export const getPublicR2Url = (key) => {
   return publicUrl ? `${publicUrl}/${key}` : "";
 };
 
-export const getR2SignedUrl = async (key, expiresIn = 60 * 10) => {
-  const command = new GetObjectCommand({
+export const buildR2GetObjectCommand = (key) =>
+  new GetObjectCommand({
     Bucket: getBucketName(),
     Key: key,
   });
+
+export const getR2Object = async (key) => r2Client.send(buildR2GetObjectCommand(key));
+
+export const getR2SignedUrl = async (key, expiresIn = 60 * 10) => {
+  const command = buildR2GetObjectCommand(key);
 
   return getSignedUrl(r2Client, command, { expiresIn });
 };
@@ -92,3 +97,4 @@ export const deleteFromR2 = async (key) => {
     })
   );
 };
+

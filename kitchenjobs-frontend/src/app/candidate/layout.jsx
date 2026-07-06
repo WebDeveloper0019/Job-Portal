@@ -1,5 +1,6 @@
 import CandidateHeader from "@/components/candidate/CandidateHeader";
 import AuthBootstrap from "@/components/auth/AuthBootstrap";
+import RequiredPhoneVerificationGate from "@/components/auth/RequiredPhoneVerificationGate";
 import { getServerAuthUser } from "@/lib/serverAuth";
 import { redirect } from "next/navigation";
 import { Toaster } from "sonner";
@@ -11,13 +12,14 @@ export default async function CandidateLayout({ children }) {
 
   return (
     <AuthBootstrap user={user}>
-      <section className="min-h-screen bg-[#F6FBFF]">
+      <section className="min-h-screen overflow-x-hidden bg-[#F6FBFF]">
         <CandidateHeader />
 
-        <main className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
           {children}
           <Toaster richColors position="top-right" />
         </main>
+        <RequiredPhoneVerificationGate />
       </section>
     </AuthBootstrap>
   );

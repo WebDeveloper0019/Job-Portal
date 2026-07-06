@@ -6,18 +6,28 @@ import cookieParser from "cookie-parser";
 import mongoSanitize from "express-mongo-sanitize";
 import hpp from "hpp";
 import authRoutes from "./routes/auth.routes.js";
+import adminAuthRoutes from "./routes/adminAuthRoutes.js";
 import applicationRoutes from "./routes/applicationRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import candidateRoutes from "./routes/candidateRoutes.js";
 import jobRoutes from "./routes/jobRoutes.js";
 import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
+import inquiryRoutes from "./routes/inquiryRoutes.js";
+import {
+  handleRecruiterCcavenueReturn,
+} from "./controllers/recruiterBillingController.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
 import { csrfMiddleware } from "./middlewares/csrfMiddleware.js";
 
 const app = express();
+
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
+app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops > 0
+  ? trustProxyHops
+  : false);
 
 app.use(helmet());
 app.use(compression());
@@ -28,6 +38,12 @@ app.use(
     origin: process.env.CLIENT_URL,
     credentials: true,
   })
+);
+
+app.post(
+  "/api/v1/recruiter/billing/ccavenue/return",
+  express.urlencoded({ extended: false, limit: "32kb" }),
+  handleRecruiterCcavenueReturn
 );
 
 app.use(express.json({ limit: "1mb" }));
@@ -66,7 +82,20 @@ app.use("/api", (req, res, next) => {
 });
 
 app.use(
-  ["/api/v1/auth/login", "/api/v1/auth/register/send-otp", "/api/v1/auth/register/verify-otp"],
+  [
+    "/api/v1/auth/login",
+    "/api/v1/auth/login/send-otp",
+    "/api/v1/auth/login/verify-otp",
+    "/api/v1/auth/refresh",
+    "/api/v1/admin-auth/login",
+    "/api/v1/admin-auth/login/verify-otp",
+    "/api/v1/auth/register/send-otp",
+    "/api/v1/auth/register/verify-otp",
+    "/api/v1/auth/password/send-reset-otp",
+    "/api/v1/auth/password/reset-with-otp",
+    "/api/v1/auth/phone/send-otp",
+    "/api/v1/auth/phone/verify-otp",
+  ],
   valkeyRateLimit({
     windowMs: 15 * 60 * 1000,
     max: 20,
@@ -74,12 +103,23 @@ app.use(
     message: "Too many authentication attempts. Please try again later.",
   })
 );
+app.use(
+  "/api/v1/inquiries",
+  valkeyRateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    keyPrefix: "rate-limit:inquiries",
+    message: "Too many messages. Please try again later.",
+  })
+);
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/admin-auth", adminAuthRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/candidate", candidateRoutes);
 app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
+app.use("/api/v1/inquiries", inquiryRoutes);
 app.use("/api/v1", applicationRoutes);
 app.get("/", (req, res) => {
   res.status(200).json({
@@ -97,3 +137,4 @@ app.use(notFoundMiddleware);
 app.use(errorMiddleware);
 
 export default app;
+

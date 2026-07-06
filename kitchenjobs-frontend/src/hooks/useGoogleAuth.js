@@ -1,10 +1,15 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
+import { getPostLoginPath } from "@/lib/authNavigation";
+import {
+  completeLoginNavigation,
+  verifyLoginSession,
+} from "@/lib/completeLogin";
 
 const GOOGLE_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
 const GOOGLE_POPUP_TIMEOUT_MS = 45000;
@@ -52,16 +57,7 @@ const loadGoogleScript = () => {
   return googleScriptPromise;
 };
 
-const getRedirectPath = (role) =>
-  role === "recruiter" ? "/recruiter/dashboard" : "/candidate/dashboard";
-
-const persistAuth = ({ user }) => {
-  localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
-  localStorage.removeItem("kitchenjobs_access_token");
-};
-
-export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
-  const router = useRouter();
+export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "" } = {}) => {
   const dispatch = useAppDispatch();
   const timeoutRef = useRef(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -89,19 +85,23 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
         }),
       });
 
-      const result = await response.json();
+      await readApiJson(
+        response,
+        "Google sign-in could not be completed. Please try again."
+      );
 
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Google authentication failed.");
-      }
-
-      const authData = result.data;
-      dispatch(setCredentials(authData));
-      persistAuth(authData);
-      router.push(redirectTo || getRedirectPath(authData.user?.role || role));
-      router.refresh();
+      const verifiedUser = await verifyLoginSession();
+      dispatch(setCredentials({ user: verifiedUser }));
+      completeLoginNavigation({
+        user: verifiedUser,
+        destination: getPostLoginPath({
+          callbackUrl: redirectTo,
+          intent,
+          role: verifiedUser.role || role,
+        }),
+      });
     },
-    [dispatch, redirectTo, role, router]
+    [dispatch, intent, redirectTo, role]
   );
 
   const startGoogleAuth = useCallback(async () => {
@@ -152,7 +152,12 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
 
             await authenticateGoogleToken(response.access_token);
           } catch (error) {
-            setGoogleError(error.message);
+            setGoogleError(
+              getFriendlyErrorMessage(
+                error,
+                "Google sign-in could not be completed. Please try again."
+              )
+            );
           } finally {
             stopGoogleLoading();
           }
@@ -168,7 +173,12 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo } = {}) => {
       }, GOOGLE_POPUP_TIMEOUT_MS);
     } catch (error) {
       stopGoogleLoading();
-      setGoogleError(error.message);
+      setGoogleError(
+        getFriendlyErrorMessage(
+          error,
+          "Google sign-in could not start. Please try again."
+        )
+      );
     }
   }, [authenticateGoogleToken, clearGoogleTimeout, stopGoogleLoading]);
 

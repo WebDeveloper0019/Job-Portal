@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  Bell,
   BriefcaseBusiness,
+  BarChart3,
   ChevronDown,
   CreditCard,
   FileText,
@@ -22,6 +22,7 @@ import { HIRING_SOLUTIONS_MENU as HIRE_BY_ROLE_MENU } from "@/constants/hireByRo
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 import { apiFetch } from "@/lib/apiClient";
+import DashboardNotificationButton from "@/components/common/DashboardNotificationButton";
 
 const resourceLinks = [
   { name: "Hiring Guide", href: "/employer-guide" },
@@ -35,6 +36,10 @@ const resourceLinks = [
 const profileLinks = [
   { name: "Dashboard", href: "/recruiter/dashboard", icon: LayoutDashboard },
   { name: "Manage Job Posts", href: "/recruiter/dashboard", icon: BriefcaseBusiness },
+  { name: "ATS Pipeline", href: "/recruiter/ats", icon: FileText },
+  { name: "Analytics & Reports", href: "/recruiter/analytics", icon: BarChart3 },
+  { name: "Candidate Database", href: "/recruiter/candidates", icon: Users },
+  { name: "Endorsements", href: "/recruiter/endorsements", icon: ShieldCheck },
   { name: "Edit Profile", href: "/recruiter/profile/edit", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },
@@ -137,14 +142,7 @@ export default function RecruiterHeader() {
           </>
         ) : (
           <>
-            <button
-              type="button"
-              className="relative grid h-11 w-11 place-items-center rounded-xl border border-gray-200 text-gray-700 transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
-              aria-label="Notifications"
-            >
-              <Bell size={20} />
-              <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#F97316]" />
-            </button>
+            <DashboardNotificationButton activityHref="/notifications" />
 
             <div ref={profileRef} className="relative">
               <button

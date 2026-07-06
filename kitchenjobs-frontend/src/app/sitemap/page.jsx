@@ -66,6 +66,7 @@ export default function SiteMap() {
         ["Contact Us", "/contact"],
         ["Privacy Policy", "/privacy-policy"],
         ["Terms & Conditions", "/terms-conditions"],
+        ["Cancellation & Refund Policy", "/cancellation-refund-policy"],
       ],
     },
     {
@@ -83,6 +84,7 @@ export default function SiteMap() {
       links: [
         ["Privacy Policy", "/privacy-policy"],
         ["Terms & Conditions", "/terms-conditions"],
+        ["Cancellation & Refund Policy", "/cancellation-refund-policy"],
         ["Cookie Policy", "/cookie-policy"],
       ],
     },

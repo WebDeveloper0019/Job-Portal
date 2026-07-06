@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
@@ -18,34 +18,21 @@ import {
   ChevronDown,
   MoreHorizontal,
 } from "lucide-react";
-import SidebarWidget from "./SidebarWidget";
 const navItems = [
   {
     icon: <LayoutDashboard size={20} />,
     name: "Dashboard",
     path: "/admin/dashboard",
   },
- {
-  icon: <Users size={20} />,
-  name: "User Management",
-  subItems: [
-    {
-      name: "Candidates",
-      path: "/admin/users/candidates",
-      pro: false,
-    },
-    {
-      name: "Recruiters",
-      path: "/admin/users/recruiters",
-      pro: false,
-    },
-    {
-      name: "Admin Users",
-      path: "/admin/users/admin-users",
-      pro: false,
-    },
-  ],
-},
+  {
+    icon: <Users size={20} />,
+    name: "Users",
+    subItems: [
+      { name: "Candidates", path: "/admin/users/candidates", pro: false },
+      { name: "Recruiters", path: "/admin/users/recruiters", pro: false },
+      { name: "Admin Users", path: "/admin/users/admin-users", pro: false },
+    ],
+  },
   {
     icon: <BriefcaseBusiness size={20} />,
     name: "Jobs",
@@ -65,7 +52,7 @@ const navItems = [
     icon: <Building2 size={20} />,
     name: "Verification",
     subItems: [
-      { name: "Recruiter Verification", path: "/admin/verification/recruiters", pro: false },
+      { name: "Recruiter Verification", path: "/admin/users/recruiters", pro: false },
       { name: "Company Documents", path: "/admin/verification/documents", pro: false },
       { name: "Endorsements", path: "/admin/verification/endorsements", pro: false },
     ],
@@ -77,28 +64,10 @@ const othersItems = [
     icon: <CreditCard size={20} />,
     name: "Plans & Payments",
     subItems: [
-      { name: "Plans", path: "/admin/plans", pro: false },
-      { name: "Subscriptions", path: "/admin/subscriptions", pro: false },
-      { name: "Transactions", path: "/admin/transactions", pro: false },
-      { name: "Invoices", path: "/admin/invoices", pro: false },
-    ],
-  },
-  {
-    icon: <BarChart3 size={20} />,
-    name: "AI Resume",
-    subItems: [
-      { name: "Resume Builder Usage", path: "/admin/ai-resume/usage", pro: false },
-      { name: "ATS Reports", path: "/admin/ai-resume/ats-reports", pro: false },
-      { name: "AI Logs", path: "/admin/ai-resume/logs", pro: false },
-    ],
-  },
-  {
-    icon: <CalendarDays size={20} />,
-    name: "CMS",
-    subItems: [
-      { name: "Pages", path: "/admin/cms/pages", pro: false },
-      { name: "Blogs", path: "/admin/cms/blogs", pro: false },
-      { name: "FAQs", path: "/admin/cms/faqs", pro: false },
+      { name: "Plans", path: "/admin/plans-payments/plans", pro: false },
+      { name: "Subscriptions", path: "/admin/plans-payments/subscriptions", pro: false },
+      { name: "Transactions", path: "/admin/plans-payments/transactions", pro: false },
+      { name: "Invoices", path: "/admin/plans-payments/invoices", pro: false },
     ],
   },
   {
@@ -133,8 +102,6 @@ const othersItems = [
     path: "/admin/settings",
   },
 ];
-
-
 const AppSidebar = () => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname();
@@ -291,13 +258,13 @@ const AppSidebar = () => {
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
-        <Link href="/recruiter/dashboard">
+        <Link href="/admin/dashboard">
           {isExpanded || isHovered || isMobileOpen ? (
             <Image
-              src="/images/logo/logo.svg"
+              src="/images/logo/kitchenjobs.svg"
               alt="KitchenJobs Logo"
-              width={200}
-              height={40}
+              width={100}
+              height={80}
             />
           ) : (
             <Image
@@ -322,7 +289,7 @@ const AppSidebar = () => {
                 }`}
               >
                 {isExpanded || isHovered || isMobileOpen ? (
-                  "Recruiter"
+                  "Admin"
                 ) : (
                   <MoreHorizontal size={20} />
                 )}
@@ -340,7 +307,7 @@ const AppSidebar = () => {
                 }`}
               >
                 {isExpanded || isHovered || isMobileOpen ? (
-                  "Account"
+                  "Operations"
                 ) : (
                   <MoreHorizontal size={20} />
                 )}
@@ -351,10 +318,12 @@ const AppSidebar = () => {
           </div>
         </nav>
 
-        {isExpanded || isHovered || isMobileOpen ? <SidebarWidget /> : null}
       </div>
     </aside>
   );
 };
 
 export default AppSidebar;
+
+
+

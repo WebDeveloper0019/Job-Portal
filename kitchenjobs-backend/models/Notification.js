@@ -13,6 +13,7 @@ const notificationSchema = new mongoose.Schema(
       enum: [
         "application_received",
         "application_status_updated",
+        "interview_reminder",
         "verification_approved",
         "verification_rejected",
         "system",

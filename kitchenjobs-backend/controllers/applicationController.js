@@ -3,8 +3,17 @@ import Candidate from "../models/Candidate.js";
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import {
+  getSafePagination,
+  getSafeSearchRegex,
+} from "../utils/querySafety.js";
 import { createNotification } from "../utils/createNotification.js";
 import { bumpCacheVersion } from "../utils/cache.js";
+import { sendEmailSafely } from "../utils/sendEmail.js";
+import {
+  applicationSubmittedEmail,
+  newApplicationEmail,
+} from "../utils/emailTemplates.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -101,9 +110,208 @@ const getCandidateOrThrow = async (userId) => {
   return candidate;
 };
 
+const sanitizeText = (value, maxLength = 1000) =>
+  String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+
+const isExpectedSalaryQuestion = (question = {}) =>
+  String(question.id || "").includes("expected-salary") ||
+  /expected\s+salary/i.test(String(question.question || ""));
+
+const sanitizeExpectedSalaryAnswer = (value) => {
+  if (value === undefined || value === null || value === "") return "";
+
+  const raw = String(value).trim();
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new ApiError(400, "Enter a valid expected salary amount.");
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
+  const match = normalized.match(/\d+(?:\.\d+)?/);
+  if (!match) {
+    throw new ApiError(400, "Enter a valid expected salary amount.");
+  }
+
+  let amount = Number(match[0]);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new ApiError(400, "Enter a valid expected salary amount.");
+  }
+
+  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) {
+    amount *= 100000;
+  } else if (/\bk\b/.test(normalized)) {
+    amount *= 1000;
+  }
+
+  amount = Math.round(amount);
+  if (amount > 12000000) {
+    throw new ApiError(
+      400,
+      "Expected salary looks too high. Please enter a realistic amount."
+    );
+  }
+
+  return String(amount);
+};
+
+const defaultJobScreeningQuestions = [
+  {
+    id: "default-total-experience",
+    question: "How many years of relevant hospitality experience do you have?",
+    type: "single_select",
+    options: ["Fresher", "0-1 Years", "1-2 Years", "2-4 Years", "5+ Years"],
+    required: true,
+  },
+  {
+    id: "default-notice-period",
+    question: "When can you join?",
+    type: "single_select",
+    options: ["Immediate", "Within 7 days", "Within 15 days", "Within 30 days", "More than 30 days"],
+    required: true,
+  },
+  {
+    id: "default-shift",
+    question: "Are you comfortable with rotational or late shifts?",
+    type: "yes_no",
+    options: ["Yes", "No"],
+    required: true,
+  },
+  {
+    id: "default-expected-salary",
+    question: "What is your expected salary?",
+    type: "short_text",
+    options: [],
+    required: false,
+  },
+];
+
+const defaultInternshipScreeningQuestions = [
+  {
+    id: "default-education",
+    question: "What are you currently studying or recently completed?",
+    type: "short_text",
+    options: [],
+    required: true,
+  },
+  {
+    id: "default-start-date",
+    question: "When can you start the internship?",
+    type: "date",
+    options: [],
+    required: true,
+  },
+  {
+    id: "default-duration",
+    question: "How long are you available for this internship?",
+    type: "single_select",
+    options: ["1 Month", "2-3 Months", "4-6 Months", "6+ Months"],
+    required: true,
+  },
+  {
+    id: "default-interest",
+    question: "Why do you want this internship?",
+    type: "long_text",
+    options: [],
+    required: false,
+  },
+];
+
+const getScreeningQuestions = (job) => {
+  const customQuestions = Array.isArray(job.screeningQuestions)
+    ? job.screeningQuestions
+    : [];
+
+  if (customQuestions.length) {
+    return customQuestions.map((question) => ({
+      id: String(question._id || question.id),
+      question: question.question,
+      type: question.type || "short_text",
+      options: Array.isArray(question.options) ? question.options : [],
+      required: Boolean(question.required),
+    }));
+  }
+
+  return job.jobType === "internship"
+    ? defaultInternshipScreeningQuestions
+    : defaultJobScreeningQuestions;
+};
+
+const normalizeAnswer = (question, rawAnswer) => {
+  if (isExpectedSalaryQuestion(question)) {
+    return sanitizeExpectedSalaryAnswer(rawAnswer);
+  }
+
+  if (question.type === "multi_select") {
+    const values = Array.isArray(rawAnswer) ? rawAnswer : [rawAnswer];
+    return values
+      .map((value) => sanitizeText(value, 120))
+      .filter(Boolean)
+      .slice(0, 10);
+  }
+
+  if (question.type === "number") {
+    const value = Number(rawAnswer);
+    return Number.isFinite(value) ? value : "";
+  }
+
+  if (question.type === "yes_no") {
+    const value = sanitizeText(rawAnswer, 10).toLowerCase();
+    if (["yes", "no"].includes(value)) return value === "yes" ? "Yes" : "No";
+    return "";
+  }
+
+  const maxLength = question.type === "long_text" ? 1000 : 250;
+  return sanitizeText(rawAnswer, maxLength);
+};
+
+const buildScreeningAnswers = (job, submittedAnswers = []) => {
+  const questions = getScreeningQuestions(job);
+  const submittedById = new Map(
+    (Array.isArray(submittedAnswers) ? submittedAnswers : []).map((item) => [
+      String(item?.questionId || item?.id || ""),
+      item?.answer,
+    ])
+  );
+
+  return questions.map((question) => {
+    const answer = normalizeAnswer(question, submittedById.get(question.id));
+    const isEmpty = Array.isArray(answer) ? answer.length === 0 : !answer;
+
+    if (question.required && isEmpty) {
+      throw new ApiError(400, `Please answer: ${question.question}`);
+    }
+
+    if (
+      !isEmpty &&
+      ["single_select", "multi_select"].includes(question.type) &&
+      question.options?.length
+    ) {
+      const answers = Array.isArray(answer) ? answer : [answer];
+      const invalidAnswer = answers.find(
+        (value) => !question.options.includes(value)
+      );
+      if (invalidAnswer) {
+        throw new ApiError(400, `Please select a valid answer for: ${question.question}`);
+      }
+    }
+
+    return {
+      questionId: question.id,
+      question: question.question,
+      type: question.type,
+      answer,
+    };
+  });
+};
+
 const formatApplicationCard = (application) => ({
   id: application._id,
   jobId: application.job,
+  jobSlug: application.jobSnapshot.slug,
   jobTitle: application.jobSnapshot.title,
   company: application.jobSnapshot.companyName,
   logo: application.jobSnapshot.companyLogo || "/images/dashboard/company-logo1.svg",
@@ -114,6 +322,7 @@ const formatApplicationCard = (application) => ({
   type: application.jobSnapshot.jobType,
   salary: application.jobSnapshot.salary,
   experience: application.jobSnapshot.experience,
+  screeningAnswers: application.screeningAnswers || [],
   recruiterActivity:
     application.recruiterActivity?.lastActionLabel ||
     "Application submitted successfully",
@@ -124,11 +333,14 @@ const formatApplicationCard = (application) => ({
 
 export const applyToJob = asyncHandler(async (req, res) => {
   const { jobId } = req.params;
-  const { coverNote } = req.body;
+  const { coverNote, answers } = req.body;
 
   const [candidate, job] = await Promise.all([
     getCandidateOrThrow(req.user._id),
-    Job.findOne({ _id: jobId, status: "active" }),
+    Job.findOne({ _id: jobId, status: "active" }).populate(
+      "postedBy",
+      "name email"
+    ),
   ]);
 
   if (!job) {
@@ -144,12 +356,15 @@ export const applyToJob = asyncHandler(async (req, res) => {
     throw new ApiError(409, "You have already applied to this job.");
   }
 
+  const screeningAnswers = buildScreeningAnswers(job, answers);
+
   const application = await Application.create({
     candidate: candidate._id,
     candidateUser: req.user._id,
     job: job._id,
-    recruiter: job.postedBy,
-    coverNote,
+    recruiter: job.postedBy?._id,
+    coverNote: sanitizeText(coverNote, 1000),
+    screeningAnswers,
     jobSnapshot: {
       title: job.title,
       slug: job.slug,
@@ -195,15 +410,55 @@ export const applyToJob = asyncHandler(async (req, res) => {
   await Job.updateOne({ _id: job._id }, { $inc: { applicationsCount: 1 } });
   await bumpCacheVersion("jobs");
 
-  await createNotification({
-    recipient: job.postedBy,
-    type: "application_received",
-    title: "New application received",
-    message: `${candidate.user.name} applied for ${job.title}.`,
-    entityType: "application",
-    entityId: application._id,
-    actionUrl: `/recruiter/dashboard/${job._id}`,
-  });
+  if (job.postedBy?._id) {
+    await createNotification({
+      recipient: job.postedBy._id,
+      type: "application_received",
+      title: "New application received",
+      message: `${candidate.user.name} applied for ${job.title}.`,
+      entityType: "application",
+      entityId: application._id,
+      actionUrl: `/recruiter/dashboard/${job._id}`,
+    });
+  }
+
+  const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+  const jobUrl = clientUrl ? `${clientUrl}/jobs/${job.slug}` : undefined;
+
+  await Promise.all([
+    sendEmailSafely(
+      {
+        to: candidate.user.email,
+        subject: `Application submitted: ${job.title}`,
+        html: applicationSubmittedEmail({
+          name: candidate.user.name,
+          jobTitle: job.title,
+          companyName: job.company.name,
+          jobUrl,
+        }),
+        tags: [{ name: "category", value: "application_submitted" }],
+      },
+      "candidate application confirmation"
+    ),
+    job.postedBy?.email
+      ? sendEmailSafely(
+          {
+            to: job.postedBy.email,
+            subject: `New application for ${job.title}`,
+            html: newApplicationEmail({
+              recruiterName: job.postedBy.name,
+              candidateName: candidate.user.name,
+              jobTitle: job.title,
+              dashboardUrl: clientUrl
+                ? `${clientUrl}/recruiter/dashboard/${job._id}`
+                : undefined,
+            }),
+            tags: [{ name: "category", value: "application_received" }],
+          },
+          "recruiter application notification"
+        )
+      : Promise.resolve(null),
+  ]);
 
   res.status(201).json({
     success: true,
@@ -215,9 +470,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
 });
 
 export const getMyApplications = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
 
   const filter = { candidateUser: req.user._id };
 
@@ -225,8 +478,8 @@ export const getMyApplications = asyncHandler(async (req, res) => {
     filter.status = req.query.status;
   }
 
-  if (req.query.keyword) {
-    const keyword = new RegExp(req.query.keyword, "i");
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  if (keyword) {
     filter.$or = [
       { "jobSnapshot.title": keyword },
       { "jobSnapshot.companyName": keyword },

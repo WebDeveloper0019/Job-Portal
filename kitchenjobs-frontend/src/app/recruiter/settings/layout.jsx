@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import RecruiterDashboardShell from "@/components/recruiters/RecruiterDashboardShell";
 import { getServerAuthUser } from "@/lib/serverAuth";
 
 export default async function RecruiterSettingsLayout({ children }) {
@@ -7,5 +8,5 @@ export default async function RecruiterSettingsLayout({ children }) {
   if (!user) redirect("/recruiter");
   if (user.role !== "recruiter") redirect("/candidate/dashboard");
 
-  return children;
+  return <RecruiterDashboardShell>{children}</RecruiterDashboardShell>;
 }

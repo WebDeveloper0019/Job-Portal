@@ -112,3 +112,11 @@ export const getServerAuthUser = async () => {
 
   return mergeCandidateProfile(user, candidate);
 };
+
+export const getServerAdminUser = async () => {
+  const cookieHeader = await buildCookieHeader();
+  const authResult = await fetchServerApi("/admin-auth/me", cookieHeader);
+  const admin = authResult?.success ? authResult.data?.admin : null;
+
+  return admin?.role === "admin" ? admin : null;
+};

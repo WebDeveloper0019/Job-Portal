@@ -20,6 +20,11 @@ const applicationTimelineSchema = new mongoose.Schema(
 
 const interviewSchema = new mongoose.Schema(
   {
+    status: {
+      type: String,
+      enum: ["scheduled", "rescheduled", "cancelled", "completed"],
+      default: "scheduled",
+    },
     scheduledAt: Date,
     mode: {
       type: String,
@@ -28,6 +33,49 @@ const interviewSchema = new mongoose.Schema(
     location: { type: String, trim: true },
     meetingLink: { type: String, trim: true },
     notes: { type: String, trim: true, maxlength: 1000 },
+    cancellationReason: { type: String, trim: true, maxlength: 500 },
+    cancelledAt: Date,
+    rescheduledAt: Date,
+    completedAt: Date,
+    feedback: {
+      rating: { type: Number, min: 0, max: 5, default: 0 },
+      recommendation: {
+        type: String,
+        enum: ["", "strong_hire", "hire", "hold", "reject"],
+        default: "",
+      },
+      notes: { type: String, trim: true, maxlength: 1500 },
+      strengths: { type: String, trim: true, maxlength: 1000 },
+      concerns: { type: String, trim: true, maxlength: 1000 },
+      submittedAt: Date,
+      submittedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    },
+    reminderSentAt: Date,
+  },
+  { _id: false }
+);
+
+const applicationAnswerSchema = new mongoose.Schema(
+  {
+    questionId: { type: String, trim: true },
+    question: { type: String, trim: true, maxlength: 300 },
+    type: {
+      type: String,
+      enum: [
+        "short_text",
+        "long_text",
+        "yes_no",
+        "single_select",
+        "multi_select",
+        "number",
+        "date",
+      ],
+      default: "short_text",
+    },
+    answer: mongoose.Schema.Types.Mixed,
   },
   { _id: false }
 );
@@ -78,6 +126,7 @@ const applicationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 1000,
     },
+    screeningAnswers: [applicationAnswerSchema],
     jobSnapshot: {
       title: String,
       slug: String,
@@ -124,6 +173,7 @@ const applicationSchema = new mongoose.Schema(
 applicationSchema.index({ candidate: 1, job: 1 }, { unique: true });
 applicationSchema.index({ candidateUser: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ job: 1, status: 1, appliedAt: -1 });
+applicationSchema.index({ recruiter: 1, status: 1, appliedAt: -1 });
 
 const Application = mongoose.model("Application", applicationSchema);
 

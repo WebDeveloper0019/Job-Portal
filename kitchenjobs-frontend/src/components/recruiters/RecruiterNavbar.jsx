@@ -12,18 +12,18 @@ export default function RecruiterNavbar() {
         sticky top-0 z-[100]
         w-full
         border-b border-orange-100
-        bg-white/80 backdrop-blur-xl
+        bg-white
         overflow-visible
       "
     >
       <div
         className="
-          mx-auto max-w-[1536px] max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
+          mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
         "
       >
         <div
           className="
-           flex h-20 items-center justify-between overflow-visible
+           flex h-20 min-w-0 items-center justify-between overflow-visible
           "
         >
           {/* Logo */}

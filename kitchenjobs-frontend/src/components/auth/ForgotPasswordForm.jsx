@@ -2,34 +2,59 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ChefHat } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
+import { apiFetch } from "@/lib/apiClient";
+import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
+import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 
-const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const phonePattern = /^[6-9]\d{9}$/;
 
 const ForgotPasswordForm = () => {
-  const [email, setEmail] = useState("");
+  const router = useRouter();
+  const [phone, setPhone] = useState("");
   const [formError, setFormError] = useState("");
+  const [statusMessage, setStatusMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
   });
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    const sanitizedPhone = phone.replace(/\D/g, "").slice(-10);
 
-    if (!email.trim()) {
-      setFormError("Email is required.");
+    if (!sanitizedPhone) {
+      setFormError("Mobile number is required.");
       return;
     }
 
-    if (!emailPattern.test(email.trim())) {
-      setFormError("Please enter a valid email address.");
+    if (!phonePattern.test(sanitizedPhone)) {
+      setFormError("Enter a valid 10-digit Indian mobile number.");
       return;
     }
 
     setFormError("");
-    console.log({ email });
+    setStatusMessage("");
+    setIsSubmitting(true);
+
+    try {
+      const response = await apiFetch("/auth/password/send-reset-otp", {
+        method: "POST",
+        body: JSON.stringify({ phone: sanitizedPhone }),
+      });
+
+      await readApiJson(response, "We could not send reset OTP. Please try again.");
+      setStatusMessage("Reset OTP sent. Opening password reset page...");
+      router.push(`/reset-password?phone=${encodeURIComponent(sanitizedPhone)}`);
+    } catch (error) {
+      setFormError(
+        getFriendlyErrorMessage(error, "We could not send reset OTP. Please try again.")
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const inputClass = `
@@ -60,20 +85,7 @@ const ForgotPasswordForm = () => {
     <div className="w-full max-w-md heading-font">
       <div className="w-full rounded-[24px] border border-orange-100 bg-white/95 p-8 backdrop-blur-xl shadow-[0_24px_70px_rgba(249,115,22,0.14)] transition-all duration-500 hover:shadow-[0_30px_80px_rgba(249,115,22,0.18)]">
         <div className="mb-6 flex justify-center">
-          <Link href="/" className="group flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105 group-hover:shadow-xl group-hover:shadow-orange-300">
-              <ChefHat size={24} strokeWidth={2.2} />
-            </div>
-
-            <div className="leading-tight">
-              <h1 className="text-xl font-bold tracking-tight text-[#1F2937]">
-                KitchenJobs<span className="text-[#F97316]">.in</span>
-              </h1>
-              <p className="text-xs font-medium text-gray-500">
-                Hospitality Careers
-              </p>
-            </div>
-          </Link>
+          <AuthBrandLogo />
         </div>
 
         <div className="mb-7 text-center">
@@ -82,42 +94,51 @@ const ForgotPasswordForm = () => {
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Enter your email and we’ll send reset instructions.
+            Enter your registered mobile number and we&apos;ll send a reset OTP.
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
             <label
-              htmlFor="email"
+              htmlFor="phone"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Email
+              Mobile Number
             </label>
 
             <input
-              type="email"
-              name="email"
-              id="email"
-              value={email}
+              type="tel"
+              name="phone"
+              id="phone"
+              value={phone}
               onChange={(e) => {
-                setEmail(e.target.value);
+                setPhone(e.target.value);
                 setFormError("");
+                setStatusMessage("");
               }}
-              placeholder="Enter your registered email"
+              placeholder="Enter your registered mobile number"
               className={inputClass}
+              inputMode="numeric"
+              maxLength={10}
             />
 
             {formError && (
               <p className="mt-1 text-xs text-red-500">{formError}</p>
             )}
+            {statusMessage && (
+              <p className="mt-2 rounded-xl bg-green-50 px-4 py-3 text-xs font-medium text-green-700">
+                {statusMessage}
+              </p>
+            )}
           </div>
 
           <button
             type="submit"
+            disabled={isSubmitting}
             className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
           >
-            Send Reset Link
+            {isSubmitting ? "Sending OTP..." : "Send Reset OTP"}
           </button>
         </form>
 

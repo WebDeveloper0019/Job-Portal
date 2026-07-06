@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -15,11 +15,16 @@ import {
   MapPin,
   Share2,
   LinkIcon,
+  Users,
   Wallet,
 } from "lucide-react";
 import { FaFacebookF, FaInstagram, FaLinkedinIn } from "react-icons/fa";
 import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
+import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
+import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
+import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
+import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 
 const fallbackJob = {
   title: "Sous Chef",
@@ -29,62 +34,120 @@ const fallbackJob = {
   experience: "2-4 years",
   type: "Full Time",
   posted: "2 days ago",
+  applicationsCount: 0,
   openings: "4 Openings",
  
   logo: "/images/dashboard/company-logo1.svg",
   skills: ["Indian Cuisine", "Kitchen Operations", "Food Safety", "Menu Planning"],
-  socialLinks: [
-  {
-    name: "Website",
-    href: "#",
-    icon: Globe2,
-  },
-  {
-    name: "LinkedIn",
-    href: "#",
-    icon: FaLinkedinIn,
-  },
-  {
-    name: "Instagram",
-    href: "#",
-    icon: FaInstagram,
-  },
-  {
-    name: "Facebook",
-    href: "#",
-    icon: FaFacebookF,
-  },
-  {
-    name: "Twitter",
-    href: "#",
-    icon: LinkIcon,
-  },
-],
+  companyLinks: [],
+};
+
+const companyLinkIcons = {
+  Website: Globe2,
+  LinkedIn: FaLinkedinIn,
+  Instagram: FaInstagram,
+  Facebook: FaFacebookF,
+  Twitter: LinkIcon,
+};
+
+const formatRelativeTime = (value, fallback = "", now = Date.now()) => {
+  if (!value) return fallback;
+  if (!now) return fallback;
+  const time = new Date(value).getTime();
+  if (!Number.isFinite(time)) return fallback;
+
+  const diffSeconds = Math.max(0, Math.floor((now - time) / 1000));
+  if (diffSeconds < 60) return "Just now";
+
+  const diffMinutes = Math.floor(diffSeconds / 60);
+  if (diffMinutes < 60) {
+    return `${diffMinutes} ${diffMinutes === 1 ? "minute" : "minutes"} ago`;
+  }
+
+  const diffHours = Math.floor(diffMinutes / 60);
+  if (diffHours < 24) {
+    return `${diffHours} ${diffHours === 1 ? "hour" : "hours"} ago`;
+  }
+
+  const diffDays = Math.floor(diffHours / 24);
+  if (diffDays < 30) {
+    return `${diffDays} ${diffDays === 1 ? "day" : "days"} ago`;
+  }
+
+  const diffMonths = Math.floor(diffDays / 30);
+  if (diffMonths < 12) {
+    return `${diffMonths} ${diffMonths === 1 ? "month" : "months"} ago`;
+  }
+
+  const diffYears = Math.floor(diffMonths / 12);
+  return `${diffYears} ${diffYears === 1 ? "year" : "years"} ago`;
+};
+
+const formatApplicantCount = (count = 0) => {
+  const total = Number(count) || 0;
+  return `${total.toLocaleString("en-IN")} ${
+    total === 1 ? "applicant" : "applicants"
+  }`;
 };
 
 export default function JobDetailsPage() {
   const { slug } = useParams();
+  const router = useRouter();
   const [jobData, setJobData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const job = jobData
-    ? { ...jobData, socialLinks: fallbackJob.socialLinks }
-    : fallbackJob;
-  const { applied, apply, busy, message, saved, toggleSaved } =
-    useJobActions(jobData?.id);
+  const [notFoundData, setNotFoundData] = useState(null);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [nowTick, setNowTick] = useState(0);
+  const job = jobData || fallbackJob;
+  const postedLabel = formatRelativeTime(
+    job.publishedAt || job.createdAt,
+    job.posted,
+    nowTick
+  );
+  const applicantLabel = formatApplicantCount(job.applicationsCount);
+  const {
+    applied,
+    apply,
+    authPrompt,
+    busy,
+    dismissAuthPrompt,
+    message,
+    saved,
+    startApply,
+    toggleSaved,
+  } =
+    useJobActions(jobData?.id, {
+      callbackUrl: `/jobs/${slug}`,
+      onApplyIntent: () => setApplyModalOpen(true),
+    });
 
   useEffect(() => {
     if (!slug) return;
+    if (!isValidOpportunityDetailSlug(slug, "job")) {
+      router.replace("/jobs");
+      return;
+    }
     let mounted = true;
     apiFetch(`/jobs/${encodeURIComponent(slug)}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
-      
-        if (!response.ok) throw new Error(result.message || "Unable to load job.");
+        if (response.status === 404) {
+          if (mounted) setNotFoundData(result.data || { similar: [] });
+          return null;
+        }
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to load job.");
+        }
         return result;
       })
       .then((result) => {
-        if (mounted) setJobData(result.data?.job || null);
+        if (!mounted || !result) return;
+        if (result.data?.job?.type === "Internship") {
+          setNotFoundData({ similar: [] });
+          return;
+        }
+        setJobData(result.data?.job || null);
       })
       .catch((requestError) => {
         if (mounted) setError(requestError.message);
@@ -96,7 +159,31 @@ export default function JobDetailsPage() {
     return () => {
       mounted = false;
     };
-  }, [slug]);
+  }, [router, slug]);
+
+  useEffect(() => {
+    const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);
+    const interval = window.setInterval(() => setNowTick(Date.now()), 60000);
+    return () => {
+      window.clearTimeout(initialTick);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const submitApplication = async (payload) => {
+    const success = await apply(payload);
+    if (success) {
+      setJobData((current) =>
+        current
+          ? {
+              ...current,
+              applicationsCount: Number(current.applicationsCount || 0) + 1,
+            }
+          : current
+      );
+    }
+    return success;
+  };
 
   const shareJob = async () => {
     try {
@@ -122,6 +209,15 @@ export default function JobDetailsPage() {
     );
   }
 
+  if (notFoundData) {
+    return (
+      <OpportunityNotFound
+        type="job"
+        similar={notFoundData.similar || []}
+      />
+    );
+  }
+
   if (error || !jobData) {
     return (
       <main className="min-h-screen bg-[#F6FBFF]">
@@ -137,8 +233,8 @@ export default function JobDetailsPage() {
   return (
     <main className="min-h-screen bg-[#F6FBFF]">
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-6">
+        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-6">
             {/* Header */}
             <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
@@ -175,7 +271,12 @@ export default function JobDetailsPage() {
 
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        {job.posted}
+                        {postedLabel}
+                      </span>
+
+                      <span className="inline-flex items-center gap-1">
+                        <Users size={15} />
+                        {applicantLabel}
                       </span>
                     </div>
                   </div>
@@ -205,11 +306,11 @@ export default function JobDetailsPage() {
                 <InfoCard icon={BriefcaseBusiness} label="Job Type" value={job.type} />
                 <InfoCard icon={Building2} label="Openings" value={job.openings} />
               </div>
+            </section>
 
-
-              <div className="pt-6" >
-
-                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            {/* Job Description */}
+            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 Job Description
               </h2>
 
@@ -231,14 +332,11 @@ export default function JobDetailsPage() {
                   </p>
                 ))}
               </div>
+            </section>
 
-
-
-              
-              </div>
-              <div  className="pt-6">
-
-                  <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            {/* Skills */}
+            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 Required Skills
               </h2>
 
@@ -252,11 +350,10 @@ export default function JobDetailsPage() {
                   </span>
                 ))}
               </div>
-              </div>
+            </section>
 
-
-
-               <div className=" py-6 ">
+            {/* About Company */}
+            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                 About Company
               </h2>
@@ -265,17 +362,7 @@ export default function JobDetailsPage() {
                 {job.aboutCompany ||
                   "Company information will be shared by the recruiter."}
               </p>
-            </div>
-
-
             </section>
-
-          
-
-          
-
-         
-           
           </div>
 
           {/* Right Sidebar */}
@@ -283,7 +370,9 @@ export default function JobDetailsPage() {
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <button
                 type="button"
-                onClick={apply}
+                onClick={() => {
+                  if (startApply()) setApplyModalOpen(true);
+                }}
                 disabled={applied || busy === "apply"}
                 className="flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
               >
@@ -314,26 +403,56 @@ export default function JobDetailsPage() {
   </p>
 
   <div className="mt-5 grid grid-cols-2 gap-3">
-    {job.socialLinks.map((item) => {
-      const Icon = item.icon || LinkIcon;
-      return (
-        <Link
-          key={item.name}
-          href={item.href}
-          className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-orange-50 hover:text-[#F97316]"
-        >
-          <Icon size={17} className="text-[#F97316]" />
-          {item.name}
-        </Link>
-      );
-    })}
+    {job.companyLinks?.length ? (
+      job.companyLinks.map((item) => {
+        const Icon = companyLinkIcons[item.name] || LinkIcon;
+        return (
+          <Link
+            key={item.name}
+            href={item.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-orange-50 hover:text-[#F97316]"
+          >
+            <Icon size={17} className="text-[#F97316]" />
+            {item.name}
+          </Link>
+        );
+      })
+    ) : (
+      <div className="lg:col-span-2 rounded-2xl border border-dashed border-orange-200 bg-orange-50/50 px-4 py-4 text-sm text-gray-500">
+        The company has not added verified social links yet.
+      </div>
+    )}
   </div>
 </section>
 
-        
+            <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
+              <CalendarDays size={24} className="text-[#F97316]" />
+
+              <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
+                Hiring Timeline
+              </h3>
+
+              <p className="mt-2 text-sm leading-6 text-gray-500">
+                {job.hiringTimeline || "Recruiter usually responds within 3-5 working days."}
+              </p>
+            </section>
           </aside>
         </div>
       </section>
+      <GuestActionAuthPrompt
+        {...authPrompt}
+        onClose={dismissAuthPrompt}
+      />
+      <ApplyOpportunityModal
+        open={applyModalOpen}
+        opportunity={jobData}
+        type="job"
+        busy={busy}
+        onClose={() => setApplyModalOpen(false)}
+        onSubmit={submitApplication}
+      />
     </main>
   );
 }

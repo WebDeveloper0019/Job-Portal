@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ChefHat,
   LayoutDashboard,
   BriefcaseBusiness,
   Bookmark,
@@ -13,7 +13,6 @@ import {
   Settings,
   LogOut,
   X,
-  Bell,
   ChevronRight,
   ChevronDown,
   Sparkles,
@@ -29,6 +28,7 @@ import { logout } from "@/redux/slices/authSlice";
 import Dropdown from "../common/Navbar/dropdowns/Dropdown";
 import MegaMenu from "../common/Navbar/mega-menu/MegaMenu";
 import CategoryMegaMenu from "../common/Navbar/mega-menu/CategoryMegaMenu";
+import DashboardNotificationButton from "../common/DashboardNotificationButton";
 
 const companyLinks = [
   { name: "Top Hotels", href: "/companies/hotels" },
@@ -59,21 +59,19 @@ const drawerLinks = [
     href: "/candidate/applications",
     icon: BriefcaseBusiness,
     description: "Track applied jobs",
-    count: "12",
   },
   {
     name: "Saved Jobs",
     href: "/candidate/saved-jobs",
     icon: Bookmark,
     description: "Jobs to review later",
-    count: "8",
   },
-  {
-    name: "Resume",
-    href: "/candidate/resume",
-    icon: FileText,
-    description: "Upload and improve resume",
-  },
+  // {
+  //   name: "Resume",
+  //   href: "/candidate/resume",
+  //   icon: FileText,
+  //   description: "Upload and improve resume",
+  // },
   {
     name: "Settings",
     href: "/candidate/settings",
@@ -82,17 +80,14 @@ const drawerLinks = [
   },
 ];
 
-const quickStats = [
-  { label: "Applied", value: "12" },
-  { label: "Shortlisted", value: "3" },
-  { label: "Saved", value: "8" },
-];
+
 
 export default function CandidateHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
+  const [dashboardStats, setDashboardStats] = useState({ totalApplications: 0, shortlisted: 0, savedJobs: 0, profileCompletion: 0 });
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isAuthReady = hasHydrated;
   const candidateName =
@@ -110,9 +105,18 @@ export default function CandidateHeader() {
         (user?.role === "candidate" ? "Job seeker" : "Candidate")
       : "";
   const candidateAvatar = isAuthReady
-    ? user?.avatar || user?.profileImage || user?.photoURL
+    ? user?.avatar
     : null;
-  const profileStrength = 35;
+  const profileStrength = Number(dashboardStats.profileCompletion || user?.profileCompletion || 0);
+  const quickStats = [
+    { label: "Applied", value: String(dashboardStats.totalApplications || 0) },
+    { label: "Shortlisted", value: String(dashboardStats.shortlisted || 0) },
+    { label: "Saved", value: String(dashboardStats.savedJobs || 0) },
+  ];
+  const countByName = {
+    Applications: dashboardStats.totalApplications || 0,
+    "Saved Jobs": dashboardStats.savedJobs || 0,
+  };
   const initials = candidateName
     .split(" ")
     .map((part) => part[0])
@@ -120,6 +124,36 @@ export default function CandidateHeader() {
     .slice(0, 2)
     .toUpperCase();
 
+
+  useEffect(() => {
+    if (!isAuthReady || user?.role !== "candidate") return;
+
+    let active = true;
+
+    const loadDashboardStats = async () => {
+      try {
+        const response = await apiFetch("/candidate/dashboard");
+        const result = await response.json().catch(() => ({}));
+
+        if (!active || !response.ok || !result.success) return;
+
+        setDashboardStats({
+          totalApplications: Number(result.data?.stats?.totalApplications) || 0,
+          shortlisted: Number(result.data?.stats?.shortlisted) || 0,
+          savedJobs: Number(result.data?.stats?.savedJobs) || 0,
+          profileCompletion: Number(result.data?.profile?.profileCompletion) || 0,
+        });
+      } catch {
+        // Keep zero/cached values if stats cannot load.
+      }
+    };
+
+    loadDashboardStats();
+
+    return () => {
+      active = false;
+    };
+  }, [isAuthReady, user?.role]);
   const handleLogout = async () => {
     try {
       await apiFetch("/auth/logout", {
@@ -138,25 +172,22 @@ export default function CandidateHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-[1000] border-b border-orange-100 bg-white/90 backdrop-blur-xl">
+      <header className="sticky top-0 z-[1000] overflow-visible border-b border-orange-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-20 items-center justify-between">
+          <div className="flex h-20 min-w-0 items-center justify-between">
             <Link
               href="/candidate/dashboard"
-              className="group flex shrink-0 items-center gap-3"
+              className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
+              aria-label="KitchenJobs candidate dashboard"
             >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F97316] to-[#EA580C] text-white shadow-lg shadow-orange-200 transition-all duration-300 group-hover:scale-105">
-                <ChefHat size={24} strokeWidth={2.2} />
-              </div>
-
-              <div className="leading-tight">
-                <h1 className="text-xl font-bold tracking-tight text-[#1F2937] lg:text-2xl">
-                  KitchenJobs<span className="text-[#F97316]">.in</span>
-                </h1>
-                <p className="hidden text-xs font-medium text-gray-500 md:block">
-                  Hospitality Careers & Jobs
-                </p>
-              </div>
+              <Image
+        src="/images/logo/kitchenjobs.svg"
+        alt="KitchenJobs.in"
+        width={110}
+        height={80}
+        priority
+        className="  object-contain transition duration-300 group-hover:scale-[1.02] "
+      />
             </Link>
 
             <nav className="hidden items-center gap-4 lg:flex xl:gap-7">
@@ -186,11 +217,10 @@ export default function CandidateHeader() {
               <Dropdown title="Resources" links={resourceLinks} width="w-64" />
             </nav>
 
-            <div className="flex items-center gap-3">
-              <button className="relative hidden h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-gray-600 shadow-sm transition-all hover:bg-orange-50 hover:text-[#F97316] lg:flex">
-                <Bell size={19} />
-                <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#F97316]" />
-              </button>
+            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="hidden lg:block">
+                <DashboardNotificationButton activityHref="/notifications" />
+              </div>
 
               <button
                 type="button"
@@ -200,12 +230,12 @@ export default function CandidateHeader() {
                   flex
                   min-h-12
                   items-center
-                  gap-3
+                  gap-2
                   rounded-[18px]
                   border
                   border-orange-100
                   bg-white
-                  px-2.5
+                  px-2
                   py-2
                   shadow-[0_10px_30px_rgba(249,115,22,0.08)]
                   transition-all
@@ -237,7 +267,7 @@ export default function CandidateHeader() {
                 
                 </span>
 
-                <span className="hidden min-w-[128px] text-left sm:block">
+                <span className="hidden min-w-0 text-left sm:block sm:w-[128px]">
                   <span className="flex items-center gap-1.5">
                     {isAuthReady ? (
                       <>
@@ -459,7 +489,7 @@ export default function CandidateHeader() {
                       {item.description}
                     </span>
                   </span>
-                  {item.count ? (
+                  {countByName[item.name] !== undefined ? (
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-black ${
                         isActive
@@ -467,7 +497,7 @@ export default function CandidateHeader() {
                           : "bg-gray-100 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
                       }`}
                     >
-                      {item.count}
+                      {countByName[item.name]}
                     </span>
                   ) : (
                     <ChevronRight
@@ -504,3 +534,7 @@ export default function CandidateHeader() {
     </>
   );
 }
+
+
+
+

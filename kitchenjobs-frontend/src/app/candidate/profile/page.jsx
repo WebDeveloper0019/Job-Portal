@@ -33,11 +33,67 @@ const profileItems = [
   { label: "Resume", done: false },
 ];
 
-const fallbackSkills = [
-  "Indian Cuisine",
-  "Tandoor",
-  "Food Safety",
+const roleSuggestions = [
+  "Commis Chef",
+  "Demi Chef",
+  "Chef de Partie",
+  "Sous Chef",
+  "Executive Chef",
+  "Pastry Chef",
+  "Bakery Chef",
+  "Kitchen Helper",
+  "Steward",
+  "Bartender",
+  "Waiter",
+  "Restaurant Manager",
+  "Hotel Manager",
+  "Housekeeping Staff",
+  "Front Office Executive",
+];
+
+const locationSuggestions = [
+  "Delhi",
+  "Gurgaon",
+  "Noida",
+  "Mumbai",
+  "Bengaluru",
+  "Goa",
+  "Pune",
+  "Hyderabad",
+  "Chennai",
+  "Kolkata",
+];
+
+const departmentSuggestions = [
   "Kitchen Operations",
+  "Bakery & Pastry",
+  "F&B Service",
+  "Housekeeping",
+  "Front Office",
+  "Restaurant Management",
+  "Hotel Operations",
+];
+
+const cuisineSuggestions = [
+  "Indian",
+  "Tandoor",
+  "Continental",
+  "Chinese",
+  "Bakery",
+  "Pastry",
+  "South Indian",
+  "Italian",
+  "Food Safety",
+];
+
+const workplaceSuggestions = [
+  "Hotel",
+  "Restaurant",
+  "Cloud Kitchen",
+  "Cafe",
+  "Bakery",
+  "Resort",
+  "Catering",
 ];
 
 const defaultProfile = {
@@ -47,25 +103,32 @@ const defaultProfile = {
   city: "",
   dateOfBirth: "",
   avatar: "",
-  preferredRole: "Commis Chef",
-  preferredLocation: "Delhi NCR",
-  expectedSalary: "Rs. 25k/month",
-  jobType: "Full Time",
-  currentRole: "Commis Chef",
-  experience: "2 Years",
-  education: "Diploma",
-  educationEntries: [
-    {
-      id: "education-1",
-      level: "diploma",
-      course: "Diploma in Culinary Arts",
-      institute: "Delhi Institute of Hotel Management",
-      city: "Delhi",
-      startYear: "2022",
-      endYear: "2023",
-    },
-  ],
-  skills: fallbackSkills,
+  preferredRole: "",
+  preferredLocation: "",
+  expectedSalary: "",
+  jobType: "",
+  availabilityStatus: "actively_looking",
+  noticePeriod: "",
+  availableFrom: "",
+  preferredShift: "",
+  department: "",
+  cuisineSpecialization: "",
+  preferredWorkplace: "",
+  currentSalary: "",
+  openToRelocate: false,
+  openToLiveIn: false,
+  languagesText: "",
+  englishLevel: "",
+  certificatesText: "",
+  currentRole: "",
+  currentCompany: "",
+  experienceStartDate: "",
+  experienceEndDate: "",
+  experienceDescription: "",
+  experience: "",
+  education: "",
+  educationEntries: [],
+  skills: [],
 };
 
 const normalizeJobType = (jobType = "") => {
@@ -92,6 +155,224 @@ const createEducationEntry = () => ({
   endYear: "",
 });
 
+
+const normalizeAvatarUrl = (value = "") => {
+  const avatar = String(value || "").trim();
+  if (!avatar) return "";
+  if (/googleusercontent\.com/i.test(avatar)) return "";
+  if (avatar.startsWith("blob:") || avatar.startsWith("data:") || avatar.startsWith("http")) {
+    return avatar;
+  }
+  if (avatar.startsWith("/api/proxy/")) {
+    return avatar;
+  }
+  if (avatar.startsWith("/api/v1/")) {
+    return apiPath(avatar.replace(/^\/api\/v1\/?/, ""));
+  }
+  if (avatar.startsWith("/candidate/avatar")) {
+    return apiPath(avatar);
+  }
+  return avatar;
+};
+const formatExperienceMonths = (months = 0) => {
+  const total = Number(months) || 0;
+  if (total <= 0) return "Fresher";
+  const years = Math.floor(total / 12);
+  const remainingMonths = total % 12;
+  return [
+    years ? years + " " + (years === 1 ? "Year" : "Years") : "",
+    remainingMonths
+      ? remainingMonths + " " + (remainingMonths === 1 ? "Month" : "Months")
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+};
+
+const formatSalaryPreference = (preferences = {}) => {
+  const min = Number(preferences.expectedSalaryMin) || 0;
+  const max = Number(preferences.expectedSalaryMax) || 0;
+  const period = preferences.salaryPeriod === "yearly" ? "year" : "month";
+
+  if (!min && !max) return "";
+  if (min && max) {
+    return "Rs. " + min.toLocaleString("en-IN") + " - " + max.toLocaleString("en-IN") + "/" + period;
+  }
+  return "Rs. " + (min || max).toLocaleString("en-IN") + "/" + period;
+};
+
+const parseSalaryAmount = (value = "", label = "salary") => {
+  const raw = String(value || "").trim();
+  if (!raw) return undefined;
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new Error(`Enter a valid ${label} amount.`);
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
+  const match = normalized.match(/\d+(?:\.\d+)?/);
+  if (!match) throw new Error(`Enter a valid ${label} amount.`);
+
+  let amount = Number(match[0]);
+  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
+  else if (/\bk\b/.test(normalized)) amount *= 1000;
+
+  amount = Math.round(amount);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(`Enter a valid ${label} amount.`);
+  }
+  if (amount > 12000000) {
+    throw new Error(`${label} looks too high. Please enter a realistic amount.`);
+  }
+
+  return amount;
+};
+
+const parseSalaryPreference = (value = "") => {
+  const raw = String(value || "").trim();
+  if (!raw) {
+    return {
+      expectedSalaryMin: undefined,
+      expectedSalaryMax: undefined,
+      salaryPeriod: "monthly",
+    };
+  }
+
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new Error("Enter salary amount only. Links or HTML are not allowed.");
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
+  const numbers =
+    normalized.match(/\d+(?:\.\d+)?/g)?.map((item) => {
+      let amount = Number(item);
+      if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
+      else if (/\bk\b/.test(normalized)) amount *= 1000;
+      return Math.round(amount);
+    }) || [];
+  const hasYearly = /year|lpa|annual/i.test(raw);
+  const min = numbers[0];
+  const max = numbers[1] || numbers[0];
+
+  if (!min || !Number.isFinite(min) || min < 0) {
+    throw new Error("Enter a valid expected salary amount.");
+  }
+  if (max > 12000000) {
+    throw new Error("Expected salary looks too high. Please enter a realistic amount.");
+  }
+  if (max < min) {
+    throw new Error("Maximum expected salary must be higher than minimum expected salary.");
+  }
+
+  return {
+    expectedSalaryMin: min,
+    expectedSalaryMax: max,
+    salaryPeriod: hasYearly ? "yearly" : "monthly",
+  };
+};
+
+
+const splitList = (value = "") =>
+  String(value || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+const joinList = (items = []) => (Array.isArray(items) ? items.join(", ") : "");
+
+const formatDateInput = (value) => (value ? String(value).slice(0, 10) : "");
+const mapCandidateToForm = (candidate, authUser) => {
+  const account = candidate?.user || authUser || {};
+  const preferences = candidate?.jobPreferences || {};
+  const educationEntries =
+    Array.isArray(candidate?.education) && candidate.education.length
+      ? candidate.education.map((item, index) => ({
+          id: item._id || "education-" + index,
+          level: item.level || "other",
+          course: item.course || "",
+          institute: item.institute || "",
+          city: item.city || "",
+          startYear: item.startYear ? String(item.startYear) : "",
+          endYear: item.endYear ? String(item.endYear) : "",
+        }))
+      : defaultProfile.educationEntries;
+  const experienceEntries = Array.isArray(candidate?.experience)
+    ? candidate.experience
+    : [];
+  const firstExperience = experienceEntries[0] || {};
+
+  return {
+    ...defaultProfile,
+    name: account.name || authUser?.name || "",
+    email: account.email || authUser?.email || "",
+    phone: account.phone || authUser?.phone || "",
+    city: candidate?.currentCity || authUser?.city || authUser?.location || "",
+    dateOfBirth: candidate?.dateOfBirth
+      ? String(candidate.dateOfBirth).slice(0, 10)
+      : "",
+    avatar: normalizeAvatarUrl(account.avatar || authUser?.avatar || ""),
+    preferredRole: preferences.preferredRoles?.[0] || "",
+    preferredLocation: preferences.preferredLocations?.[0] || "",
+    expectedSalary: formatSalaryPreference(preferences),
+    jobType: preferences.jobTypes?.[0] || defaultProfile.jobType,
+    availabilityStatus: preferences.availabilityStatus || defaultProfile.availabilityStatus,
+    noticePeriod: preferences.noticePeriod || "",
+    availableFrom: formatDateInput(preferences.availableFrom),
+    preferredShift: preferences.shiftTypes?.[0] || defaultProfile.preferredShift,
+    department: joinList(candidate?.hospitalityDepartments),
+    cuisineSpecialization: joinList(candidate?.cuisineSpecializations),
+    preferredWorkplace: joinList(preferences.preferredWorkplaces),
+    currentSalary: preferences.currentSalary ? String(preferences.currentSalary) : "",
+    openToRelocate: Boolean(preferences.willingToRelocate),
+    openToLiveIn: Boolean(preferences.openToLiveIn),
+    languagesText: joinList(candidate?.languages),
+    englishLevel: candidate?.englishLevel || "",
+    certificatesText: joinList(candidate?.certificates),
+    currentRole: candidate?.headline || firstExperience.title || "",
+    currentCompany: firstExperience.company || "",
+    experienceStartDate: formatDateInput(firstExperience.startDate),
+    experienceEndDate: formatDateInput(firstExperience.endDate),
+    experienceDescription: firstExperience.description || "",
+    experience: formatExperienceMonths(candidate?.totalExperienceMonths),
+    education: educationEntries[0]?.course || "",
+    educationEntries,
+    experienceEntries,
+    skills: Array.isArray(candidate?.skills) && candidate.skills.length
+      ? candidate.skills
+      : [],
+    profileCompletion: Number(candidate?.profileCompletion) || 0,
+    resume: candidate?.resume || null,
+  };
+};
+
+const buildProfileChecklist = (data) => [
+  { label: "Basic Details", done: Boolean(data.name && data.city) },
+  {
+    label: "Job Preferences",
+    done: Boolean(data.preferredRole || data.preferredLocation || data.jobType),
+  },
+  { label: "Skills", done: Boolean(data.skills?.length) },
+  {
+    label: "Experience",
+    done: Boolean(
+      parseExperienceMonths(data.experience) ||
+        data.currentRole ||
+        data.experienceEntries?.length
+    ),
+  },
+  {
+    label: "Education",
+    done: Boolean(
+      data.educationEntries?.some((entry) => entry.course || entry.institute)
+    ),
+  },
+  {
+    label: "Resume",
+    done: Boolean(
+      data.resume?.originalName || data.resume?.url || data.resume?.signedUrl
+    ),
+  },
+];
+
 const normalizeEducationEntries = (entries = []) =>
   entries
     .filter((entry) => entry.course || entry.institute)
@@ -114,144 +395,251 @@ export default function CandidateProfilePage() {
   const [isEditingExperience, setIsEditingExperience] = useState(false);
   const [isEditingEducation, setIsEditingEducation] = useState(false);
   const [avatarError, setAvatarError] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [profileMessage, setProfileMessage] = useState("");
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [skillInput, setSkillInput] = useState("");
   const [formData, setFormData] = useState(defaultProfile);
   const avatarInputRef = useRef(null);
+  const resumeInputRef = useRef(null);
+  const cachedProfileAppliedRef = useRef(false);
 
   const isAuthReady = hasHydrated;
   const candidateAvatar = isAuthReady
-    ? formData.avatar || user?.avatar || user?.profileImage || user?.photoURL
+    ? normalizeAvatarUrl(
+        formData.avatar || user?.avatar
+      )
     : null;
+  const displayName = formData.name || user?.name || "Candidate";
+  const displayRole = formData.currentRole || user?.headline || "Job seeker";
+  const displayLocation =
+    formData.city || user?.city || user?.location || formData.preferredLocation || "Location not added";
 
   useEffect(() => {
     if (!isAuthReady) return;
 
-    // The authenticated profile is an external store snapshot that initializes
-    // this editable local draft whenever the signed-in user changes.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setFormData({
-      ...defaultProfile,
-      name:
-        user?.name ||
-        user?.fullName ||
-        user?.username ||
-        user?.email?.split("@")[0] ||
-        "",
-      email: user?.email || "",
-      phone: user?.phone || user?.mobile || "",
-      city: user?.city || user?.location || "",
-      dateOfBirth: user?.dateOfBirth
-        ? String(user.dateOfBirth).slice(0, 10)
-        : "",
-      avatar: user?.avatar || user?.profileImage || user?.photoURL || "",
-      preferredRole: user?.preferredRole || defaultProfile.preferredRole,
-      preferredLocation:
-        user?.preferredLocation || defaultProfile.preferredLocation,
-      expectedSalary: user?.expectedSalary || defaultProfile.expectedSalary,
-      jobType: user?.jobType || defaultProfile.jobType,
-      currentRole:
-        user?.headline || user?.profileTitle || defaultProfile.currentRole,
-      experience: user?.experience || defaultProfile.experience,
-      education: Array.isArray(user?.education)
-        ? user.education[0]?.course || defaultProfile.education
-        : user?.education || defaultProfile.education,
-      educationEntries: Array.isArray(user?.education) && user.education.length
-        ? user.education.map((item, index) => ({
-            id: item._id || `education-${index}`,
-            level: item.level || "other",
-            course: item.course || "",
-            institute: item.institute || "",
-            city: item.city || "",
-            startYear: item.startYear ? String(item.startYear) : "",
-            endYear: item.endYear ? String(item.endYear) : "",
-          }))
-        : defaultProfile.educationEntries,
-      skills: Array.isArray(user?.skills) && user.skills.length
-        ? user.skills
-        : fallbackSkills,
-    });
-  }, [isAuthReady, user]);
+    let active = true;
+    const hasCachedUser = Boolean(user?.id || user?._id || user?.email || user?.name);
+
+    if (hasCachedUser && !cachedProfileAppliedRef.current) {
+      cachedProfileAppliedRef.current = true;
+      setFormData(mapCandidateToForm(null, user));
+    }
+
+    const loadCandidateProfile = async () => {
+      setIsLoadingProfile(true);
+      setProfileError("");
+      try {
+        const [profileResponse, resumeResponse] = await Promise.all([
+          apiFetch("/candidate/me"),
+          apiFetch("/candidate/resume"),
+        ]);
+
+        const profileResult = await profileResponse.json().catch(() => ({}));
+        const resumeResult = await resumeResponse.json().catch(() => ({}));
+
+        if (!profileResponse.ok || !profileResult.success) {
+          throw new Error(
+            profileResult.message || "Unable to load candidate profile."
+          );
+        }
+
+        const candidate = profileResult.data?.candidate || {};
+        const resume = resumeResponse.ok
+          ? resumeResult.data?.resume || null
+          : null;
+        const nextData = mapCandidateToForm({ ...candidate, resume }, user);
+
+        if (!active) return;
+        setFormData(nextData);
+
+        const nextUser = {
+          ...(user || {}),
+          name: nextData.name,
+          email: nextData.email,
+          phone: nextData.phone,
+          avatar: nextData.avatar,
+          city: nextData.city,
+          location: nextData.city,
+          headline: nextData.currentRole,
+          skills: nextData.skills,
+          languages: splitList(nextData.languagesText),
+          hospitalityDepartments: splitList(nextData.department),
+          cuisineSpecializations: splitList(nextData.cuisineSpecialization),
+          certificates: splitList(nextData.certificatesText),
+          englishLevel: nextData.englishLevel || "",
+          education: nextData.educationEntries,
+        };
+        dispatch(updateAuthUser(nextUser));
+        localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
+      } catch (requestError) {
+        if (active) {
+          setProfileError(
+            hasCachedUser
+              ? "Could not refresh profile. Showing saved profile data from this device."
+              : requestError.message || "Unable to load candidate profile."
+          );
+        }
+      } finally {
+        if (active) setIsLoadingProfile(false);
+      }
+    };
+
+    loadCandidateProfile();
+  return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthReady]);
 
   const initials = useMemo(
     () =>
-      (formData.name || "Candidate")
+      displayName
         .split(" ")
         .map((part) => part[0])
         .join("")
         .slice(0, 2)
         .toUpperCase(),
-    [formData.name]
+    [displayName]
   );
 
-  const persistProfile = (nextData = formData) => {
-    const nextUser = {
-      ...(user || {}),
-      name: nextData.name,
-      email: nextData.email,
-      phone: nextData.phone,
-      city: nextData.city,
-      location: nextData.city,
-      dateOfBirth: nextData.dateOfBirth,
-      avatar: nextData.avatar,
-      preferredRole: nextData.preferredRole,
-      preferredLocation: nextData.preferredLocation,
-      expectedSalary: nextData.expectedSalary,
-      jobType: nextData.jobType,
-      headline: nextData.currentRole,
-      experience: nextData.experience,
-      education: nextData.educationEntries,
-      skills: nextData.skills,
-    };
+  const persistProfile = async (nextData = formData) => {
+    setProfileError("");
+    setProfileMessage("");
 
-    dispatch(updateAuthUser(nextUser));
-    localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
+    const salaryPreference = parseSalaryPreference(nextData.expectedSalary);
+    const currentSalary = parseSalaryAmount(nextData.currentSalary, "current salary");
 
-    apiFetch("/candidate/me", {
-      method: "PATCH",
-      body: JSON.stringify({
-        headline: nextData.currentRole,
-        currentCity: nextData.city,
-        dateOfBirth: nextData.dateOfBirth || null,
-        totalExperienceMonths: parseExperienceMonths(nextData.experience),
-        skills: nextData.skills,
-        education: normalizeEducationEntries(nextData.educationEntries),
-        jobPreferences: {
-          preferredRoles: nextData.preferredRole
-            ? [nextData.preferredRole]
+    setIsSavingProfile(true);
+
+    try {
+      const response = await apiFetch("/candidate/me", {
+        method: "PATCH",
+        body: JSON.stringify({
+          name: nextData.name,
+          headline: nextData.currentRole,
+          currentCity: nextData.city,
+          dateOfBirth: nextData.dateOfBirth || null,
+          totalExperienceMonths: parseExperienceMonths(nextData.experience),
+          skills: nextData.skills,
+          languages: splitList(nextData.languagesText),
+          hospitalityDepartments: splitList(nextData.department),
+          cuisineSpecializations: splitList(nextData.cuisineSpecialization),
+          certificates: splitList(nextData.certificatesText),
+          englishLevel: nextData.englishLevel || "",
+          education: normalizeEducationEntries(nextData.educationEntries),
+          experience: nextData.currentRole || nextData.currentCompany
+            ? [
+                {
+                  title: nextData.currentRole,
+                  company: nextData.currentCompany,
+                  startDate: nextData.experienceStartDate || undefined,
+                  endDate: nextData.experienceEndDate || undefined,
+                  currentlyWorking: !nextData.experienceEndDate,
+                  description: nextData.experienceDescription,
+                },
+              ]
             : [],
-          preferredLocations: nextData.preferredLocation
-            ? [nextData.preferredLocation]
-            : [],
-          jobTypes: [normalizeJobType(nextData.jobType)],
-        },
-      }),
-    }).catch(() => {});
+          jobPreferences: {
+            preferredRoles: nextData.preferredRole
+              ? [nextData.preferredRole]
+              : [],
+            preferredLocations: nextData.preferredLocation
+              ? [nextData.preferredLocation]
+              : [],
+            jobTypes: [normalizeJobType(nextData.jobType)],
+            shiftTypes: nextData.preferredShift ? [nextData.preferredShift] : [],
+            preferredWorkplaces: splitList(nextData.preferredWorkplace),
+            currentSalary,
+            noticePeriod: nextData.noticePeriod || undefined,
+            availableFrom: nextData.availableFrom || undefined,
+            availabilityStatus: nextData.availabilityStatus || "actively_looking",
+            willingToRelocate: Boolean(nextData.openToRelocate),
+            openToLiveIn: Boolean(nextData.openToLiveIn),
+            ...salaryPreference,
+          },
+        }),
+      });
+
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to save profile changes.");
+      }
+
+      const candidate = result.data?.candidate;
+      const savedData = candidate ? mapCandidateToForm(candidate, user) : nextData;
+      setFormData((current) => ({
+        ...savedData,
+        resume: current.resume || savedData.resume,
+      }));
+
+      const nextUser = {
+        ...(user || {}),
+        name: savedData.name,
+        email: savedData.email,
+        phone: savedData.phone,
+        city: savedData.city,
+        location: savedData.city,
+        avatar: savedData.avatar,
+        headline: savedData.currentRole,
+        skills: savedData.skills,
+        education: savedData.educationEntries,
+      };
+
+      dispatch(updateAuthUser(nextUser));
+      localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
+      setProfileMessage("Profile updated successfully.");
+      return savedData;
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const updateField = (field, value) => {
     setFormData((current) => ({ ...current, [field]: value }));
   };
 
-  const handleSaveBasic = () => {
-    persistProfile();
-    setIsEditingBasic(false);
+  const handleSaveBasic = async () => {
+    try {
+      await persistProfile();
+      setIsEditingBasic(false);
+    } catch (error) {
+      setProfileError(error.message || "Unable to save profile.");
+    }
   };
 
-  const handleSavePrefs = () => {
-    persistProfile();
-    setIsEditingPrefs(false);
+  const handleSavePrefs = async () => {
+    try {
+      await persistProfile();
+      setIsEditingPrefs(false);
+    } catch (error) {
+      setProfileError(error.message || "Unable to save preferences.");
+    }
   };
 
-  const handleSaveExperience = () => {
-    persistProfile();
-    setIsEditingExperience(false);
+  const handleSaveExperience = async () => {
+    try {
+      await persistProfile();
+      setIsEditingExperience(false);
+    } catch (error) {
+      setProfileError(error.message || "Unable to save experience.");
+    }
   };
 
-  const handleSaveEducation = () => {
-    persistProfile();
-    setIsEditingEducation(false);
+  const handleSaveEducation = async () => {
+    try {
+      await persistProfile();
+      setIsEditingEducation(false);
+    } catch (error) {
+      setProfileError(error.message || "Unable to save education.");
+    }
   };
+
+  const liveProfileItems = useMemo(() => buildProfileChecklist(formData), [formData]);
+  const completion = Number(formData.profileCompletion) || 0;
 
   const addSkill = () => {
     const skill = skillInput.trim();
@@ -271,7 +659,7 @@ export default function CandidateProfilePage() {
     };
 
     setFormData(nextData);
-    persistProfile(nextData);
+    persistProfile(nextData).catch((error) => setProfileError(error.message || "Unable to save profile."));
     setSkillInput("");
   };
 
@@ -282,7 +670,7 @@ export default function CandidateProfilePage() {
     };
 
     setFormData(nextData);
-    persistProfile(nextData);
+    persistProfile(nextData).catch((error) => setProfileError(error.message || "Unable to save profile."));
   };
 
   const addEducationEntry = () => {
@@ -312,7 +700,7 @@ export default function CandidateProfilePage() {
     };
 
     setFormData(nextData);
-    persistProfile(nextData);
+    persistProfile(nextData).catch((error) => setProfileError(error.message || "Unable to save profile."));
   };
 
   const handleAvatarChange = async (event) => {
@@ -368,7 +756,7 @@ export default function CandidateProfilePage() {
     } catch (error) {
       setFormData((current) => ({
         ...current,
-        avatar: user?.avatar || user?.profileImage || user?.photoURL || "",
+        avatar: normalizeAvatarUrl(user?.avatar || ""),
       }));
       setAvatarError(error.message || "Unable to upload profile image.");
 
@@ -384,6 +772,56 @@ export default function CandidateProfilePage() {
     }
   };
 
+  const handleResumeUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    setProfileError("");
+    setProfileMessage("");
+
+    if (!file) return;
+
+    if (file.type !== "application/pdf") {
+      setProfileError("Resume must be a PDF file.");
+      return;
+    }
+
+    if (file.size > 1 * 1024 * 1024) {
+      setProfileError("Resume must be 1MB or less.");
+      return;
+    }
+
+    setIsUploadingResume(true);
+
+    try {
+      const uploadData = new FormData();
+      uploadData.append("resume", file);
+
+      const response = await apiFetch("/candidate/resume/upload", {
+        method: "POST",
+        body: uploadData,
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to upload resume.");
+      }
+
+      const resume = result.data?.resume || null;
+      setFormData((current) => ({
+        ...current,
+        resume,
+        profileCompletion:
+          Number(result.data?.profileCompletion) ||
+          Number(current.profileCompletion) ||
+          0,
+      }));
+      setProfileMessage("Resume uploaded successfully.");
+    } catch (error) {
+      setProfileError(error.message || "Unable to upload resume.");
+    } finally {
+      setIsUploadingResume(false);
+    }
+  };
   return (
     <div className="space-y-8">
       <section className="overflow-hidden rounded-[34px] border border-orange-100 bg-white shadow-sm">
@@ -406,7 +844,7 @@ export default function CandidateProfilePage() {
                 ) : candidateAvatar ? (
                   <img
                     src={candidateAvatar}
-                    alt={formData.name || "Candidate"}
+                    alt={displayName}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -440,7 +878,7 @@ export default function CandidateProfilePage() {
               <div className="pb-1">
                 <h1 className=" text-3xl font-black tracking-tight text-[#111827]">
                   {isAuthReady ? (
-                    formData.name || "Candidate"
+                    displayName
                   ) : (
                     <span className="block h-8 w-48 animate-pulse rounded-full bg-orange-100" />
                   )}
@@ -449,11 +887,11 @@ export default function CandidateProfilePage() {
                 <div className="mt-3 flex flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#F97316]">
                     <BriefcaseBusiness size={14} />
-                    {formData.currentRole || "Job seeker"}
+                    {displayRole}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-600">
                     <MapPin size={14} />
-                    {formData.city || formData.preferredLocation || "Location not added"}
+                    {displayLocation}
                   </span>
                   {formData.dateOfBirth && (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
@@ -462,7 +900,6 @@ export default function CandidateProfilePage() {
                     </span>
                   )}
                 </div>
-
                 {avatarError && (
                   <p className="mt-2 text-xs font-semibold text-red-500">
                     {avatarError}
@@ -487,6 +924,17 @@ export default function CandidateProfilePage() {
         </div>
       </section>
 
+      {profileError && (
+        <div className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
+          {profileError}
+        </div>
+      )}
+      {profileMessage && (
+        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
+          {profileMessage}
+        </div>
+      )}
+
       <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
         <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:items-center">
           <div>
@@ -505,7 +953,7 @@ export default function CandidateProfilePage() {
             </p>
 
             <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {profileItems.map((item) => (
+              {liveProfileItems.map((item) => (
                 <div
                   key={item.label}
                   className={`rounded-2xl border p-4 ${
@@ -534,7 +982,7 @@ export default function CandidateProfilePage() {
                   Completion
                 </p>
                 <h3 className="mt-1 text-4xl font-bold text-[#1F2937]">
-                  35%
+                  {completion}%
                 </h3>
               </div>
 
@@ -542,16 +990,10 @@ export default function CandidateProfilePage() {
             </div>
 
             <div className="mt-6 h-3 overflow-hidden rounded-full bg-orange-100">
-              <div className="h-full w-[35%] rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C]" />
+              <div className="h-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C]" style={{ width: completion + "%" }} />
             </div>
 
-            <Link
-              href="/candidate/resume"
-              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
-            >
-              <Upload size={17} />
-              Upload Resume
-            </Link>
+            <button type="button" onClick={() => resumeInputRef.current?.click()} disabled={isUploadingResume} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"><Upload size={17} />{isUploadingResume ? "Uploading..." : formData.resume?.originalName ? "Replace Resume" : "Upload Resume"}</button>
           </div>
         </div>
       </section>
@@ -564,6 +1006,7 @@ export default function CandidateProfilePage() {
             onEdit={() => setIsEditingBasic(true)}
             onCancel={() => setIsEditingBasic(false)}
             onSave={handleSaveBasic}
+            isSaving={isSavingProfile}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <EditableInfo
@@ -576,7 +1019,7 @@ export default function CandidateProfilePage() {
               <EditableInfo
                 label="Email"
                 value={formData.email}
-                editable={isEditingBasic}
+                editable={false}
                 placeholder="Enter email"
                 type="email"
                 onChange={(value) => updateField("email", value)}
@@ -584,7 +1027,7 @@ export default function CandidateProfilePage() {
               <EditableInfo
                 label="Phone"
                 value={formData.phone}
-                editable={isEditingBasic}
+                editable={false}
                 placeholder="Enter phone number"
                 onChange={(value) => updateField("phone", value)}
               />
@@ -612,18 +1055,21 @@ export default function CandidateProfilePage() {
             onEdit={() => setIsEditingPrefs(true)}
             onCancel={() => setIsEditingPrefs(false)}
             onSave={handleSavePrefs}
+            isSaving={isSavingProfile}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <EditableInfo
                 label="Preferred Role"
                 value={formData.preferredRole}
                 editable={isEditingPrefs}
+                suggestions={roleSuggestions}
                 onChange={(value) => updateField("preferredRole", value)}
               />
               <EditableInfo
                 label="Preferred Location"
                 value={formData.preferredLocation}
                 editable={isEditingPrefs}
+                suggestions={locationSuggestions}
                 onChange={(value) => updateField("preferredLocation", value)}
               />
               <EditableInfo
@@ -634,10 +1080,24 @@ export default function CandidateProfilePage() {
               />
               <EditableInfo
                 label="Job Type"
+                options={["Full Time", "Part Time", "Internship", "Contract"]}
                 value={formData.jobType}
                 editable={isEditingPrefs}
                 onChange={(value) => updateField("jobType", value)}
               />
+              <EditableInfo label="Availability" options={[{ label: "Actively looking", value: "actively_looking" }, { label: "Open to offers", value: "open_to_offers" }, { label: "Not looking", value: "not_looking" }]} value={formData.availabilityStatus} editable={isEditingPrefs} placeholder="actively_looking / open_to_offers / not_looking" onChange={(value) => updateField("availabilityStatus", value)} />
+              <EditableInfo label="Notice Period" value={formData.noticePeriod} editable={isEditingPrefs} placeholder="Immediate / 15 days / 30 days" suggestions={["Immediate", "7 days", "15 days", "30 days", "45 days", "60 days"]} onChange={(value) => updateField("noticePeriod", value)} />
+              <EditableInfo label="Available From" value={formData.availableFrom} editable={isEditingPrefs} type="date" onChange={(value) => updateField("availableFrom", value)} />
+              <EditableInfo label="Preferred Shift" options={[{ label: "Morning", value: "morning" }, { label: "Evening", value: "evening" }, { label: "Night", value: "night" }, { label: "Rotational", value: "rotational" }, { label: "Split shift", value: "split" }]} value={formData.preferredShift} editable={isEditingPrefs} placeholder="morning / evening / night / rotational / split" onChange={(value) => updateField("preferredShift", value)} />
+              <EditableInfo label="Department" value={formData.department} editable={isEditingPrefs} placeholder="Kitchen Operations, Bakery & Pastry" suggestions={departmentSuggestions} onChange={(value) => updateField("department", value)} />
+              <EditableInfo label="Cuisine / Specialization" value={formData.cuisineSpecialization} editable={isEditingPrefs} placeholder="Indian, Tandoor, Bakery" suggestions={cuisineSuggestions} onChange={(value) => updateField("cuisineSpecialization", value)} />
+              <EditableInfo label="Preferred Workplace" value={formData.preferredWorkplace} editable={isEditingPrefs} placeholder="Hotel, Restaurant, Cloud kitchen" suggestions={workplaceSuggestions} onChange={(value) => updateField("preferredWorkplace", value)} />
+              <EditableInfo label="Current Salary" value={formData.currentSalary} editable={isEditingPrefs} placeholder="e.g. 25000" onChange={(value) => updateField("currentSalary", value)} />
+              <EditableInfo label="Languages" value={formData.languagesText} editable={isEditingPrefs} placeholder="Hindi, English, Marathi" onChange={(value) => updateField("languagesText", value)} />
+              <EditableInfo label="English Level" options={[{ label: "Basic", value: "basic" }, { label: "Good", value: "good" }, { label: "Fluent", value: "fluent" }]} value={formData.englishLevel} editable={isEditingPrefs} placeholder="basic / good / fluent" onChange={(value) => updateField("englishLevel", value)} />
+              <EditableInfo label="Certificates" value={formData.certificatesText} editable={isEditingPrefs} placeholder="Food Safety, Hotel Management" onChange={(value) => updateField("certificatesText", value)} />
+              <ToggleInfo label="Open to Relocate" checked={formData.openToRelocate} editable={isEditingPrefs} onChange={(value) => updateField("openToRelocate", value)} />
+              <ToggleInfo label="Open to Live-in Accommodation" checked={formData.openToLiveIn} editable={isEditingPrefs} onChange={(value) => updateField("openToLiveIn", value)} />
             </div>
           </EditableCard>
 
@@ -709,12 +1169,14 @@ export default function CandidateProfilePage() {
             onEdit={() => setIsEditingExperience(true)}
             onCancel={() => setIsEditingExperience(false)}
             onSave={handleSaveExperience}
+            isSaving={isSavingProfile}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <EditableInfo
                 label="Current Role"
                 value={formData.currentRole}
                 editable={isEditingExperience}
+                suggestions={roleSuggestions}
                 onChange={(value) => updateField("currentRole", value)}
               />
               <EditableInfo
@@ -723,17 +1185,20 @@ export default function CandidateProfilePage() {
                 editable={isEditingExperience}
                 onChange={(value) => updateField("experience", value)}
               />
+              <EditableInfo label="Company / Outlet" value={formData.currentCompany} editable={isEditingExperience} placeholder="Current or last company" onChange={(value) => updateField("currentCompany", value)} />
+              <EditableInfo label="Start Date" value={formData.experienceStartDate} editable={isEditingExperience} type="date" onChange={(value) => updateField("experienceStartDate", value)} />
+              <EditableInfo label="End Date" value={formData.experienceEndDate} editable={isEditingExperience} type="date" placeholder="Leave blank if current" onChange={(value) => updateField("experienceEndDate", value)} />
+              <EditableInfo label="Description" value={formData.experienceDescription} editable={isEditingExperience} placeholder="Describe your responsibilities" onChange={(value) => updateField("experienceDescription", value)} />
             </div>
             <div className="mt-4 rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
               <h3 className="font-bold text-[#1F2937]">
-                {formData.currentRole || "Current Role"}
+                {formData.currentRole || "Current role not added"}
               </h3>
               <p className="mt-1 text-sm text-gray-500">
-                The Grand Kitchen - Jan 2024 - Present
+                {formData.experience || "Experience not added"}
               </p>
               <p className="mt-3 text-sm leading-6 text-gray-500">
-                Assisted in daily kitchen preparation, inventory handling,
-                hygiene maintenance and live order execution.
+                This section now saves your headline and total experience to the backend.
               </p>
             </div>
           </StaticSection>
@@ -744,6 +1209,7 @@ export default function CandidateProfilePage() {
             onEdit={() => setIsEditingEducation(true)}
             onCancel={() => setIsEditingEducation(false)}
             onSave={handleSaveEducation}
+            isSaving={isSavingProfile}
           >
             <div className="space-y-4">
               {formData.educationEntries.map((entry, index) => (
@@ -780,18 +1246,15 @@ export default function CandidateProfilePage() {
             <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-orange-50 p-5 text-center">
               <FileText className="mx-auto text-[#F97316]" size={34} />
               <p className="mt-3 text-sm font-semibold text-[#1F2937]">
-                No resume uploaded
+                {formData.resume?.originalName || "No resume uploaded"}
               </p>
               <p className="mt-1 text-xs text-gray-500">
-                Upload your latest resume to apply faster.
+                {formData.resume?.uploadedAt
+                  ? "Uploaded " + new Date(formData.resume.uploadedAt).toLocaleDateString("en-IN")
+                  : "Upload your latest resume to apply faster."}
               </p>
 
-              <Link
-                href="/candidate/resume"
-                className="mt-5 inline-flex rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white"
-              >
-                Upload Resume
-              </Link>
+              <input ref={resumeInputRef} type="file" accept="application/pdf" className="hidden" onChange={handleResumeUpload} /><button type="button" onClick={() => resumeInputRef.current?.click()} disabled={isUploadingResume} className="mt-5 inline-flex rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60">{isUploadingResume ? "Uploading..." : formData.resume?.originalName ? "Replace Resume" : "Upload Resume"}</button><Link href="/candidate/resume" className="mt-3 block text-xs font-bold text-[#F97316] hover:text-orange-700">Open resume builder</Link>
             </div>
           </div>
 
@@ -828,7 +1291,7 @@ export default function CandidateProfilePage() {
   );
 }
 
-function EditableCard({ title, children, isEditing, onEdit, onCancel, onSave }) {
+function EditableCard({ title, children, isEditing, onEdit, onCancel, onSave, isSaving }) {
   return (
     <div className="rounded-[30px] border bg-white p-6 shadow-sm transition hover:border-orange-100">
       <div className="mb-5 flex items-center justify-between gap-3">
@@ -852,9 +1315,10 @@ function EditableCard({ title, children, isEditing, onEdit, onCancel, onSave }) 
             <button
               type="button"
               onClick={onSave}
-              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600"
+              disabled={isSaving}
+              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
             >
-              Save
+              {isSaving ? "Saving..." : "Save"}
             </button>
           </div>
         ) : (
@@ -880,20 +1344,51 @@ function EditableInfo({
   onChange,
   placeholder = "Not added",
   type = "text",
+  options,
+  suggestions,
 }) {
+  const suggestionListId = suggestions?.length
+    ? `candidate-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-suggestions`
+    : undefined;
+
   return (
     <div className="rounded-2xl border border-gray-100 bg-[#FAFAFA] p-4 transition focus-within:border-orange-200 focus-within:bg-white">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
         {label}
       </p>
       {editable ? (
-        <input
-          type={type}
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-          placeholder={placeholder}
-          className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
-        />
+        options?.length ? (
+          <select
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
+          >
+            <option value="">Select</option>
+            {options.map((option) => (
+              <option key={option.value || option} value={option.value || option}>
+                {option.label || option}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <>
+            <input
+              type={type}
+              value={value}
+              onChange={(event) => onChange(event.target.value)}
+              placeholder={placeholder}
+              list={suggestionListId}
+              className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
+            />
+            {suggestionListId ? (
+              <datalist id={suggestionListId}>
+                {suggestions.map((suggestion) => (
+                  <option key={suggestion} value={suggestion} />
+                ))}
+              </datalist>
+            ) : null}
+          </>
+        )
       ) : (
         <p className="mt-2 text-sm font-bold text-[#111827]">
           {value || "Not added"}
@@ -903,6 +1398,30 @@ function EditableInfo({
   );
 }
 
+function ToggleInfo({ label, checked, editable, onChange }) {
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-[#FAFAFA] p-4">
+      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+        {label}
+      </p>
+      {editable ? (
+        <button
+          type="button"
+          onClick={() => onChange(!checked)}
+          className={`mt-3 inline-flex rounded-full px-4 py-2 text-sm font-bold transition ${
+            checked ? "bg-[#F97316] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200"
+          }`}
+        >
+          {checked ? "Yes" : "No"}
+        </button>
+      ) : (
+        <p className="mt-2 text-sm font-bold text-[#111827]">
+          {checked ? "Yes" : "No"}
+        </p>
+      )}
+    </div>
+  );
+}
 function StaticSection({
   title,
   children,
@@ -910,6 +1429,7 @@ function StaticSection({
   onEdit,
   onCancel,
   onSave,
+  isSaving,
 }) {
   return (
     <div className="rounded-[30px] border border-gray-100 bg-white p-6 shadow-sm transition hover:border-orange-100">
@@ -934,9 +1454,10 @@ function StaticSection({
             <button
               type="button"
               onClick={onSave}
-              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600"
+              disabled={isSaving}
+              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
             >
-              Save
+              {isSaving ? "Saving..." : "Save"}
             </button>
           </div>
         ) : (
@@ -972,7 +1493,7 @@ function EducationEntryCard({
   };
 
   if (!isEditing) {
-    return (
+  return (
       <div className="rounded-2xl border  bg-[#FFFCFA] p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -995,7 +1516,6 @@ function EducationEntryCard({
       </div>
     );
   }
-
   return (
     <div className="rounded-2xl border  bg-[#FFFCFA] p-5">
       <div className="mb-4 flex items-center justify-between gap-3">
@@ -1099,3 +1619,24 @@ function Summary({ icon: Icon, label, value }) {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

@@ -2,6 +2,7 @@ import SavedJob from "../models/SavedJob.js";
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import { getSafePagination } from "../utils/querySafety.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -104,9 +105,7 @@ export const getSavedJobStatus = asyncHandler(async (req, res) => {
 });
 
 export const getMySavedJobs = asyncHandler(async (req, res) => {
-  const page = Math.max(Number(req.query.page) || 1, 1);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 10, 1), 50);
-  const skip = (page - 1) * limit;
+  const { page, limit, skip } = getSafePagination(req.query);
   const match = { candidateUser: req.user._id };
 
   const [savedJobs, total] = await Promise.all([

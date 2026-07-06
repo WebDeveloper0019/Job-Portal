@@ -16,107 +16,15 @@ import {
   FileText,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
-
-const fallbackRecommendedJobs = [
-  {
-    title: "Commis Chef",
-    company: "The Grand Kitchen",
-    location: "Delhi",
-    type: "Full Time",
-    salary: "Rs. 18k - Rs. 25k",
-    rating: "4.1",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Sous Chef",
-    company: "Urban Spice Hotels",
-    location: "Gurugram",
-    type: "Full Time",
-    salary: "Rs. 35k - Rs. 50k",
-    rating: "4.0",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Bakery Assistant",
-    company: "Fresh Oven Cafe",
-    location: "Noida",
-    type: "Internship",
-    salary: "Rs. 8k - Rs. 12k",
-    rating: "3.8",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Tandoor Chef",
-    company: "Royal Spice Kitchen",
-    location: "Delhi",
-    type: "Full Time",
-    salary: "Rs. 25k - Rs. 38k",
-    rating: "4.2",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Continental Cook",
-    company: "Blue Plate Cafe",
-    location: "Mumbai",
-    type: "Full Time",
-    salary: "Rs. 22k - Rs. 35k",
-    rating: "4.0",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    title: "Kitchen Helper",
-    company: "Quick Bowl Cloud Kitchen",
-    location: "Bengaluru",
-    type: "Full Time",
-    salary: "Rs. 14k - Rs. 18k",
-    rating: "3.9",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
-
-const fallbackTopCompanies = [
-  {
-    name: "Taj Hotels",
-    category: "Luxury Hotel Chain",
-    rating: "4.2",
-    openJobs: "128 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Oberoi Group",
-    category: "Premium Hospitality",
-    rating: "4.3",
-    openJobs: "86 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Barbeque Nation",
-    category: "Restaurant Chain",
-    rating: "4.0",
-    openJobs: "64 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Fresh Oven Cafe",
-    category: "Cafe & Bakery",
-    rating: "3.9",
-    openJobs: "42 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-  {
-    name: "Urban Spice Hotels",
-    category: "Hotels & Resorts",
-    rating: "4.1",
-    openJobs: "73 open jobs",
-    logo: "/images/dashboard/company-logo1.svg",
-  },
-];
+import { buildJobFilterPath } from "@/lib/jobFilterUrl";
 
 export default function CandidateDashboardPage() {
   const jobSliderRef = useRef(null);
   const companySliderRef = useRef(null);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
   const [topCompanies, setTopCompanies] = useState([]);
+  const [searchKeyword, setSearchKeyword] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
     let mounted = true;
@@ -128,6 +36,7 @@ export default function CandidateDashboardPage() {
       })
       .then((jobs) => {
         if (!mounted) return;
+        setLoadError("");
         setRecommendedJobs(jobs);
         const companies = Array.from(
           new Map(
@@ -147,8 +56,9 @@ export default function CandidateDashboardPage() {
       })
       .catch(() => {
         if (!mounted) return;
-        setRecommendedJobs(fallbackRecommendedJobs);
-        setTopCompanies(fallbackTopCompanies);
+        setLoadError("We could not load recommended jobs right now.");
+        setRecommendedJobs([]);
+        setTopCompanies([]);
       });
 
     return () => {
@@ -165,19 +75,23 @@ export default function CandidateDashboardPage() {
     });
   };
 
+  const searchHref = searchKeyword.trim()
+    ? buildJobFilterPath({ keyword: searchKeyword.trim() })
+    : "/jobs";
+
   return (
-    <div className="mt-2 space-y-8">
-      <section className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-orange-100 bg-white px-8 py-10 shadow-sm lg:px-12">
+    <div className="mt-2 min-w-0 space-y-8">
+      <section className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-orange-100 bg-white px-5 py-8 shadow-sm sm:px-8 sm:py-10 lg:px-12">
         <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-orange-100/60 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 h-44 w-44 rounded-full bg-orange-50 blur-3xl" />
 
-        <div className="relative z-10 grid items-center gap-12 lg:grid-cols-2">
-          <div className="max-w-xl">
+        <div className="relative z-10 grid min-w-0 items-center gap-12 lg:grid-cols-2">
+          <div className="min-w-0 max-w-xl">
             <span className="inline-flex body-font items-center rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
               Welcome Back
             </span>
 
-            <h1 className="mt-5 text-4xl font-bold leading-tight text-[#1F2937] lg:text-5xl">
+            <h1 className="mt-5 text-3xl font-bold leading-tight text-[#1F2937] sm:text-4xl lg:text-5xl">
               Find Your Next
               <span className="block text-[#F97316]">Kitchen Job</span>
             </h1>
@@ -187,17 +101,25 @@ export default function CandidateDashboardPage() {
               match your skills and career goals.
             </p>
 
-            <div className="mt-7 flex items-center rounded-2xl border border-orange-100 bg-white px-5 py-4 shadow-sm">
+            <div className="mt-7 flex min-w-0 items-center rounded-2xl border border-orange-100 bg-white px-4 py-3 shadow-sm sm:px-5 sm:py-4">
               <Search size={20} className="mr-3 shrink-0 text-gray-400" />
 
               <input
                 type="text"
+                value={searchKeyword}
+                onChange={(event) => setSearchKeyword(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    window.location.href = searchHref;
+                  }
+                }}
                 placeholder="Search chef, hotel, restaurant jobs..."
                 className="w-full bg-transparent text-sm text-gray-700 outline-none"
               />
 
               <Link
-                href="/jobs"
+                href={searchHref}
                 className="hidden rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 sm:inline-flex"
               >
                 Search
@@ -237,7 +159,7 @@ export default function CandidateDashboardPage() {
       </section>
 
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center justify-between gap-4">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
               Recommended jobs for you
@@ -268,6 +190,16 @@ export default function CandidateDashboardPage() {
           ref={jobSliderRef}
           className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {loadError && (
+            <div className="w-full rounded-2xl border border-red-100 bg-red-50 p-5 text-sm text-red-600">
+              {loadError}
+            </div>
+          )}
+          {!loadError && recommendedJobs.length === 0 && (
+            <div className="w-full rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-sm text-gray-500">
+              No recommended jobs found yet.
+            </div>
+          )}
           {recommendedJobs.map((job) => (
             <Link
               key={job.id || `${job.title}-${job.company}`}
@@ -333,7 +265,7 @@ export default function CandidateDashboardPage() {
         </div>
       </section>
 
-      <section className="rounded-[30px] bg-white p-6 shadow-sm">
+      {/* <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex items-center justify-between gap-4">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
@@ -365,6 +297,11 @@ export default function CandidateDashboardPage() {
           ref={companySliderRef}
           className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {!loadError && topCompanies.length === 0 && (
+            <div className="w-full rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-sm text-gray-500">
+              No hiring companies found yet.
+            </div>
+          )}
           {topCompanies.map((company) => (
             <Link
               key={company.name}
@@ -412,9 +349,9 @@ export default function CandidateDashboardPage() {
             </Link>
           ))}
         </div>
-      </section>
+      </section> */}
 
-      <section className="rounded-[30px] bg-white p-6 shadow-sm">
+      <section className="rounded-[30px] bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-6">
           <h2 className=" text-xl font-bold text-[#1F2937]">
             Career Insights

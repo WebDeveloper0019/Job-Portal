@@ -16,12 +16,12 @@ import {
   MapPin,
   Search,
   Sparkles,
-  Star,
 } from "lucide-react";
 import FilterSidebar from "@/components/jobs/FilterSidebar";
 import MobileFilterDrawer from "@/components/jobs/MobileFilterDrawer";
 import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
+import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import {
   buildJobFilterPath,
   parseJobFilterPath,
@@ -62,10 +62,13 @@ const getRouteState = (pathname = "/jobs", searchString = "") => {
   const value = (key) => pretty[key] ?? queryValue(params, key);
   const salaryMinLpa = Number(value("salaryMinLpa"));
   const salaryMaxLpa = Number(value("salaryMaxLpa"));
+  const jobType = toArray(value("jobType")).filter(
+    (type) => type !== "internship"
+  );
 
   return {
     filters: {
-      jobType: toArray(value("jobType")),
+      jobType,
       experience: toArray(value("experienceBands")),
       salaryMinLpa: Number.isFinite(salaryMinLpa) ? salaryMinLpa : 0,
       salaryMaxLpa:
@@ -103,10 +106,16 @@ const serializeFilterState = (filters, keyword, sort) => {
 
 const buildApiQuery = (filters, keyword, sort, cursor = "") => {
   const serialized = serializeFilterState(filters, keyword, sort);
-  const query = new URLSearchParams({ limit: "20", sort });
+  const query = new URLSearchParams({
+    limit: "20",
+    sort,
+    opportunityType: "jobs",
+    jobType: "full_time,part_time,contract,temporary",
+  });
 
   Object.entries(serialized).forEach(([key, value]) => {
     if (value === undefined || value === null || value === "") return;
+    if (Array.isArray(value) && value.length === 0) return;
     if (key === "salaryMinLpa") {
       query.set("salaryMin", String(Number(value) * 100000));
       query.set("salaryUnit", "annual");
@@ -124,23 +133,37 @@ const buildApiQuery = (filters, keyword, sort, cursor = "") => {
   return query;
 };
 
-function SaveJobButton({ job }) {
-  const { saved, busy, toggleSaved } = useJobActions(job.id);
+function JobCardActions({ job }) {
+  const {
+    authPrompt,
+    busy,
+    dismissAuthPrompt,
+    saved,
+    toggleSaved,
+  } = useJobActions(job.id, {
+    callbackUrl: `/jobs/${job.slug}`,
+  });
 
   return (
-    <button
-      type="button"
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        toggleSaved();
-      }}
-      disabled={busy === "save"}
-      className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50"
-      aria-label={saved ? "Remove saved job" : "Save job"}
-    >
-      <Bookmark size={18} className={saved ? "fill-current" : ""} />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          toggleSaved();
+        }}
+        disabled={busy === "save"}
+        className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50"
+        aria-label={saved ? "Remove saved job" : "Save job"}
+      >
+        <Bookmark size={18} className={saved ? "fill-current" : ""} />
+      </button>
+      <GuestActionAuthPrompt
+        {...authPrompt}
+        onClose={dismissAuthPrompt}
+      />
+    </>
   );
 }
 
@@ -386,7 +409,7 @@ export default function JobsPage() {
   }, [filters]);
 
   return (
-    <main className="min-h-screen bg-[#F6FBFF]">
+    <main className="min-h-screen overflow-x-hidden bg-[#F6FBFF]">
       <section className="border-b border-orange-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="relative rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
@@ -465,7 +488,7 @@ export default function JobsPage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[310px_1fr] lg:px-8">
+      <section className="mx-auto grid max-w-7xl min-w-0 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:px-8">
         <aside className="hidden lg:block">
           <div className="sticky top-28 space-y-5">
             <FilterSidebar
@@ -502,11 +525,11 @@ export default function JobsPage() {
                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
                   Recommended jobs
                 </h2>
-                {/* <p className="mt-1 text-sm text-gray-500">
+                <p className="mt-1 text-sm text-gray-500">
                   {loading
                     ? "Loading jobs..."
                     : `${jobs.length}${hasMore ? "+" : ""} jobs loaded`}
-                </p> */}
+                </p>
               </div>
 
               <div className="flex gap-3">
@@ -597,13 +620,6 @@ export default function JobsPage() {
                         <Clock3 size={15} />
                         {job.posted}
                       </span>
-                      <span className="inline-flex items-center gap-1">
-                        <Star
-                          size={15}
-                          className="fill-[#F97316] text-[#F97316]"
-                        />
-                        {job.rating} · {job.reviews}
-                      </span>
                     </div>
                     <p className="mt-4 font-bold text-[#1F2937]">
                       {job.salary}
@@ -621,11 +637,8 @@ export default function JobsPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-3 xl:flex-col xl:items-end">
-                  <SaveJobButton job={job} />
-                  <span className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition group-hover:bg-orange-600">
-                    Apply Now
-                  </span>
+                <div className="flex shrink-0 items-center gap-3 xl:items-end">
+                  <JobCardActions job={job} />
                 </div>
               </div>
             </Link>

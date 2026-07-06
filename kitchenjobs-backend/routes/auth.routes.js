@@ -1,12 +1,19 @@
-﻿import express from "express";
+import express from "express";
 import {
   getMe,
   getCsrfToken,
   googleAuth,
   login,
   logout,
+  refreshSession,
   register,
+  resetPasswordWithOtp,
+  sendLoginOtp,
+  sendPasswordResetOtp,
+  sendPhoneVerificationOtp,
   sendRegistrationOtp,
+  verifyLoginOtp,
+  verifyPhoneVerificationOtp,
   verifyRegistrationOtp,
 } from "../controllers/auth.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
@@ -17,9 +24,19 @@ router.post("/register", register);
 router.post("/register/send-otp", sendRegistrationOtp);
 router.post("/register/verify-otp", verifyRegistrationOtp);
 router.post("/login", login);
+router.post("/login/send-otp", sendLoginOtp);
+router.post("/login/verify-otp", verifyLoginOtp);
+router.post("/password/send-reset-otp", sendPasswordResetOtp);
+router.post("/password/reset-with-otp", resetPasswordWithOtp);
+router.post("/phone/send-otp", protect, sendPhoneVerificationOtp);
+router.post("/phone/verify-otp", protect, verifyPhoneVerificationOtp);
 router.post("/google", googleAuth);
-router.post("/logout", logout);
+router.post("/refresh", refreshSession);
+router.post("/logout", protect, logout);
 router.get("/csrf", getCsrfToken);
 router.get("/me", protect, getMe);
 
 export default router;
+
+
+

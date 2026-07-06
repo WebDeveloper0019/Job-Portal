@@ -61,8 +61,8 @@ export default function CategoryMegaMenu({
 </div>
 
       {open && (
-        <div className="absolute left-1/2 -translate-x-1/3 top-full mt-2 flex w-[90vw] max-w-[900px] bg-white/75 backdrop-blur-2xl rounded-3xl shadow-[0_20px_60px_rgba(0,0,0,0.12)] border border-orange-100 overflow-hidden z-[999]">
-          <div className={`${leftWidth} bg-orange-50/80 p-5`}>
+        <div className="absolute left-1/2 -translate-x-1/3 top-full mt-2 flex w-[82vw] max-w-[760px] bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.14)] border border-orange-100 overflow-hidden z-[999]">
+          <div className={`${leftWidth} bg-orange-50 p-3`}>
             {Object.entries(menuData).map(([key, category]) => {
               const Icon = category.icon;
 
@@ -70,7 +70,7 @@ export default function CategoryMegaMenu({
                 <div
                   key={key}
                   onMouseEnter={() => setActiveCategory(key)}
-                  className={`flex items-center gap-3 p-4 rounded-xl cursor-pointer transition-all ${
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all ${
                     activeCategory === key
                       ? "bg-white shadow-sm text-[#F97316]"
                       : "hover:bg-white"
@@ -92,12 +92,12 @@ export default function CategoryMegaMenu({
             })}
           </div>
 
-          <div className="flex-1 p-8">
-            <h3 className="text-lg font-semibold mb-5">
+          <div className="flex-1 p-5">
+            <h3 className="text-base font-semibold mb-3">
               {rightTitle}
             </h3>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-2">
               {menuData[activeCategory][rightKey].map((item) => {
                 const label = item.label;
                 const href = item.href;
@@ -107,7 +107,7 @@ export default function CategoryMegaMenu({
                   <Link
                     key={label}
                     href={href}
-                    className="flex cursor-pointer items-center text-sm body-font font-medium text-gray-700 gap-3 p-4 rounded-2xl hover:bg-orange-50 transition"
+                    className="flex cursor-pointer items-center text-sm body-font font-medium text-gray-700 gap-2.5 px-3 py-2.5 rounded-xl hover:bg-orange-50 transition"
                   >
                     {RoleIcon && (
                       <RoleIcon
@@ -122,7 +122,7 @@ export default function CategoryMegaMenu({
               })}
             </div>
 
-            <div className="mt-6 pt-6 border-t flex items-center justify-between">
+            <div className="mt-4 pt-4 border-t flex items-center justify-between">
               <Link
                 href={browseHref}
                 className="text-[#F97316] cursor-pointer font-semibold"

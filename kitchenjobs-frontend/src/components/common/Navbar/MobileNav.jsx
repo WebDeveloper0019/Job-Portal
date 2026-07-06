@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useState } from "react";
 
 import {
@@ -8,11 +9,12 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-  ChefHat,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
+import AuthProfileMenu from "./AuthProfileMenu";
+import { useAppSelector } from "@/redux/hooks";
 
 const resourceLinks = [
   { name: "Career Guide", href: "/career-guide" },
@@ -70,6 +72,9 @@ function getMegaMenuLinks(menuData, rightKey) {
 }
 
 export default function MobileNav() {
+  const { hasHydrated, isAuthenticated, user } = useAppSelector(
+    (state) => state.auth
+  );
   const [open, setOpen] = useState(false);
 
   const [jobsOpen, setJobsOpen] = useState(false);
@@ -166,16 +171,15 @@ lg:hidden
               border-b
             "
           >
-            <div className="flex items-center gap-2">
-              <ChefHat
-                size={22}
-                className="text-orange-500"
+            <Link href="/" onClick={closeMenu} aria-label="KitchenJobs home">
+              <Image
+                src="/images/logo/kitchenjobs.svg"
+                alt="KitchenJobs.in"
+                width={190}
+                height={54}
+                className="h-11 w-auto object-contain"
               />
-
-              <span className="font-bold">
-                KitchenJobs
-              </span>
-            </div>
+            </Link>
 
             <button onClick={() => setOpen(false)}>
               <X size={24} />
@@ -396,58 +400,40 @@ lg:hidden
 
             <hr className="my-5" />
 
-            <Link
-              href="/login"
-              onClick={closeMenu}
-              className="
-                block
-                py-3
-              "
-            >
-              Login
-            </Link>
-
-            <Link
-              href="/register"
-              onClick={closeMenu}
-              className="
-                block
-                py-3
-              "
-            >
-              Register
-            </Link>
-
-            <Link
-              href="/recruiters"
-              onClick={closeMenu}
-              className="
-                mt-5
-
-                flex
-                items-center
-                justify-center
-
-                w-full
-
-                py-3
-
-                rounded-xl
-
-                bg-[#F97316]
-
-                text-white
-                font-semibold
-
-                shadow-lg
-                shadow-orange-200
-              "
-            >
-              Hire Talent
-            </Link>
+            {hasHydrated && isAuthenticated ? (
+              <AuthProfileMenu user={user} mobile onNavigate={closeMenu} />
+            ) : hasHydrated ? (
+              <>
+                <Link
+                  href="/login"
+                  onClick={closeMenu}
+                  className="block py-3"
+                >
+                  Login
+                </Link>
+                <Link
+                  href="/register"
+                  onClick={closeMenu}
+                  className="block py-3"
+                >
+                  Register
+                </Link>
+                <Link
+                  href="/recruiter"
+                  onClick={closeMenu}
+                  className="mt-5 flex w-full items-center justify-center rounded-xl bg-[#F97316] py-3 font-semibold text-white shadow-lg shadow-orange-200"
+                >
+                  Hire Talent
+                </Link>
+              </>
+            ) : (
+              <div className="h-12 w-full animate-pulse rounded-xl bg-orange-50" />
+            )}
           </div>
         </div>
       </div>
     </>
   );
 }
+
+

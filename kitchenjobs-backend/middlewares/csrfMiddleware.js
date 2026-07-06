@@ -17,7 +17,9 @@ export const csrfMiddleware = (req, res, next) => {
   if (!cookieToken || !headerToken || cookieToken !== headerToken) {
     return res.status(403).json({
       success: false,
-      message: "Invalid or missing CSRF token.",
+      code: "SECURITY_TOKEN_INVALID",
+      message:
+        "Your security session has expired. Refresh the page and try again.",
     });
   }
 

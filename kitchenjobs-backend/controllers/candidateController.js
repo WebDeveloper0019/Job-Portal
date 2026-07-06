@@ -1,11 +1,15 @@
 import Candidate from "../models/Candidate.js";
 import Application from "../models/Application.js";
+import SavedJob from "../models/SavedJob.js";
 import User from "../models/user.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import axios from "axios";
+import { Readable } from "stream";
 import {
   buildR2Key,
   deleteFromR2,
+  getR2Object,
   getR2SignedUrl,
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
@@ -20,6 +24,10 @@ const allowedProfileFields = [
   "languages",
   "bio",
   "openToWork",
+  "hospitalityDepartments",
+  "cuisineSpecializations",
+  "certificates",
+  "englishLevel",
   "jobPreferences",
   "education",
   "experience",
@@ -46,24 +54,165 @@ const sanitizeStringArray = (items, maxItems = 30) => {
   ].slice(0, maxItems);
 };
 
+const sanitizeText = (value, maxLength = 1000) =>
+  String(value || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+
+const parseSalaryAmount = (value, label = "salary") => {
+  if (value === undefined || value === null || value === "") return undefined;
+
+  const raw = String(value).trim();
+  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
+    throw new ApiError(400, `Enter a valid ${label} amount.`);
+  }
+
+  const normalized = raw.replace(/,/g, "").toLowerCase();
+  const match = normalized.match(/\d+(?:\.\d+)?/);
+  if (!match) {
+    throw new ApiError(400, `Enter a valid ${label} amount.`);
+  }
+
+  let amount = Number(match[0]);
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new ApiError(400, `Enter a valid ${label} amount.`);
+  }
+
+  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) {
+    amount *= 100000;
+  } else if (/\bk\b/.test(normalized)) {
+    amount *= 1000;
+  }
+
+  amount = Math.round(amount);
+  if (amount > 12000000) {
+    throw new ApiError(400, `${label} looks too high. Please enter a realistic amount.`);
+  }
+
+  return amount;
+};
+
+const sanitizeJobPreferences = (preferences = {}) => {
+  const salaryPeriod =
+    preferences.salaryPeriod === "yearly" ? "yearly" : "monthly";
+  const expectedSalaryMin = parseSalaryAmount(
+    preferences.expectedSalaryMin,
+    "minimum expected salary"
+  );
+  const expectedSalaryMax = parseSalaryAmount(
+    preferences.expectedSalaryMax,
+    "maximum expected salary"
+  );
+  const currentSalary = parseSalaryAmount(
+    preferences.currentSalary,
+    "current salary"
+  );
+
+  if (
+    expectedSalaryMin !== undefined &&
+    expectedSalaryMax !== undefined &&
+    expectedSalaryMax < expectedSalaryMin
+  ) {
+    throw new ApiError(
+      400,
+      "Maximum expected salary must be higher than minimum expected salary."
+    );
+  }
+
+  return {
+    ...preferences,
+    preferredRoles: sanitizeStringArray(preferences.preferredRoles, 20),
+    preferredLocations: sanitizeStringArray(preferences.preferredLocations, 20),
+    preferredWorkplaces: sanitizeStringArray(preferences.preferredWorkplaces, 10),
+    expectedSalaryMin,
+    expectedSalaryMax,
+    currentSalary,
+    salaryPeriod,
+    noticePeriod: sanitizeText(preferences.noticePeriod, 60),
+  };
+};
+
+const sanitizeName = (value) => {
+  const name = sanitizeText(value, 80);
+  if (!name) return "";
+
+  if (!/^[\p{L}][\p{L}\p{M} .'-]{1,79}$/u.test(name)) {
+    throw new ApiError(400, "Enter a valid full name.");
+  }
+
+  return name;
+};
+
+const sanitizeResumeDraft = (draft = {}) => ({
+  name: sanitizeText(draft.name, 80),
+  headline: sanitizeText(draft.headline, 140),
+  city: sanitizeText(draft.city, 80),
+  phone: sanitizeText(draft.phone, 30),
+  email: sanitizeText(draft.email, 120),
+  summary: sanitizeText(draft.summary, 700),
+  skills: sanitizeStringArray(draft.skills, 18),
+  languages: sanitizeStringArray(draft.languages, 10),
+  experience: Array.isArray(draft.experience)
+    ? draft.experience.slice(0, 6).map((item) => ({
+        title: sanitizeText(item?.title, 120),
+        company: sanitizeText(item?.company, 160),
+        city: sanitizeText(item?.city, 80),
+        duration: sanitizeText(item?.duration, 80),
+        description: sanitizeText(item?.description, 700),
+      }))
+    : [],
+  education: Array.isArray(draft.education)
+    ? draft.education.slice(0, 5).map((item) => ({
+        course: sanitizeText(item?.course, 120),
+        institute: sanitizeText(item?.institute, 160),
+        city: sanitizeText(item?.city, 80),
+        year: sanitizeText(item?.year, 40),
+      }))
+    : [],
+  certifications: sanitizeStringArray(draft.certifications, 10),
+});
+
+const extractGeminiJson = (text = "") => {
+  const clean = String(text)
+    .replace(/```json/gi, "")
+    .replace(/```/g, "")
+    .trim();
+  const start = clean.indexOf("{");
+  const end = clean.lastIndexOf("}");
+
+  if (start === -1 || end === -1 || end <= start) {
+    throw new ApiError(502, "AI could not create a valid resume draft.", {
+      code: "AI_RESPONSE_INVALID",
+    });
+  }
+
+  return JSON.parse(clean.slice(start, end + 1));
+};
+
 const calculateProfileCompletion = (candidate) => {
   let score = 0;
 
-  if (candidate.headline) score += 10;
-  if (candidate.currentCity) score += 10;
-  if (candidate.jobPreferences?.preferredRoles?.length) score += 12;
-  if (candidate.jobPreferences?.preferredLocations?.length) score += 10;
-  if (
-    candidate.jobPreferences?.expectedSalaryMin ||
-    candidate.jobPreferences?.expectedSalaryMax
-  ) {
-    score += 8;
-  }
-  if (candidate.jobPreferences?.jobTypes?.length) score += 8;
-  if (candidate.skills?.length) score += 15;
-  if (candidate.experience?.length) score += 12;
-  if (candidate.education?.length) score += 10;
-  if (candidate.resume?.url) score += 15;
+  if (candidate.user?.name) score += 5;
+  if (candidate.currentCity) score += 8;
+  if (candidate.headline) score += 8;
+  if (candidate.jobPreferences?.preferredRoles?.length) score += 8;
+  if (candidate.jobPreferences?.preferredLocations?.length) score += 8;
+  if (candidate.jobPreferences?.jobTypes?.length) score += 5;
+  if (candidate.jobPreferences?.expectedSalaryMin || candidate.jobPreferences?.expectedSalaryMax) score += 6;
+  if (candidate.jobPreferences?.noticePeriod || candidate.jobPreferences?.availableFrom) score += 6;
+  if (candidate.jobPreferences?.shiftTypes?.length) score += 4;
+  if (candidate.jobPreferences?.willingToRelocate || candidate.jobPreferences?.openToLiveIn) score += 4;
+  if (candidate.hospitalityDepartments?.length) score += 6;
+  if (candidate.cuisineSpecializations?.length) score += 6;
+  if (candidate.skills?.length) score += 10;
+  if (candidate.experience?.length) score += 8;
+  if (candidate.education?.length) score += 6;
+  if (candidate.languages?.length || candidate.englishLevel) score += 4;
+  if (candidate.certificates?.length) score += 3;
+  if (candidate.resume?.url || candidate.resume?.publicId) score += 15;
 
   return Math.min(score, 100);
 };
@@ -112,8 +261,130 @@ export const getMyCandidateProfile = asyncHandler(async (req, res) => {
   });
 });
 
+export const generateAiResumeDraft = asyncHandler(async (req, res) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    throw new ApiError(
+      503,
+      "AI Resume Pro is not configured yet. Add GEMINI_API_KEY on the backend.",
+      { code: "AI_RESUME_NOT_CONFIGURED" }
+    );
+  }
+
+  const candidate = await getOrCreateCandidate(req.user._id);
+  const existingDraft = sanitizeResumeDraft(req.body?.resumeData || {});
+  const targetRole = sanitizeText(
+    req.body?.targetRole ||
+      existingDraft.headline ||
+      candidate.jobPreferences?.preferredRoles?.[0] ||
+      "Hospitality professional",
+    120
+  );
+  const tone = sanitizeText(req.body?.tone || "professional", 40);
+  const model = process.env.GEMINI_RESUME_MODEL || "gemini-1.5-flash";
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  const profileContext = sanitizeResumeDraft({
+    name: candidate.user?.name,
+    email: candidate.user?.email,
+    phone: candidate.user?.phone,
+    headline: candidate.headline,
+    city: candidate.currentCity,
+    summary: candidate.bio,
+    skills: candidate.skills,
+    languages: candidate.languages,
+    experience: candidate.experience?.map((item) => ({
+      title: item.title,
+      company: item.company,
+      city: item.city,
+      duration: item.currentlyWorking ? "Present role" : "",
+      description: item.description,
+    })),
+    education: candidate.education?.map((item) => ({
+      course: item.course || item.level,
+      institute: item.institute,
+      city: item.city,
+      year: item.endYear || item.startYear,
+    })),
+  });
+
+  const prompt = `
+You are an expert resume writer for Indian hospitality jobs.
+Create an ATS-friendly resume draft for the target role: ${targetRole}.
+Tone: ${tone}.
+
+Rules:
+- Return only valid JSON.
+- Do not include markdown.
+- Do not invent fake companies, fake degrees, fake phone numbers, fake emails, or fake certifications.
+- Improve wording using the provided candidate data.
+- Keep content concise and recruiter-friendly.
+- Remove links and unsafe HTML.
+
+JSON shape:
+{
+  "name": "",
+  "headline": "",
+  "city": "",
+  "phone": "",
+  "email": "",
+  "summary": "",
+  "skills": [],
+  "languages": [],
+  "experience": [
+    {
+      "title": "",
+      "company": "",
+      "city": "",
+      "duration": "",
+      "description": ""
+    }
+  ],
+  "education": [
+    {
+      "course": "",
+      "institute": "",
+      "city": "",
+      "year": ""
+    }
+  ],
+  "certifications": []
+}
+
+Candidate profile data:
+${JSON.stringify(profileContext)}
+
+Current resume form data:
+${JSON.stringify(existingDraft)}
+`;
+
+  const response = await axios.post(
+    `${endpoint}?key=${encodeURIComponent(apiKey)}`,
+    {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.35,
+        maxOutputTokens: 1800,
+        responseMimeType: "application/json",
+      },
+    },
+    { timeout: 20000 }
+  );
+
+  const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+  const draft = sanitizeResumeDraft(extractGeminiJson(text));
+
+  res.status(200).json({
+    success: true,
+    message: "AI resume draft generated successfully.",
+    data: { resumeDraft: draft },
+  });
+});
+
 export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
   const updateData = pickAllowedFields(req.body, allowedProfileFields);
+  const accountName = req.body.name !== undefined ? sanitizeName(req.body.name) : "";
 
   if (updateData.skills) {
     updateData.skills = sanitizeStringArray(updateData.skills, 40);
@@ -123,18 +394,24 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
     updateData.languages = sanitizeStringArray(updateData.languages, 20);
   }
 
+  if (updateData.hospitalityDepartments) {
+    updateData.hospitalityDepartments = sanitizeStringArray(updateData.hospitalityDepartments, 10);
+  }
+
+  if (updateData.cuisineSpecializations) {
+    updateData.cuisineSpecializations = sanitizeStringArray(updateData.cuisineSpecializations, 15);
+  }
+
+  if (updateData.certificates) {
+    updateData.certificates = sanitizeStringArray(updateData.certificates, 15);
+  }
+
   if (updateData.jobPreferences) {
-    updateData.jobPreferences = {
-      ...updateData.jobPreferences,
-      preferredRoles: sanitizeStringArray(
-        updateData.jobPreferences.preferredRoles,
-        20
-      ),
-      preferredLocations: sanitizeStringArray(
-        updateData.jobPreferences.preferredLocations,
-        20
-      ),
-    };
+    updateData.jobPreferences = sanitizeJobPreferences(updateData.jobPreferences);
+  }
+
+  if (accountName) {
+    await User.findByIdAndUpdate(req.user._id, { $set: { name: accountName } }, { runValidators: true });
   }
 
   let candidate = await Candidate.findOneAndUpdate(
@@ -145,17 +422,18 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
 
   candidate.profileCompletion = calculateProfileCompletion(candidate);
   await candidate.save();
+  candidate = await getOrCreateCandidate(req.user._id);
 
   res.status(200).json({
     success: true,
     message: "Candidate profile updated successfully.",
-    data: { candidate },
+    data: { candidate: buildCandidatePayload(candidate) },
   });
 });
 
 export const getCandidateDashboard = asyncHandler(async (req, res) => {
   const candidate = await getOrCreateCandidate(req.user._id);
-  const [applicationStats, latestApplications] = await Promise.all([
+  const [applicationStats, latestApplications, savedJobsCount] = await Promise.all([
     Application.aggregate([
       { $match: { candidateUser: req.user._id } },
       {
@@ -169,6 +447,7 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
       .sort({ appliedAt: -1 })
       .limit(5)
       .lean(),
+    SavedJob.countDocuments({ candidateUser: req.user._id }),
   ]);
 
   const statsMap = applicationStats.reduce((acc, item) => {
@@ -199,6 +478,7 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
         interviews: statsMap.interview_scheduled || 0,
         offers: statsMap.offer || 0,
         resumeViews: candidate.resume?.views || 0,
+        savedJobs: savedJobsCount || 0,
       },
       recommendedJobs: [],
       topCompanies: [],
@@ -256,10 +536,12 @@ export const uploadCandidateResume = asyncHandler(async (req, res) => {
     key,
     buffer: req.file.buffer,
     contentType: req.file.mimetype,
+    contentDisposition: `attachment; filename="${req.file.originalname}"`,
     metadata: {
       candidateId: String(candidate._id),
       userId: String(req.user._id),
       originalName: req.file.originalname,
+      securityScan: req.file.securityScan || "unknown",
     },
   });
 
@@ -294,41 +576,6 @@ export const uploadCandidateResume = asyncHandler(async (req, res) => {
       },
       profileCompletion: candidate.profileCompletion,
     },
-  });
-});
-
-export const updateCandidateResumeMetadata = asyncHandler(async (req, res) => {
-  const { url, publicId, originalName, fileType, size, atsScore } = req.body;
-
-  if (!url || !publicId || !originalName) {
-    throw new ApiError(400, "Resume url, publicId and originalName are required.");
-  }
-
-  const candidate = await Candidate.findOneAndUpdate(
-    { user: req.user._id },
-    {
-      $set: {
-        resume: {
-          url,
-          publicId,
-          originalName,
-          fileType,
-          size,
-          atsScore: atsScore || 0,
-          uploadedAt: new Date(),
-        },
-      },
-    },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
-  ).populate("user", "name email phone role avatar");
-
-  candidate.profileCompletion = calculateProfileCompletion(candidate);
-  await candidate.save();
-
-  res.status(200).json({
-    success: true,
-    message: "Resume metadata saved successfully.",
-    data: { resume: candidate.resume, profileCompletion: candidate.profileCompletion },
   });
 });
 
@@ -372,6 +619,7 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
     originalName: req.file.originalname,
   });
 
+  const previousAvatarKey = user.avatarKey;
   const uploadedFile = await uploadBufferToR2({
     key,
     buffer: req.file.buffer,
@@ -380,18 +628,28 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
       candidateId: String(candidate._id),
       userId: String(req.user._id),
       originalName: req.file.originalname,
+      securityScan: req.file.securityScan || "unknown",
     },
   });
 
-  if (user.avatarKey) {
-    await deleteFromR2(user.avatarKey);
-  }
-
   const avatarUrl = "/api/v1/candidate/avatar";
 
-  user.avatar = avatarUrl;
-  user.avatarKey = uploadedFile.key;
-  await user.save();
+  try {
+    user.avatar = avatarUrl;
+    user.avatarKey = uploadedFile.key;
+    await user.save();
+  } catch (error) {
+    await deleteFromR2(uploadedFile.key).catch((cleanupError) => {
+      console.error("Failed to cleanup unused uploaded avatar:", cleanupError.message);
+    });
+    throw error;
+  }
+
+  if (previousAvatarKey && previousAvatarKey !== uploadedFile.key) {
+    deleteFromR2(previousAvatarKey).catch((cleanupError) => {
+      console.error("Failed to delete previous candidate avatar:", cleanupError.message);
+    });
+  }
 
   res.status(200).json({
     success: true,
@@ -411,9 +669,35 @@ export const getCandidateAvatar = asyncHandler(async (req, res) => {
   }
 
   if (user.avatarKey) {
-    const signedUrl = await getR2SignedUrl(user.avatarKey);
-    res.set("Cache-Control", "private, no-store");
-    return res.redirect(302, signedUrl);
+    const avatarObject = await getR2Object(user.avatarKey);
+    const contentType = avatarObject.ContentType || "image/jpeg";
+
+    res.set({
+      "Content-Type": contentType,
+      "Cache-Control": "private, no-store",
+      "Content-Disposition": "inline",
+      "X-Content-Type-Options": "nosniff",
+    });
+
+    if (avatarObject.ContentLength) {
+      res.set("Content-Length", String(avatarObject.ContentLength));
+    }
+
+    const body = avatarObject.Body;
+
+    if (body?.pipe) {
+      return body.pipe(res);
+    }
+
+    if (body?.getReader) {
+      return Readable.fromWeb(body).pipe(res);
+    }
+
+    if (body) {
+      return Readable.from(body).pipe(res);
+    }
+
+    throw new ApiError(404, "Avatar file not found.");
   }
 
   if (user.avatar?.startsWith("http")) {
@@ -438,3 +722,9 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
     data: { settings: candidate.settings },
   });
 });
+
+
+
+
+
+

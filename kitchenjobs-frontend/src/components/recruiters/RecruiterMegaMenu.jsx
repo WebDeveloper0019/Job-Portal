@@ -34,15 +34,15 @@ export default function RecruiterMegaMenu({
         />
       </button>
 
-      <div className="invisible absolute left-1/2 top-full z-[999] mt-5 w-[920px] -translate-x-1/2 translate-y-2 rounded-[28px] border border-orange-100 bg-white opacity-0 shadow-[0_30px_90px_rgba(15,23,42,0.12)] transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
-        <div className="grid grid-cols-[300px_1fr_260px] overflow-hidden rounded-[28px]">
-          <div className="relative overflow-hidden border-r border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-7">
+      <div className="invisible absolute left-1/2 top-full z-[999] mt-4 w-[min(860px,92vw)] -translate-x-1/2 translate-y-2 rounded-[24px] border border-orange-100 bg-white opacity-0 shadow-[0_24px_70px_rgba(15,23,42,0.12)] transition-all duration-200 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="grid min-w-0 grid-cols-[260px_minmax(0,1fr)_220px] overflow-hidden rounded-[24px]">
+          <div className="relative overflow-hidden border-r border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 p-5">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-bold text-[#F97316] shadow-sm">
               <Sparkles size={14} />
               Recruiter tools
             </div>
 
-            <h3 className="text-[30px] font-bold leading-tight text-[#1F2937]">
+            <h3 className="text-2xl font-bold leading-tight text-[#1F2937]">
               {promoTitle}
             </h3>
 
@@ -58,7 +58,7 @@ export default function RecruiterMegaMenu({
               <ArrowRight size={16} />
             </Link>
 
-            <div className="mt-7 rounded-2xl bg-white/70 p-3">
+            <div className="mt-5 rounded-2xl bg-white/70 p-3">
               <Image
                 src="/images/recruiter-mega-menu.png"
                 alt="Recruiter hiring dashboard preview"
@@ -69,8 +69,8 @@ export default function RecruiterMegaMenu({
             </div>
           </div>
 
-          <div className="p-7">
-            <div className="mb-6 flex items-center justify-between">
+          <div className="min-w-0 p-5">
+            <div className="mb-4 flex items-center justify-between">
               <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
                 {leftTitle}
               </p>
@@ -96,7 +96,7 @@ export default function RecruiterMegaMenu({
                         </span>
                       )}
 
-                      <div>
+                      <div className="min-w-0">
                         <h4 className="font-bold text-[#1F2937] transition group-hover/item:text-[#F97316]">
                           {item.label}
                         </h4>
@@ -112,8 +112,8 @@ export default function RecruiterMegaMenu({
             </div>
           </div>
 
-          <div className="border-l border-orange-100 bg-gray-50/50 p-7">
-            <p className="mb-6 text-xs font-bold uppercase tracking-wider text-gray-400">
+          <div className="border-l border-orange-100 bg-gray-50/50 p-5">
+            <p className="mb-4 text-xs font-bold uppercase tracking-wider text-gray-400">
               {rightTitle}
             </p>
 

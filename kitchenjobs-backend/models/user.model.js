@@ -1,5 +1,8 @@
 ﻿import mongoose from "mongoose";
-import bcrypt from "bcryptjs";
+import {
+  hashPassword,
+  verifyPassword,
+} from "../utils/passwordSecurity.js";
 
 const userSchema = new mongoose.Schema(
   {
@@ -84,6 +87,12 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "blocked", "deleted"],
       default: "active",
     },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      min: 0,
+      select: false,
+    },
   },
   { timestamps: true }
 );
@@ -96,11 +105,11 @@ userSchema.pre("save", async function () {
     return;
   }
 
-  this.password = await bcrypt.hash(this.password, 12);
+  this.password = await hashPassword(this.password);
 });
 
 userSchema.methods.comparePassword = async function (password) {
-  return bcrypt.compare(password, this.password);
+  return verifyPassword(password, this.password);
 };
 
 const User = mongoose.model("User", userSchema);
