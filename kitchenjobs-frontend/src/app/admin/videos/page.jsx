@@ -1,14 +1,5 @@
-import PageBreadcrumb from "@/components/common/PageBreadCrumb";
-import VideosExample from "@/components/ui/video/VideosExample";
-import React from "react";
+import { redirect } from "next/navigation";
 
-
-export default function VideoPage() {
-  return (
-    <div>
-      <PageBreadcrumb pageTitle="Videos" />
-
-      <VideosExample />
-    </div>
-  );
+export default function AdminDemoRedirectPage() {
+  redirect("/admin/dashboard");
 }

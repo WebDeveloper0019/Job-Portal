@@ -327,3 +327,32 @@ export const welcomeEmail = ({ name, role, dashboardUrl }) =>
       ? { label: "Open dashboard", href: dashboardUrl }
       : undefined,
   });
+
+export const adminAccessEmail = ({
+  name,
+  position,
+  modules = [],
+  loginUrl,
+  resetUrl,
+  assignedBy,
+}) =>
+  layout({
+    eyebrow: "Admin access",
+    title: "Your KitchenJobs admin access is ready",
+    content: `
+      ${greeting(name)}
+      ${textParagraph(
+        `You have been added to the KitchenJobs admin workspace${assignedBy ? ` by <strong style="color:#111827">${escapeHtml(assignedBy)}</strong>` : ""}.`
+      )}
+      ${detailsTable([
+        ["Position", position || "Admin team member"],
+        ["Access modules", modules.length ? modules.join(", ") : "Administrative"],
+      ])}
+      ${messageBlock(
+        "Secure sign in",
+        "For security, we do not send passwords by email. Use your registered mobile number to set/reset your password with OTP, then sign in from the admin login page."
+      )}
+      ${resetUrl ? textParagraph(`Password setup: <a href="${escapeHtml(resetUrl)}" style="color:#f97316;font-weight:800;text-decoration:none">set or reset password with OTP</a>.`) : ""}
+    `,
+    action: loginUrl ? { label: "Open admin login", href: loginUrl } : undefined,
+  });

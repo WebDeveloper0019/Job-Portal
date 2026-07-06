@@ -6,11 +6,14 @@ import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useRef } from "react";
 
 const AppHeader = () => {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
   const inputRef = useRef(null);
+  const router = useRouter();
 
   const { isMobileOpen, toggleSidebar, toggleMobileSidebar } = useSidebar();
 
@@ -24,6 +27,25 @@ const AppHeader = () => {
 
   const toggleApplicationMenu = () => {
     setApplicationMenuOpen((prev) => !prev);
+  };
+
+  const handleSearch = (event) => {
+    event.preventDefault();
+    const keyword = searchTerm.trim();
+    if (!keyword) return;
+
+    const lowerKeyword = keyword.toLowerCase();
+    const target = lowerKeyword.includes("candidate")
+      ? "/admin/users/candidates"
+      : lowerKeyword.includes("recruiter")
+        ? "/admin/users/recruiters"
+        : lowerKeyword.includes("application")
+          ? "/admin/applications"
+          : lowerKeyword.includes("invoice") || lowerKeyword.includes("payment")
+            ? "/admin/plans-payments/transactions"
+            : "/admin/jobs/all";
+
+    router.push(`${target}?keyword=${encodeURIComponent(keyword)}`);
   };
 
   useEffect(() => {
@@ -103,7 +125,7 @@ const AppHeader = () => {
           </button>
 
           <div className="hidden min-w-0 lg:block">
-            <form>
+            <form onSubmit={handleSearch}>
               <div className="relative">
                 <span className="absolute -translate-y-1/2 left-4 top-1/2 pointer-events-none">
                   <svg
@@ -125,12 +147,14 @@ const AppHeader = () => {
                 <input
                   ref={inputRef}
                   type="text"
+                  value={searchTerm}
+                  onChange={(event) => setSearchTerm(event.target.value)}
                   placeholder="Search jobs, candidates..."
                   className="dark:bg-dark-900 h-11 w-full max-w-[430px] rounded-lg border border-gray-200 bg-transparent py-2.5 pl-12 pr-14 text-sm text-gray-800 shadow-sm placeholder:text-gray-400 focus:border-orange-300 focus:outline-none focus:ring-3 focus:ring-orange-500/10 dark:border-gray-800 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 lg:w-[min(38vw,430px)]"
                 />
 
                 <button
-                  type="button"
+                  type="submit"
                   className="absolute right-2.5 top-1/2 inline-flex -translate-y-1/2 items-center gap-0.5 rounded-lg border border-gray-200 bg-gray-50 px-[7px] py-[4.5px] text-xs text-gray-500 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400"
                 >
                   <span>Ctrl</span>

@@ -1,5 +1,5 @@
-import AdminOtpLogsPage from "../otp-logs/page";
+import AdminDeliveryLogsClient from "../_components/AdminDeliveryLogsClient";
 
 export default function AdminSmsLogsPage() {
-  return <AdminOtpLogsPage />;
+  return <AdminDeliveryLogsClient channel="sms" />;
 }

@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import DeliveryLog from "../models/DeliveryLog.js";
 
 let resendClient;
 
@@ -46,7 +47,7 @@ export const sendEmail = async ({
     throw new Error("Email recipient, subject and content are required.");
   }
 
-  const { data, error } = await getResendClient().emails.send({
+  const payload = {
     from: from.trim(),
     to: recipients,
     subject,
@@ -54,11 +55,44 @@ export const sendEmail = async ({
     text,
     replyTo: replyTo?.trim() || undefined,
     tags,
-  });
+  };
+
+  const { data, error } = await getResendClient().emails.send(payload);
 
   if (error) {
+    await Promise.allSettled(
+      recipients.map((recipient) =>
+        DeliveryLog.create({
+          channel: "email",
+          provider: "resend",
+          recipient,
+          subject,
+          messageType: tags?.[0]?.value || "transactional_email",
+          status: "failed",
+          errorMessage: error.message || "Resend could not deliver the email.",
+          eventAt: new Date(),
+          metadata: { tags },
+        })
+      )
+    );
     throw new Error(error.message || "Resend could not deliver the email.");
   }
+
+  await Promise.allSettled(
+    recipients.map((recipient) =>
+      DeliveryLog.create({
+        channel: "email",
+        provider: "resend",
+        recipient,
+        subject,
+        messageType: tags?.[0]?.value || "transactional_email",
+        providerMessageId: data?.id,
+        status: "sent",
+        eventAt: new Date(),
+        metadata: { tags },
+      })
+    )
+  );
 
   return data;
 };

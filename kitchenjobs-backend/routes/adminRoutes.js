@@ -7,14 +7,29 @@ import {
   addAdminInquiryNote,
   replyAdminInquiry,
   approveRecruiterVerification,
+  createAdminBlogPost,
+  deleteAdminAssignment,
+  deleteAdminBlogPost,
   getAdminApplicationById,
   getAdminApplications,
+  getAdminAssignments,
+  getAdminActivityLogs,
+  getAdminBlogPostById,
+  getAdminBlogPosts,
   getAdminCandidateById,
   getAdminCandidates,
+  getAdminComplaintById,
+  getAdminComplaints,
+  getAdminDeliveryLogs,
   getAdminEmploymentEndorsements,
+  getAdminInvoiceById,
   getAdminJobById,
   getAdminJobs,
   getAdminJobsReport,
+  getAdminPlanCatalog,
+  getAdminRoles,
+  getAdminSettings,
+  getAdminSubscriptions,
   getAdminUsers,
   getRecruiterVerificationById,
   getRecruiterVerifications,
@@ -25,23 +40,57 @@ import {
   getAdminRevenueReport,
   getAdminUsersReport,
   rejectRecruiterVerification,
+  saveAdminAssignment,
   updateAdminApplicationStatus,
+  updateAdminBlogPost,
+  updateAdminComplaint,
   updateAdminEmploymentEndorsement,
   updateAdminJob,
   updateAdminTransactionRefund,
   updateAdminUserStatus,
 } from "../controllers/adminController.js";
 import { protectAdmin } from "../middlewares/auth.middleware.js";
+import { requireAdminAccess } from "../middlewares/adminAccess.middleware.js";
 
 const router = express.Router();
 
 router.use(protectAdmin);
 
+router.use("/activity-logs", requireAdminAccess("settings"));
+router.use("/settings", requireAdminAccess("settings"));
+router.use("/assignments", requireAdminAccess("settings"));
+router.use("/users", requireAdminAccess("users"));
+router.use("/jobs", requireAdminAccess("jobs"));
+router.use("/applications", requireAdminAccess("applications"));
+router.use("/notifications", requireAdminAccess("notifications"));
+router.use("/delivery-logs", requireAdminAccess("notifications"));
+router.use("/otp-logs", requireAdminAccess("notifications"));
+router.use("/reports", requireAdminAccess("reports"));
+router.use("/plans", requireAdminAccess("billing"));
+router.use("/subscriptions", requireAdminAccess("billing"));
+router.use("/payments", requireAdminAccess("billing"));
+router.use("/complaints", requireAdminAccess("support"));
+router.use("/inquiries", requireAdminAccess("support"));
+router.use("/endorsements", requireAdminAccess("verification"));
+router.use("/recruiters", requireAdminAccess("verification"));
+router.use("/cms", requireAdminAccess("cms"));
+
 router.get("/dashboard/overview", getAdminDashboardOverview);
+router.get("/activity-logs", getAdminActivityLogs);
+router.get("/settings", getAdminSettings);
+router.get("/settings/roles", getAdminRoles);
+router.get("/assignments", getAdminAssignments);
+router.post("/assignments", saveAdminAssignment);
+router.delete("/assignments/:assignmentId", deleteAdminAssignment);
 router.patch("/users/:userId/status", updateAdminUserStatus);
 router.get("/users/candidates", getAdminCandidates);
 router.get("/users/candidates/:candidateId", getAdminCandidateById);
 router.get("/users/admins", getAdminUsers);
+router.get("/cms/blogs", getAdminBlogPosts);
+router.post("/cms/blogs", createAdminBlogPost);
+router.get("/cms/blogs/:postId", getAdminBlogPostById);
+router.patch("/cms/blogs/:postId", updateAdminBlogPost);
+router.delete("/cms/blogs/:postId", deleteAdminBlogPost);
 router.get("/jobs", getAdminJobs);
 router.get("/jobs/:jobId", getAdminJobById);
 router.patch("/jobs/:jobId", updateAdminJob);
@@ -49,16 +98,23 @@ router.get("/applications", getAdminApplications);
 router.get("/applications/:applicationId", getAdminApplicationById);
 router.patch("/applications/:applicationId/status", updateAdminApplicationStatus);
 router.get("/notifications", getAdminNotifications);
+router.get("/delivery-logs", getAdminDeliveryLogs);
 router.get("/otp-logs", getAdminOtpLogs);
 router.get("/reports/users", getAdminUsersReport);
 router.get("/reports/jobs", getAdminJobsReport);
 router.get("/reports/revenue", getAdminRevenueReport);
+router.get("/plans", getAdminPlanCatalog);
+router.get("/subscriptions", getAdminSubscriptions);
 router.get("/payments/transactions", getAdminPaymentTransactions);
 router.get("/payments/invoices", getAdminInvoices);
+router.get("/payments/invoices/:invoiceId", getAdminInvoiceById);
 router.patch(
   "/payments/transactions/:transactionId/refund",
   updateAdminTransactionRefund
 );
+router.get("/complaints", getAdminComplaints);
+router.get("/complaints/:complaintId", getAdminComplaintById);
+router.patch("/complaints/:complaintId", updateAdminComplaint);
 router.get("/endorsements", getAdminEmploymentEndorsements);
 router.patch("/endorsements/:endorsementId", updateAdminEmploymentEndorsement);
 router.get("/inquiries", getAdminInquiries);
