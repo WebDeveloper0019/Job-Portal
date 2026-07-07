@@ -29,6 +29,8 @@ export async function proxy(request) {
     );
   const redirect = (path) =>
     secure(NextResponse.redirect(new URL(path, request.url)));
+  const notFound = () =>
+    secure(NextResponse.rewrite(new URL("/__not-found", request.url)));
 
   if (pathname === "/") {
     const dashboardPath = await getAuthenticatedDashboardPath(request);
@@ -61,15 +63,11 @@ export async function proxy(request) {
     pathname === "/admin-forgot-password" ||
     pathname === "/admin-reset-password"
   ) {
-    return redirect("/");
+    return notFound();
   }
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    const adminDashboardPath = await getAuthenticatedAdminDashboardPath(request);
-    if (adminDashboardPath) return redirect(adminDashboardPath);
-
-    const userDashboardPath = await getAuthenticatedDashboardPath(request);
-    return userDashboardPath ? redirect(userDashboardPath) : redirect("/");
+    return notFound();
   }
 
   const segments = pathname.split("/").filter(Boolean);
@@ -154,11 +152,6 @@ const getDashboardPathFromAccessToken = (token = "") => {
   } catch {
     return "";
   }
-};
-
-const getAuthenticatedAdminDashboardPath = async (request) => {
-  const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-  return hasAdminAccess ? "/kj-ops-console/dashboard" : "";
 };
 
 const hasAuthenticatedAdminSession = async (request) => {
