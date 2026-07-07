@@ -73,7 +73,7 @@ export default function AdminAddBlogPage() {
         body: JSON.stringify(form),
       });
       await readApiJson(response, "Unable to save blog post.");
-      router.push("/admin/cms/blogs");
+      router.push("/kj-ops-console/cms/blogs");
     } catch (requestError) {
       setError(requestError.message || "Unable to save blog post.");
     } finally {

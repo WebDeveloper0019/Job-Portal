@@ -14,7 +14,7 @@ import {
   Building2,
   BarChart3,
   CreditCard,
-  Settings,
+  FileText,
   ChevronDown,
   MoreHorizontal,
 } from "lucide-react";
@@ -52,7 +52,7 @@ const navItems = [
     icon: <Building2 size={20} />,
     name: "Verification",
     subItems: [
-      { name: "Recruiter Verification", path: "/kj-ops-console/users/recruiters", pro: false },
+      { name: "Recruiter Verification", path: "/kj-ops-console/verification/recruiters", pro: false },
       { name: "Company Documents", path: "/kj-ops-console/verification/documents", pro: false },
       { name: "Endorsements", path: "/kj-ops-console/verification/endorsements", pro: false },
     ],
@@ -97,9 +97,12 @@ const othersItems = [
     ],
   },
   {
-    icon: <Settings size={20} />,
-    name: "Settings",
-    path: "/kj-ops-console/settings",
+    icon: <FileText size={20} />,
+    name: "CMS",
+    subItems: [
+      { name: "Blogs", path: "/kj-ops-console/cms/blogs", pro: false },
+      { name: "Add Blog Post", path: "/kj-ops-console/cms/blogs/add", pro: false },
+    ],
   },
 ];
 const AppSidebar = () => {

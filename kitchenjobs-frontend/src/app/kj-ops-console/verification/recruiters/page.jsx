@@ -1,5 +1,9 @@
-import { redirect } from "next/navigation";
+import AdminRecruitersPage from "../../users/recruiters/page.client";
 
-export default function AdminRecruiterVerificationRedirectPage() {
-  redirect("/kj-ops-console/users/recruiters");
+export const metadata = {
+  title: "Recruiter Verification | KitchenJobs Admin",
+};
+
+export default function AdminRecruiterVerificationPage() {
+  return <AdminRecruitersPage />;
 }
