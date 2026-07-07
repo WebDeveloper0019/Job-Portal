@@ -14,12 +14,17 @@ export default function NavigationWrapper({ children }) {
     pathname === "/recruiter" || pathname.startsWith("/recruiter/");
 
   const isAdminDashboard =
-    pathname === "/admin" || pathname.startsWith("/admin/");
+    pathname === "/kj-ops-console" ||
+    pathname.startsWith("/kj-ops-console/");
+
+  const isAdminAccessRoute =
+    pathname === "/kj-ops-access" || pathname.startsWith("/kj-ops-access/");
 
   const isDashboardRoute =
     isCandidateDashboard ||
     isRecruiterDashboard ||
-    isAdminDashboard;
+    isAdminDashboard ||
+    isAdminAccessRoute;
 
   return (
     <>

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowRight } from "lucide-react";
 
 export default function CategoryCard({
@@ -7,7 +6,6 @@ export default function CategoryCard({
   jobs,
   href,
   Icon,
-  illustration,
 }) {
   return (
     <Link
@@ -57,34 +55,6 @@ export default function CategoryCard({
           group-hover:bg-orange-200/70
         "
       />
-
-      {/* Illustration */}
-
-      {illustration && (
-        <div
-          className="
-            absolute
-            right-0
-            bottom-0
-
-            opacity-[0.62]
-
-            transition-all
-            duration-300
-
-            group-hover:opacity-[0.68]
-            group-hover:scale-105
-          "
-        >
-          <Image
-            src={illustration}
-            alt={title}
-            width={180}
-            height={180}
-            className="object-contain "
-          />
-        </div>
-      )}
 
       <div className="relative z-10">
         <div className="mb-6 flex items-start justify-between">

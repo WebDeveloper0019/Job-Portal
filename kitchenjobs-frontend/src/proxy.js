@@ -38,47 +38,22 @@ export async function proxy(request) {
   if (pathname === adminLoginPath) {
     const hasAdminAccess = await hasAuthenticatedAdminSession(request);
     if (hasAdminAccess) return redirect(`${adminConsolePath}/dashboard`);
-    const url = request.nextUrl.clone();
-    url.pathname = "/admin-login";
-    return secure(
-      NextResponse.rewrite(url, {
-        request: { headers: requestHeaders },
-      })
-    );
+    return next();
   }
 
   if (pathname === `${adminLoginPath}/forgot-password`) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/admin-forgot-password";
-    return secure(
-      NextResponse.rewrite(url, {
-        request: { headers: requestHeaders },
-      })
-    );
+    return next();
   }
 
   if (pathname === `${adminLoginPath}/reset-password`) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/admin-reset-password";
-    return secure(
-      NextResponse.rewrite(url, {
-        request: { headers: requestHeaders },
-      })
-    );
+    return next();
   }
 
   if (pathname === adminConsolePath || pathname.startsWith(`${adminConsolePath}/`)) {
     const hasAdminAccess = await hasAuthenticatedAdminSession(request);
     if (!hasAdminAccess) return redirect(adminLoginPath);
-
-    const url = request.nextUrl.clone();
-    const rest = pathname.slice(adminConsolePath.length);
-    url.pathname = rest && rest !== "/" ? `/admin${rest}` : "/admin/dashboard";
-    return secure(
-      NextResponse.rewrite(url, {
-        request: { headers: requestHeaders },
-      })
-    );
+    if (pathname === adminConsolePath) return redirect(`${adminConsolePath}/dashboard`);
+    return next();
   }
 
   if (
@@ -90,20 +65,11 @@ export async function proxy(request) {
   }
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
-    if (
-      pathname === "/admin/signin" ||
-      pathname === "/admin/signup" ||
-      pathname === "/admin/(full-width-pages)/(auth)/signin" ||
-      pathname === "/admin/(full-width-pages)/(auth)/signup"
-    ) {
-      const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-      return hasAdminAccess ? redirect(`${adminConsolePath}/dashboard`) : redirect(adminLoginPath);
-    }
+    const adminDashboardPath = await getAuthenticatedAdminDashboardPath(request);
+    if (adminDashboardPath) return redirect(adminDashboardPath);
 
-    const hasAdminAccess = await hasAuthenticatedAdminSession(request);
-    if (!hasAdminAccess) return redirect(adminLoginPath);
-    if (pathname === "/admin") return redirect(`${adminConsolePath}/dashboard`);
-    return redirect(pathname.replace(/^\/admin/, adminConsolePath));
+    const userDashboardPath = await getAuthenticatedDashboardPath(request);
+    return userDashboardPath ? redirect(userDashboardPath) : redirect("/");
   }
 
   const segments = pathname.split("/").filter(Boolean);
@@ -188,6 +154,11 @@ const getDashboardPathFromAccessToken = (token = "") => {
   } catch {
     return "";
   }
+};
+
+const getAuthenticatedAdminDashboardPath = async (request) => {
+  const hasAdminAccess = await hasAuthenticatedAdminSession(request);
+  return hasAdminAccess ? "/kj-ops-console/dashboard" : "";
 };
 
 const hasAuthenticatedAdminSession = async (request) => {

@@ -60,6 +60,24 @@ export default function AdminSettingsPage() {
     () => admins.find((admin) => admin.id === form.adminUserId),
     [admins, form.adminUserId]
   );
+  const ownerAdminIds = useMemo(
+    () =>
+      new Set(
+        assignments
+          .filter((assignment) => assignment.isOwner)
+          .map((assignment) => assignment.adminUser?.id)
+          .filter(Boolean)
+      ),
+    [assignments]
+  );
+  const assignableAdmins = useMemo(
+    () => admins.filter((admin) => !ownerAdminIds.has(admin.id)),
+    [admins, ownerAdminIds]
+  );
+  const workAssignments = useMemo(
+    () => assignments.filter((assignment) => !assignment.isOwner),
+    [assignments]
+  );
 
   const load = async () => {
     setLoading(true);
@@ -309,12 +327,17 @@ export default function AdminSettingsPage() {
                   required={form.mode === "existing"}
                 >
                   <option value="">Select admin</option>
-                  {admins.map((admin) => (
+                  {assignableAdmins.map((admin) => (
                     <option key={admin.id} value={admin.id}>
                       {admin.name || admin.email} {admin.status !== "active" ? `(${admin.status})` : ""}
                     </option>
                   ))}
                 </select>
+                {assignableAdmins.length === 0 ? (
+                  <span className="mt-2 block rounded-xl bg-orange-50 px-3 py-2 text-xs font-bold text-orange-700">
+                    No team admin is available yet. Create a new admin member to assign work.
+                  </span>
+                ) : null}
                 {selectedAdmin ? (
                   <span className="mt-1 block break-all text-xs font-semibold text-gray-500">
                     {selectedAdmin.email}
@@ -506,19 +529,21 @@ export default function AdminSettingsPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
-              <StatPill>{stats?.totalAssignments || 0} total</StatPill>
-              <StatPill tone="green">{stats?.activeAssignments || 0} active</StatPill>
+              <StatPill>{workAssignments.length} total</StatPill>
+              <StatPill tone="green">
+                {workAssignments.filter((item) => item.status === "active").length} active
+              </StatPill>
             </div>
           </div>
 
           <div className="mt-5 space-y-3">
-            {assignments.length === 0 && !loading ? (
+            {workAssignments.length === 0 && !loading ? (
               <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-sm font-semibold text-gray-500">
-                No admin assignments yet.
+                No team admin assignments yet.
               </div>
             ) : null}
 
-            {assignments.map((assignment) => (
+            {workAssignments.map((assignment) => (
               <div
                 key={assignment.id}
                 className="min-w-0 rounded-2xl border border-gray-100 bg-gray-50 p-4"
@@ -549,25 +574,21 @@ export default function AdminSettingsPage() {
                     >
                       Edit
                     </button>
-                    {!assignment.isOwner ? (
-                      <button
-                        type="button"
-                        onClick={() => deleteAssignment(assignment.id)}
-                        disabled={saving}
-                        className="rounded-full border border-red-100 bg-white px-3 py-2 text-xs font-black text-red-600 hover:border-red-300"
-                        aria-label="Remove assignment"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => deleteAssignment(assignment.id)}
+                      disabled={saving}
+                      className="rounded-full border border-red-100 bg-white px-3 py-2 text-xs font-black text-red-600 hover:border-red-300"
+                      aria-label="Remove assignment"
+                    >
+                      <Trash2 size={14} />
+                    </button>
                   </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <StatPill tone={assignment.accessLevel === "administrative" ? "green" : "orange"}>
-                    {assignment.isOwner
-                      ? "Main Administrative"
-                      : assignment.accessLevel === "administrative"
+                    {assignment.accessLevel === "administrative"
                         ? "Administrative"
                         : "Assigned member"}
                   </StatPill>

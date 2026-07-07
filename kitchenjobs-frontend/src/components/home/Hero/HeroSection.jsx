@@ -121,7 +121,7 @@ export default function HeroSection() {
               "
             >
               Find Your Dream
-              <span className="text-orange-700">
+              <span className="text-[#F97316]">
                 {" "}
                 Hospitality Job
               </span>
@@ -260,14 +260,14 @@ export default function HeroSection() {
 
                     rounded-2xl
 
-                    bg-orange-700
+                    bg-[#F97316]
 
                     text-white
 
                     heading-font
                     font-semibold
 
-                    hover:bg-orange-800
+                    hover:bg-orange-600
 
                     transition-all
                     duration-300
@@ -374,7 +374,7 @@ export default function HeroSection() {
               <div className="mt-8 flex flex-wrap gap-4">
               <Link
                 href="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-orange-700 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-800"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
               >
                 <UserRound size={17} />
                 Register as Candidate
@@ -382,7 +382,7 @@ export default function HeroSection() {
 
               <Link
                 href="/recruiters"
-                className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-orange-700 transition hover:bg-orange-50"
+                className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
               >
                 <Building2 size={17} />
                 Hire Talent

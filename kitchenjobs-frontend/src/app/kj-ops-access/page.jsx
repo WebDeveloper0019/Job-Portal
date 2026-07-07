@@ -102,7 +102,7 @@ export default function AdminLoginPage() {
         body: JSON.stringify({ phone, otp }),
       });
       await readApiJson(response, "Unable to verify the code.");
-      window.location.replace("/admin/dashboard");
+      window.location.replace("/kj-ops-console/dashboard");
     } catch (requestError) {
       setError(getFriendlyErrorMessage(requestError, "Unable to verify the code."));
     } finally {

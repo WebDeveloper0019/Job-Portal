@@ -19,10 +19,9 @@ export const metadata = {
     "KitchenJobs.in connects chefs, cooks, hotel staff, restaurant teams, hospitality candidates, and recruiters across India.",
   icons: {
     icon: [
-      { url: "/images/favicon.ico" },
       { url: "/images/logo/logo-icon.svg", type: "image/svg+xml" },
     ],
-    shortcut: "/images/favicon.ico",
+    shortcut: "/images/logo/logo-icon.svg",
     apple: "/images/logo/logo-icon.svg",
   },
   alternates: {

@@ -32,7 +32,6 @@ export default function PopularCategories() {
               jobs={category.jobs}
               href={category.href}
               Icon={category.icon}
-              illustration={category.illustration}
             />
           ))}
         </div>
