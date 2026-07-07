@@ -300,13 +300,13 @@ export default function AdminDashboardClient() {
                   <div className="min-w-0">
                     <p className="truncate font-black text-slate-950">{job.title}</p>
                     <p className="mt-1 truncate text-sm text-slate-500">
-                      {job.companyName} {job.city ? `· ${job.city}` : ""}
+                      {job.companyName} {job.city ? `Â· ${job.city}` : ""}
                     </p>
                   </div>
                   <StatusBadge value={job.status} />
                 </div>
                 <p className="mt-3 text-xs font-bold text-slate-400">
-                  {formatNumber(job.applicationsCount)} applications · {formatDate(job.createdAt)}
+                  {formatNumber(job.applicationsCount)} applications Â· {formatDate(job.createdAt)}
                 </p>
               </div>
             ))}

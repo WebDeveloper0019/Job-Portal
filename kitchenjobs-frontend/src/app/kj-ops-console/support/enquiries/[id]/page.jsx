@@ -206,7 +206,7 @@ export default function ViewEnquiryPage() {
           <div className="min-w-0">
             <p className="text-xs font-black uppercase tracking-[0.2em] text-orange-600">Enquiry Details</p>
             <h1 className="mt-1 truncate text-2xl font-black text-gray-950">{enquiry.subject}</h1>
-            <p className="mt-1 text-xs text-gray-500">ID: {enquiry.id} · Created {formatDate(enquiry.createdAt)}</p>
+            <p className="mt-1 text-xs text-gray-500">ID: {enquiry.id} Â· Created {formatDate(enquiry.createdAt)}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusClass[enquiry.status] || statusClass.new}`}>{statusLabel[enquiry.status] || enquiry.status}</span>
               <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold capitalize ${priorityClass[enquiry.priority] || priorityClass.normal}`}>{enquiry.priority} Priority</span>
