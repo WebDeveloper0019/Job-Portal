@@ -176,7 +176,7 @@ const buildUserPayload = (user) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
-  avatar: user.avatarKey ? "/api/v1/candidate/avatar" : user.avatar,
+  avatar: user.avatar || (user.avatarKey ? "/api/v1/candidate/avatar" : ""),
   authProvider: user.authProvider,
   isPhoneVerified: Boolean(user.isPhoneVerified),
 });

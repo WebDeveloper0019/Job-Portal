@@ -5,7 +5,10 @@ import {
   getAdminMe,
   resetAdminPasswordWithOtp,
   sendAdminPasswordResetOtp,
+  startAdminAuthenticatorSetup,
   updateAdminMe,
+  updateAdminTwoFactorPreference,
+  verifyAdminAuthenticatorSetup,
   verifyAdminProfileChange,
   verifyAdminLoginOtp,
 } from "../controllers/adminAuthController.js";
@@ -20,6 +23,9 @@ router.post("/password/reset-with-otp", resetAdminPasswordWithOtp);
 router.get("/me", protectAdmin, getAdminMe);
 router.patch("/me", protectAdmin, updateAdminMe);
 router.post("/me/verify-contact-change", protectAdmin, verifyAdminProfileChange);
+router.post("/me/2fa/authenticator/start", protectAdmin, startAdminAuthenticatorSetup);
+router.post("/me/2fa/authenticator/verify", protectAdmin, verifyAdminAuthenticatorSetup);
+router.patch("/me/2fa", protectAdmin, updateAdminTwoFactorPreference);
 router.post("/logout", protectAdmin, adminLogout);
 
 export default router;

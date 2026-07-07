@@ -14,6 +14,7 @@ import AuthOtp from "../models/authOtp.model.js";
 import AdminAuditLog from "../models/AdminAuditLog.js";
 import AdminProfileChange from "../models/AdminProfileChange.js";
 import Complaint from "../models/Complaint.js";
+import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
@@ -26,7 +27,11 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
-import { getR2SignedUrl } from "../utils/r2Storage.js";
+import {
+  buildR2Key,
+  getR2SignedUrl,
+  uploadBufferToR2,
+} from "../utils/r2Storage.js";
 import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
 import { adminAccessEmail } from "../utils/emailTemplates.js";
 import {
@@ -1875,6 +1880,129 @@ const formatBlogPost = (post) => ({
   updatedAt: post.updatedAt,
 });
 
+const createBlogCategorySlug = (value = "") =>
+  String(value || "")
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 90);
+
+const formatBlogCategory = (category) => ({
+  id: category._id,
+  name: category.name,
+  slug: category.slug,
+  description: category.description || "",
+  status: category.status || "active",
+  sortOrder: category.sortOrder || 0,
+  createdAt: category.createdAt,
+  updatedAt: category.updatedAt,
+});
+
+const pickBlogCategoryPayload = (body = {}) => ({
+  name: String(body.name || "").trim().slice(0, 80),
+  slug: createBlogCategorySlug(body.slug || body.name || ""),
+  description: String(body.description || "").trim().slice(0, 220),
+  status: ["active", "inactive"].includes(body.status) ? body.status : "active",
+  sortOrder: Math.max(0, Number(body.sortOrder || 0)),
+});
+
+export const getAdminBlogCategories = asyncHandler(async (req, res) => {
+  const filter = {};
+  if (req.query.status && req.query.status !== "all") filter.status = req.query.status;
+
+  const categories = await BlogCategory.find(filter)
+    .sort({ sortOrder: 1, name: 1 })
+    .lean();
+
+  res.status(200).json({
+    success: true,
+    data: { categories: categories.map(formatBlogCategory) },
+  });
+});
+
+export const createAdminBlogCategory = asyncHandler(async (req, res) => {
+  const payload = pickBlogCategoryPayload(req.body);
+  if (!payload.name || !payload.slug) {
+    throw new ApiError(400, "Category name is required.");
+  }
+
+  const category = await BlogCategory.create({
+    ...payload,
+    createdBy: req.user._id,
+    updatedBy: req.user._id,
+  });
+
+  await writeAdminAuditLog(req, {
+    action: "blog_category_created",
+    entityType: "blog_category",
+    entityId: category._id,
+    message: `Blog category created: ${category.name}`,
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Blog category created.",
+    data: { category: formatBlogCategory(category.toObject()) },
+  });
+});
+
+export const updateAdminBlogCategory = asyncHandler(async (req, res) => {
+  const payload = pickBlogCategoryPayload(req.body);
+  if (!payload.name || !payload.slug) {
+    throw new ApiError(400, "Category name is required.");
+  }
+
+  const category = await BlogCategory.findByIdAndUpdate(
+    req.params.categoryId,
+    { ...payload, updatedBy: req.user._id },
+    { new: true, runValidators: true }
+  );
+
+  if (!category) throw new ApiError(404, "Blog category not found.");
+
+  await writeAdminAuditLog(req, {
+    action: "blog_category_updated",
+    entityType: "blog_category",
+    entityId: category._id,
+    message: `Blog category updated: ${category.name}`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Blog category updated.",
+    data: { category: formatBlogCategory(category.toObject()) },
+  });
+});
+
+export const deleteAdminBlogCategory = asyncHandler(async (req, res) => {
+  const category = await BlogCategory.findById(req.params.categoryId);
+  if (!category) throw new ApiError(404, "Blog category not found.");
+
+  const usedByPosts = await BlogPost.countDocuments({ category: category.slug });
+  if (usedByPosts > 0) {
+    throw new ApiError(
+      409,
+      "This category is used by blog posts. Move those posts to another category before deleting it."
+    );
+  }
+
+  await category.deleteOne();
+
+  await writeAdminAuditLog(req, {
+    action: "blog_category_deleted",
+    entityType: "blog_category",
+    entityId: category._id,
+    message: `Blog category deleted: ${category.name}`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Blog category deleted.",
+  });
+});
+
 export const getAdminBlogPosts = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query, {
     defaultLimit: 20,
@@ -1946,12 +2074,65 @@ const pickBlogPayload = (body = {}) => ({
   status: body.status || "draft",
   coverImage: {
     url: String(body.coverImage?.url || body.coverImageUrl || "").trim(),
+    key: String(body.coverImage?.key || body.coverImageKey || "").trim(),
     alt: String(body.coverImage?.alt || body.coverImageAlt || "").trim(),
   },
   seo: {
     title: String(body.seo?.title || body.seoTitle || "").trim(),
     description: String(body.seo?.description || body.seoDescription || "").trim(),
+    keywords: Array.isArray(body.seo?.keywords || body.seoKeywords)
+      ? (body.seo?.keywords || body.seoKeywords)
+          .map((keyword) => String(keyword).trim())
+          .filter(Boolean)
+          .slice(0, 20)
+      : String(body.seo?.keywords || body.seoKeywords || "")
+          .split(",")
+          .map((keyword) => keyword.trim())
+          .filter(Boolean)
+          .slice(0, 20),
   },
+});
+
+export const uploadAdminBlogCoverImage = asyncHandler(async (req, res) => {
+  if (!req.file) {
+    throw new ApiError(400, "Please select a blog cover image.");
+  }
+
+  const key = buildR2Key({
+    folder: "cms/blog-covers",
+    ownerId: req.user._id,
+    originalName: req.file.originalname,
+  });
+
+  const uploadedFile = await uploadBufferToR2({
+    key,
+    buffer: req.file.buffer,
+    contentType: req.file.mimetype,
+    isPublic: true,
+    cacheControl: "public, max-age=31536000, immutable",
+    metadata: {
+      uploadedBy: String(req.user._id),
+      purpose: "blog-cover",
+    },
+  });
+
+  await writeAdminAuditLog(req, {
+    action: "blog_cover_uploaded",
+    entityType: "blog",
+    message: "Blog cover image uploaded.",
+    metadata: { key: uploadedFile.key },
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Cover image uploaded.",
+    data: {
+      coverImage: {
+        url: uploadedFile.url,
+        key: uploadedFile.key,
+      },
+    },
+  });
 });
 
 export const createAdminBlogPost = asyncHandler(async (req, res) => {
@@ -2357,9 +2538,9 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
         modules: accessLevel === "administrative" ? ["All admin modules"] : modules,
         assignedBy: req.user?.name || req.user?.email,
         loginUrl: `${clientUrl}/kj-ops-access`,
-        resetUrl: `${clientUrl}/kj-ops-access/forgot-password`,
+        resetUrl: `${clientUrl}/kj-ops-access/reset-password`,
       }),
-      text: `Your KitchenJobs admin access is ready. Position: ${title || "Admin team member"}. Sign in: ${clientUrl}/kj-ops-access. Set or reset password: ${clientUrl}/kj-ops-access/forgot-password`,
+      text: `Your KitchenJobs admin access is ready. Position: ${title || "Admin team member"}. Sign in: ${clientUrl}/kj-ops-access. Set or reset password: ${clientUrl}/kj-ops-access/reset-password`,
       tags: [{ name: "category", value: "admin_access" }],
     },
     "admin access email"

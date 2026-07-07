@@ -22,15 +22,10 @@ const blogPostSchema = new mongoose.Schema(
     content: { type: String, required: true, trim: true, maxlength: 30000 },
     category: {
       type: String,
-      enum: [
-        "career_guide",
-        "resume_tips",
-        "interview_tips",
-        "hospitality_news",
-        "employer_guide",
-        "platform_updates",
-      ],
       default: "career_guide",
+      trim: true,
+      lowercase: true,
+      maxlength: 80,
       index: true,
     },
     tags: [{ type: String, trim: true, maxlength: 60 }],
@@ -49,6 +44,7 @@ const blogPostSchema = new mongoose.Schema(
     seo: {
       title: { type: String, trim: true, maxlength: 180 },
       description: { type: String, trim: true, maxlength: 320 },
+      keywords: [{ type: String, trim: true, maxlength: 60 }],
     },
     views: { type: Number, min: 0, default: 0 },
     publishedAt: Date,

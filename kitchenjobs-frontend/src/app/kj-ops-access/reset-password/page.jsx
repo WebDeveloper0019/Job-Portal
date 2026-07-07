@@ -13,20 +13,27 @@ const phonePattern = /^[6-9]\d{9}$/;
 const passwordPattern =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
 
+const getInitialResetPhone = () =>
+  typeof window === "undefined"
+    ? ""
+    : new URLSearchParams(window.location.search)
+        .get("phone")
+        ?.replace(/\D/g, "")
+        .slice(-10) || "";
+
+const maskPhone = (phone = "") =>
+  phone ? `******${phone.slice(-4)}` : "your registered admin mobile number";
+
 export default function AdminResetPasswordPage() {
   const router = useRouter();
+  const initialPhone = getInitialResetPhone();
   const [form, setForm] = useState(() => ({
-    phone:
-      typeof window === "undefined"
-        ? ""
-        : new URLSearchParams(window.location.search)
-            .get("phone")
-            ?.replace(/\D/g, "")
-            .slice(-10) || "",
+    phone: initialPhone,
     otp: "",
     password: "",
     confirmPassword: "",
   }));
+  const [otpSent, setOtpSent] = useState(Boolean(initialPhone));
   const [errors, setErrors] = useState({});
   const [status, setStatus] = useState("");
   const [submitError, setSubmitError] = useState("");
@@ -85,7 +92,7 @@ export default function AdminResetPasswordPage() {
     }
   };
 
-  const resendOtp = async () => {
+  const sendOtp = async () => {
     const phone = form.phone.replace(/\D/g, "").slice(-10);
     if (!phonePattern.test(phone)) {
       setErrors({ phone: "Enter a valid 10-digit admin mobile number." });
@@ -101,12 +108,18 @@ export default function AdminResetPasswordPage() {
         body: JSON.stringify({ phone }),
       });
       await readApiJson(response, "Unable to resend admin reset OTP.");
+      setOtpSent(true);
       setStatus("A fresh admin reset OTP has been sent.");
     } catch (requestError) {
       setSubmitError(getFriendlyErrorMessage(requestError, "Unable to resend admin reset OTP."));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSendOtpSubmit = async (event) => {
+    event.preventDefault();
+    await sendOtp();
   };
 
   const inputClass =
@@ -132,49 +145,65 @@ export default function AdminResetPasswordPage() {
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <label className="block">
-              <span className="mb-2 block text-sm font-bold text-slate-800">Admin mobile number</span>
-              <input type="tel" value={form.phone} onChange={(event) => updateField("phone", event.target.value.slice(0, 10))} className={inputClass} placeholder="Enter admin mobile number" inputMode="numeric" maxLength={10} />
-              {errors.phone ? <p className="mt-1 text-xs font-bold text-red-600">{errors.phone}</p> : null}
-            </label>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-sm font-bold text-slate-800">OTP</span>
-                <button type="button" onClick={resendOtp} disabled={submitting} className="text-xs font-black text-orange-600 transition hover:text-orange-700 hover:underline disabled:opacity-60">
-                  Resend OTP
-                </button>
+          <form onSubmit={otpSent ? handleSubmit : handleSendOtpSubmit} className="space-y-5">
+            {!otpSent ? (
+              <label className="block">
+                <span className="mb-2 block text-sm font-bold text-slate-800">Admin mobile number</span>
+                <input type="tel" value={form.phone} onChange={(event) => updateField("phone", event.target.value.slice(0, 10))} className={inputClass} placeholder="Enter admin mobile number" inputMode="numeric" maxLength={10} />
+                {errors.phone ? <p className="mt-1 text-xs font-bold text-red-600">{errors.phone}</p> : null}
+              </label>
+            ) : (
+              <div className="rounded-2xl border border-orange-100 bg-orange-50 px-4 py-3 text-sm font-bold text-slate-700">
+                OTP sent to {maskPhone(form.phone)}
               </div>
-              <OtpBoxInput value={form.otp} onChange={(value) => updateField("otp", value)} ariaLabel="Admin password reset OTP" />
-              {errors.otp ? <p className="mt-2 text-xs font-bold text-red-600">{errors.otp}</p> : null}
-            </div>
+            )}
 
-            <label className="block">
-              <span className="mb-2 block text-sm font-bold text-slate-800">New password</span>
-              <div className="relative">
-                <input type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateField("password", event.target.value)} className={`${inputClass} pr-12`} placeholder="Create new password" />
-                <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-600" aria-label={showPassword ? "Hide password" : "Show password"}>
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-              {errors.password ? <p className="mt-1 text-xs font-bold text-red-600">{errors.password}</p> : null}
-            </label>
+            {otpSent ? (
+              <>
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-sm font-bold text-slate-800">OTP</span>
+                    <button type="button" onClick={sendOtp} disabled={submitting} className="text-xs font-black text-orange-600 transition hover:text-orange-700 hover:underline disabled:opacity-60">
+                      Resend OTP
+                    </button>
+                  </div>
+                  <OtpBoxInput value={form.otp} onChange={(value) => updateField("otp", value)} ariaLabel="Admin password reset OTP" />
+                  {errors.otp ? <p className="mt-2 text-xs font-bold text-red-600">{errors.otp}</p> : null}
+                </div>
 
-            <label className="block">
-              <span className="mb-2 block text-sm font-bold text-slate-800">Confirm password</span>
-              <div className="relative">
-                <input type={showConfirmPassword ? "text" : "password"} value={form.confirmPassword} onChange={(event) => updateField("confirmPassword", event.target.value)} className={`${inputClass} pr-12`} placeholder="Confirm new password" />
-                <button type="button" onClick={() => setShowConfirmPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-600" aria-label={showConfirmPassword ? "Hide password" : "Show password"}>
-                  {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-              {errors.confirmPassword ? <p className="mt-1 text-xs font-bold text-red-600">{errors.confirmPassword}</p> : null}
-            </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-bold text-slate-800">New password</span>
+                  <div className="relative">
+                    <input type={showPassword ? "text" : "password"} value={form.password} onChange={(event) => updateField("password", event.target.value)} className={`${inputClass} pr-12`} placeholder="Create new password" />
+                    <button type="button" onClick={() => setShowPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-600" aria-label={showPassword ? "Hide password" : "Show password"}>
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                  {errors.password ? <p className="mt-1 text-xs font-bold text-red-600">{errors.password}</p> : null}
+                </label>
+
+                <label className="block">
+                  <span className="mb-2 block text-sm font-bold text-slate-800">Confirm password</span>
+                  <div className="relative">
+                    <input type={showConfirmPassword ? "text" : "password"} value={form.confirmPassword} onChange={(event) => updateField("confirmPassword", event.target.value)} className={`${inputClass} pr-12`} placeholder="Confirm new password" />
+                    <button type="button" onClick={() => setShowConfirmPassword((value) => !value)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-orange-600" aria-label={showConfirmPassword ? "Hide password" : "Show password"}>
+                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                  {errors.confirmPassword ? <p className="mt-1 text-xs font-bold text-red-600">{errors.confirmPassword}</p> : null}
+                </label>
+              </>
+            ) : null}
 
             <button type="submit" disabled={submitting} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-orange-600 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-orange-200 disabled:translate-y-0 disabled:opacity-70">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {submitting ? "Resetting..." : "Reset admin password"}
+              {submitting
+                ? otpSent
+                  ? "Resetting..."
+                  : "Sending..."
+                : otpSent
+                  ? "Reset admin password"
+                  : "Send admin reset OTP"}
             </button>
           </form>
 

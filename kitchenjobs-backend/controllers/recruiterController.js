@@ -744,10 +744,10 @@ export const uploadRecruiterCompanyLogo = asyncHandler(async (req, res) => {
   });
 
   if (oldLogoKey) {
-    await deleteFromR2(oldLogoKey);
+    await deleteFromR2(oldLogoKey, { isPublic: true });
   }
 
-  const logoUrl = uploadedFile.url || (await getR2SignedUrl(uploadedFile.key));
+  const logoUrl = uploadedFile.url;
 
   recruiter.companyLogo = {
     url: logoUrl,
@@ -779,7 +779,7 @@ export const deleteRecruiterCompanyLogo = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
 
   if (recruiter.companyLogo?.key) {
-    await deleteFromR2(recruiter.companyLogo.key);
+    await deleteFromR2(recruiter.companyLogo.key, { isPublic: true });
   }
 
   recruiter.companyLogo = {};

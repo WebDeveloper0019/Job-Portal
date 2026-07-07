@@ -235,7 +235,7 @@ const buildCandidatePayload = (candidate) => {
   const payload = candidate.toObject();
 
   if (payload.user?.avatarKey) {
-    payload.user.avatar = "/api/v1/candidate/avatar";
+    payload.user.avatar = payload.user.avatar || "/api/v1/candidate/avatar";
     delete payload.user.avatarKey;
   }
 
@@ -624,6 +624,8 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
     key,
     buffer: req.file.buffer,
     contentType: req.file.mimetype,
+    isPublic: true,
+    cacheControl: "public, max-age=31536000, immutable",
     metadata: {
       candidateId: String(candidate._id),
       userId: String(req.user._id),
@@ -632,21 +634,21 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
     },
   });
 
-  const avatarUrl = "/api/v1/candidate/avatar";
+  const avatarUrl = uploadedFile.url || "/api/v1/candidate/avatar";
 
   try {
     user.avatar = avatarUrl;
     user.avatarKey = uploadedFile.key;
     await user.save();
   } catch (error) {
-    await deleteFromR2(uploadedFile.key).catch((cleanupError) => {
+    await deleteFromR2(uploadedFile.key, { isPublic: true }).catch((cleanupError) => {
       console.error("Failed to cleanup unused uploaded avatar:", cleanupError.message);
     });
     throw error;
   }
 
   if (previousAvatarKey && previousAvatarKey !== uploadedFile.key) {
-    deleteFromR2(previousAvatarKey).catch((cleanupError) => {
+    deleteFromR2(previousAvatarKey, { isPublic: true }).catch((cleanupError) => {
       console.error("Failed to delete previous candidate avatar:", cleanupError.message);
     });
   }
@@ -669,7 +671,7 @@ export const getCandidateAvatar = asyncHandler(async (req, res) => {
   }
 
   if (user.avatarKey) {
-    const avatarObject = await getR2Object(user.avatarKey);
+    const avatarObject = await getR2Object(user.avatarKey, { isPublic: true });
     const contentType = avatarObject.ContentType || "image/jpeg";
 
     res.set({

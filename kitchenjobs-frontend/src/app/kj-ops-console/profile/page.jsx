@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Loader2, Mail, Phone, Save, ShieldCheck, User } from "lucide-react";
+import { KeyRound, Loader2, Mail, Phone, Save, ShieldCheck, User } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
@@ -15,6 +15,8 @@ export default function AdminProfilePage() {
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
   const [pendingChange, setPendingChange] = useState(null);
   const [otpForm, setOtpForm] = useState({ emailOtp: "", phoneOtp: "" });
+  const [totpSetup, setTotpSetup] = useState(null);
+  const [totpCode, setTotpCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -117,6 +119,66 @@ export default function AdminProfilePage() {
       }, 1200);
     } catch (requestError) {
       setError(requestError.message || "Unable to verify contact change.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateTwoFactor = async ({ enabled, method }) => {
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await apiFetch("/admin-auth/me/2fa", {
+        method: "PATCH",
+        body: JSON.stringify({ enabled, method }),
+      });
+      const result = await readApiJson(response, "Unable to update 2FA settings.");
+      setAdmin(result.data?.admin || admin);
+      setSuccess(result.message || "2FA settings updated.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update 2FA settings.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startAuthenticatorSetup = async () => {
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await apiFetch("/admin-auth/me/2fa/authenticator/start", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      const result = await readApiJson(response, "Unable to start authenticator setup.");
+      setTotpSetup(result.data || null);
+      setTotpCode("");
+      setSuccess("Add this setup key in Google Authenticator, then verify the code.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to start authenticator setup.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const verifyAuthenticatorSetup = async () => {
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await apiFetch("/admin-auth/me/2fa/authenticator/verify", {
+        method: "POST",
+        body: JSON.stringify({ otp: totpCode }),
+      });
+      const result = await readApiJson(response, "Unable to verify authenticator code.");
+      setAdmin(result.data?.admin || admin);
+      setTotpSetup(null);
+      setTotpCode("");
+      setSuccess(result.message || "Authenticator 2FA enabled.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to verify authenticator code.");
     } finally {
       setSaving(false);
     }
@@ -312,7 +374,12 @@ export default function AdminProfilePage() {
             <div className="mt-5 space-y-3">
               {[
                 ["Role", admin.role || "admin"],
-                ["Login OTP", "Enabled"],
+                [
+                  "Login 2FA",
+                  admin.adminTwoFactorEnabled
+                    ? `${admin.adminTwoFactorMethod || "sms"} enabled`
+                    : "Off",
+                ],
                 ["Session protection", "Enabled"],
                 ["Email changes", "Allowed with validation"],
               ].map(([label, value]) => (
@@ -326,6 +393,90 @@ export default function AdminProfilePage() {
                   </span>
                 </div>
               ))}
+            </div>
+
+            <div className="mt-6 rounded-2xl border border-orange-100 bg-orange-50/50 p-4">
+              <div className="flex items-center gap-2">
+                <KeyRound className="text-orange-600" size={18} />
+                <h3 className="text-base font-black text-gray-900">Login 2FA method</h3>
+              </div>
+              <p className="mt-2 text-sm text-gray-600">
+                Authenticator is recommended because it does not use paid SMS OTP.
+              </p>
+
+              <div className="mt-4 grid gap-3">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => updateTwoFactor({ enabled: true, method: "sms" })}
+                  className="rounded-xl border border-orange-200 bg-white px-4 py-3 text-left text-sm font-black text-gray-800 hover:border-orange-400 disabled:opacity-60"
+                >
+                  Enable SMS OTP
+                  <span className="mt-1 block text-xs font-semibold text-gray-500">
+                    Sends MSG91 OTP on each admin login.
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={startAuthenticatorSetup}
+                  className="rounded-xl border border-orange-200 bg-white px-4 py-3 text-left text-sm font-black text-gray-800 hover:border-orange-400 disabled:opacity-60"
+                >
+                  Set up Google Authenticator
+                  <span className="mt-1 block text-xs font-semibold text-gray-500">
+                    No SMS cost. Use any authenticator app.
+                  </span>
+                </button>
+
+                {admin.adminTwoFactorEnabled ? (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() =>
+                      updateTwoFactor({
+                        enabled: false,
+                        method: admin.adminTwoFactorMethod || "sms",
+                      })
+                    }
+                    className="rounded-xl border border-red-100 bg-white px-4 py-3 text-left text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60"
+                  >
+                    Disable 2FA
+                  </button>
+                ) : null}
+              </div>
+
+              {totpSetup ? (
+                <div className="mt-4 rounded-xl border border-orange-200 bg-white p-4">
+                  <p className="text-sm font-black text-gray-900">Manual setup key</p>
+                  <p className="mt-2 break-all rounded-lg bg-gray-50 p-3 font-mono text-sm font-bold text-gray-800">
+                    {totpSetup.secret}
+                  </p>
+                  <p className="mt-2 text-xs font-semibold text-gray-500">
+                    In Google Authenticator choose “Enter setup key”, then verify the 6-digit code below.
+                  </p>
+                  <div className="mt-3 flex gap-2">
+                    <input
+                      value={totpCode}
+                      onChange={(event) =>
+                        setTotpCode(event.target.value.replace(/\D/g, "").slice(0, 6))
+                      }
+                      inputMode="numeric"
+                      maxLength={6}
+                      placeholder="6-digit code"
+                      className="min-w-0 flex-1 rounded-xl border border-gray-200 px-4 py-3 text-center text-sm font-black tracking-[0.25em] outline-none focus:border-orange-400"
+                    />
+                    <button
+                      type="button"
+                      disabled={saving || totpCode.length !== 6}
+                      onClick={verifyAuthenticatorSetup}
+                      className="rounded-xl bg-orange-600 px-4 py-3 text-sm font-black text-white disabled:opacity-60"
+                    >
+                      Verify
+                    </button>
+                  </div>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>

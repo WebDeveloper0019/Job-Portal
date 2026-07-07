@@ -31,6 +31,85 @@ const ADMIN_PROFILE_CHANGE_EXPIRY_MINUTES = Number(
 const ADMIN_PASSWORD_RESET_EXPIRY_MINUTES = Number(
   process.env.ADMIN_PASSWORD_RESET_OTP_EXPIRY_MINUTES || 10
 );
+const TOTP_DIGITS = 6;
+const TOTP_PERIOD_SECONDS = 30;
+const TOTP_WINDOW = 1;
+
+const base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+const generateBase32Secret = () => {
+  const bytes = crypto.randomBytes(20);
+  let bits = "";
+  for (const byte of bytes) bits += byte.toString(2).padStart(8, "0");
+
+  let output = "";
+  for (let index = 0; index < bits.length; index += 5) {
+    const chunk = bits.slice(index, index + 5).padEnd(5, "0");
+    output += base32Alphabet[Number.parseInt(chunk, 2)];
+  }
+  return output;
+};
+
+const base32ToBuffer = (secret = "") => {
+  const cleanSecret = String(secret).replace(/=+$/g, "").replace(/\s+/g, "").toUpperCase();
+  let bits = "";
+  for (const char of cleanSecret) {
+    const value = base32Alphabet.indexOf(char);
+    if (value === -1) throw new ApiError(400, "Invalid authenticator secret.");
+    bits += value.toString(2).padStart(5, "0");
+  }
+
+  const bytes = [];
+  for (let index = 0; index + 8 <= bits.length; index += 8) {
+    bytes.push(Number.parseInt(bits.slice(index, index + 8), 2));
+  }
+  return Buffer.from(bytes);
+};
+
+const generateTotp = (secret, timeStep = Math.floor(Date.now() / 1000 / TOTP_PERIOD_SECONDS)) => {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(timeStep));
+  const hmac = crypto.createHmac("sha1", base32ToBuffer(secret)).update(counter).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+  return String(binary % 10 ** TOTP_DIGITS).padStart(TOTP_DIGITS, "0");
+};
+
+const verifyTotp = (secret, code) => {
+  const submitted = sanitizeOtp(code);
+  if (!/^\d{6}$/.test(submitted) || !secret) return false;
+  const currentStep = Math.floor(Date.now() / 1000 / TOTP_PERIOD_SECONDS);
+
+  for (let offset = -TOTP_WINDOW; offset <= TOTP_WINDOW; offset += 1) {
+    const expected = generateTotp(secret, currentStep + offset);
+    if (
+      crypto.timingSafeEqual(
+        Buffer.from(expected),
+        Buffer.from(submitted)
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+};
+
+const buildTotpUri = ({ email, secret }) => {
+  const issuer = "KitchenJobs Admin";
+  const label = `${issuer}:${email}`;
+  const params = new URLSearchParams({
+    secret,
+    issuer,
+    algorithm: "SHA1",
+    digits: String(TOTP_DIGITS),
+    period: String(TOTP_PERIOD_SECONDS),
+  });
+  return `otpauth://totp/${encodeURIComponent(label)}?${params.toString()}`;
+};
 
 const buildAdminPayload = (user) => ({
   id: user._id,
@@ -38,7 +117,14 @@ const buildAdminPayload = (user) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
+  adminTwoFactorEnabled: Boolean(user.adminTwoFactorEnabled),
+  adminTwoFactorMethod: user.adminTwoFactorMethod || "sms",
 });
+
+const issueAdminSession = (res, user) => {
+  const accessToken = generateAdminAccessToken(user);
+  setAdminAccessCookie(res, accessToken);
+};
 
 const sanitizeAdminName = (value) =>
   String(value || "")
@@ -120,6 +206,27 @@ const createAndSendAdminOtp = async (user) => {
         testOtp: otp,
       }),
   };
+};
+
+const createAdminAuthenticatorLoginChallenge = async (user) => {
+  const challengeNonce = crypto.randomBytes(24).toString("hex");
+  const otpHash = hashOtp(user.phone, challengeNonce);
+  const otpExpiresAt = new Date(
+    Date.now() + ADMIN_OTP_EXPIRY_MINUTES * 60 * 1000
+  );
+
+  await AuthOtp.findOneAndUpdate(
+    { purpose: "login", phone: user.phone },
+    {
+      purpose: "login",
+      phone: user.phone,
+      user: user._id,
+      otpHash,
+      otpExpiresAt,
+      attempts: 0,
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
 };
 
 const createAndSendAdminPasswordResetOtp = async (user) => {
@@ -281,7 +388,7 @@ export const adminLogin = asyncHandler(async (req, res) => {
   }
 
   const user = await User.findOne({ email, role: "admin" }).select(
-    "+password +tokenVersion"
+    "+password +tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTotpSecret"
   );
 
   if (!user) {
@@ -309,10 +416,51 @@ export const adminLogin = asyncHandler(async (req, res) => {
     await user.save();
   }
 
+  if (!user.adminTwoFactorEnabled) {
+    issueAdminSession(res, user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin login successful.",
+      data: {
+        requiresOtp: false,
+        admin: buildAdminPayload(user),
+      },
+    });
+  }
+
+  if (user.adminTwoFactorMethod === "authenticator") {
+    if (!user.adminTotpSecret) {
+      throw new ApiError(403, "Authenticator 2FA is not fully configured for this admin.", {
+        code: "ADMIN_2FA_NOT_CONFIGURED",
+      });
+    }
+    if (!isValidIndianPhone(user.phone)) {
+      throw new ApiError(403, "A verified admin mobile number is required before signing in.", {
+        code: "ADMIN_PHONE_REQUIRED",
+      });
+    }
+
+    await createAdminAuthenticatorLoginChallenge(user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin password verified. Enter your authenticator code.",
+      data: {
+        requiresOtp: true,
+        twoFactorMethod: "authenticator",
+        email: user.email,
+        phone: user.phone,
+        maskedPhone: "",
+        expiresInMinutes: ADMIN_OTP_EXPIRY_MINUTES,
+      },
+    });
+  }
+
   if (!isValidIndianPhone(user.phone)) {
     throw new ApiError(
       403,
-      "A verified admin mobile number is required before signing in.",
+      "A verified admin mobile number is required because 2FA is enabled.",
       { code: "ADMIN_PHONE_REQUIRED" }
     );
   }
@@ -324,6 +472,7 @@ export const adminLogin = asyncHandler(async (req, res) => {
     message: "Admin password verified. Enter the OTP sent to your mobile number.",
     data: {
       requiresOtp: true,
+      twoFactorMethod: "sms",
       phone: user.phone,
       maskedPhone: `******${String(user.phone).slice(-4)}`,
       expiresInMinutes: ADMIN_OTP_EXPIRY_MINUTES,
@@ -333,10 +482,68 @@ export const adminLogin = asyncHandler(async (req, res) => {
 });
 
 export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
+  const twoFactorMethod =
+    req.body?.twoFactorMethod === "authenticator" ? "authenticator" : "sms";
+  const email = sanitizeEmail(req.body?.email);
   const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
   const otp = sanitizeOtp(req.body?.otp);
 
-  if (!isValidIndianPhone(phone) || !isValidOtp(otp)) {
+  if (!isValidOtp(otp)) {
+    throw new ApiError(400, "Enter the 6-digit admin verification code.");
+  }
+
+  if (twoFactorMethod === "authenticator") {
+    if (!isValidEmail(email) || !isValidIndianPhone(phone)) {
+      throw new ApiError(400, "Admin login challenge is missing. Please start login again.");
+    }
+
+    const otpRecord = await AuthOtp.findOne({ phone, purpose: "login" }).select(
+      "+otpHash"
+    );
+
+    if (!otpRecord) {
+      throw new ApiError(400, "Admin login challenge expired. Please start login again.");
+    }
+
+    if (otpRecord.otpExpiresAt < new Date()) {
+      await AuthOtp.deleteOne({ _id: otpRecord._id });
+      throw new ApiError(400, "Admin login challenge expired. Please start login again.");
+    }
+
+    if (otpRecord.attempts >= 5) {
+      await AuthOtp.deleteOne({ _id: otpRecord._id });
+      throw new ApiError(429, "Too many wrong attempts. Please start login again.");
+    }
+
+    const user = await User.findOne({
+      _id: otpRecord.user,
+      email,
+      phone,
+      role: "admin",
+      status: "active",
+      adminTwoFactorEnabled: true,
+      adminTwoFactorMethod: "authenticator",
+    }).select("+tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTotpSecret");
+
+    if (!user || !verifyTotp(user.adminTotpSecret, otp)) {
+      otpRecord.attempts += 1;
+      await otpRecord.save();
+      throw new ApiError(401, "That authenticator code is incorrect. Please try again.");
+    }
+
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    issueAdminSession(res, user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin login successful.",
+      data: {
+        admin: buildAdminPayload(user),
+      },
+    });
+  }
+
+  if (!isValidIndianPhone(phone)) {
     throw new ApiError(400, "Enter the admin mobile number and 6-digit OTP.");
   }
 
@@ -381,8 +588,7 @@ export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
 
   await AuthOtp.deleteOne({ _id: otpRecord._id });
 
-  const accessToken = generateAdminAccessToken(user);
-  setAdminAccessCookie(res, accessToken);
+  issueAdminSession(res, user);
 
   res.status(200).json({
     success: true,
@@ -394,11 +600,113 @@ export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
 });
 
 export const getAdminMe = asyncHandler(async (req, res) => {
+  const admin =
+    (await User.findOne({
+      _id: req.user._id,
+      role: "admin",
+      status: "active",
+    })
+      .select("+adminTwoFactorEnabled +adminTwoFactorMethod")
+      .lean()) || req.user;
+
   res.status(200).json({
     success: true,
     data: {
-      admin: buildAdminPayload(req.user),
+      admin: buildAdminPayload(admin),
     },
+  });
+});
+
+export const startAdminAuthenticatorSetup = asyncHandler(async (req, res) => {
+  const user = await User.findOne({
+    _id: req.user._id,
+    role: "admin",
+    status: "active",
+  }).select("+adminTotpSecret");
+
+  if (!user) {
+    throw new ApiError(401, "Admin session is no longer active.", {
+      code: "ADMIN_SESSION_INVALID",
+    });
+  }
+
+  const secret = generateBase32Secret();
+  user.adminTotpSecret = secret;
+  user.adminTwoFactorMethod = "authenticator";
+  user.adminTwoFactorEnabled = false;
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Scan this secret in Google Authenticator and verify the code.",
+    data: {
+      secret,
+      otpauthUrl: buildTotpUri({ email: user.email, secret }),
+    },
+  });
+});
+
+export const verifyAdminAuthenticatorSetup = asyncHandler(async (req, res) => {
+  const otp = sanitizeOtp(req.body?.otp);
+  const user = await User.findOne({
+    _id: req.user._id,
+    role: "admin",
+    status: "active",
+  }).select("+adminTotpSecret +adminTwoFactorEnabled +adminTwoFactorMethod +tokenVersion");
+
+  if (!user) {
+    throw new ApiError(401, "Admin session is no longer active.", {
+      code: "ADMIN_SESSION_INVALID",
+    });
+  }
+
+  if (!verifyTotp(user.adminTotpSecret, otp)) {
+    throw new ApiError(401, "That authenticator code is incorrect. Please try again.");
+  }
+
+  user.adminTwoFactorEnabled = true;
+  user.adminTwoFactorMethod = "authenticator";
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Authenticator 2FA enabled.",
+    data: { admin: buildAdminPayload(user) },
+  });
+});
+
+export const updateAdminTwoFactorPreference = asyncHandler(async (req, res) => {
+  const enabled = Boolean(req.body?.enabled);
+  const method = req.body?.method === "authenticator" ? "authenticator" : "sms";
+
+  const user = await User.findOne({
+    _id: req.user._id,
+    role: "admin",
+    status: "active",
+  }).select("+adminTwoFactorEnabled +adminTwoFactorMethod +adminTotpSecret");
+
+  if (!user) {
+    throw new ApiError(401, "Admin session is no longer active.", {
+      code: "ADMIN_SESSION_INVALID",
+    });
+  }
+
+  if (enabled && method === "sms" && !isValidIndianPhone(user.phone)) {
+    throw new ApiError(400, "Add a valid admin mobile number before enabling SMS 2FA.");
+  }
+
+  if (enabled && method === "authenticator" && !user.adminTotpSecret) {
+    throw new ApiError(400, "Set up authenticator app before enabling authenticator 2FA.");
+  }
+
+  user.adminTwoFactorEnabled = enabled;
+  user.adminTwoFactorMethod = method;
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: enabled ? "Admin 2FA preference updated." : "Admin 2FA disabled.",
+    data: { admin: buildAdminPayload(user) },
   });
 });
 

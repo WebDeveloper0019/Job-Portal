@@ -82,6 +82,25 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
+    adminTwoFactorEnabled: {
+      type: Boolean,
+      default: false,
+      select: false,
+    },
+
+    adminTwoFactorMethod: {
+      type: String,
+      enum: ["sms", "authenticator"],
+      default: "sms",
+      select: false,
+    },
+
+    adminTotpSecret: {
+      type: String,
+      trim: true,
+      select: false,
+    },
+
     status: {
       type: String,
       enum: ["active", "blocked", "deleted"],

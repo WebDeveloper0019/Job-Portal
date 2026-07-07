@@ -9,12 +9,28 @@ import path from "path";
 import { r2Client } from "../config/r2.js";
 import ApiError from "./ApiError.js";
 
-const getBucketName = () => {
-  if (!process.env.R2_BUCKET_NAME) {
-    throw new ApiError(500, "R2_BUCKET_NAME is missing in .env");
+const normalizeBucketAccess = ({ access, isPublic } = {}) => {
+  if (access === "public" || isPublic === true) return "public";
+  return "private";
+};
+
+const getBucketName = (options = {}) => {
+  const bucketAccess = normalizeBucketAccess(options);
+  const bucketName =
+    bucketAccess === "public"
+      ? process.env.R2_PUBLIC_BUCKET ||
+        process.env.R2_PUBLIC_BUCKET_NAME ||
+        process.env.R2_BUCKET_NAME
+      : process.env.R2_PRIVATE_BUCKET ||
+        process.env.R2_PRIVATE_BUCKET_NAME ||
+        process.env.R2_BUCKET_NAME;
+
+  if (!bucketName) {
+    const envName = bucketAccess === "public" ? "R2_PUBLIC_BUCKET" : "R2_PRIVATE_BUCKET";
+    throw new ApiError(500, `${envName} is missing in .env`);
   }
 
-  return process.env.R2_BUCKET_NAME;
+  return bucketName;
 };
 
 const normalizePublicUrl = () => {
@@ -47,16 +63,17 @@ export const getPublicR2Url = (key) => {
   return publicUrl ? `${publicUrl}/${key}` : "";
 };
 
-export const buildR2GetObjectCommand = (key) =>
+export const buildR2GetObjectCommand = (key, options = {}) =>
   new GetObjectCommand({
-    Bucket: getBucketName(),
+    Bucket: getBucketName(options),
     Key: key,
   });
 
-export const getR2Object = async (key) => r2Client.send(buildR2GetObjectCommand(key));
+export const getR2Object = async (key, options = {}) =>
+  r2Client.send(buildR2GetObjectCommand(key, options));
 
-export const getR2SignedUrl = async (key, expiresIn = 60 * 10) => {
-  const command = buildR2GetObjectCommand(key);
+export const getR2SignedUrl = async (key, expiresIn = 60 * 10, options = {}) => {
+  const command = buildR2GetObjectCommand(key, options);
 
   return getSignedUrl(r2Client, command, { expiresIn });
 };
@@ -65,34 +82,44 @@ export const uploadBufferToR2 = async ({
   key,
   buffer,
   contentType,
+  cacheControl,
+  contentDisposition,
+  isPublic = false,
+  access,
   metadata = {},
 }) => {
   if (!buffer) {
     throw new ApiError(400, "File buffer is required for upload.");
   }
 
+  const bucketAccess = normalizeBucketAccess({ access, isPublic });
+
   await r2Client.send(
     new PutObjectCommand({
-      Bucket: getBucketName(),
+      Bucket: getBucketName({ access: bucketAccess }),
       Key: key,
       Body: buffer,
       ContentType: contentType,
+      CacheControl: cacheControl,
+      ContentDisposition: contentDisposition,
       Metadata: metadata,
     })
   );
 
   return {
     key,
-    url: getPublicR2Url(key),
+    bucket: getBucketName({ access: bucketAccess }),
+    access: bucketAccess,
+    url: bucketAccess === "public" ? getPublicR2Url(key) : "",
   };
 };
 
-export const deleteFromR2 = async (key) => {
+export const deleteFromR2 = async (key, options = {}) => {
   if (!key) return;
 
   await r2Client.send(
     new DeleteObjectCommand({
-      Bucket: getBucketName(),
+      Bucket: getBucketName(options),
       Key: key,
     })
   );

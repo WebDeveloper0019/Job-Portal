@@ -65,6 +65,15 @@ export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
       );
     }
 
+    if (moduleName === "settings" && !assignment.isOwner) {
+      return next(
+        new ApiError(
+          403,
+          "Only the main Administrative admin can access platform settings."
+        )
+      );
+    }
+
     if (assignment.isOwner || assignment.accessLevel === "administrative") return next();
 
     if (assignment.modules?.includes(moduleName)) return next();

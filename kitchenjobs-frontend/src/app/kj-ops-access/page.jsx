@@ -26,6 +26,7 @@ export default function AdminLoginPage() {
   const [form, setForm] = useState({ email: "", password: "", otp: "" });
   const [phone, setPhone] = useState("");
   const [maskedPhone, setMaskedPhone] = useState("");
+  const [twoFactorMethod, setTwoFactorMethod] = useState("sms");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -74,10 +75,21 @@ export default function AdminLoginPage() {
         }),
       });
       const result = await readApiJson(response, "Unable to continue. Please try again.");
+
+      if (!result.data?.requiresOtp) {
+        window.location.replace("/kj-ops-console/dashboard");
+        return;
+      }
+
       setPhone(result.data?.phone || "");
       setMaskedPhone(result.data?.maskedPhone || "your registered mobile number");
+      setTwoFactorMethod(result.data?.twoFactorMethod || "sms");
       setStep("otp");
-      setMessage("Verification code sent.");
+      setMessage(
+        result.data?.twoFactorMethod === "authenticator"
+          ? "Enter your authenticator app code."
+          : "Verification code sent."
+      );
     } catch (requestError) {
       setError(getFriendlyErrorMessage(requestError, "Unable to continue. Please try again."));
     } finally {
@@ -99,7 +111,12 @@ export default function AdminLoginPage() {
     try {
       const response = await apiFetch("/admin-auth/login/verify-otp", {
         method: "POST",
-        body: JSON.stringify({ phone, otp }),
+        body: JSON.stringify({
+          phone,
+          email: form.email.trim().toLowerCase(),
+          otp,
+          twoFactorMethod,
+        }),
       });
       await readApiJson(response, "Unable to verify the code.");
       window.location.replace("/kj-ops-console/dashboard");
@@ -111,6 +128,7 @@ export default function AdminLoginPage() {
   };
 
   const resendOtp = async () => {
+    if (twoFactorMethod === "authenticator") return;
     if (!validateCredentials()) return;
     await submitCredentials({ preventDefault() {} });
   };
@@ -196,7 +214,9 @@ export default function AdminLoginPage() {
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   {step === "credentials"
                     ? "Sign in to continue to the KitchenJobs admin workspace."
-                    : `Enter the code sent to ${maskedPhone}.`}
+                    : twoFactorMethod === "authenticator"
+                      ? "Enter the 6-digit code from your authenticator app."
+                      : `Enter the code sent to ${maskedPhone}.`}
                 </p>
               </div>
 
@@ -273,7 +293,9 @@ export default function AdminLoginPage() {
                   <div className="rounded-3xl border border-orange-100 bg-orange-50/70 px-4 py-4">
                     <p className="text-sm font-bold text-slate-900">Verification required</p>
                     <p className="mt-1 text-sm leading-6 text-slate-600">
-                      Use the latest code sent to your registered mobile number.
+                      {twoFactorMethod === "authenticator"
+                        ? "Open Google Authenticator or your authenticator app and enter the current code."
+                        : "Use the latest code sent to your registered mobile number."}
                     </p>
                   </div>
 
@@ -316,14 +338,16 @@ export default function AdminLoginPage() {
                     >
                       Change details
                     </button>
-                    <button
-                      type="button"
-                      onClick={resendOtp}
-                      disabled={submitting}
-                      className="text-orange-600 transition hover:text-orange-700 hover:underline disabled:opacity-60"
-                    >
-                      Resend code
-                    </button>
+                    {twoFactorMethod === "sms" ? (
+                      <button
+                        type="button"
+                        onClick={resendOtp}
+                        disabled={submitting}
+                        className="text-orange-600 transition hover:text-orange-700 hover:underline disabled:opacity-60"
+                      >
+                        Resend code
+                      </button>
+                    ) : null}
                   </div>
                 </form>
               )}

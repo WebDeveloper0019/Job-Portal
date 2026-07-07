@@ -2,8 +2,21 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Loader2, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  Bold,
+  Heading2,
+  Image as ImageIcon,
+  Italic,
+  Link as LinkIcon,
+  List,
+  ListOrdered,
+  Loader2,
+  Quote,
+  Save,
+  UploadCloud,
+} from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
@@ -16,19 +29,68 @@ const defaultForm = {
   tags: "",
   status: "draft",
   coverImageUrl: "",
+  coverImageKey: "",
   coverImageAlt: "",
   seoTitle: "",
   seoDescription: "",
+  seoKeywords: "",
 };
+
+const fallbackCategories = [
+  { name: "Career guide", slug: "career_guide" },
+  { name: "Resume tips", slug: "resume_tips" },
+  { name: "Interview tips", slug: "interview_tips" },
+  { name: "Hospitality news", slug: "hospitality_news" },
+  { name: "Employer guide", slug: "employer_guide" },
+  { name: "Platform updates", slug: "platform_updates" },
+];
+
+const createSlug = (value = "") =>
+  value
+    .toLowerCase()
+    .trim()
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
+
+const editorTools = [
+  { label: "H2", icon: Heading2, before: "\n## ", after: "\n" },
+  { label: "Bold", icon: Bold, before: "**", after: "**" },
+  { label: "Italic", icon: Italic, before: "*", after: "*" },
+  { label: "Bullet list", icon: List, before: "\n- ", after: "\n- " },
+  { label: "Numbered list", icon: ListOrdered, before: "\n1. ", after: "\n2. " },
+  { label: "Quote", icon: Quote, before: "\n> ", after: "\n" },
+  { label: "Link", icon: LinkIcon, before: "[", after: "](https://)" },
+  { label: "Image", icon: ImageIcon, before: "![Alt text](", after: ")" },
+];
 
 export default function AdminAddBlogPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const postId = searchParams.get("id");
+  const contentRef = useRef(null);
   const [form, setForm] = useState(defaultForm);
   const [loading, setLoading] = useState(Boolean(postId));
+  const [categories, setCategories] = useState(fallbackCategories);
   const [saving, setSaving] = useState(false);
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState("");
+  const [slugTouched, setSlugTouched] = useState(Boolean(postId));
+
+  useEffect(() => {
+    const loadCategories = async () => {
+      try {
+        const response = await apiFetch("/admin/cms/blog-categories");
+        const result = await readApiJson(response, "Unable to load blog categories.");
+        const activeCategories = result.data?.categories || [];
+        if (activeCategories.length > 0) setCategories(activeCategories);
+      } catch {
+        setCategories(fallbackCategories);
+      }
+    };
+    loadCategories();
+  }, []);
 
   useEffect(() => {
     if (!postId) return;
@@ -48,9 +110,11 @@ export default function AdminAddBlogPage() {
           tags: (post?.tags || []).join(", "),
           status: post?.status || "draft",
           coverImageUrl: post?.coverImage?.url || "",
+          coverImageKey: post?.coverImage?.key || "",
           coverImageAlt: post?.coverImage?.alt || "",
           seoTitle: post?.seo?.title || "",
           seoDescription: post?.seo?.description || "",
+          seoKeywords: (post?.seo?.keywords || []).join(", "),
         });
       } catch (requestError) {
         setError(requestError.message || "Unable to load blog post.");
@@ -61,7 +125,59 @@ export default function AdminAddBlogPage() {
     load();
   }, [postId]);
 
-  const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const update = (field, value) =>
+    setForm((current) => {
+      if (field === "title" && !slugTouched) {
+        return { ...current, title: value, slug: createSlug(value) };
+      }
+      return { ...current, [field]: value };
+    });
+
+  const updateSlug = (value) => {
+    setSlugTouched(true);
+    update("slug", createSlug(value));
+  };
+
+  const insertContent = ({ before, after }) => {
+    const textarea = contentRef.current;
+    const currentContent = form.content || "";
+    const start = textarea?.selectionStart ?? currentContent.length;
+    const end = textarea?.selectionEnd ?? currentContent.length;
+    const selected = currentContent.slice(start, end);
+    const nextContent = `${currentContent.slice(0, start)}${before}${selected || ""}${after}${currentContent.slice(end)}`;
+    update("content", nextContent);
+    window.requestAnimationFrame(() => {
+      textarea?.focus();
+      const cursor = start + before.length + (selected || "").length;
+      textarea?.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const uploadCoverImage = async (file) => {
+    if (!file) return;
+    setUploadingCover(true);
+    setError("");
+    try {
+      const payload = new FormData();
+      payload.append("coverImage", file);
+      const response = await apiFetch("/admin/cms/blogs/cover-image", {
+        method: "POST",
+        body: payload,
+      });
+      const result = await readApiJson(response, "Unable to upload cover image.");
+      const coverImage = result.data?.coverImage || {};
+      setForm((current) => ({
+        ...current,
+        coverImageUrl: coverImage.url || "",
+        coverImageKey: coverImage.key || "",
+        coverImageAlt: current.coverImageAlt || current.title || "",
+      }));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to upload cover image.");
+    } finally {
+      setUploadingCover(false);
+    }
+  };
 
   const submit = async (event) => {
     event.preventDefault();
@@ -96,15 +212,70 @@ export default function AdminAddBlogPage() {
         <form onSubmit={submit} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-5 lg:grid-cols-2">
             <label className="space-y-2 text-sm font-bold text-gray-700">Title<input value={form.title} onChange={(event) => update("title", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" required /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Slug<input value={form.slug} onChange={(event) => update("slug", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Category<select value={form.category} onChange={(event) => update("category", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="career_guide">Career guide</option><option value="resume_tips">Resume tips</option><option value="interview_tips">Interview tips</option><option value="hospitality_news">Hospitality news</option><option value="employer_guide">Employer guide</option><option value="platform_updates">Platform updates</option></select></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700">Slug<input value={form.slug} onChange={(event) => updateSlug(event.target.value)} placeholder="auto-created-from-title" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700">Category<select value={form.category} onChange={(event) => update("category", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100">{categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select></label>
             <label className="space-y-2 text-sm font-bold text-gray-700">Status<select value={form.status} onChange={(event) => update("status", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Excerpt<textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Content<textarea value={form.content} onChange={(event) => update("content", event.target.value)} rows={14} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" required /></label>
+            <div className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
+              <span>Content</span>
+              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white focus-within:border-orange-400 focus-within:ring-4 focus-within:ring-orange-100">
+                <div className="flex flex-wrap gap-2 border-b border-gray-100 bg-gray-50 p-2">
+                  {editorTools.map((tool) => {
+                    const Icon = tool.icon;
+                    return (
+                      <button
+                        key={tool.label}
+                        type="button"
+                        onClick={() => insertContent(tool)}
+                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 hover:border-orange-200 hover:text-orange-600"
+                        title={tool.label}
+                      >
+                        <Icon size={14} />
+                        <span className="hidden sm:inline">{tool.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <textarea
+                  ref={contentRef}
+                  value={form.content}
+                  onChange={(event) => update("content", event.target.value)}
+                  rows={16}
+                  placeholder="Write blog content. Use toolbar for headings, lists, links, quotes and images."
+                  className="w-full border-0 px-4 py-3 font-normal leading-7 outline-none"
+                  required
+                />
+              </div>
+              <p className="text-xs font-medium text-gray-500">Editor stores clean markdown-style content for blog rendering.</p>
+            </div>
             <label className="space-y-2 text-sm font-bold text-gray-700">Tags<input value={form.tags} onChange={(event) => update("tags", event.target.value)} placeholder="chef, interview, resume" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Cover image URL<input value={form.coverImageUrl} onChange={(event) => update("coverImageUrl", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <div className="space-y-2 text-sm font-bold text-gray-700">
+              <span>Cover image</span>
+              <label className="flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-orange-200 bg-orange-50/40 px-4 py-5 text-center transition hover:bg-orange-50">
+                <UploadCloud className="mb-2 text-orange-500" size={24} />
+                <span className="text-sm font-black text-gray-800">
+                  {uploadingCover ? "Uploading..." : "Upload cover image"}
+                </span>
+                <span className="mt-1 text-xs font-medium text-gray-500">JPG, PNG or WebP up to 800KB</span>
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  disabled={uploadingCover}
+                  onChange={(event) => uploadCoverImage(event.target.files?.[0])}
+                />
+              </label>
+              {form.coverImageUrl ? (
+                <div className="rounded-xl border border-gray-200 p-2">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={form.coverImageUrl} alt={form.coverImageAlt || "Blog cover"} className="h-36 w-full rounded-lg object-cover" />
+                </div>
+              ) : null}
+            </div>
             <label className="space-y-2 text-sm font-bold text-gray-700">SEO title<input value={form.seoTitle} onChange={(event) => update("seoTitle", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <label className="space-y-2 text-sm font-bold text-gray-700">SEO description<input value={form.seoDescription} onChange={(event) => update("seoDescription", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700">SEO keywords<input value={form.seoKeywords} onChange={(event) => update("seoKeywords", event.target.value)} placeholder="hospitality jobs, chef career, resume tips" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700">Cover image alt text<input value={form.coverImageAlt} onChange={(event) => update("coverImageAlt", event.target.value)} placeholder="Describe image for accessibility" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
           </div>
           <div className="mt-6 flex justify-end">
             <button disabled={saving} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-60">

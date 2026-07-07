@@ -76,7 +76,6 @@ const othersItems = [
     subItems: [
       { name: "Email Logs", path: "/kj-ops-console/notifications/email-logs", pro: false },
       { name: "SMS Logs", path: "/kj-ops-console/notifications/sms-logs", pro: false },
-      { name: "OTP Logs", path: "/kj-ops-console/notifications/otp-logs", pro: false },
     ],
   },
   {
@@ -102,6 +101,7 @@ const othersItems = [
     subItems: [
       { name: "Blogs", path: "/kj-ops-console/cms/blogs", pro: false },
       { name: "Add Blog Post", path: "/kj-ops-console/cms/blogs/add", pro: false },
+      { name: "Categories", path: "/kj-ops-console/cms/categories", pro: false },
     ],
   },
 ];

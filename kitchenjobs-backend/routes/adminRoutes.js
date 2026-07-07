@@ -8,7 +8,9 @@ import {
   replyAdminInquiry,
   approveRecruiterVerification,
   createAdminBlogPost,
+  createAdminBlogCategory,
   deleteAdminAssignment,
+  deleteAdminBlogCategory,
   deleteAdminBlogPost,
   getAdminApplicationById,
   getAdminApplications,
@@ -16,6 +18,7 @@ import {
   getAdminActivityLogs,
   getAdminBlogPostById,
   getAdminBlogPosts,
+  getAdminBlogCategories,
   getAdminCandidateById,
   getAdminCandidates,
   getAdminComplaintById,
@@ -42,15 +45,18 @@ import {
   rejectRecruiterVerification,
   saveAdminAssignment,
   updateAdminApplicationStatus,
+  updateAdminBlogCategory,
   updateAdminBlogPost,
   updateAdminComplaint,
   updateAdminEmploymentEndorsement,
   updateAdminJob,
   updateAdminTransactionRefund,
   updateAdminUserStatus,
+  uploadAdminBlogCoverImage,
 } from "../controllers/adminController.js";
 import { protectAdmin } from "../middlewares/auth.middleware.js";
 import { requireAdminAccess } from "../middlewares/adminAccess.middleware.js";
+import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
 
@@ -86,7 +92,12 @@ router.patch("/users/:userId/status", updateAdminUserStatus);
 router.get("/users/candidates", getAdminCandidates);
 router.get("/users/candidates/:candidateId", getAdminCandidateById);
 router.get("/users/admins", getAdminUsers);
+router.get("/cms/blog-categories", getAdminBlogCategories);
+router.post("/cms/blog-categories", createAdminBlogCategory);
+router.patch("/cms/blog-categories/:categoryId", updateAdminBlogCategory);
+router.delete("/cms/blog-categories/:categoryId", deleteAdminBlogCategory);
 router.get("/cms/blogs", getAdminBlogPosts);
+router.post("/cms/blogs/cover-image", uploadBlogCoverImageFile, uploadAdminBlogCoverImage);
 router.post("/cms/blogs", createAdminBlogPost);
 router.get("/cms/blogs/:postId", getAdminBlogPostById);
 router.patch("/cms/blogs/:postId", updateAdminBlogPost);
