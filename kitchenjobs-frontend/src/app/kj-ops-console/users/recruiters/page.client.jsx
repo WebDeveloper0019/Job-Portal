@@ -370,7 +370,7 @@ export default function AdminRecruitersPage() {
                       <td className="px-4 py-4">
                         <div className="flex items-center gap-2">
                           <Link
-                            href={`/admin/users/recruiters/${recruiter.id}`}
+                            href={`/kj-ops-console/users/recruiters/${recruiter.id}`}
                             className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-orange-200 hover:text-orange-600"
                             aria-label="View recruiter"
                           >

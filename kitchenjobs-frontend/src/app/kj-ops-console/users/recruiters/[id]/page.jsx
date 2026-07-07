@@ -246,7 +246,7 @@ export default function AdminRecruiterDetailPage() {
     return (
       <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
         <Link
-          href="/admin/users/recruiters"
+          href="/kj-ops-console/users/recruiters"
           className="inline-flex items-center gap-2 text-sm font-bold text-red-700"
         >
           <ArrowLeft size={16} />
@@ -262,7 +262,7 @@ export default function AdminRecruiterDetailPage() {
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <Link
-          href="/admin/users/recruiters"
+          href="/kj-ops-console/users/recruiters"
           className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"
         >
           <ArrowLeft size={16} />
@@ -365,7 +365,7 @@ export default function AdminRecruiterDetailPage() {
             <InfoRow icon={CreditCard} label="Paid transactions" value={formatNumber(billingStats.paidTransactions)} />
             <InfoRow icon={IndianRupee} label="Total revenue" value={billingStats.revenue || "₹0"} />
             <Link
-              href={`/admin/plans-payments/transactions?recruiter=${recruiter.id}`}
+              href={`/kj-ops-console/plans-payments/transactions?recruiter=${recruiter.id}`}
               className="inline-flex items-center gap-2 text-sm font-black text-orange-600 hover:text-orange-700"
             >
               View billing records <ExternalLink size={14} />

@@ -66,7 +66,7 @@ export default function AdminComplaintDetailPage() {
   if (!complaint) {
     return (
       <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
-        <Link href="/admin/support/complaints" className="inline-flex items-center gap-2 text-sm font-bold text-red-700"><ArrowLeft size={16} /> Back to complaints</Link>
+        <Link href="/kj-ops-console/support/complaints" className="inline-flex items-center gap-2 text-sm font-bold text-red-700"><ArrowLeft size={16} /> Back to complaints</Link>
         <h1 className="mt-4 text-2xl font-black text-red-900">Complaint not found</h1>
         <p className="mt-2 text-sm text-red-700">{error || "This complaint is unavailable."}</p>
       </div>
@@ -76,7 +76,7 @@ export default function AdminComplaintDetailPage() {
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <Link href="/admin/support/complaints" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Back to complaints</Link>
+        <Link href="/kj-ops-console/support/complaints" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Back to complaints</Link>
         <p className="mt-5 text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Complaint Detail</p>
         <h1 className="mt-1 text-2xl font-black text-gray-900">{complaint.subject}</h1>
         <div className="mt-3 flex flex-wrap gap-2">

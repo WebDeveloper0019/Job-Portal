@@ -85,7 +85,7 @@ export default function AdminComplaintsPage() {
                   <td className="px-4 py-4"><span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">{item.severity}</span></td>
                   <td className="px-4 py-4"><span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{item.status}</span></td>
                   <td className="px-4 py-4 text-sm text-gray-700">{formatDate(item.createdAt)}</td>
-                  <td className="px-4 py-4"><Link href={`/admin/support/complaints/${item.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600 inline-flex"><Eye size={16} /></Link></td>
+                  <td className="px-4 py-4"><Link href={`/kj-ops-console/support/complaints/${item.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600 inline-flex"><Eye size={16} /></Link></td>
                 </tr>
               ))}
             </tbody>

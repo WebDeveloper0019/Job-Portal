@@ -46,7 +46,7 @@ export default function AdminInvoiceDetailPage() {
   if (!invoice) {
     return (
       <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
-        <Link href="/admin/plans-payments/invoices" className="inline-flex items-center gap-2 text-sm font-bold text-red-700"><ArrowLeft size={16} /> Back to invoices</Link>
+        <Link href="/kj-ops-console/plans-payments/invoices" className="inline-flex items-center gap-2 text-sm font-bold text-red-700"><ArrowLeft size={16} /> Back to invoices</Link>
         <h1 className="mt-4 text-2xl font-black text-red-900">Invoice not found</h1>
         <p className="mt-2 text-sm text-red-700">{error || "This invoice is unavailable."}</p>
       </div>
@@ -56,7 +56,7 @@ export default function AdminInvoiceDetailPage() {
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <Link href="/admin/plans-payments/invoices" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Back to invoices</Link>
+        <Link href="/kj-ops-console/plans-payments/invoices" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Back to invoices</Link>
         <p className="mt-5 text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Invoice Detail</p>
         <h1 className="mt-1 text-2xl font-black text-gray-900">{invoice.invoice?.number || invoice.orderId}</h1>
         <p className="mt-2 text-sm text-gray-500">{invoice.planName || invoice.planKey} · {invoice.provider}</p>

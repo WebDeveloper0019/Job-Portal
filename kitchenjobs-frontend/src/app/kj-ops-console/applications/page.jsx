@@ -196,7 +196,7 @@ export default function AdminApplicationsPage() {
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
-                      <Link href={`/admin/applications/${application.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:border-orange-200 hover:text-orange-600"><Eye size={16} /></Link>
+                      <Link href={`/kj-ops-console/applications/${application.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:border-orange-200 hover:text-orange-600"><Eye size={16} /></Link>
                       <button onClick={() => updateStatus(application, "under_review")} className="rounded-lg border border-gray-200 p-2 text-amber-600 hover:bg-amber-50" aria-label="Mark under review">
                         {actionId === `${application.id}-under_review` ? <Loader2 size={16} className="animate-spin" /> : <Clock3 size={16} />}
                       </button>

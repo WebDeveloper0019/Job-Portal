@@ -222,7 +222,7 @@ export default function AdminJobsClient({
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex items-center gap-2">
-                      <Link href={`/admin/jobs/all/${job.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:border-orange-200 hover:text-orange-600">
+                      <Link href={`/kj-ops-console/jobs/all/${job.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:border-orange-200 hover:text-orange-600">
                         <Eye size={16} />
                       </Link>
                       <button

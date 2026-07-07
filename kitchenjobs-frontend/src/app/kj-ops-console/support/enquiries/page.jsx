@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -254,7 +254,7 @@ export default function AdminEnquiriesPage() {
                   <td className="px-3 py-3"><span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusClass[item.status] || statusClass.new}`}>{statusLabels[item.status] || item.status}</span></td>
                   <td className="px-3 py-3">
                     <div className="flex items-center gap-1.5">
-                      <Link href={`/admin/support/enquiries/${item.id}`} className="rounded-md border border-gray-200 p-1.5 hover:border-orange-200 hover:text-orange-600"><Eye size={13} /></Link>
+                      <Link href={`/kj-ops-console/support/enquiries/${item.id}`} className="rounded-md border border-gray-200 p-1.5 hover:border-orange-200 hover:text-orange-600"><Eye size={13} /></Link>
                       {item.status !== "resolved" ? <button onClick={() => updateStatus(item.id, "resolved")} className="rounded-md border border-gray-200 p-1.5 text-green-600 hover:bg-green-50"><CheckCircle2 size={13} /></button> : null}
                     </div>
                   </td>

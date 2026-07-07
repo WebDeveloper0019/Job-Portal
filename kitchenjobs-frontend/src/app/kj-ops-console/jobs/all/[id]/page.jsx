@@ -112,7 +112,7 @@ export default function AdminJobDetailPage() {
   if (!job) {
     return (
       <div className="rounded-2xl border border-red-100 bg-red-50 p-6">
-        <Link href="/admin/jobs/all" className="inline-flex items-center gap-2 text-sm font-bold text-red-700">
+        <Link href="/kj-ops-console/jobs/all" className="inline-flex items-center gap-2 text-sm font-bold text-red-700">
           <ArrowLeft size={16} />
           Back to jobs
         </Link>
@@ -125,7 +125,7 @@ export default function AdminJobDetailPage() {
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <Link href="/admin/jobs/all" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600">
+        <Link href="/kj-ops-console/jobs/all" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600">
           <ArrowLeft size={16} />
           Back to jobs
         </Link>

@@ -218,7 +218,7 @@ export default function AdminCandidatesPage() {
                           </div>
                           <div className="min-w-0">
                             <Link
-                              href={`/admin/users/candidates/${candidate.id}`}
+                              href={`/kj-ops-console/users/candidates/${candidate.id}`}
                               className="font-bold text-gray-900 hover:text-orange-600"
                             >
                               {candidate.user?.name || "Candidate"}
@@ -257,7 +257,7 @@ export default function AdminCandidatesPage() {
                       <td className="px-4 py-4">
                         <div className="flex items-center gap-2">
                           <Link
-                            href={`/admin/users/candidates/${candidate.id}`}
+                            href={`/kj-ops-console/users/candidates/${candidate.id}`}
                             className="rounded-lg border border-gray-200 p-2 text-gray-600 transition hover:border-orange-200 hover:text-orange-600"
                             aria-label="View candidate"
                           >

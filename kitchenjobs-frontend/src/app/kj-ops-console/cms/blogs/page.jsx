@@ -62,7 +62,7 @@ export default function AdminBlogsPage() {
           <h1 className="mt-1 text-2xl font-black text-gray-900">Blog Posts</h1>
           <p className="mt-2 max-w-2xl text-sm text-gray-500">Create, publish and archive KitchenJobs blog content.</p>
         </div>
-        <Link href="/admin/cms/blogs/add" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white hover:bg-orange-600">
+        <Link href="/kj-ops-console/cms/blogs/add" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white hover:bg-orange-600">
           <Plus size={16} /> Add blog
         </Link>
       </div>
@@ -108,7 +108,7 @@ export default function AdminBlogsPage() {
                   <td className="px-4 py-4 text-sm text-gray-700">{formatDate(post.publishedAt)}</td>
                   <td className="px-4 py-4">
                     <div className="flex gap-2">
-                      <Link href={`/admin/cms/blogs/add?id=${post.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit size={16} /></Link>
+                      <Link href={`/kj-ops-console/cms/blogs/add?id=${post.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit size={16} /></Link>
                       <button onClick={() => archivePost(post)} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50"><Archive size={16} /></button>
                     </div>
                   </td>

@@ -1,4 +1,4 @@
-ï»¿"use client";
+"use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -115,19 +115,19 @@ export default function AdminDashboardClient() {
       {
         label: "Recruiter verifications pending",
         value: data.recruiters?.pending || 0,
-        href: "/admin/users/recruiters",
+        href: "/kj-ops-console/users/recruiters",
         tone: "amber",
       },
       {
         label: "Draft jobs waiting cleanup",
         value: data.jobs?.draft || 0,
-        href: "/admin/jobs/pending",
+        href: "/kj-ops-console/jobs/pending",
         tone: "slate",
       },
       {
         label: "Blocked users",
         value: data.users?.blocked || 0,
-        href: "/admin/users/candidates",
+        href: "/kj-ops-console/users/candidates",
         tone: "orange",
       },
     ];
@@ -160,7 +160,7 @@ export default function AdminDashboardClient() {
             </p>
           </div>
           <Link
-            href="/admin/users/recruiters"
+            href="/kj-ops-console/users/recruiters"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-black text-white shadow-lg shadow-orange-200 hover:bg-orange-700"
           >
             <ShieldCheck className="h-4 w-4" />
@@ -262,7 +262,7 @@ export default function AdminDashboardClient() {
               <h2 className="text-lg font-black text-slate-950">Latest recruiters</h2>
               <p className="mt-1 text-sm text-slate-500">Newest company profiles.</p>
             </div>
-            <Link href="/admin/users/recruiters" className="text-sm font-bold text-orange-600 hover:underline">
+            <Link href="/kj-ops-console/users/recruiters" className="text-sm font-bold text-orange-600 hover:underline">
               View all
             </Link>
           </div>
@@ -288,7 +288,7 @@ export default function AdminDashboardClient() {
               <h2 className="text-lg font-black text-slate-950">Latest jobs</h2>
               <p className="mt-1 text-sm text-slate-500">Newest jobs and internships.</p>
             </div>
-            <Link href="/admin/jobs/all" className="text-sm font-bold text-orange-600 hover:underline">
+            <Link href="/kj-ops-console/jobs/all" className="text-sm font-bold text-orange-600 hover:underline">
               View all
             </Link>
           </div>
@@ -300,13 +300,13 @@ export default function AdminDashboardClient() {
                   <div className="min-w-0">
                     <p className="truncate font-black text-slate-950">{job.title}</p>
                     <p className="mt-1 truncate text-sm text-slate-500">
-                      {job.companyName} {job.city ? `Â· ${job.city}` : ""}
+                      {job.companyName} {job.city ? `· ${job.city}` : ""}
                     </p>
                   </div>
                   <StatusBadge value={job.status} />
                 </div>
                 <p className="mt-3 text-xs font-bold text-slate-400">
-                  {formatNumber(job.applicationsCount)} applications Â· {formatDate(job.createdAt)}
+                  {formatNumber(job.applicationsCount)} applications · {formatDate(job.createdAt)}
                 </p>
               </div>
             ))}

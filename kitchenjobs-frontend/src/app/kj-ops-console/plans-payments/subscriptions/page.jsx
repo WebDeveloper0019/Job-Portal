@@ -70,7 +70,7 @@ export default function AdminSubscriptionsPage() {
               {!loading && subscriptions.map((item) => (
                 <tr key={item.id} className="border-b border-gray-100 hover:bg-orange-50/30">
                   <td className="px-4 py-4">
-                    <Link href={`/admin/users/recruiters/${item.id}`} className="flex items-center gap-2 font-bold text-gray-900 hover:text-orange-600">
+                    <Link href={`/kj-ops-console/users/recruiters/${item.id}`} className="flex items-center gap-2 font-bold text-gray-900 hover:text-orange-600">
                       <Building2 size={16} className="text-orange-600" /> {item.companyName}
                     </Link>
                   </td>
