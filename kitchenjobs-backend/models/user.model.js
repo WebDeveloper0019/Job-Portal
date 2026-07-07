@@ -90,8 +90,15 @@ const userSchema = new mongoose.Schema(
 
     adminTwoFactorMethod: {
       type: String,
-      enum: ["sms", "authenticator"],
+      enum: ["sms", "authenticator", "passkey"],
       default: "sms",
+      select: false,
+    },
+
+    adminTwoFactorMethods: {
+      type: [String],
+      enum: ["sms", "authenticator", "passkey"],
+      default: undefined,
       select: false,
     },
 

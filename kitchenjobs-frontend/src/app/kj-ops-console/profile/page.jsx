@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import QRCode from "qrcode";
+import { startRegistration } from "@simplewebauthn/browser";
 import { KeyRound, Loader2, Mail, Phone, Save, ShieldCheck, User } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
@@ -19,6 +22,7 @@ export default function AdminProfilePage() {
   const [totpCode, setTotpCode] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [totpVerifying, setTotpVerifying] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -124,14 +128,14 @@ export default function AdminProfilePage() {
     }
   };
 
-  const updateTwoFactor = async ({ enabled, method }) => {
+  const updateTwoFactor = async ({ enabled, methods = [] }) => {
     setSaving(true);
     setError("");
     setSuccess("");
     try {
       const response = await apiFetch("/admin-auth/me/2fa", {
         method: "PATCH",
-        body: JSON.stringify({ enabled, method }),
+        body: JSON.stringify({ enabled, methods }),
       });
       const result = await readApiJson(response, "Unable to update 2FA settings.");
       setAdmin(result.data?.admin || admin);
@@ -153,9 +157,13 @@ export default function AdminProfilePage() {
         body: JSON.stringify({}),
       });
       const result = await readApiJson(response, "Unable to start authenticator setup.");
-      setTotpSetup(result.data || null);
+      const setup = result.data || null;
+      const qrDataUrl = setup?.otpauthUrl
+        ? await QRCode.toDataURL(setup.otpauthUrl, { margin: 1, width: 220 })
+        : "";
+      setTotpSetup(setup ? { ...setup, qrDataUrl } : null);
       setTotpCode("");
-      setSuccess("Add this setup key in Google Authenticator, then verify the code.");
+      setSuccess("Scan the QR code in Google Authenticator, then verify the code.");
     } catch (requestError) {
       setError(requestError.message || "Unable to start authenticator setup.");
     } finally {
@@ -163,14 +171,47 @@ export default function AdminProfilePage() {
     }
   };
 
-  const verifyAuthenticatorSetup = async () => {
+  const setupPasskey = async () => {
     setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      const startResponse = await apiFetch("/admin-auth/me/2fa/passkey/start", {
+        method: "POST",
+        body: JSON.stringify({}),
+      });
+      const startResult = await readApiJson(startResponse, "Unable to start passkey setup.");
+      const credential = await startRegistration({
+        optionsJSON: startResult.data?.options,
+      });
+      const verifyResponse = await apiFetch("/admin-auth/me/2fa/passkey/verify", {
+        method: "POST",
+        body: JSON.stringify({ credential, name: "Admin passkey" }),
+      });
+      const verifyResult = await readApiJson(verifyResponse, "Unable to verify passkey.");
+      setAdmin(verifyResult.data?.admin || admin);
+      setSuccess(verifyResult.message || "Passkey enabled for admin login.");
+    } catch (requestError) {
+      setError(requestError.message || "Passkey setup was cancelled or failed.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const verifyAuthenticatorSetup = async () => {
+    const code = String(totpCode || "").replace(/\D/g, "").slice(0, 6);
+    if (code.length !== 6) {
+      setError("Enter the 6-digit Authenticator code.");
+      return;
+    }
+
+    setTotpVerifying(true);
     setError("");
     setSuccess("");
     try {
       const response = await apiFetch("/admin-auth/me/2fa/authenticator/verify", {
         method: "POST",
-        body: JSON.stringify({ otp: totpCode }),
+        body: JSON.stringify({ otp: code }),
       });
       const result = await readApiJson(response, "Unable to verify authenticator code.");
       setAdmin(result.data?.admin || admin);
@@ -180,8 +221,35 @@ export default function AdminProfilePage() {
     } catch (requestError) {
       setError(requestError.message || "Unable to verify authenticator code.");
     } finally {
-      setSaving(false);
+      setTotpVerifying(false);
     }
+  };
+
+  const enabledTwoFactorMethods = Array.isArray(admin?.adminTwoFactorMethods)
+    ? admin.adminTwoFactorMethods
+    : admin?.adminTwoFactorEnabled
+      ? [admin.adminTwoFactorMethod || "sms"]
+      : [];
+  const isTwoFactorOn = Boolean(admin?.adminTwoFactorEnabled && enabledTwoFactorMethods.length);
+  const isSmsEnabled = enabledTwoFactorMethods.includes("sms");
+  const isAuthenticatorEnabled = enabledTwoFactorMethods.includes("authenticator");
+  const isPasskeyEnabled = enabledTwoFactorMethods.includes("passkey");
+
+  const toggleTwoFactor = () => {
+    if (isTwoFactorOn) {
+      updateTwoFactor({ enabled: false, methods: [] });
+      return;
+    }
+
+    updateTwoFactor({ enabled: true, methods: ["sms"] });
+  };
+
+  const toggleTwoFactorMethod = (method) => {
+    const nextMethods = enabledTwoFactorMethods.includes(method)
+      ? enabledTwoFactorMethods.filter((item) => item !== method)
+      : [...enabledTwoFactorMethods, method];
+
+    updateTwoFactor({ enabled: nextMethods.length > 0, methods: nextMethods });
   };
 
   return (
@@ -376,8 +444,8 @@ export default function AdminProfilePage() {
                 ["Role", admin.role || "admin"],
                 [
                   "Login 2FA",
-                  admin.adminTwoFactorEnabled
-                    ? `${admin.adminTwoFactorMethod || "sms"} enabled`
+                  isTwoFactorOn
+                    ? `${enabledTwoFactorMethods.join(" + ")} enabled`
                     : "Off",
                 ],
                 ["Session protection", "Enabled"],
@@ -396,64 +464,100 @@ export default function AdminProfilePage() {
             </div>
 
             <div className="mt-6 rounded-2xl border border-orange-100 bg-orange-50/50 p-4">
-              <div className="flex items-center gap-2">
-                <KeyRound className="text-orange-600" size={18} />
-                <h3 className="text-base font-black text-gray-900">Login 2FA method</h3>
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <KeyRound className="text-orange-600" size={18} />
+                    <h3 className="text-base font-black text-gray-900">Login 2FA</h3>
+                  </div>
+                  <p className="mt-2 text-sm text-gray-600">
+                    Turn on 2FA, then choose SMS OTP, Authenticator, or both.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={toggleTwoFactor}
+                  className={`relative h-8 w-14 shrink-0 rounded-full transition ${isTwoFactorOn ? "bg-orange-600" : "bg-gray-300"} disabled:opacity-60`}
+                  aria-pressed={isTwoFactorOn}
+                >
+                  <span
+                    className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition ${isTwoFactorOn ? "left-7" : "left-1"}`}
+                  />
+                </button>
               </div>
-              <p className="mt-2 text-sm text-gray-600">
-                Authenticator is recommended because it does not use paid SMS OTP.
-              </p>
 
-              <div className="mt-4 grid gap-3">
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => updateTwoFactor({ enabled: true, method: "sms" })}
-                  className="rounded-xl border border-orange-200 bg-white px-4 py-3 text-left text-sm font-black text-gray-800 hover:border-orange-400 disabled:opacity-60"
-                >
-                  Enable SMS OTP
-                  <span className="mt-1 block text-xs font-semibold text-gray-500">
-                    Sends MSG91 OTP on each admin login.
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={startAuthenticatorSetup}
-                  className="rounded-xl border border-orange-200 bg-white px-4 py-3 text-left text-sm font-black text-gray-800 hover:border-orange-400 disabled:opacity-60"
-                >
-                  Set up Google Authenticator
-                  <span className="mt-1 block text-xs font-semibold text-gray-500">
-                    No SMS cost. Use any authenticator app.
-                  </span>
-                </button>
-
-                {admin.adminTwoFactorEnabled ? (
+              {isTwoFactorOn ? (
+                <div className="mt-4 grid gap-3">
                   <button
                     type="button"
                     disabled={saving}
-                    onClick={() =>
-                      updateTwoFactor({
-                        enabled: false,
-                        method: admin.adminTwoFactorMethod || "sms",
-                      })
-                    }
-                    className="rounded-xl border border-red-100 bg-white px-4 py-3 text-left text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60"
+                    onClick={() => toggleTwoFactorMethod("sms")}
+                    className={`rounded-xl border px-4 py-3 text-left text-sm font-black transition disabled:opacity-60 ${isSmsEnabled ? "border-orange-400 bg-white text-orange-700" : "border-orange-200 bg-white text-gray-800 hover:border-orange-400"}`}
                   >
-                    Disable 2FA
+                    <span className="flex items-center justify-between gap-3">
+                      <span>SMS OTP</span>
+                      <span className="text-xs">{isSmsEnabled ? "Enabled" : "Off"}</span>
+                    </span>
+                    <span className="mt-1 block text-xs font-semibold text-gray-500">
+                      Sends MSG91 OTP only when admin chooses SMS during login.
+                    </span>
                   </button>
-                ) : null}
-              </div>
 
-              {totpSetup ? (
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={isAuthenticatorEnabled ? () => toggleTwoFactorMethod("authenticator") : startAuthenticatorSetup}
+                    className={`rounded-xl border px-4 py-3 text-left text-sm font-black transition disabled:opacity-60 ${isAuthenticatorEnabled ? "border-orange-400 bg-white text-orange-700" : "border-orange-200 bg-white text-gray-800 hover:border-orange-400"}`}
+                  >
+                    <span className="flex items-center justify-between gap-3">
+                      <span>Google Authenticator</span>
+                      <span className="text-xs">{isAuthenticatorEnabled ? "Enabled" : "Set up"}</span>
+                    </span>
+                    <span className="mt-1 block text-xs font-semibold text-gray-500">
+                      Recommended. Scan QR once, then use the app code on login.
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={isPasskeyEnabled ? () => toggleTwoFactorMethod("passkey") : setupPasskey}
+                    className={`rounded-xl border px-4 py-3 text-left text-sm font-black transition disabled:opacity-60 ${isPasskeyEnabled ? "border-orange-400 bg-white text-orange-700" : "border-orange-200 bg-white text-gray-800 hover:border-orange-400"}`}
+                  >
+                    <span className="flex items-center justify-between gap-3">
+                      <span>Passkey / device verification</span>
+                      <span className="text-xs">{isPasskeyEnabled ? "Enabled" : "Set up"}</span>
+                    </span>
+                    <span className="mt-1 block text-xs font-semibold text-gray-500">
+                      Use Windows Hello, fingerprint, security key, or phone passkey. No code typing.
+                    </span>
+                  </button>
+                </div>
+              ) : null}
+
+              {isTwoFactorOn && totpSetup ? (
                 <div className="mt-4 rounded-xl border border-orange-200 bg-white p-4">
-                  <p className="text-sm font-black text-gray-900">Manual setup key</p>
-                  <p className="mt-2 break-all rounded-lg bg-gray-50 p-3 font-mono text-sm font-bold text-gray-800">
-                    {totpSetup.secret}
-                  </p>
-                  <p className="mt-2 text-xs font-semibold text-gray-500">
-                    In Google Authenticator choose “Enter setup key”, then verify the 6-digit code below.
+                  <p className="text-sm font-black text-gray-900">Scan with Google Authenticator</p>
+                  {totpSetup.qrDataUrl ? (
+                    <div className="mt-3 flex justify-center rounded-2xl bg-white p-3">
+                      <Image
+                        src={totpSetup.qrDataUrl}
+                        alt="Authenticator setup QR code"
+                        width={220}
+                        height={220}
+                        className="h-auto w-[220px] rounded-xl"
+                      />
+                    </div>
+                  ) : null}
+                  <details className="mt-3 rounded-lg bg-gray-50 p-3">
+                    <summary className="cursor-pointer text-xs font-black text-gray-700">Manual setup key</summary>
+                    <p className="mt-2 break-all font-mono text-sm font-bold text-gray-800">
+                      {totpSetup.secret}
+                    </p>
+                  </details>
+                  <p className="mt-3 text-xs font-semibold text-gray-500">
+                    After scanning, enter the 6-digit Authenticator code below.
                   </p>
                   <div className="mt-3 flex gap-2">
                     <input
@@ -463,16 +567,16 @@ export default function AdminProfilePage() {
                       }
                       inputMode="numeric"
                       maxLength={6}
-                      placeholder="6-digit code"
+                      placeholder="Authenticator code"
                       className="min-w-0 flex-1 rounded-xl border border-gray-200 px-4 py-3 text-center text-sm font-black tracking-[0.25em] outline-none focus:border-orange-400"
                     />
                     <button
                       type="button"
-                      disabled={saving || totpCode.length !== 6}
+                      disabled={totpVerifying || String(totpCode || "").replace(/\D/g, "").length !== 6}
                       onClick={verifyAuthenticatorSetup}
                       className="rounded-xl bg-orange-600 px-4 py-3 text-sm font-black text-white disabled:opacity-60"
                     >
-                      Verify
+                      {totpVerifying ? "Verifying..." : "Verify"}
                     </button>
                   </div>
                 </div>

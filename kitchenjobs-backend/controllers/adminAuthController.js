@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import User from "../models/user.model.js";
 import AuthOtp from "../models/authOtp.model.js";
+import AdminPasskey from "../models/AdminPasskey.js";
+import AdminPasskeyChallenge from "../models/AdminPasskeyChallenge.js";
 import AdminProfileChange from "../models/AdminProfileChange.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
@@ -21,6 +23,12 @@ import {
 import { hashPassword } from "../utils/passwordSecurity.js";
 import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
 import { sendEmail } from "../utils/sendEmail.js";
+import {
+  generateAuthenticationOptions,
+  generateRegistrationOptions,
+  verifyAuthenticationResponse,
+  verifyRegistrationResponse,
+} from "@simplewebauthn/server";
 
 const ADMIN_OTP_EXPIRY_MINUTES = Number(
   process.env.ADMIN_LOGIN_OTP_EXPIRY_MINUTES || 5
@@ -34,6 +42,32 @@ const ADMIN_PASSWORD_RESET_EXPIRY_MINUTES = Number(
 const TOTP_DIGITS = 6;
 const TOTP_PERIOD_SECONDS = 30;
 const TOTP_WINDOW = 1;
+const ADMIN_PASSKEY_CHALLENGE_MINUTES = 5;
+const ADMIN_2FA_METHODS = ["sms", "authenticator", "passkey"];
+
+const getPasskeyRpId = () => {
+  if (process.env.ADMIN_PASSKEY_RP_ID) return process.env.ADMIN_PASSKEY_RP_ID;
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  try {
+    return new URL(clientUrl).hostname;
+  } catch {
+    return "localhost";
+  }
+};
+
+const getPasskeyExpectedOrigin = () => {
+  if (process.env.ADMIN_PASSKEY_ORIGIN) return process.env.ADMIN_PASSKEY_ORIGIN;
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:3000";
+  try {
+    const parsed = new URL(clientUrl);
+    return `${parsed.protocol}//${parsed.host}`;
+  } catch {
+    return "http://localhost:3000";
+  }
+};
+
+const toBase64Url = (value) => Buffer.from(value).toString("base64url");
+const fromBase64Url = (value) => new Uint8Array(Buffer.from(value, "base64url"));
 
 const base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -111,15 +145,39 @@ const buildTotpUri = ({ email, secret }) => {
   return `otpauth://totp/${encodeURIComponent(label)}?${params.toString()}`;
 };
 
-const buildAdminPayload = (user) => ({
-  id: user._id,
-  name: user.name,
-  email: user.email,
-  phone: user.phone,
-  role: user.role,
-  adminTwoFactorEnabled: Boolean(user.adminTwoFactorEnabled),
-  adminTwoFactorMethod: user.adminTwoFactorMethod || "sms",
-});
+const normalizeAdminTwoFactorMethods = (methods = []) =>
+  Array.from(
+    new Set(
+      (Array.isArray(methods) ? methods : [])
+        .filter((method) => ADMIN_2FA_METHODS.includes(method))
+    )
+  );
+
+const getAdminEnabledTwoFactorMethods = (user) => {
+  if (!user?.adminTwoFactorEnabled) return [];
+
+  const configuredMethods = normalizeAdminTwoFactorMethods(user.adminTwoFactorMethods);
+  if (configuredMethods.length) return configuredMethods;
+
+  return [user.adminTwoFactorMethod === "authenticator" ? "authenticator" : "sms"];
+};
+
+const buildAdminPayload = (user) => {
+  const methods = getAdminEnabledTwoFactorMethods(user);
+
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    role: user.role,
+    adminTwoFactorEnabled: methods.length > 0,
+    adminTwoFactorMethod: methods[0] || user.adminTwoFactorMethod || "sms",
+    adminTwoFactorMethods: methods,
+    hasAuthenticatorApp: Boolean(user.adminTotpSecret),
+    hasPasskey: Boolean(user.hasPasskey),
+  };
+};
 
 const issueAdminSession = (res, user) => {
   const accessToken = generateAdminAccessToken(user);
@@ -378,6 +436,9 @@ export const resetAdminPasswordWithOtp = asyncHandler(async (req, res) => {
 export const adminLogin = asyncHandler(async (req, res) => {
   const email = sanitizeEmail(req.body?.email);
   const password = typeof req.body?.password === "string" ? req.body.password : "";
+  const requestedMethod = ["sms", "authenticator"].includes(req.body?.twoFactorMethod)
+    ? req.body.twoFactorMethod
+    : "";
 
   if (!isValidEmail(email)) {
     throw new ApiError(400, "Enter a valid admin email address.");
@@ -388,7 +449,7 @@ export const adminLogin = asyncHandler(async (req, res) => {
   }
 
   const user = await User.findOne({ email, role: "admin" }).select(
-    "+password +tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTotpSecret"
+    "+password +tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret"
   );
 
   if (!user) {
@@ -429,7 +490,90 @@ export const adminLogin = asyncHandler(async (req, res) => {
     });
   }
 
-  if (user.adminTwoFactorMethod === "authenticator") {
+  const enabledMethods = getAdminEnabledTwoFactorMethods(user);
+
+  if (!enabledMethods.length) {
+    issueAdminSession(res, user);
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin login successful.",
+      data: {
+        requiresOtp: false,
+        admin: buildAdminPayload(user),
+      },
+    });
+  }
+
+  if (enabledMethods.length > 1 && !requestedMethod) {
+    return res.status(200).json({
+      success: true,
+      message: "Admin password verified. Choose a verification method.",
+      data: {
+        requiresOtp: true,
+        requiresMethodSelection: true,
+        availableTwoFactorMethods: enabledMethods,
+        email: user.email,
+        phone: user.phone,
+        maskedPhone: isValidIndianPhone(user.phone) ? `******${String(user.phone).slice(-4)}` : "",
+        expiresInMinutes: ADMIN_OTP_EXPIRY_MINUTES,
+      },
+    });
+  }
+
+  const selectedMethod = requestedMethod || enabledMethods[0];
+  if (!enabledMethods.includes(selectedMethod)) {
+    throw new ApiError(400, "This verification method is not enabled for this admin.", {
+      code: "ADMIN_2FA_METHOD_NOT_ENABLED",
+    });
+  }
+
+  if (selectedMethod === "passkey") {
+    const passkeys = await AdminPasskey.find({
+      user: user._id,
+      status: "active",
+    }).select("credentialId transports");
+
+    if (!passkeys.length) {
+      throw new ApiError(403, "No active passkey is registered for this admin.", {
+        code: "ADMIN_PASSKEY_NOT_CONFIGURED",
+      });
+    }
+
+    const options = await generateAuthenticationOptions({
+      rpID: getPasskeyRpId(),
+      allowCredentials: passkeys.map((passkey) => ({
+        id: passkey.credentialId,
+        transports: passkey.transports || [],
+      })),
+      userVerification: "preferred",
+    });
+
+    await AdminPasskeyChallenge.findOneAndUpdate(
+      { user: user._id, purpose: "login" },
+      {
+        user: user._id,
+        purpose: "login",
+        challenge: options.challenge,
+        expiresAt: new Date(Date.now() + ADMIN_PASSKEY_CHALLENGE_MINUTES * 60 * 1000),
+      },
+      { upsert: true, setDefaultsOnInsert: true }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin password verified. Complete passkey verification.",
+      data: {
+        requiresOtp: true,
+        twoFactorMethod: "passkey",
+        availableTwoFactorMethods: enabledMethods,
+        email: user.email,
+        passkeyOptions: options,
+      },
+    });
+  }
+
+  if (selectedMethod === "authenticator") {
     if (!user.adminTotpSecret) {
       throw new ApiError(403, "Authenticator 2FA is not fully configured for this admin.", {
         code: "ADMIN_2FA_NOT_CONFIGURED",
@@ -449,6 +593,7 @@ export const adminLogin = asyncHandler(async (req, res) => {
       data: {
         requiresOtp: true,
         twoFactorMethod: "authenticator",
+        availableTwoFactorMethods: enabledMethods,
         email: user.email,
         phone: user.phone,
         maskedPhone: "",
@@ -460,7 +605,7 @@ export const adminLogin = asyncHandler(async (req, res) => {
   if (!isValidIndianPhone(user.phone)) {
     throw new ApiError(
       403,
-      "A verified admin mobile number is required because 2FA is enabled.",
+      "A verified admin mobile number is required because SMS 2FA is enabled.",
       { code: "ADMIN_PHONE_REQUIRED" }
     );
   }
@@ -473,7 +618,9 @@ export const adminLogin = asyncHandler(async (req, res) => {
     data: {
       requiresOtp: true,
       twoFactorMethod: "sms",
+      availableTwoFactorMethods: enabledMethods,
       phone: user.phone,
+      email: user.email,
       maskedPhone: `******${String(user.phone).slice(-4)}`,
       expiresInMinutes: ADMIN_OTP_EXPIRY_MINUTES,
       ...otpMeta,
@@ -522,10 +669,13 @@ export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
       role: "admin",
       status: "active",
       adminTwoFactorEnabled: true,
-      adminTwoFactorMethod: "authenticator",
-    }).select("+tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTotpSecret");
+    }).select("+tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret");
 
-    if (!user || !verifyTotp(user.adminTotpSecret, otp)) {
+    if (
+      !user ||
+      !getAdminEnabledTwoFactorMethods(user).includes("authenticator") ||
+      !verifyTotp(user.adminTotpSecret, otp)
+    ) {
       otpRecord.attempts += 1;
       await otpRecord.save();
       throw new ApiError(401, "That authenticator code is incorrect. Please try again.");
@@ -570,9 +720,9 @@ export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
     phone,
     role: "admin",
     status: "active",
-  }).select("+tokenVersion");
+  }).select("+tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods");
 
-  if (!user) {
+  if (!user || !getAdminEnabledTwoFactorMethods(user).includes("sms")) {
     await AuthOtp.deleteOne({ _id: otpRecord._id });
     throw new ApiError(401, "Admin account is no longer active.", {
       code: "ADMIN_SESSION_INVALID",
@@ -606,13 +756,18 @@ export const getAdminMe = asyncHandler(async (req, res) => {
       role: "admin",
       status: "active",
     })
-      .select("+adminTwoFactorEnabled +adminTwoFactorMethod")
+      .select("+adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret")
       .lean()) || req.user;
+
+  const payload = buildAdminPayload(admin);
+  payload.hasPasskey = Boolean(
+    await AdminPasskey.exists({ user: admin._id || req.user._id, status: "active" })
+  );
 
   res.status(200).json({
     success: true,
     data: {
-      admin: buildAdminPayload(admin),
+      admin: payload,
     },
   });
 });
@@ -632,8 +787,6 @@ export const startAdminAuthenticatorSetup = asyncHandler(async (req, res) => {
 
   const secret = generateBase32Secret();
   user.adminTotpSecret = secret;
-  user.adminTwoFactorMethod = "authenticator";
-  user.adminTwoFactorEnabled = false;
   await user.save();
 
   res.status(200).json({
@@ -652,7 +805,7 @@ export const verifyAdminAuthenticatorSetup = asyncHandler(async (req, res) => {
     _id: req.user._id,
     role: "admin",
     status: "active",
-  }).select("+adminTotpSecret +adminTwoFactorEnabled +adminTwoFactorMethod +tokenVersion");
+  }).select("+adminTotpSecret +adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +tokenVersion");
 
   if (!user) {
     throw new ApiError(401, "Admin session is no longer active.", {
@@ -664,8 +817,13 @@ export const verifyAdminAuthenticatorSetup = asyncHandler(async (req, res) => {
     throw new ApiError(401, "That authenticator code is incorrect. Please try again.");
   }
 
+  const methods = normalizeAdminTwoFactorMethods([
+    ...getAdminEnabledTwoFactorMethods(user),
+    "authenticator",
+  ]);
   user.adminTwoFactorEnabled = true;
-  user.adminTwoFactorMethod = "authenticator";
+  user.adminTwoFactorMethod = methods[0] || "authenticator";
+  user.adminTwoFactorMethods = methods;
   await user.save();
 
   res.status(200).json({
@@ -677,13 +835,19 @@ export const verifyAdminAuthenticatorSetup = asyncHandler(async (req, res) => {
 
 export const updateAdminTwoFactorPreference = asyncHandler(async (req, res) => {
   const enabled = Boolean(req.body?.enabled);
-  const method = req.body?.method === "authenticator" ? "authenticator" : "sms";
+  const requestedMethods = normalizeAdminTwoFactorMethods(
+    Array.isArray(req.body?.methods)
+      ? req.body.methods
+      : req.body?.method
+        ? [req.body.method]
+        : []
+  );
 
   const user = await User.findOne({
     _id: req.user._id,
     role: "admin",
     status: "active",
-  }).select("+adminTwoFactorEnabled +adminTwoFactorMethod +adminTotpSecret");
+  }).select("+adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret");
 
   if (!user) {
     throw new ApiError(401, "Admin session is no longer active.", {
@@ -691,21 +855,245 @@ export const updateAdminTwoFactorPreference = asyncHandler(async (req, res) => {
     });
   }
 
-  if (enabled && method === "sms" && !isValidIndianPhone(user.phone)) {
+  if (!enabled) {
+    user.adminTwoFactorEnabled = false;
+    user.adminTwoFactorMethods = [];
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Admin 2FA disabled.",
+      data: { admin: buildAdminPayload(user) },
+    });
+  }
+
+  if (!requestedMethods.length) {
+    throw new ApiError(400, "Choose at least one admin 2FA method.");
+  }
+
+  if (requestedMethods.includes("sms") && !isValidIndianPhone(user.phone)) {
     throw new ApiError(400, "Add a valid admin mobile number before enabling SMS 2FA.");
   }
 
-  if (enabled && method === "authenticator" && !user.adminTotpSecret) {
+  if (requestedMethods.includes("authenticator") && !user.adminTotpSecret) {
     throw new ApiError(400, "Set up authenticator app before enabling authenticator 2FA.");
   }
 
-  user.adminTwoFactorEnabled = enabled;
-  user.adminTwoFactorMethod = method;
+  if (requestedMethods.includes("passkey")) {
+    const hasPasskey = await AdminPasskey.exists({ user: user._id, status: "active" });
+    if (!hasPasskey) {
+      throw new ApiError(400, "Set up a passkey before enabling passkey 2FA.");
+    }
+  }
+
+  user.adminTwoFactorEnabled = true;
+  user.adminTwoFactorMethods = requestedMethods;
+  user.adminTwoFactorMethod = requestedMethods[0] || "sms";
   await user.save();
 
   res.status(200).json({
     success: true,
-    message: enabled ? "Admin 2FA preference updated." : "Admin 2FA disabled.",
+    message: "Admin 2FA settings updated.",
+    data: { admin: buildAdminPayload(user) },
+  });
+});
+
+export const startAdminPasskeyRegistration = asyncHandler(async (req, res) => {
+  const user = await User.findOne({
+    _id: req.user._id,
+    role: "admin",
+    status: "active",
+  });
+
+  if (!user) {
+    throw new ApiError(401, "Admin session is no longer active.", {
+      code: "ADMIN_SESSION_INVALID",
+    });
+  }
+
+  const existingPasskeys = await AdminPasskey.find({
+    user: user._id,
+    status: "active",
+  }).select("credentialId transports");
+
+  const options = await generateRegistrationOptions({
+    rpName: "KitchenJobs Admin",
+    rpID: getPasskeyRpId(),
+    userID: Buffer.from(String(user._id)),
+    userName: user.email,
+    userDisplayName: user.name || user.email,
+    attestationType: "none",
+    excludeCredentials: existingPasskeys.map((passkey) => ({
+      id: passkey.credentialId,
+      transports: passkey.transports || [],
+    })),
+    authenticatorSelection: {
+      residentKey: "preferred",
+      userVerification: "preferred",
+    },
+  });
+
+  await AdminPasskeyChallenge.findOneAndUpdate(
+    { user: user._id, purpose: "registration" },
+    {
+      user: user._id,
+      purpose: "registration",
+      challenge: options.challenge,
+      expiresAt: new Date(Date.now() + ADMIN_PASSKEY_CHALLENGE_MINUTES * 60 * 1000),
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Passkey setup started.",
+    data: { options },
+  });
+});
+
+export const verifyAdminPasskeyRegistration = asyncHandler(async (req, res) => {
+  const credential = req.body?.credential;
+  const user = await User.findOne({
+    _id: req.user._id,
+    role: "admin",
+    status: "active",
+  }).select("+adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret");
+
+  if (!user) {
+    throw new ApiError(401, "Admin session is no longer active.", {
+      code: "ADMIN_SESSION_INVALID",
+    });
+  }
+
+  const challengeRecord = await AdminPasskeyChallenge.findOne({
+    user: user._id,
+    purpose: "registration",
+  }).select("+challenge");
+
+  if (!challengeRecord || challengeRecord.expiresAt < new Date()) {
+    if (challengeRecord) await AdminPasskeyChallenge.deleteOne({ _id: challengeRecord._id });
+    throw new ApiError(400, "Passkey setup expired. Please start again.");
+  }
+
+  const verification = await verifyRegistrationResponse({
+    response: credential,
+    expectedChallenge: challengeRecord.challenge,
+    expectedOrigin: getPasskeyExpectedOrigin(),
+    expectedRPID: getPasskeyRpId(),
+    requireUserVerification: false,
+  });
+
+  if (!verification.verified || !verification.registrationInfo?.credential) {
+    throw new ApiError(401, "Passkey verification failed. Please try again.");
+  }
+
+  const { credential: registeredCredential, credentialDeviceType, credentialBackedUp } =
+    verification.registrationInfo;
+
+  await AdminPasskey.findOneAndUpdate(
+    { credentialId: registeredCredential.id },
+    {
+      user: user._id,
+      credentialId: registeredCredential.id,
+      publicKey: toBase64Url(registeredCredential.publicKey),
+      counter: registeredCredential.counter || 0,
+      transports: credential?.response?.transports || [],
+      deviceType: credentialDeviceType || "unknown",
+      backedUp: Boolean(credentialBackedUp),
+      name: req.body?.name ? String(req.body.name).trim().slice(0, 80) : "Admin passkey",
+      status: "active",
+    },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
+
+  await AdminPasskeyChallenge.deleteOne({ _id: challengeRecord._id });
+
+  const methods = normalizeAdminTwoFactorMethods([
+    ...getAdminEnabledTwoFactorMethods(user),
+    "passkey",
+  ]);
+  user.adminTwoFactorEnabled = true;
+  user.adminTwoFactorMethod = methods[0] || "passkey";
+  user.adminTwoFactorMethods = methods;
+  await user.save();
+
+  const adminPayload = buildAdminPayload(user);
+  adminPayload.hasPasskey = true;
+
+  res.status(200).json({
+    success: true,
+    message: "Passkey enabled for admin login.",
+    data: { admin: adminPayload },
+  });
+});
+
+export const verifyAdminLoginPasskey = asyncHandler(async (req, res) => {
+  const email = sanitizeEmail(req.body?.email);
+  const credential = req.body?.credential;
+
+  if (!isValidEmail(email) || !credential?.id) {
+    throw new ApiError(400, "Passkey login challenge is missing. Please start login again.");
+  }
+
+  const passkey = await AdminPasskey.findOne({
+    credentialId: credential.id,
+    status: "active",
+  }).select("+publicKey");
+
+  if (!passkey) {
+    throw new ApiError(401, "This passkey is not registered for admin access.");
+  }
+
+  const user = await User.findOne({
+    _id: passkey.user,
+    email,
+    role: "admin",
+    status: "active",
+    adminTwoFactorEnabled: true,
+  }).select("+tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret");
+
+  if (!user || !getAdminEnabledTwoFactorMethods(user).includes("passkey")) {
+    throw new ApiError(401, "Admin passkey login is not enabled for this account.");
+  }
+
+  const challengeRecord = await AdminPasskeyChallenge.findOne({
+    user: user._id,
+    purpose: "login",
+  }).select("+challenge");
+
+  if (!challengeRecord || challengeRecord.expiresAt < new Date()) {
+    if (challengeRecord) await AdminPasskeyChallenge.deleteOne({ _id: challengeRecord._id });
+    throw new ApiError(400, "Passkey login challenge expired. Please start login again.");
+  }
+
+  const verification = await verifyAuthenticationResponse({
+    response: credential,
+    expectedChallenge: challengeRecord.challenge,
+    expectedOrigin: getPasskeyExpectedOrigin(),
+    expectedRPID: getPasskeyRpId(),
+    credential: {
+      id: passkey.credentialId,
+      publicKey: fromBase64Url(passkey.publicKey),
+      counter: passkey.counter || 0,
+      transports: passkey.transports || [],
+    },
+    requireUserVerification: false,
+  });
+
+  if (!verification.verified) {
+    throw new ApiError(401, "Passkey verification failed. Please try again.");
+  }
+
+  passkey.counter = verification.authenticationInfo?.newCounter || passkey.counter || 0;
+  passkey.lastUsedAt = new Date();
+  await passkey.save();
+  await AdminPasskeyChallenge.deleteOne({ _id: challengeRecord._id });
+
+  issueAdminSession(res, user);
+
+  res.status(200).json({
+    success: true,
+    message: "Admin login successful.",
     data: { admin: buildAdminPayload(user) },
   });
 });

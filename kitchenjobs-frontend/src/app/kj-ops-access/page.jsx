@@ -17,6 +17,7 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import OtpBoxInput from "@/components/auth/OtpBoxInput";
+import { startAuthentication } from "@simplewebauthn/browser";
 
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
@@ -27,6 +28,7 @@ export default function AdminLoginPage() {
   const [phone, setPhone] = useState("");
   const [maskedPhone, setMaskedPhone] = useState("");
   const [twoFactorMethod, setTwoFactorMethod] = useState("sms");
+  const [availableTwoFactorMethods, setAvailableTwoFactorMethods] = useState([]);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -59,8 +61,8 @@ export default function AdminLoginPage() {
     return Object.keys(errors).length === 0;
   };
 
-  const submitCredentials = async (event) => {
-    event.preventDefault();
+  const submitCredentials = async (event, preferredMethod = "") => {
+    event?.preventDefault?.();
     if (!validateCredentials()) return;
 
     setSubmitting(true);
@@ -72,6 +74,7 @@ export default function AdminLoginPage() {
         body: JSON.stringify({
           email: form.email.trim().toLowerCase(),
           password: form.password,
+          ...(preferredMethod ? { twoFactorMethod: preferredMethod } : {}),
         }),
       });
       const result = await readApiJson(response, "Unable to continue. Please try again.");
@@ -83,10 +86,24 @@ export default function AdminLoginPage() {
 
       setPhone(result.data?.phone || "");
       setMaskedPhone(result.data?.maskedPhone || "your registered mobile number");
-      setTwoFactorMethod(result.data?.twoFactorMethod || "sms");
+      setAvailableTwoFactorMethods(result.data?.availableTwoFactorMethods || []);
+
+      if (result.data?.requiresMethodSelection) {
+        setStep("method");
+        setMessage("Choose how you want to verify this login.");
+        return;
+      }
+
+      if ((result.data?.twoFactorMethod || preferredMethod) === "passkey") {
+        setTwoFactorMethod("passkey");
+        await completePasskeyLogin(result.data?.passkeyOptions);
+        return;
+      }
+
+      setTwoFactorMethod(result.data?.twoFactorMethod || preferredMethod || "sms");
       setStep("otp");
       setMessage(
-        result.data?.twoFactorMethod === "authenticator"
+        (result.data?.twoFactorMethod || preferredMethod) === "authenticator"
           ? "Enter your authenticator app code."
           : "Verification code sent."
       );
@@ -130,7 +147,36 @@ export default function AdminLoginPage() {
   const resendOtp = async () => {
     if (twoFactorMethod === "authenticator") return;
     if (!validateCredentials()) return;
-    await submitCredentials({ preventDefault() {} });
+    await submitCredentials(null, "sms");
+  };
+
+  const completePasskeyLogin = async (passkeyOptions) => {
+    if (!passkeyOptions) {
+      setError("Passkey login challenge is missing. Please try again.");
+      setStep("method");
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+    setMessage("");
+    try {
+      const credential = await startAuthentication({ optionsJSON: passkeyOptions });
+      const response = await apiFetch("/admin-auth/login/passkey/verify", {
+        method: "POST",
+        body: JSON.stringify({
+          email: form.email.trim().toLowerCase(),
+          credential,
+        }),
+      });
+      await readApiJson(response, "Unable to verify passkey.");
+      window.location.replace("/kj-ops-console/dashboard");
+    } catch (requestError) {
+      setError(getFriendlyErrorMessage(requestError, "Passkey verification was cancelled or failed."));
+      setStep("method");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputClass =
@@ -209,14 +255,22 @@ export default function AdminLoginPage() {
                   <LockKeyhole className="h-7 w-7" />
                 </div>
                 <h2 className="mt-5 text-3xl font-black tracking-tight text-slate-950">
-                  {step === "credentials" ? "Welcome back" : "Verify OTP"}
+                  {step === "credentials"
+                    ? "Welcome back"
+                    : step === "method"
+                      ? "Choose verification"
+                      : twoFactorMethod === "authenticator"
+                        ? "Verify authenticator"
+                        : "Verify OTP"}
                 </h2>
                 <p className="mt-2 text-sm leading-6 text-slate-500">
                   {step === "credentials"
                     ? "Sign in to continue to the KitchenJobs admin workspace."
-                    : twoFactorMethod === "authenticator"
-                      ? "Enter the 6-digit code from your authenticator app."
-                      : `Enter the code sent to ${maskedPhone}.`}
+                    : step === "method"
+                      ? "Choose SMS OTP or Authenticator for this sign in."
+                      : twoFactorMethod === "authenticator"
+                        ? "Enter the 6-digit code from your authenticator app."
+                        : `Enter the code sent to ${maskedPhone}.`}
                 </p>
               </div>
 
@@ -288,6 +342,72 @@ export default function AdminLoginPage() {
                     ) : null}
                   </button>
                 </form>
+              ) : step === "method" ? (
+                <div className="space-y-4">
+                  <div className="rounded-3xl border border-orange-100 bg-orange-50/70 px-4 py-4">
+                    <p className="text-sm font-bold text-slate-900">Password verified</p>
+                    <p className="mt-1 text-sm leading-6 text-slate-600">
+                      Choose a verification method. SMS sends a paid MSG91 OTP; Authenticator uses your app code.
+                    </p>
+                  </div>
+
+                  {availableTwoFactorMethods.includes("passkey") ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => {
+                        setTwoFactorMethod("passkey");
+                        submitCredentials(null, "passkey");
+                      }}
+                      className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-4 text-left transition hover:border-orange-400 hover:bg-orange-50 disabled:opacity-60"
+                    >
+                      <span className="block text-sm font-black text-slate-900">Use Passkey</span>
+                      <span className="mt-1 block text-xs font-semibold text-slate-500">Use Windows Hello, fingerprint, security key, or phone passkey. No code required.</span>
+                    </button>
+                  ) : null}
+
+                  {availableTwoFactorMethods.includes("authenticator") ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => {
+                        setTwoFactorMethod("authenticator");
+                        submitCredentials(null, "authenticator");
+                      }}
+                      className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-4 text-left transition hover:border-orange-400 hover:bg-orange-50 disabled:opacity-60"
+                    >
+                      <span className="block text-sm font-black text-slate-900">Use Authenticator app</span>
+                      <span className="mt-1 block text-xs font-semibold text-slate-500">No SMS cost. Enter the current Google Authenticator code.</span>
+                    </button>
+                  ) : null}
+
+                  {availableTwoFactorMethods.includes("sms") ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => {
+                        setTwoFactorMethod("sms");
+                        submitCredentials(null, "sms");
+                      }}
+                      className="w-full rounded-2xl border border-orange-200 bg-white px-4 py-4 text-left transition hover:border-orange-400 hover:bg-orange-50 disabled:opacity-60"
+                    >
+                      <span className="block text-sm font-black text-slate-900">Send SMS OTP</span>
+                      <span className="mt-1 block text-xs font-semibold text-slate-500">Send OTP to {maskedPhone || "your registered mobile number"}.</span>
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep("credentials");
+                      setError("");
+                      setMessage("");
+                    }}
+                    className="text-xs font-bold text-slate-500 transition hover:text-slate-900"
+                  >
+                    Change login details
+                  </button>
+                </div>
               ) : (
                 <form onSubmit={submitOtp} className="space-y-5">
                   <div className="rounded-3xl border border-orange-100 bg-orange-50/70 px-4 py-4">
@@ -301,13 +421,13 @@ export default function AdminLoginPage() {
 
                   <label className="block">
                     <span className="mb-3 block text-sm font-bold text-slate-800">
-                      OTP code
+                      {twoFactorMethod === "authenticator" ? "Authenticator code" : "OTP code"}
                     </span>
                     <OtpBoxInput
                       value={form.otp}
                       onChange={(value) => updateField("otp", value)}
                       autoFocus
-                      ariaLabel="Admin login OTP"
+                      ariaLabel={twoFactorMethod === "authenticator" ? "Admin authenticator code" : "Admin login OTP"}
                     />
                     {fieldErrors.otp ? (
                       <span className="mt-2 block text-xs font-bold text-red-600">
