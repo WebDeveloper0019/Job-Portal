@@ -7,7 +7,6 @@ import {
 import NavigationWrapper from "@/components/common/NavigationWrapper";
 import AppProviders from "./providers";
 import { Toaster } from "sonner";
-import { getServerAuthUser } from "@/lib/serverAuth";
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"),
@@ -41,7 +40,6 @@ export const metadata = {
 export default async function RootLayout({
   children,
 }) {
-  const initialAuthUser = await getServerAuthUser();
   return (
     <html lang="en">
       <body
@@ -52,7 +50,7 @@ export default async function RootLayout({
         `}
       >
        
-          <AppProviders initialAuthUser={initialAuthUser}>
+          <AppProviders>
             <NavigationWrapper>{children}</NavigationWrapper>
             <Toaster richColors position="top-right" />
           </AppProviders>

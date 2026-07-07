@@ -9,9 +9,6 @@ import SuccessStories from '@/components/home/SuccessStories/SuccessStories';
 import WhyKitchenJobs from '@/components/home/WhyKitchenJobs/WhyKitchenJobs';
 import TestimonialSlider from '@/components/recruiters/TestimonialSlider';
 import React from 'react'
-import { redirect } from "next/navigation";
-import { getServerAuthUser } from "@/lib/serverAuth";
-import { getDashboardPath } from "@/lib/authNavigation";
 const testimonials = [
   {
     quote:
@@ -103,10 +100,7 @@ const testimonials = [
     image: "/images/user/user-10.jpg",
   },
 ];
-const page = async () => {
-  const user = await getServerAuthUser();
-  if (user) redirect(getDashboardPath(user.role));
-
+const page = () => {
   return (
     <main>
       

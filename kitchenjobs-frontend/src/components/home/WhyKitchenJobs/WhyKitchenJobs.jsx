@@ -47,8 +47,9 @@ export default function WhyKitchenJobs() {
                 alt="KitchenJobs hospitality career illustration"
                 width={1200}
                 height={900}
+                sizes="(max-width: 1024px) 92vw, 560px"
                 className="mx-auto h-auto w-full max-w-[720px] rounded-[28px] object-contain"
-                priority
+                loading="lazy"
               />
             </div>
           </div>
