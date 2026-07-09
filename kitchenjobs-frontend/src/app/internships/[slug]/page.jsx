@@ -26,6 +26,8 @@ import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
 import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
+import { StateMessage } from "@/components/ui/kitchen";
+import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 
 const formatDate = (value) => {
   if (!value) return "Not specified";
@@ -85,6 +87,7 @@ export default function InternshipDetailsPage() {
   const [notFoundData, setNotFoundData] = useState(null);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [nowTick, setNowTick] = useState(0);
+  const [requestKey, setRequestKey] = useState(0);
   const postedLabel = internship
     ? formatRelativeTime(
         internship.publishedAt || internship.createdAt,
@@ -136,7 +139,14 @@ export default function InternshipDetailsPage() {
         if (active && data) setInternship(data);
       })
       .catch((requestError) => {
-        if (active) setError(requestError.message);
+        if (active) {
+          setError(
+            getUserSafeErrorMessage(
+              requestError,
+              "Unable to load this internship. Please try again."
+            )
+          );
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -144,7 +154,7 @@ export default function InternshipDetailsPage() {
     return () => {
       active = false;
     };
-  }, [router, slug]);
+  }, [requestKey, router, slug]);
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);
@@ -198,15 +208,36 @@ export default function InternshipDetailsPage() {
     return (
       <main className="min-h-screen bg-[#F6FBFF]">
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div
-            className={`rounded-[32px] border p-8 text-sm shadow-sm ${
-              error
-                ? "border-red-100 bg-red-50 text-red-600"
-                : "border-orange-100 bg-white text-gray-500"
-            }`}
-          >
-            {error || "Loading internship details..."}
-          </div>
+          {loading ? (
+            <StateMessage
+              type="loading"
+              title="Loading internship details"
+              description="Fetching the latest internship information and applicant count."
+            />
+          ) : (
+            <StateMessage
+              type="error"
+              title="Internship could not be loaded"
+              description={
+                error ||
+                "This internship may have expired or is no longer available."
+              }
+              action={
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLoading(true);
+                    setError("");
+                    setNotFoundData(null);
+                    setRequestKey((current) => current + 1);
+                  }}
+                  className="kj-button-primary"
+                >
+                  Try again
+                </button>
+              }
+            />
+          )}
         </section>
       </main>
     );

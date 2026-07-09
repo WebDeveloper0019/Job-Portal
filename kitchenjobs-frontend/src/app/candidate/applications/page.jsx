@@ -19,6 +19,7 @@ import {
   Video,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import { StateMessage } from "@/components/ui/kitchen";
 
 const fallbackStats = [
   { title: "Total Applications", value: "24", icon: BriefcaseBusiness },
@@ -78,6 +79,7 @@ export default function CandidateApplicationsPage() {
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -111,7 +113,7 @@ export default function CandidateApplicationsPage() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [activeTab, keyword]);
+  }, [activeTab, keyword, requestKey]);
 
   const stats = statsData
     ? [
@@ -304,13 +306,38 @@ export default function CandidateApplicationsPage() {
 
         <div className="space-y-5">
           {loading && (
-            <p className="text-sm text-gray-500">Loading applications...</p>
+            <StateMessage
+              type="loading"
+              title="Loading applications"
+              description="Fetching your latest application and interview updates."
+            />
           )}
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {!loading && error && (
+            <StateMessage
+              type="error"
+              title="Applications could not be loaded"
+              description={error}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setRequestKey((current) => current + 1)}
+                  className="kj-button-primary"
+                >
+                  Try again
+                </button>
+              }
+            />
+          )}
           {!loading && !error && applications.length === 0 && (
-            <p className="text-sm text-gray-500">No applications found.</p>
+            <StateMessage
+              type="empty"
+              title="No applications found"
+              description="Start applying to hospitality jobs and track every update here."
+              actionLabel="Browse jobs"
+              actionHref="/jobs"
+            />
           )}
-          {applications.map((item) => (
+          {!loading && !error && applications.map((item) => (
             <div
               key={item.id || `${item.jobTitle}-${item.company}`}
               className="rounded-[28px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]"

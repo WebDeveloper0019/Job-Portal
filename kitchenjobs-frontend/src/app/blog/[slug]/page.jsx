@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { blogs } from "@/data/blogs";
 import {
   ArrowLeft,
@@ -74,11 +75,14 @@ export default async function SingleBlogPage({ params }) {
 
       <section className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
         <div className="overflow-hidden rounded-[2rem] border border-orange-100 bg-white shadow-[0_25px_70px_rgba(249,115,22,0.08)]">
-          <div className="h-[280px] bg-orange-50 md:h-[430px]">
-            <img
+          <div className="relative h-[280px] bg-orange-50 md:h-[430px]">
+            <Image
               src={blog.image}
               alt={blog.title}
-              className="h-full w-full object-cover"
+              fill
+              sizes="(min-width: 1024px) 1152px, 100vw"
+              className="object-cover"
+              priority
             />
           </div>
 
@@ -154,11 +158,13 @@ export default async function SingleBlogPage({ params }) {
                 href={`/blog/${item.slug}`}
                 className="group overflow-hidden rounded-[2rem] border border-orange-100 bg-white transition-all duration-300 hover:-translate-y-3 hover:border-orange-200 hover:shadow-[0_30px_80px_rgba(249,115,22,0.14)]"
               >
-                <div className="h-44 overflow-hidden bg-orange-50">
-                  <img
+                <div className="relative h-44 overflow-hidden bg-orange-50">
+                  <Image
                     src={item.image}
                     alt={item.title}
-                    className="h-full w-full object-cover transition-all duration-500 group-hover:scale-105"
+                    fill
+                    sizes="(min-width: 768px) 33vw, 100vw"
+                    className="object-cover transition-all duration-500 group-hover:scale-105"
                   />
                 </div>
 

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -394,12 +395,15 @@ function Avatar({ user, name, initials, candidate = false, large = false }) {
       }`}
     >
       {avatarSrc ? (
-        <img
+        <Image
           src={avatarSrc}
           alt={name}
-          className="h-full w-full object-cover"
+          fill
+          sizes="48px"
+          className="object-cover"
           loading="eager"
           referrerPolicy="no-referrer"
+          unoptimized
           onError={(event) => {
             event.currentTarget.style.display = "none";
           }}

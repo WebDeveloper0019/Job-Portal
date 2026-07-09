@@ -256,10 +256,13 @@ export default function CandidateHeader() {
                   {!isAuthReady ? (
                     <span className="h-full w-full animate-pulse bg-white/20" />
                   ) : candidateAvatar ? (
-                    <img
+                    <Image
                       src={candidateAvatar}
                       alt={candidateName}
-                      className="h-full w-full object-cover"
+                      fill
+                      sizes="40px"
+                      className="object-cover"
+                      unoptimized
                     />
                   ) : (
                     initials || <UserRound size={18} />
@@ -370,10 +373,13 @@ export default function CandidateHeader() {
                 {!isAuthReady ? (
                   <span className="h-full w-full animate-pulse bg-white/20" />
                 ) : candidateAvatar ? (
-                  <img
+                  <Image
                     src={candidateAvatar}
                     alt={candidateName}
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="56px"
+                    className="object-cover"
+                    unoptimized
                   />
                 ) : (
                   initials || <UserRound size={22} />

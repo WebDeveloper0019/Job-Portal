@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import { StateMessage } from "@/components/ui/kitchen";
 
 export default function CandidateSavedJobsPage() {
   const [savedJobs, setSavedJobs] = useState([]);
@@ -20,6 +21,7 @@ export default function CandidateSavedJobsPage() {
   const [jobType, setJobType] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -50,7 +52,7 @@ export default function CandidateSavedJobsPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [requestKey]);
 
   const visibleJobs = useMemo(
     () =>
@@ -65,11 +67,15 @@ export default function CandidateSavedJobsPage() {
   );
 
   const removeSavedJob = async (jobId) => {
-    const response = await apiFetch(`/candidate/saved-jobs/${jobId}`, {
-      method: "DELETE",
-    });
-    if (response.ok) {
-      setSavedJobs((current) => current.filter((job) => job.id !== jobId));
+    try {
+      const response = await apiFetch(`/candidate/saved-jobs/${jobId}`, {
+        method: "DELETE",
+      });
+      if (response.ok) {
+        setSavedJobs((current) => current.filter((job) => job.id !== jobId));
+      }
+    } catch (requestError) {
+      setError(requestError.message || "Unable to remove saved job.");
     }
   };
 
@@ -147,12 +153,45 @@ export default function CandidateSavedJobsPage() {
         </div>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          {loading && <p className="text-sm text-gray-500">Loading saved jobs...</p>}
-          {error && <p className="text-sm text-red-600">{error}</p>}
-          {!loading && !error && visibleJobs.length === 0 && (
-            <p className="text-sm text-gray-500">No saved jobs found.</p>
+          {loading && (
+            <div className="lg:col-span-2">
+              <StateMessage
+                type="loading"
+                title="Loading saved jobs"
+                description="Fetching jobs you saved for later."
+              />
+            </div>
           )}
-          {visibleJobs.map((job) => (
+          {!loading && error && (
+            <div className="lg:col-span-2">
+              <StateMessage
+                type="error"
+                title="Saved jobs could not be loaded"
+                description={error}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => setRequestKey((current) => current + 1)}
+                    className="kj-button-primary"
+                  >
+                    Try again
+                  </button>
+                }
+              />
+            </div>
+          )}
+          {!loading && !error && visibleJobs.length === 0 && (
+            <div className="lg:col-span-2">
+              <StateMessage
+                type="empty"
+                title="No saved jobs found"
+                description="Save jobs you like and return later when you are ready to apply."
+                actionLabel="Browse jobs"
+                actionHref="/jobs"
+              />
+            </div>
+          )}
+          {!loading && !error && visibleJobs.map((job) => (
             <div
               key={job.id || `${job.title}-${job.company}`}
               className="rounded-[28px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]"

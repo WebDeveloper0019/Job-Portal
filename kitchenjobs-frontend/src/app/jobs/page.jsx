@@ -32,6 +32,8 @@ import {
   JOB_PROFILE_OPTIONS,
   LOCATION_OPTIONS,
 } from "@/constants/jobFilters";
+import { StateMessage } from "@/components/ui/kitchen";
+import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 
 const cloneDefaultFilters = () => ({
   ...DEFAULT_JOB_FILTERS,
@@ -255,6 +257,7 @@ export default function JobsPage() {
   const [error, setError] = useState("");
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
+  const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -334,7 +337,12 @@ export default function JobsPage() {
         })
         .catch((requestError) => {
           if (requestError.name === "AbortError") return;
-          setError(requestError.message);
+          setError(
+            getUserSafeErrorMessage(
+              requestError,
+              "Unable to load jobs. Please try again."
+            )
+          );
           setJobs([]);
           setNextCursor(null);
           setHasMore(false);
@@ -346,7 +354,7 @@ export default function JobsPage() {
       clearTimeout(timer);
       controller?.abort();
     };
-  }, [filters, keyword, ready, sort]);
+  }, [filters, keyword, ready, requestKey, sort]);
 
   const loadMoreJobs = async () => {
     if (!nextCursor || loadingMore) return;
@@ -373,7 +381,12 @@ export default function JobsPage() {
       setNextCursor(result.data?.pagination?.nextCursor || null);
       setHasMore(Boolean(result.data?.pagination?.hasMore));
     } catch (requestError) {
-      setError(requestError.message);
+      setError(
+        getUserSafeErrorMessage(
+          requestError,
+          "Unable to load more jobs. Please try again."
+        )
+      );
     } finally {
       setLoadingMore(false);
     }
@@ -566,19 +579,49 @@ export default function JobsPage() {
             </div>
           </div>
 
-          {error && (
-            <div className="rounded-[26px] border border-red-100 bg-red-50 p-5 text-sm text-red-600">
-              {error}
-            </div>
+          {loading && (
+            <StateMessage
+              type="loading"
+              title="Loading jobs"
+              description="Finding the latest hospitality jobs that match your search."
+            />
+          )}
+
+          {!loading && error && (
+            <StateMessage
+              type="error"
+              title="Jobs could not be loaded"
+              description={error}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setRequestKey((current) => current + 1)}
+                  className="kj-button-primary"
+                >
+                  Try again
+                </button>
+              }
+            />
           )}
 
           {!loading && !error && jobs.length === 0 && (
-            <div className="rounded-[30px] border border-orange-100 bg-white p-8 text-center text-sm text-gray-500">
-              No jobs match your search.
-            </div>
+            <StateMessage
+              type="empty"
+              title="No jobs match your search"
+              description="Try removing a few filters or searching for a broader role like chef, kitchen staff, or restaurant."
+              action={
+                <button
+                  type="button"
+                  onClick={() => clearFilters(true)}
+                  className="kj-button-secondary"
+                >
+                  Clear filters
+                </button>
+              }
+            />
           )}
 
-          {jobs.map((job) => (
+          {!loading && !error && jobs.map((job) => (
             <Link
               key={job.id}
               href={`/jobs/${job.slug}`}

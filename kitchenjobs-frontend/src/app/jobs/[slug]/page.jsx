@@ -25,6 +25,8 @@ import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
 import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
+import { StateMessage } from "@/components/ui/kitchen";
+import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 
 const fallbackJob = {
   title: "Sous Chef",
@@ -99,6 +101,7 @@ export default function JobDetailsPage() {
   const [notFoundData, setNotFoundData] = useState(null);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [nowTick, setNowTick] = useState(0);
+  const [requestKey, setRequestKey] = useState(0);
   const job = jobData || fallbackJob;
   const postedLabel = formatRelativeTime(
     job.publishedAt || job.createdAt,
@@ -150,7 +153,14 @@ export default function JobDetailsPage() {
         setJobData(result.data?.job || null);
       })
       .catch((requestError) => {
-        if (mounted) setError(requestError.message);
+        if (mounted) {
+          setError(
+            getUserSafeErrorMessage(
+              requestError,
+              "Unable to load this job. Please try again."
+            )
+          );
+        }
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -159,7 +169,7 @@ export default function JobDetailsPage() {
     return () => {
       mounted = false;
     };
-  }, [router, slug]);
+  }, [requestKey, router, slug]);
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);
@@ -202,7 +212,11 @@ export default function JobDetailsPage() {
       <main className="min-h-screen bg-[#F6FBFF]">
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <div className="rounded-[32px] border border-orange-100 bg-white p-8 text-sm text-gray-500 shadow-sm">
-            Loading job details...
+            <StateMessage
+              type="loading"
+              title="Loading job details"
+              description="Fetching the latest job information and applicant count."
+            />
           </div>
         </section>
       </main>
@@ -222,9 +236,25 @@ export default function JobDetailsPage() {
     return (
       <main className="min-h-screen bg-[#F6FBFF]">
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="rounded-[32px] border border-red-100 bg-red-50 p-8 text-sm text-red-600 shadow-sm">
-            {error || "Job not found."}
-          </div>
+          <StateMessage
+            type="error"
+            title="Job could not be loaded"
+            description={error || "This job may have expired or is no longer available."}
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setError("");
+                  setNotFoundData(null);
+                  setRequestKey((current) => current + 1);
+                }}
+                className="kj-button-primary"
+              >
+                Try again
+              </button>
+            }
+          />
         </section>
       </main>
     );

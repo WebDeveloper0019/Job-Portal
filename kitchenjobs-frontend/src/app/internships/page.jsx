@@ -29,6 +29,8 @@ import {
   INTERNSHIP_PROFILE_OPTIONS,
 } from "@/constants/internshipFilters";
 import { LOCATION_OPTIONS } from "@/constants/jobFilters";
+import { StateMessage } from "@/components/ui/kitchen";
+import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 
 const cloneDefaults = () => ({
   ...DEFAULT_INTERNSHIP_FILTERS,
@@ -228,6 +230,7 @@ export default function InternshipsPage() {
   const [nextCursor, setNextCursor] = useState(null);
   const [hasMore, setHasMore] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -298,7 +301,12 @@ export default function InternshipsPage() {
         })
         .catch((requestError) => {
           if (requestError.name === "AbortError") return;
-          setError(requestError.message);
+          setError(
+            getUserSafeErrorMessage(
+              requestError,
+              "Unable to load internships. Please try again."
+            )
+          );
           setInternships([]);
           setNextCursor(null);
           setHasMore(false);
@@ -309,7 +317,7 @@ export default function InternshipsPage() {
       clearTimeout(timer);
       controller?.abort();
     };
-  }, [filters, keyword, ready, sort]);
+  }, [filters, keyword, ready, requestKey, sort]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -331,7 +339,12 @@ export default function InternshipsPage() {
       setNextCursor(result.data?.pagination?.nextCursor || null);
       setHasMore(Boolean(result.data?.pagination?.hasMore));
     } catch (requestError) {
-      setError(requestError.message || "Unable to load more internships.");
+      setError(
+        getUserSafeErrorMessage(
+          requestError,
+          "Unable to load more internships. Please try again."
+        )
+      );
     } finally {
       setLoadingMore(false);
     }
@@ -507,18 +520,49 @@ export default function InternshipsPage() {
             </div>
           </div>
 
-          {error && (
-            <div className="rounded-[26px] border border-red-100 bg-red-50 p-5 text-sm text-red-600">
-              {error}
-            </div>
-          )}
-          {!loading && !error && !internships.length && (
-            <div className="rounded-[30px] border border-orange-100 bg-white p-8 text-center text-sm text-gray-500">
-              No internships match your search.
-            </div>
+          {loading && (
+            <StateMessage
+              type="loading"
+              title="Loading internships"
+              description="Finding current hospitality internships from verified employers."
+            />
           )}
 
-          {internships.map((internship) => (
+          {!loading && error && (
+            <StateMessage
+              type="error"
+              title="Internships could not be loaded"
+              description={error}
+              action={
+                <button
+                  type="button"
+                  onClick={() => setRequestKey((current) => current + 1)}
+                  className="kj-button-primary"
+                >
+                  Try again
+                </button>
+              }
+            />
+          )}
+
+          {!loading && !error && !internships.length && (
+            <StateMessage
+              type="empty"
+              title="No internships match your search"
+              description="Try removing a few filters or searching for broader categories like kitchen, bakery, or hotel."
+              action={
+                <button
+                  type="button"
+                  onClick={() => clearFilters(true)}
+                  className="kj-button-secondary"
+                >
+                  Clear filters
+                </button>
+              }
+            />
+          )}
+
+          {!loading && !error && internships.map((internship) => (
             <Link
               key={internship.id}
               href={`/internships/${internship.slug}`}

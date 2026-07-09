@@ -10,6 +10,7 @@ import {
 } from "@/redux/slices/authSlice";
 import { apiFetch } from "@/lib/apiClient";
 import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
+import { ConnectionStatus } from "@/components/ui/kitchen";
 
 const readCachedUser = () => {
   try {
@@ -100,7 +101,8 @@ function AuthHydrator({ children }) {
       }
     };
 
-    const cachedUser = readCachedUser();
+    const existingUser = store.getState().auth.user;
+    const cachedUser = existingUser ? null : readCachedUser();
     if (cachedUser) {
       store.dispatch(setCredentials({ user: cachedUser }));
     }
@@ -149,6 +151,7 @@ export default function AppProviders({ children }) {
   return (
     <Provider store={store}>
       <AuthHydrator>{children}</AuthHydrator>
+      <ConnectionStatus />
     </Provider>
   );
 }

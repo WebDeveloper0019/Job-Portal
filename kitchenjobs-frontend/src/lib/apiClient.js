@@ -1,6 +1,7 @@
 import { getFriendlyErrorMessage } from "@/lib/apiErrors";
 
 const API_PROXY_BASE = "/api/proxy";
+const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const invalidSessionCodes = new Set([
   "SESSION_EXPIRED",
@@ -28,6 +29,37 @@ export const apiPath = (path = "") => {
   return cleanPath ? `${API_PROXY_BASE}/${cleanPath}` : API_PROXY_BASE;
 };
 
+const fetchWithTimeout = async (url, options = {}) => {
+  const timeoutMs = Number(options.timeoutMs || DEFAULT_REQUEST_TIMEOUT_MS);
+  const { timeoutMs: _timeoutMs, ...fetchOptions } = options;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  if (options.signal) {
+    if (options.signal.aborted) controller.abort();
+    options.signal.addEventListener("abort", () => controller.abort(), {
+      once: true,
+    });
+  }
+
+  try {
+    return await fetch(url, {
+      ...fetchOptions,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw new Error(
+        "KitchenJobs is taking longer than expected to respond. Please try again."
+      );
+    }
+
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+};
+
 export const apiFetch = async (path, options = {}) => {
   const headers = new Headers(options.headers);
   const hasFormData =
@@ -49,20 +81,20 @@ export const apiFetch = async (path, options = {}) => {
     credentials: "include",
   };
 
-  let response = await fetch(apiPath(path), requestOptions);
+  let response = await fetchWithTimeout(apiPath(path), requestOptions);
 
   if (await shouldRefreshSession(path, response)) {
     const refreshed = await refreshSession();
 
     if (refreshed) {
-      response = await fetch(apiPath(path), requestOptions);
+      response = await fetchWithTimeout(apiPath(path), requestOptions);
     }
   }
 
   if (mutatingMethods.has(method) && response.status === 403) {
     csrfTokenPromise = null;
     headers.set("X-CSRF-Token", await getCsrfToken());
-    const retryResponse = await fetch(apiPath(path), requestOptions);
+    const retryResponse = await fetchWithTimeout(apiPath(path), requestOptions);
     await clearInvalidClientSession(retryResponse);
     return retryResponse;
   }
@@ -88,7 +120,7 @@ const refreshSession = async () => {
           "X-CSRF-Token": await getCsrfToken(),
         });
 
-        const response = await fetch(apiPath("/auth/refresh"), {
+        const response = await fetchWithTimeout(apiPath("/auth/refresh"), {
           method: "POST",
           headers,
           credentials: "include",
@@ -142,7 +174,7 @@ const clearInvalidClientSession = async (response) => {
 
 export const getCsrfToken = async () => {
   if (!csrfTokenPromise) {
-    csrfTokenPromise = fetch(apiPath("/auth/csrf"), {
+    csrfTokenPromise = fetchWithTimeout(apiPath("/auth/csrf"), {
       cache: "no-store",
       credentials: "include",
     })

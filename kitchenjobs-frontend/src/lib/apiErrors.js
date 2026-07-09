@@ -42,7 +42,7 @@ const technicalMessageReplacements = [
     "Your security session has expired. Refresh the page and try again.",
   ],
   [
-    /failed to fetch|networkerror|network request failed/i,
+    /failed to fetch|fetch failed|networkerror|network request failed/i,
     "We could not connect to KitchenJobs. Check your connection and try again.",
   ],
   [
@@ -50,6 +50,35 @@ const technicalMessageReplacements = [
     "Something went wrong on our side. Please try again shortly.",
   ],
 ];
+
+export const getUserSafeErrorMessage = (
+  errorOrMessage,
+  fallback = "Something went wrong. Please try again."
+) => {
+  const friendlyMessage = getFriendlyErrorMessage(errorOrMessage, fallback);
+
+  if (
+    /fetch failed|failed to fetch|networkerror|network request failed/i.test(
+      friendlyMessage
+    )
+  ) {
+    return "We could not connect to KitchenJobs. Check your connection and try again.";
+  }
+
+  if (/aborterror|aborted|timeout|timed out/i.test(friendlyMessage)) {
+    return "KitchenJobs is taking longer than expected. Please try again.";
+  }
+
+  if (/unexpected token|json|syntaxerror/i.test(friendlyMessage)) {
+    return "We received an unexpected response. Please try again shortly.";
+  }
+
+  if (/internal server error|500/i.test(friendlyMessage)) {
+    return "Something went wrong on our side. Please try again shortly.";
+  }
+
+  return friendlyMessage;
+};
 
 export const getFriendlyErrorMessage = (
   errorOrPayload,

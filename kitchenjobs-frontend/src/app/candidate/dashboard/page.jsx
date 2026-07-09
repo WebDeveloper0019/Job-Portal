@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { buildJobFilterPath } from "@/lib/jobFilterUrl";
+import { StateMessage } from "@/components/ui/kitchen";
 
 export default function CandidateDashboardPage() {
   const jobSliderRef = useRef(null);
@@ -25,6 +26,8 @@ export default function CandidateDashboardPage() {
   const [topCompanies, setTopCompanies] = useState([]);
   const [searchKeyword, setSearchKeyword] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [loadingRecommendations, setLoadingRecommendations] = useState(true);
+  const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     let mounted = true;
@@ -59,12 +62,15 @@ export default function CandidateDashboardPage() {
         setLoadError("We could not load recommended jobs right now.");
         setRecommendedJobs([]);
         setTopCompanies([]);
+      })
+      .finally(() => {
+        if (mounted) setLoadingRecommendations(false);
       });
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [requestKey]);
 
   const scrollSlider = (ref, direction) => {
     if (!ref.current) return;
@@ -190,17 +196,49 @@ export default function CandidateDashboardPage() {
           ref={jobSliderRef}
           className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
-          {loadError && (
+          {loadingRecommendations && (
+            <div className="w-full">
+              <StateMessage
+                type="loading"
+                title="Loading recommendations"
+                description="Finding fresh hospitality jobs for your profile."
+              />
+            </div>
+          )}
+          {!loadingRecommendations && loadError && (
             <div className="w-full rounded-2xl border border-red-100 bg-red-50 p-5 text-sm text-red-600">
-              {loadError}
+              <StateMessage
+                type="error"
+                title="Recommendations could not be loaded"
+                description={loadError}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoadingRecommendations(true);
+                      setLoadError("");
+                      setRequestKey((current) => current + 1);
+                    }}
+                    className="kj-button-primary"
+                  >
+                    Try again
+                  </button>
+                }
+              />
             </div>
           )}
-          {!loadError && recommendedJobs.length === 0 && (
-            <div className="w-full rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-sm text-gray-500">
-              No recommended jobs found yet.
+          {!loadingRecommendations && !loadError && recommendedJobs.length === 0 && (
+            <div className="w-full">
+              <StateMessage
+                type="empty"
+                title="No recommended jobs yet"
+                description="Browse all jobs while KitchenJobs learns more about your profile."
+                actionLabel="Browse jobs"
+                actionHref="/jobs"
+              />
             </div>
           )}
-          {recommendedJobs.map((job) => (
+          {!loadingRecommendations && !loadError && recommendedJobs.map((job) => (
             <Link
               key={job.id || `${job.title}-${job.company}`}
               href={job.slug ? `/jobs/${job.slug}` : "/jobs"}

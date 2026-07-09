@@ -6,7 +6,7 @@ export const blogs = [
     date: "June 18, 2026",
     readTime: "6 min read",
     author: "KitchenJobs Team",
-    image: "/images/blogs/chef-resume.jpg",
+    image: "/images/blogs/chef-resume.webp",
     excerpt:
       "Learn how to create a clean and effective chef resume that highlights your kitchen skills, experience and achievements.",
     content: [
@@ -35,7 +35,7 @@ export const blogs = [
     date: "June 15, 2026",
     readTime: "5 min read",
     author: "KitchenJobs Team",
-    image: "/images/blogs/cook-interview.jpg",
+    image: "/images/blogs/cook-interview.webp",
     excerpt:
       "Prepare for your next kitchen interview with common questions asked by hotels, restaurants and cloud kitchens.",
     content: [
@@ -60,7 +60,7 @@ export const blogs = [
     date: "June 10, 2026",
     readTime: "7 min read",
     author: "KitchenJobs Team",
-    image: "/images/blogs/hotel-job.jpg",
+    image: "/images/blogs/hotel-job.webp",
     excerpt:
       "A simple career guide for candidates looking for hotel jobs in kitchens, housekeeping, service and operations.",
     content: [
@@ -85,7 +85,7 @@ export const blogs = [
     date: "June 05, 2026",
     readTime: "5 min read",
     author: "KitchenJobs Team",
-    image: "/images/blogs/bakery-career.jpg",
+    image: "/images/blogs/bakery-career.webp",
     excerpt:
       "Understand bakery career paths, skills required and job opportunities in hotels, cafes and bakeries.",
     content: [

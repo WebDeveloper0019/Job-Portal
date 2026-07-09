@@ -490,7 +490,7 @@ export default function RecruiterRegisterPage() {
 
         <aside className="relative hidden overflow-hidden bg-[#FFF7ED] p-8 lg:flex lg:flex-col lg:justify-between">
           <div
-            className="absolute inset-0 bg-[url('/images/why-kitchenjobs.png')] bg-cover bg-center"
+            className="absolute inset-0 bg-[url('/images/why-kitchenjobs.webp')] bg-cover bg-center"
             aria-hidden="true"
           />
           <div

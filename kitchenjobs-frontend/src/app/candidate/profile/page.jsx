@@ -842,10 +842,13 @@ export default function CandidateProfilePage() {
                 {!isAuthReady ? (
                   <span className="block h-full w-full animate-pulse bg-white/20" />
                 ) : candidateAvatar ? (
-                  <img
+                  <Image
                     src={candidateAvatar}
                     alt={displayName}
-                    className="h-full w-full object-cover"
+                    fill
+                    sizes="112px"
+                    className="object-cover"
+                    unoptimized
                   />
                 ) : (
                   <span className="grid h-full w-full place-items-center">
