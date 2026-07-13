@@ -93,22 +93,38 @@ export const uploadBufferToR2 = async ({
   }
 
   const bucketAccess = normalizeBucketAccess({ access, isPublic });
+  const bucketName = getBucketName({ access: bucketAccess });
 
-  await r2Client.send(
-    new PutObjectCommand({
-      Bucket: getBucketName({ access: bucketAccess }),
-      Key: key,
-      Body: buffer,
-      ContentType: contentType,
-      CacheControl: cacheControl,
-      ContentDisposition: contentDisposition,
-      Metadata: metadata,
-    })
-  );
+  try {
+    await r2Client.send(
+      new PutObjectCommand({
+        Bucket: bucketName,
+        Key: key,
+        Body: buffer,
+        ContentType: contentType,
+        CacheControl: cacheControl,
+        ContentDisposition: contentDisposition,
+        Metadata: metadata,
+      })
+    );
+  } catch (error) {
+    if (error?.name === "AccessDenied" || error?.Code === "AccessDenied") {
+      const storageError = new ApiError(
+        503,
+        `R2 denied write access to the configured ${bucketAccess} bucket. ` +
+          "Verify that the API token has Object Read & Write permission for this bucket.",
+        { code: "STORAGE_ACCESS_DENIED" }
+      );
+      storageError.cause = error;
+      throw storageError;
+    }
+
+    throw error;
+  }
 
   return {
     key,
-    bucket: getBucketName({ access: bucketAccess }),
+    bucket: bucketName,
     access: bucketAccess,
     url: bucketAccess === "public" ? getPublicR2Url(key) : "",
   };
