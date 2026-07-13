@@ -390,7 +390,7 @@ export default function InternshipsPage() {
                 Launch your hospitality career
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-                Discover paid, mentor-led kitchen, hotel, bakery and restaurant
+                Discover paid, mentor-led kitchen, cloud kitchen, bakery, QSR and restaurant
                 internships from trusted hospitality employers.
               </p>
               <div className="mt-7 rounded-[24px] border border-orange-100 bg-white p-3 shadow-[0_18px_45px_rgba(249,115,22,0.08)]">
@@ -549,7 +549,7 @@ export default function InternshipsPage() {
             <StateMessage
               type="empty"
               title="No internships match your search"
-              description="Try removing a few filters or searching for broader categories like kitchen, bakery, or hotel."
+              description="Try removing a few filters or searching for broader categories like kitchen cleaning, dishwashing, bakery, stewarding, QSR or hotel."
               action={
                 <button
                   type="button"

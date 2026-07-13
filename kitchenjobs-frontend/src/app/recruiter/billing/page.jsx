@@ -7,10 +7,8 @@ import {
   BarChart3,
   BriefcaseBusiness,
   Building2,
-  CheckCircle2,
   Crown,
   Database,
-  FileSearch,
   Headphones,
   ReceiptText,
   ShieldCheck,
@@ -19,6 +17,8 @@ import {
   Zap,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import PricingCatalog from "@/lib/PricingCatalogAdmin";
+import { clearRecruiterCart } from "@/lib/recruiterCart";
 
 const jobPostingPlans = [
   {
@@ -34,6 +34,7 @@ const jobPostingPlans = [
     analytics: "Basic",
     onlineInterviews: "No",
     endorsements: "No",
+    customQuestions: "Default only",
     cta: "Current / Start Free",
   },
   {
@@ -49,6 +50,7 @@ const jobPostingPlans = [
     analytics: "Basic",
     onlineInterviews: "3",
     endorsements: "No",
+    customQuestions: "3 per job",
     cta: "Choose Starter",
   },
   {
@@ -64,6 +66,7 @@ const jobPostingPlans = [
     analytics: "Advanced",
     onlineInterviews: "10",
     endorsements: "5",
+    customQuestions: "5 per job",
     popular: true,
     cta: "Choose Growth",
   },
@@ -80,6 +83,7 @@ const jobPostingPlans = [
     analytics: "Advanced",
     onlineInterviews: "Unlimited",
     endorsements: "20",
+    customQuestions: "8 per job",
     premium: true,
     cta: "Choose Professional",
   },
@@ -166,6 +170,7 @@ const usageCards = [
   { key: "availableJobCredits", label: "Job credits left", icon: BriefcaseBusiness },
   { key: "featuredJobCredits", label: "Featured credits", icon: Crown },
   { key: "candidateUnlocks", label: "Candidate unlocks", icon: UsersRound },
+  { key: "resumeSearchCredits", label: "Resume searches", icon: Database },
   { key: "interviewCredits", label: "Interview credits", icon: BadgeCheck },
   { key: "aiCredits", label: "AI credits", icon: Sparkles },
   { key: "endorsementCredits", label: "Endorsements", icon: ShieldCheck },
@@ -183,23 +188,11 @@ const getJobCredits = (plan) => {
 };
 
 function PlanFeature({ children, dark = false }) {
-  return (
-    <div className={`flex gap-2 text-sm ${dark ? "text-white/85" : "text-gray-600"}`}>
-      <CheckCircle2
-        size={16}
-        className={`mt-0.5 shrink-0 ${dark ? "text-orange-200" : "text-green-600"}`}
-      />
-      <span>{children}</span>
-    </div>
-  );
+  return <div className={`text-sm ${dark ? "text-white/85" : "text-gray-600"}`}>{children}</div>;
 }
 
 function Pill({ children }) {
-  return (
-    <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
-      {children}
-    </span>
-  );
+  return <span className="text-xs font-bold text-orange-600">{children}</span>;
 }
 
 const formatRupees = (amount) =>
@@ -267,7 +260,6 @@ export default function RecruiterBillingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [checkoutPlanKey, setCheckoutPlanKey] = useState("");
   const [transactionActionId, setTransactionActionId] = useState("");
   const [cancellingPlan, setCancellingPlan] = useState(false);
 
@@ -354,6 +346,7 @@ export default function RecruiterBillingPage() {
       })
       .then((result) => {
         if (!active) return;
+        clearRecruiterCart();
         setSuccessMessage(result.message || "Recruiter plan activated successfully.");
         return Promise.all([
           apiFetch("/recruiter/dashboard"),
@@ -391,68 +384,15 @@ export default function RecruiterBillingPage() {
       availableJobCredits,
       featuredJobCredits: recruiter.plan?.featuredJobCredits ?? 0,
       candidateUnlocks: recruiter.plan?.candidateUnlocks ?? 0,
+      resumeSearchCredits: recruiter.plan?.resumeSearchCredits ?? 0,
       interviewCredits: recruiter.plan?.interviewCredits ?? 0,
       aiCredits: recruiter.plan?.aiCredits ?? 0,
       endorsementCredits: recruiter.plan?.endorsementCredits ?? 0,
     }),
     [availableJobCredits, recruiter.plan]
   );
-
-  const handlePlanCheckout = async (plan) => {
-    if (!plan?.key) return;
-
-    setCheckoutPlanKey(plan.key);
-    setError("");
-    setSuccessMessage("");
-
-    try {
-      const response = await apiFetch("/recruiter/billing/checkout", {
-        method: "POST",
-        body: JSON.stringify({ planKey: plan.key }),
-      });
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(result.message || "Unable to start checkout.");
-      }
-
-      if (!result.data?.url) {
-        throw new Error("Checkout could not be started. Please try again.");
-      }
-
-      if (result.data.method === "POST" && result.data.fields) {
-        if (!result.data.fields.encRequest || !result.data.fields.access_code) {
-          throw new Error(
-            "Payment gateway details are incomplete. Please contact support."
-          );
-        }
-
-        const form = document.createElement("form");
-        form.method = "POST";
-        form.action = result.data.url;
-        form.enctype = "application/x-www-form-urlencoded";
-        form.acceptCharset = "UTF-8";
-        form.style.display = "none";
-
-        Object.entries(result.data.fields).forEach(([name, value]) => {
-          const input = document.createElement("input");
-          input.type = "hidden";
-          input.name = name;
-          input.value = String(value || "");
-          form.appendChild(input);
-        });
-
-        document.body.appendChild(form);
-        form.submit();
-        return;
-      }
-
-      window.location.assign(result.data.url);
-    } catch (requestError) {
-      setError(requestError.message || "Unable to start checkout.");
-      setCheckoutPlanKey("");
-    }
-  };
+  const checkoutPlanKey = "";
+  const handlePlanCheckout = () => {};
 
   const downloadInvoice = async (transaction) => {
     if (!transaction?.id) return;
@@ -654,6 +594,7 @@ export default function RecruiterBillingPage() {
         </div>
       </section>
 
+      {false ? <>
       <section id="job-posting-plans" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -721,6 +662,7 @@ export default function RecruiterBillingPage() {
                   <PlanFeature dark={dark}>Interview scheduling: {plan.interviews}</PlanFeature>
                   <PlanFeature dark={dark}>Analytics: {plan.analytics}</PlanFeature>
                   <PlanFeature dark={dark}>Online interviews: {plan.onlineInterviews}</PlanFeature>
+                  <PlanFeature dark={dark}>Custom screening questions: {plan.customQuestions}</PlanFeature>
                   <PlanFeature dark={dark}>Endorsements: {plan.endorsements}</PlanFeature>
                 </div>
 
@@ -771,6 +713,7 @@ export default function RecruiterBillingPage() {
           ]}
         />
       </section>
+      </> : <PricingCatalog authenticated currentPlan={currentPlanName} />}
 
       <section className="overflow-hidden rounded-[28px] border border-gray-900 bg-gray-950 text-white shadow-xl">
         <div className="grid min-w-0 gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">

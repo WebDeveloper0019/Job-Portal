@@ -15,6 +15,7 @@ import {
   BarChart3,
   CreditCard,
   FileText,
+  Settings,
   ChevronDown,
   MoreHorizontal,
 } from "lucide-react";
@@ -93,6 +94,16 @@ const othersItems = [
     subItems: [
       { name: "Enquiries", path: "/kj-ops-console/support/enquiries", pro: false },
       { name: "Complaints", path: "/kj-ops-console/support/complaints", pro: false },
+    ],
+  },
+
+  {
+    icon: <Settings size={20} />,
+    name: "Settings",
+    subItems: [
+      { name: "Platform Settings", path: "/kj-ops-console/settings", pro: false },
+      { name: "Roles & Permissions", path: "/kj-ops-console/settings/roles", pro: false },
+      { name: "Master Data", path: "/kj-ops-console/settings/master-data", pro: false },
     ],
   },
   {

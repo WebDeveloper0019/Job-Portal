@@ -1,0 +1,3 @@
+module.exports=[4670,a=>{"use strict";var b=a.i(66311);a.s(["StateMessage",()=>b.default])},6795,a=>{"use strict";var b=a.i(87924),c=a.i(72131);a.i(50929);var d=a.i(4670);a.s(["default",0,function({error:a,reset:e}){return(0,c.useEffect)(()=>{},[a]),(0,b.jsx)("main",{className:"kj-section min-h-[70vh]",children:(0,b.jsx)("div",{className:"kj-container",children:(0,b.jsx)(d.StateMessage,{type:"error",title:"Something did not load correctly",description:"Please try again. If the issue continues, your connection may be unstable or the KitchenJobs server may be temporarily unavailable.",action:(0,b.jsx)("button",{type:"button",onClick:e,className:"kj-button-primary",children:"Try again"})})})})}])}];
+
+//# sourceMappingURL=src_10hu1yw._.js.map

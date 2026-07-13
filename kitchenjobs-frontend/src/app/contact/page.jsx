@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import {
@@ -251,8 +251,7 @@ export default function ContactUsPage() {
             </h2>
 
             <p className="mt-3 text-sm leading-7 text-gray-600">
-              Dummy company support office details for your hospitality job
-              portal contact page.
+              Reach the KitchenJobs support team for hiring, candidate, and platform help.
             </p>
 
             <div className="mt-8 space-y-5 rounded-3xl bg-[#FFF7ED] p-6">
@@ -261,13 +260,11 @@ export default function ContactUsPage() {
                 <div>
                   <h4 className="heading-font font-bold">Office Address</h4>
                   <p className="mt-1 text-sm leading-7 text-gray-600">
-                    KitchenJobs Media Pvt. Ltd.
+                    199-A East Azad Nagar,
                     <br />
-                    2nd Floor, Business Tower,
+                    Street No-10, Delhi 110051,
                     <br />
-                    Sector 62, Noida,
-                    <br />
-                    Uttar Pradesh, India - 201301
+                    India
                   </p>
                 </div>
               </div>
@@ -285,7 +282,7 @@ export default function ContactUsPage() {
                 <div>
                   <h4 className="heading-font font-bold">Email</h4>
                   <p className="mt-1 text-sm text-gray-600">
-                    hello@kitchenjobs.in
+                    support@kitchenjobs.in
                   </p>
                 </div>
               </div>
@@ -432,3 +429,6 @@ export default function ContactUsPage() {
     </main>
   );
 }
+
+
+

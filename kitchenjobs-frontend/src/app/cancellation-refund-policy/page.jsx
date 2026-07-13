@@ -1,4 +1,4 @@
-import {
+﻿import {
   AlertTriangle,
   Clock3,
   CreditCard,
@@ -245,3 +245,4 @@ function PolicySection({ title, items }) {
     </section>
   );
 }
+

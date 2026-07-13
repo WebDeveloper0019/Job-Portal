@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
@@ -18,17 +18,19 @@ import {
   Sparkles,
   Search,
   ShieldCheck,
+  Loader2,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
-import { apiFetch } from "@/lib/apiClient";
+import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 import Dropdown from "../common/Navbar/dropdowns/Dropdown";
 import MegaMenu from "../common/Navbar/mega-menu/MegaMenu";
 import CategoryMegaMenu from "../common/Navbar/mega-menu/CategoryMegaMenu";
 import DashboardNotificationButton from "../common/DashboardNotificationButton";
+import { CandidateLanguageSwitcher, useCandidateLanguage } from "./CandidateLanguageProvider";
 
 const companyLinks = [
   { name: "Top Hotels", href: "/companies/hotels" },
@@ -49,34 +51,28 @@ const resourceLinks = [
 
 const drawerLinks = [
   {
-    name: "Dashboard",
+    key: "dashboard",
+    descriptionKey: "overviewRecommendations",
     href: "/candidate/dashboard",
     icon: LayoutDashboard,
-    description: "Overview and recommendations",
   },
   {
-    name: "Applications",
+    key: "applications",
+    descriptionKey: "trackAppliedJobs",
     href: "/candidate/applications",
     icon: BriefcaseBusiness,
-    description: "Track applied jobs",
   },
   {
-    name: "Saved Jobs",
+    key: "savedJobs",
+    descriptionKey: "jobsToReviewLater",
     href: "/candidate/saved-jobs",
     icon: Bookmark,
-    description: "Jobs to review later",
   },
-  // {
-  //   name: "Resume",
-  //   href: "/candidate/resume",
-  //   icon: FileText,
-  //   description: "Upload and improve resume",
-  // },
   {
-    name: "Settings",
+    key: "settings",
+    descriptionKey: "privacyPreferences",
     href: "/candidate/settings",
     icon: Settings,
-    description: "Privacy and preferences",
   },
 ];
 
@@ -88,6 +84,7 @@ export default function CandidateHeader() {
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
   const [dashboardStats, setDashboardStats] = useState({ totalApplications: 0, shortlisted: 0, savedJobs: 0, profileCompletion: 0 });
+  const { t } = useCandidateLanguage();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isAuthReady = hasHydrated;
   const candidateName =
@@ -107,15 +104,14 @@ export default function CandidateHeader() {
   const candidateAvatar = isAuthReady
     ? user?.avatar
     : null;
-  const profileStrength = Number(dashboardStats.profileCompletion || user?.profileCompletion || 0);
   const quickStats = [
-    { label: "Applied", value: String(dashboardStats.totalApplications || 0) },
-    { label: "Shortlisted", value: String(dashboardStats.shortlisted || 0) },
-    { label: "Saved", value: String(dashboardStats.savedJobs || 0) },
+    { label: t("applied"), value: String(dashboardStats.totalApplications || 0) },
+    { label: t("shortlisted"), value: String(dashboardStats.shortlisted || 0) },
+    { label: t("saved"), value: String(dashboardStats.savedJobs || 0) },
   ];
   const countByName = {
-    Applications: dashboardStats.totalApplications || 0,
-    "Saved Jobs": dashboardStats.savedJobs || 0,
+    applications: dashboardStats.totalApplications || 0,
+    savedJobs: dashboardStats.savedJobs || 0,
   };
   const initials = candidateName
     .split(" ")
@@ -163,8 +159,7 @@ export default function CandidateHeader() {
       // Local logout still clears the UI if the network request fails.
     }
 
-    localStorage.removeItem("kitchenjobs_user");
-    localStorage.removeItem("kitchenjobs_access_token");
+    clearClientSession({ code: "USER_LOGOUT" });
     dispatch(logout());
     setOpen(false);
     router.replace("/login");
@@ -218,6 +213,9 @@ export default function CandidateHeader() {
             </nav>
 
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="hidden md:block">
+                <CandidateLanguageSwitcher compact />
+              </div>
               <div className="hidden lg:block">
                 <DashboardNotificationButton activityHref="/notifications" />
               </div>
@@ -254,7 +252,7 @@ export default function CandidateHeader() {
               >
                 <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-sm font-black text-white shadow-md shadow-orange-100">
                   {!isAuthReady ? (
-                    <span className="h-full w-full animate-pulse bg-white/20" />
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                   ) : candidateAvatar ? (
                     <Image
                       src={candidateAvatar}
@@ -283,29 +281,11 @@ export default function CandidateHeader() {
                         />
                       </>
                     ) : (
-                      <span className="h-3 w-24 animate-pulse rounded-full bg-gray-200" />
+                      <span className="text-xs font-semibold text-gray-400">Loading</span>
                     )}
                   </span>
-                  <span className="mt-1.5 flex items-center gap-2">
-                    {isAuthReady ? (
-                      <>
-                        <span className="text-[11px] font-semibold leading-none text-gray-500">
-                          {candidateRole}
-                        </span>
-                        <span className="h-1 w-1 rounded-full bg-gray-300" />
-                        <span className="text-[11px] font-bold leading-none text-[#F97316]">
-                          {profileStrength}%
-                        </span>
-                      </>
-                    ) : (
-                      <span className="h-2.5 w-20 animate-pulse rounded-full bg-gray-100" />
-                    )}
-                  </span>
-                  <span className="mt-2 block h-1 overflow-hidden rounded-full bg-orange-100">
-                    <span
-                      className="block h-full rounded-full bg-[#F97316]"
-                      style={{ width: `${profileStrength}%` }}
-                    />
+                  <span className="mt-1.5 block truncate text-[11px] font-semibold leading-none text-gray-500">
+                    {isAuthReady ? candidateRole : "Please wait"}
                   </span>
                 </span>
 
@@ -348,10 +328,10 @@ export default function CandidateHeader() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-bold text-[#111827]">
-                Candidate Menu
+                {t("candidateMenu")}
               </h2>
               <p className="text-sm text-gray-500">
-                Manage your job journey
+                {t("manageJobJourney")}
               </p>
             </div>
 
@@ -371,7 +351,7 @@ export default function CandidateHeader() {
             <div className="flex items-center gap-3">
               <div className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-base font-black text-white shadow-lg shadow-orange-200">
                 {!isAuthReady ? (
-                  <span className="h-full w-full animate-pulse bg-white/20" />
+                  <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                 ) : candidateAvatar ? (
                   <Image
                     src={candidateAvatar}
@@ -398,27 +378,13 @@ export default function CandidateHeader() {
               </div>
             </div>
 
-            <div className="mt-5">
-              <div className="mb-2 flex justify-between text-xs">
-                <span className="text-gray-500">Profile strength</span>
-                <span className="font-bold text-[#F97316]">
-                  {profileStrength}%
-                </span>
-              </div>
-              <div className="h-2 overflow-hidden rounded-full bg-orange-100">
-                <div
-                  className="h-full rounded-full bg-[#F97316]"
-                  style={{ width: `${profileStrength}%` }}
-                />
-              </div>
-            </div>
 
             <Link
               href="/candidate/profile"
               onClick={() => setOpen(false)}
               className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white transition hover:bg-orange-600"
             >
-              View Profile
+              {t("viewProfile")}
               <ChevronRight size={16} />
             </Link>
             </div>
@@ -447,14 +413,14 @@ export default function CandidateHeader() {
           >
             <span className="flex items-center gap-2">
               <Search size={18} />
-              Find matching jobs
+              {t("browseJobs")}
             </span>
             <ChevronRight size={17} />
           </Link>
 
           <div className="mb-3 flex items-center justify-between px-1">
             <p className="text-xs font-black uppercase tracking-wide text-gray-400">
-              Workspace
+              {t("workspace")}
             </p>
             <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600">
               Active
@@ -469,7 +435,7 @@ export default function CandidateHeader() {
 
               return (
                 <Link
-                  key={item.name}
+                  key={item.key}
                   href={item.href}
                   onClick={() => setOpen(false)}
                   className={`group flex items-center gap-3 rounded-2xl border px-4 py-3 transition-all ${
@@ -489,10 +455,10 @@ export default function CandidateHeader() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold">
-                      {item.name}
+                      {t(item.key)}
                     </span>
                     <span className="mt-0.5 block truncate text-xs font-medium text-gray-500">
-                      {item.description}
+                      {t(item.descriptionKey)}
                     </span>
                   </span>
                   {countByName[item.name] !== undefined ? (
@@ -503,7 +469,7 @@ export default function CandidateHeader() {
                           : "bg-gray-100 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
                       }`}
                     >
-                      {countByName[item.name]}
+                      {countByName[item.key]}
                     </span>
                   ) : (
                     <ChevronRight
@@ -540,6 +506,9 @@ export default function CandidateHeader() {
     </>
   );
 }
+
+
+
 
 
 

@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/kj-ops-access/layout,_N_T_/kj-ops-access/page,_N_T_/kj-ops-access"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/kj-ops-access/__PAGE__",
+    "/kj-ops-access",
+    "/_index",
+    "/_head"
+  ]
+}

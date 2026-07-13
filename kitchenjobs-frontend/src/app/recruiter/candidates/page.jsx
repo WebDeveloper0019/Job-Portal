@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { SimpleLoader } from "@/components/ui/kitchen";
 
 const sortOptions = [
   ["recent", "Recently active"],
@@ -31,15 +32,15 @@ const formatSalary = (salary) => {
   const period = salary?.period === "yearly" ? "year" : "month";
   if (!min && !max) return "Not added";
   if (min && max) {
-    return `₹${min.toLocaleString("en-IN")} - ₹${max.toLocaleString("en-IN")}/${period}`;
+    return `â‚¹${min.toLocaleString("en-IN")} - â‚¹${max.toLocaleString("en-IN")}/${period}`;
   }
-  return `₹${(min || max).toLocaleString("en-IN")}/${period}`;
+  return `â‚¹${(min || max).toLocaleString("en-IN")}/${period}`;
 };
 
-function CandidateSkeleton() {
+function CandidateLoadingCard() {
   return (
     <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-      <div className="h-28 animate-pulse rounded-2xl bg-orange-50/70" />
+      <SimpleLoader label="Loading candidate..." />
     </div>
   );
 }
@@ -242,7 +243,7 @@ export default function RecruiterCandidatesPage() {
         <div className="grid gap-4 p-5 xl:grid-cols-2">
           {loading
             ? Array.from({ length: 4 }).map((_, index) => (
-                <CandidateSkeleton key={index} />
+                <CandidateLoadingCard key={index} />
               ))
             : candidates.map((candidate) => (
                 <article
@@ -407,3 +408,5 @@ export default function RecruiterCandidatesPage() {
     </div>
   );
 }
+
+

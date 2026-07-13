@@ -1,0 +1,18 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/new/layout,_N_T_/new/(admin)/layout,_N_T_/new/(admin)/(ui-elements)/layout,_N_T_/new/(admin)/(ui-elements)/buttons/layout,_N_T_/new/(admin)/(ui-elements)/buttons/page,_N_T_/new/buttons"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/new/!KGFkbWluKQ/!KHVpLWVsZW1lbnRzKQ/buttons/__PAGE__",
+    "/new/!KGFkbWluKQ/!KHVpLWVsZW1lbnRzKQ/buttons",
+    "/new/!KGFkbWluKQ/!KHVpLWVsZW1lbnRzKQ",
+    "/new/!KGFkbWluKQ",
+    "/new",
+    "/_index",
+    "/_head"
+  ]
+}

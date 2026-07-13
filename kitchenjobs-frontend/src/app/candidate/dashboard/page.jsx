@@ -18,8 +18,10 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import { buildJobFilterPath } from "@/lib/jobFilterUrl";
 import { StateMessage } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 export default function CandidateDashboardPage() {
+  const { t } = useCandidateLanguage();
   const jobSliderRef = useRef(null);
   const companySliderRef = useRef(null);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
@@ -94,17 +96,16 @@ export default function CandidateDashboardPage() {
         <div className="relative z-10 grid min-w-0 items-center gap-12 lg:grid-cols-2">
           <div className="min-w-0 max-w-xl">
             <span className="inline-flex body-font items-center rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
-              Welcome Back
+              {t("welcomeBack")}
             </span>
 
             <h1 className="mt-5 text-3xl font-bold leading-tight text-[#1F2937] sm:text-4xl lg:text-5xl">
-              Find Your Next
-              <span className="block text-[#F97316]">Kitchen Job</span>
+              {t("findNextJobLine1")}
+              <span className="block text-[#F97316]">{t("findNextJobLine2")}</span>
             </h1>
 
             <p className="mb-4 mt-4 body-font text-[15px] leading-7 text-gray-500">
-              Discover hospitality jobs, internships, and top companies that
-              match your skills and career goals.
+              {t("dashboardHeroDescription")}
             </p>
 
             <div className="mt-7 flex min-w-0 items-center rounded-2xl border border-orange-100 bg-white px-4 py-3 shadow-sm sm:px-5 sm:py-4">
@@ -120,7 +121,7 @@ export default function CandidateDashboardPage() {
                     window.location.href = searchHref;
                   }
                 }}
-                placeholder="Search chef, hotel, restaurant jobs..."
+                placeholder={t("searchPlaceholder")}
                 className="w-full bg-transparent text-sm text-gray-700 outline-none"
               />
 
@@ -128,7 +129,7 @@ export default function CandidateDashboardPage() {
                 href={searchHref}
                 className="hidden rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 sm:inline-flex"
               >
-                Search
+                {t("search")}
               </Link>
             </div>
 
@@ -138,7 +139,7 @@ export default function CandidateDashboardPage() {
                 className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white hover:bg-orange-600"
               >
                 <UserRound size={17} />
-                Complete Profile
+                {t("completeProfile")}
               </Link>
 
               <Link
@@ -146,7 +147,7 @@ export default function CandidateDashboardPage() {
                 className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
               >
                 <BriefcaseBusiness size={17} />
-                Browse Jobs
+                {t("browseJobs")}
               </Link>
             </div>
           </div>
@@ -168,10 +169,10 @@ export default function CandidateDashboardPage() {
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
-              Recommended jobs for you
+              {t("recommendedJobs")}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              Fresh hospitality roles matched with your profile
+              {t("recommendedJobsDescription")}
             </p>
           </div>
 

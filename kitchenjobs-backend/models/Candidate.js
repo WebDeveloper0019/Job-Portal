@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+﻿import mongoose from "mongoose";
 
 const educationSchema = new mongoose.Schema(
   {
@@ -106,6 +106,27 @@ const jobPreferencesSchema = new mongoose.Schema(
   { _id: false }
 );
 
+
+const avatarReviewSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["none", "pending", "approved", "rejected"],
+      default: "none",
+      index: true,
+    },
+    pendingKey: { type: String, trim: true, select: false },
+    pendingOriginalName: { type: String, trim: true, maxlength: 180 },
+    pendingContentType: { type: String, trim: true, maxlength: 80 },
+    pendingSize: { type: Number, min: 0 },
+    uploadedAt: Date,
+    reviewedAt: Date,
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    rejectionReason: { type: String, trim: true, maxlength: 300 },
+  },
+  { _id: false }
+);
+
 const candidateSettingsSchema = new mongoose.Schema(
   {
     profileVisibility: {
@@ -132,6 +153,7 @@ const candidateSchema = new mongoose.Schema(
     },
     headline: { type: String, trim: true, maxlength: 140 },
     currentCity: { type: String, trim: true, maxlength: 80 },
+    country: { type: String, trim: true, maxlength: 80, default: "India" },
     gender: {
       type: String,
       enum: ["male", "female", "other", "prefer_not_to_say"],
@@ -161,6 +183,11 @@ const candidateSchema = new mongoose.Schema(
       type: resumeSchema,
       default: () => ({}),
     },
+
+    avatarReview: {
+      type: avatarReviewSchema,
+      default: () => ({ status: "none" }),
+    },
     settings: {
       type: candidateSettingsSchema,
       default: () => ({}),
@@ -176,8 +203,10 @@ candidateSchema.index({ cuisineSpecializations: 1 });
 candidateSchema.index({ "jobPreferences.preferredRoles": 1 });
 candidateSchema.index({ "jobPreferences.preferredLocations": 1 });
 candidateSchema.index({ openToWork: 1, profileCompletion: -1 });
+candidateSchema.index({ "avatarReview.status": 1, updatedAt: -1 });
 
 const Candidate = mongoose.model("Candidate", candidateSchema);
 
 export default Candidate;
+
 

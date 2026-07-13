@@ -18,6 +18,7 @@ import {
   Mail,
   MapPin,
   Phone,
+  Save,
   ShieldCheck,
   UserCheck,
   XCircle,
@@ -52,6 +53,17 @@ const formatDate = (value) => {
 };
 
 const formatNumber = (value = 0) => new Intl.NumberFormat("en-IN").format(Number(value || 0));
+
+const verificationDocumentLabels = {
+  registration: "GST / Registration proof",
+  license: "Trade / FSSAI / Shop license",
+  authorization: "Authorization letter / Employee ID",
+  address_proof: "Business address proof",
+  other: "Other supporting document",
+};
+
+const formatDocumentType = (value) =>
+  verificationDocumentLabels[value] || verificationDocumentLabels.other;
 
 function StatusPill({ value }) {
   return (
@@ -123,6 +135,8 @@ export default function AdminRecruiterDetailPage() {
   const [action, setAction] = useState("");
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
+  const [contactOpen, setContactOpen] = useState(false);
+  const [contactForm, setContactForm] = useState({ name: "", email: "", phone: "" });
 
   const loadRecruiter = useCallback(async () => {
     if (!recruiterId) return;
@@ -231,6 +245,58 @@ export default function AdminRecruiterDetailPage() {
     }
   };
 
+  const toggleVerificationUpdateAccess = async () => {
+    const allowed = !verification.updateAllowed;
+    setAction("verification-access");
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(
+        `/admin/recruiters/${recruiterId}/verification/update-access`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ allowed }),
+        }
+      );
+      const result = await readApiJson(response, "Unable to update verification access.");
+      setMessage(result.message || "Verification update access changed.");
+      await loadRecruiter();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update verification access.");
+    } finally {
+      setAction("");
+    }
+  };
+
+  const openContactEditor = () => {
+    setContactForm({
+      name: user?.name || "",
+      email: user?.email || "",
+      phone: user?.phone || "",
+    });
+    setContactOpen(true);
+  };
+
+  const saveContact = async () => {
+    setAction("contact");
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/${user.id}/contact`, {
+        method: "PATCH",
+        body: JSON.stringify(contactForm),
+      });
+      const result = await readApiJson(response, "Unable to update recruiter contact details.");
+      setMessage(result.message || "Recruiter contact details updated.");
+      setContactOpen(false);
+      await loadRecruiter();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update recruiter contact details.");
+    } finally {
+      setAction("");
+    }
+  };
+
   if (loading) {
     return (
       <div className="grid min-h-[420px] place-items-center rounded-2xl border border-gray-200 bg-white">
@@ -282,6 +348,17 @@ export default function AdminRecruiterDetailPage() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
+            {verification.status === "verified" ? (
+              <button
+                type="button"
+                onClick={toggleVerificationUpdateAccess}
+                disabled={action === "verification-access"}
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-200 px-5 text-sm font-black text-amber-700 hover:bg-amber-50 disabled:opacity-60"
+              >
+                {action === "verification-access" ? <Loader2 size={16} className="animate-spin" /> : <FileCheck2 size={16} />}
+                {verification.updateAllowed ? "Lock verification" : "Allow verification update"}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setRejectOpen(true)}
@@ -332,7 +409,15 @@ export default function AdminRecruiterDetailPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <SectionCard title="Company information" description="Live recruiter profile and linked user account.">
+        <SectionCard
+          title="Company information"
+          description="Live recruiter profile and linked user account."
+          action={(
+            <button type="button" onClick={openContactEditor} className="h-10 rounded-xl border border-gray-200 px-4 text-sm font-black text-gray-700 hover:bg-gray-50">
+              Edit contact
+            </button>
+          )}
+        >
           <div className="space-y-3">
             <InfoRow icon={Building2} label="Company" value={companyName} />
             <InfoRow icon={UserCheck} label="Recruiter" value={user?.name} />
@@ -353,10 +438,21 @@ export default function AdminRecruiterDetailPage() {
 
         <SectionCard title="Verification details" description="Company compliance fields submitted by recruiter.">
           <div className="space-y-3">
-            <InfoRow icon={FileCheck2} label="Legal name" value={verification.companyLegalName} />
+            <InfoRow icon={Building2} label="Company / trade name" value={verification.companyName || verification.gstLookup?.tradeName || recruiter.companyName} />
+            <InfoRow icon={FileCheck2} label="Registered legal name" value={verification.companyLegalName || verification.gstLookup?.legalName} />
             <InfoRow icon={FileText} label="Registration number" value={verification.registrationNumber} />
+            <InfoRow icon={ShieldCheck} label="GST status" value={verification.gstLookup?.status} />
+            <InfoRow icon={FileText} label="PAN" value={verification.gstLookup?.pan} />
+            <InfoRow icon={Building2} label="Entity type" value={verification.gstLookup?.constitution || verification.gstLookup?.taxpayerType} />
+            <InfoRow icon={FileCheck2} label="GST registration date" value={verification.gstLookup?.registrationDate} />
+            <InfoRow icon={ShieldCheck} label="GST checked on" value={formatDate(verification.gstLookup?.verifiedAt)} />
             <InfoRow icon={ShieldCheck} label="Designation" value={verification.designation} />
             <InfoRow icon={ExternalLink} label="Website" value={verification.website} />
+            <InfoRow icon={ExternalLink} label="LinkedIn" value={verification.socialLinks?.linkedin} />
+            <InfoRow icon={ExternalLink} label="Instagram" value={verification.socialLinks?.instagram} />
+            <InfoRow icon={ExternalLink} label="Facebook" value={verification.socialLinks?.facebook} />
+            <InfoRow icon={ExternalLink} label="X / Twitter" value={verification.socialLinks?.twitter} />
+            <InfoRow icon={FileCheck2} label="Recruiter update access" value={verification.updateAllowed ? "Allowed" : "Locked"} />
           </div>
         </SectionCard>
 
@@ -392,7 +488,7 @@ export default function AdminRecruiterDetailPage() {
                         {document.originalName || "Company document"}
                       </p>
                       <p className="text-xs text-gray-500">
-                        {document.fileType || "Document"} · {formatDate(document.uploadedAt)}
+                        {formatDocumentType(document.documentType)} · {document.fileType || "Document"} · {formatDate(document.uploadedAt)}
                       </p>
                     </div>
                   </div>
@@ -520,6 +616,41 @@ export default function AdminRecruiterDetailPage() {
               >
                 {action === "reject" ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
                 Reject recruiter
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {contactOpen ? (
+        <div className="fixed inset-0 z-[90] grid place-items-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-lg rounded-[28px] bg-white p-6 shadow-2xl">
+            <h3 className="text-xl font-black text-gray-900">Edit recruiter contact</h3>
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              Email or phone changes require the recruiter to sign in again and verify the new contact information.
+            </p>
+            <div className="mt-5 space-y-4">
+              {[
+                ["name", "Recruiter name", "text"],
+                ["email", "Email address", "email"],
+                ["phone", "Phone number", "tel"],
+              ].map(([field, label, type]) => (
+                <label key={field} className="block">
+                  <span className="text-sm font-bold text-gray-700">{label}</span>
+                  <input
+                    type={type}
+                    value={contactForm[field]}
+                    onChange={(event) => setContactForm((current) => ({ ...current, [field]: event.target.value }))}
+                    className="mt-2 h-11 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                  />
+                </label>
+              ))}
+            </div>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setContactOpen(false)} className="h-11 rounded-xl border border-gray-200 px-5 text-sm font-bold text-gray-600 hover:bg-gray-50">Cancel</button>
+              <button type="button" onClick={saveContact} disabled={action === "contact"} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-black text-white hover:bg-orange-700 disabled:opacity-60">
+                {action === "contact" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Save contact
               </button>
             </div>
           </div>

@@ -436,7 +436,7 @@ export default function JobsPage() {
                 Find the right kitchen & hospitality job
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-                Search chef, hotel, restaurant, bakery, cafe and cloud kitchen
+                Search kitchen cleaner, dishwasher, helper, chef, bakery, cafe and cloud kitchen
                 jobs from trusted employers.
               </p>
 
@@ -608,7 +608,7 @@ export default function JobsPage() {
             <StateMessage
               type="empty"
               title="No jobs match your search"
-              description="Try removing a few filters or searching for a broader role like chef, kitchen staff, or restaurant."
+              description="Try removing a few filters or searching for broader roles like kitchen cleaner, dishwasher, helper, steward, bakery, QSR or restaurant."
               action={
                 <button
                   type="button"

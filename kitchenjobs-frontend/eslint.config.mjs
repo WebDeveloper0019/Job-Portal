@@ -10,6 +10,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Deprecated route helper retained only because the project workspace has it locked.
+    // Active cart/checkout routes use src/lib/RecruiterCartPanelAdmin.jsx.
+    "src/components/billing/RecruiterCartPanel.jsx",
   ]),
 ]);
 

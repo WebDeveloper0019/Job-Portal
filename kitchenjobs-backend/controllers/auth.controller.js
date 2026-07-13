@@ -1,4 +1,4 @@
-import crypto from "crypto";
+﻿import crypto from "crypto";
 import axios from "axios";
 import { OAuth2Client } from "google-auth-library";
 import User from "../models/user.model.js";
@@ -181,6 +181,30 @@ const buildUserPayload = (user) => ({
   isPhoneVerified: Boolean(user.isPhoneVerified),
 });
 
+
+const isDeletionDeadlinePassed = (user) =>
+  Boolean(user?.deletionScheduledAt && new Date(user.deletionScheduledAt) <= new Date());
+
+const finalizeExpiredAccountDeletion = async (user) => {
+  if (!user || user.status !== "active" || !isDeletionDeadlinePassed(user)) return false;
+
+  user.status = "deleted";
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+  return true;
+};
+
+const cancelScheduledAccountDeletion = async (user) => {
+  if (!user || user.status !== "active" || !user.deletionScheduledAt) return false;
+  if (isDeletionDeadlinePassed(user)) return false;
+
+  user.deletionCancelledAt = new Date();
+  user.deletionRequestedAt = undefined;
+  user.deletionScheduledAt = undefined;
+  user.deletionReason = undefined;
+  await user.save();
+  return true;
+};
 const issuePublicAuthSession = async ({ req, res, user }) => {
   const accessToken = generateAccessToken(user);
   const { token: refreshToken } = await createRefreshSession({ user, req });
@@ -1164,6 +1188,7 @@ export const getMe = async (req, res) => {
     },
   });
 };
+
 
 
 

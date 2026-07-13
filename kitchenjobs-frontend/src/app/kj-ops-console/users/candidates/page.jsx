@@ -1,9 +1,10 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Ban,
+  CheckCircle2,
   BriefcaseBusiness,
   Eye,
   FileText,
@@ -11,12 +12,19 @@ import {
   Search,
   UserCheck,
   Users,
+  XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
 const formatNumber = (value = 0) => new Intl.NumberFormat("en-IN").format(Number(value || 0));
 
+const getDeletionInfo = (user = {}) => {
+  if (!user.deletionScheduledAt) return null;
+  const scheduledAt = new Date(user.deletionScheduledAt);
+  const daysLeft = Math.max(0, Math.ceil((scheduledAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+  return daysLeft > 0 ? `${daysLeft}d left` : "Due now";
+};
 function StatCard({ title, value, icon: Icon, tone = "orange" }) {
   const toneClass =
     tone === "green"
@@ -79,6 +87,7 @@ export default function AdminCandidatesPage() {
       blocked: stats?.users?.blocked || 0,
       resumeUploaded: stats?.resumeUploaded || 0,
       openToWork: stats?.openToWork || 0,
+      pendingAvatarReviews: stats?.pendingAvatarReviews || 0,
     }),
     [pagination.total, stats]
   );
@@ -108,6 +117,27 @@ export default function AdminCandidatesPage() {
     }
   };
 
+
+  const reviewCandidateAvatar = async (candidate, decision) => {
+    if (!candidate?.id) return;
+    setActionId(`${candidate.id}-avatar-${decision}`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/candidates/${candidate.id}/avatar/${decision}`, {
+        method: "PATCH",
+        body: decision === "reject" ? JSON.stringify({ reason: "Profile photo did not meet KitchenJobs guidelines." }) : undefined,
+      });
+      const result = await readApiJson(response, `Unable to ${decision} profile photo.`);
+      setMessage(result.message || `Profile photo ${decision === "approve" ? "approved" : "rejected"}.`);
+      await loadCandidates();
+    } catch (requestError) {
+      setError(requestError.message || `Unable to ${decision} profile photo.`);
+    } finally {
+      setActionId("");
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
@@ -123,12 +153,13 @@ export default function AdminCandidatesPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-6">
         <StatCard title="Total candidates" value={formatNumber(statValues.total)} icon={Users} />
         <StatCard title="Active users" value={formatNumber(statValues.active)} icon={UserCheck} tone="green" />
         <StatCard title="Blocked users" value={formatNumber(statValues.blocked)} icon={Ban} tone="red" />
         <StatCard title="Resume uploaded" value={formatNumber(statValues.resumeUploaded)} icon={FileText} />
         <StatCard title="Open to work" value={formatNumber(statValues.openToWork)} icon={BriefcaseBusiness} />
+        <StatCard title="Photo reviews" value={formatNumber(statValues.pendingAvatarReviews)} icon={CheckCircle2} />
       </div>
 
       {message ? (
@@ -178,7 +209,7 @@ export default function AdminCandidatesPage() {
           <table className="w-full min-w-[1080px] text-left">
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
-                {["Candidate", "Contact", "Location", "Experience", "Skills", "Profile", "Account", "Actions"].map((heading) => (
+                {["Candidate", "Contact", "Location", "Experience", "Skills", "Photo review", "Profile", "Account", "Actions"].map((heading) => (
                   <th key={heading} className="px-4 py-4 font-semibold">
                     {heading}
                   </th>
@@ -188,7 +219,7 @@ export default function AdminCandidatesPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-sm font-semibold text-gray-500">
                     Loading candidates...
                   </td>
                 </tr>
@@ -196,7 +227,7 @@ export default function AdminCandidatesPage() {
 
               {!loading && candidates.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-sm text-gray-500">
                     No candidates found.
                   </td>
                 </tr>
@@ -205,9 +236,13 @@ export default function AdminCandidatesPage() {
               {!loading &&
                 candidates.map((candidate) => {
                   const isBlocked = candidate.user?.status === "blocked";
+                  const isDeleted = candidate.user?.status === "deleted";
+                  const deletionLabel = getDeletionInfo(candidate.user);
                   const nextStatus = isBlocked ? "active" : "blocked";
                   const skills = candidate.skills?.slice(0, 3).join(", ") || "-";
                   const completion = `${candidate.profileCompletion || 0}%`;
+                  const avatarReview = candidate.avatarReview || {};
+                  const hasPendingAvatar = avatarReview.status === "pending" || avatarReview.hasPendingAvatar;
 
                   return (
                     <tr key={candidate.id} className="border-b border-gray-100 transition hover:bg-orange-50/30">
@@ -234,6 +269,37 @@ export default function AdminCandidatesPage() {
                       <td className="px-4 py-4 text-sm text-gray-700">{candidate.currentCity || "-"}</td>
                       <td className="px-4 py-4 text-sm text-gray-700">{candidate.experienceLabel}</td>
                       <td className="px-4 py-4 text-sm text-gray-700">{skills}</td>
+                      <td className="px-4 py-4">
+                        {hasPendingAvatar ? (
+                          <div className="space-y-2">
+                            <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">Pending</span>
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                disabled={actionId === `${candidate.id}-avatar-approve`}
+                                onClick={() => reviewCandidateAvatar(candidate, "approve")}
+                                className="rounded-lg border border-emerald-100 p-2 text-emerald-600 hover:bg-emerald-50 disabled:opacity-50"
+                                aria-label="Approve profile photo"
+                              >
+                                {actionId === `${candidate.id}-avatar-approve` ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={actionId === `${candidate.id}-avatar-reject`}
+                                onClick={() => reviewCandidateAvatar(candidate, "reject")}
+                                className="rounded-lg border border-red-100 p-2 text-red-500 hover:bg-red-50 disabled:opacity-50"
+                                aria-label="Reject profile photo"
+                              >
+                                {actionId === `${candidate.id}-avatar-reject` ? <Loader2 size={15} className="animate-spin" /> : <XCircle size={15} />}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <span className={`inline-flex rounded-full px-3 py-1 text-xs font-black ${avatarReview.status === "rejected" ? "bg-red-50 text-red-600" : "bg-gray-50 text-gray-500"}`}>
+                            {avatarReview.status === "rejected" ? "Rejected" : "No pending"}
+                          </span>
+                        )}
+                      </td>
                       <td className="px-4 py-4">
                         <div className="w-28">
                           <div className="mb-1 flex justify-between text-xs">
@@ -292,3 +358,4 @@ export default function AdminCandidatesPage() {
     </div>
   );
 }
+

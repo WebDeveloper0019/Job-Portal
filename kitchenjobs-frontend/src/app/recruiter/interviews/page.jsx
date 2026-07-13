@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { SimpleLoader } from "@/components/ui/kitchen";
 
 const scopeOptions = [
   ["upcoming", "Upcoming"],
@@ -194,9 +195,9 @@ export default function RecruiterInterviewsPage() {
 
         <div className="divide-y divide-orange-50">
           {loading
-            ? Array.from({ length: 3 }).map((_, index) => (
+            ? [1].map((_, index) => (
                 <div key={index} className="p-5">
-                  <div className="h-24 animate-pulse rounded-2xl bg-orange-50/70" />
+                  <SimpleLoader label="Loading interviews..." />
                 </div>
               ))
             : interviews.map((item) => {
@@ -214,7 +215,7 @@ export default function RecruiterInterviewsPage() {
                               {candidate.name || "Candidate"}
                             </h3>
                             <p className="mt-1 truncate text-sm text-slate-500">
-                              {item.job?.title || "Job"} · {candidate.currentCity || "City not added"}
+                              {item.job?.title || "Job"} Â· {candidate.currentCity || "City not added"}
                             </p>
                           </div>
                           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700">
@@ -288,3 +289,5 @@ export default function RecruiterInterviewsPage() {
     </div>
   );
 }
+
+

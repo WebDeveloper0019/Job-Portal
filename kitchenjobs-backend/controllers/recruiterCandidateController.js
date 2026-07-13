@@ -197,7 +197,20 @@ const getCandidateOrThrow = async (candidateId) => {
 };
 
 export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
-  await getRecruiterOrThrow(req.user._id);
+  const recruiter = await getRecruiterOrThrow(req.user._id);
+  const creditedRecruiter = await Recruiter.findOneAndUpdate(
+    { _id: recruiter._id, "plan.resumeSearchCredits": { $gt: 0 } },
+    { $inc: { "plan.resumeSearchCredits": -1 } },
+    { new: true }
+  );
+
+  if (!creditedRecruiter) {
+    throw new ApiError(
+      402,
+      "Resume Database Access is not included in your current purchases. Add search credits to use candidate search.",
+      { code: "RESUME_SEARCH_CREDITS_REQUIRED" }
+    );
+  }
 
   const { page, limit, skip } = getSafePagination(req.query, {
     defaultLimit: 12,
@@ -238,6 +251,7 @@ export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
         total,
         totalPages: Math.ceil(total / limit) || 1,
       },
+      searchCreditsRemaining: creditedRecruiter.plan.resumeSearchCredits,
     },
   });
 });

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import { SimpleLoader } from "@/components/ui/kitchen";
 
 const filterOptions = [
   ["all", "All"],
@@ -214,13 +215,7 @@ export default function NotificationsHistoryPage({
         ) : null}
 
         <div className="divide-y divide-orange-50">
-          {loading
-            ? Array.from({ length: 4 }).map((_, index) => (
-                <div key={index} className="p-5">
-                  <div className="h-24 animate-pulse rounded-2xl bg-orange-50" />
-                </div>
-              ))
-            : null}
+          {loading ? <SimpleLoader label="Loading notifications..." /> : null}
 
           {!loading && !error && notifications.length === 0 ? (
             <div className="p-10 text-center">
@@ -262,7 +257,7 @@ export default function NotificationsHistoryPage({
                       {notification.message}
                     </p>
                     <p className="mt-3 text-xs font-bold text-slate-400">
-                      {meta.label} · {formatDateTime(notification.createdAt)}
+                      {meta.label} Â· {formatDateTime(notification.createdAt)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 sm:justify-end">
@@ -299,3 +294,5 @@ export default function NotificationsHistoryPage({
     </div>
   );
 }
+
+

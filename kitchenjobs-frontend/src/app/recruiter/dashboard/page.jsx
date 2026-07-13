@@ -227,12 +227,14 @@ export default function RecruiterDashboardPage() {
             >
               Complete Company Profile
             </Link>
-            <Link
-              href="/recruiter/interviews"
-              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-            >
-              Interviews
-            </Link>
+            {Number(recruiter.plan?.interviewCredits || 0) > 0 ? (
+              <Link
+                href="/recruiter/interviews"
+                className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+              >
+                Interviews
+              </Link>
+            ) : null}
             <Link
               href="/recruiter/ats"
               className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"

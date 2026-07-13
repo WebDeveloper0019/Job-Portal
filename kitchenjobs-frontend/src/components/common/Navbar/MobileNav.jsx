@@ -9,6 +9,7 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  Loader2,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
@@ -429,7 +430,7 @@ lg:hidden
                 </Link>
               </>
             ) : (
-              <div className="h-12 w-full animate-pulse rounded-xl bg-orange-50" />
+              <div className="grid h-12 w-full place-items-center rounded-xl bg-orange-50 text-[#F97316]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
             )}
           </div>
         </div>
@@ -437,5 +438,7 @@ lg:hidden
     </>
   );
 }
+
+
 
 

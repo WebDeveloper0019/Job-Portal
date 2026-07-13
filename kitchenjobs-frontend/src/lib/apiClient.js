@@ -1,4 +1,4 @@
-import { getFriendlyErrorMessage } from "@/lib/apiErrors";
+﻿import { getFriendlyErrorMessage } from "@/lib/apiErrors";
 
 const API_PROXY_BASE = "/api/proxy";
 const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
@@ -24,6 +24,18 @@ const refreshableSessionCodes = new Set([
 
 let csrfTokenPromise = null;
 let refreshSessionPromise = null;
+
+export const clearClientSession = (detail = {}) => {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("kitchenjobs_user");
+  localStorage.removeItem("kitchenjobs_access_token");
+  refreshSessionPromise = null;
+  window.dispatchEvent(
+    new CustomEvent("kitchenjobs:session-ended", {
+      detail,
+    })
+  );
+};
 export const apiPath = (path = "") => {
   const cleanPath = String(path).replace(/^\/+/, "");
   return cleanPath ? `${API_PROXY_BASE}/${cleanPath}` : API_PROXY_BASE;
@@ -145,8 +157,7 @@ const refreshSession = async () => {
 
         return true;
       } catch {
-        localStorage.removeItem("kitchenjobs_user");
-        localStorage.removeItem("kitchenjobs_access_token");
+        clearClientSession({ code: "SESSION_REFRESH_FAILED" });
         return false;
       } finally {
         refreshSessionPromise = null;
@@ -163,13 +174,7 @@ const clearInvalidClientSession = async (response) => {
   const payload = await response.clone().json().catch(() => ({}));
   if (!invalidSessionCodes.has(payload.code)) return;
 
-  localStorage.removeItem("kitchenjobs_user");
-  localStorage.removeItem("kitchenjobs_access_token");
-  window.dispatchEvent(
-    new CustomEvent("kitchenjobs:session-ended", {
-      detail: { code: payload.code, message: payload.message },
-    })
-  );
+  clearClientSession({ code: payload.code, message: payload.message });
 };
 
 export const getCsrfToken = async () => {
@@ -208,5 +213,7 @@ export const getCsrfToken = async () => {
 
 export const authHeader = (token) =>
   token ? { Authorization: `Bearer ${token}` } : {};
+
+
 
 

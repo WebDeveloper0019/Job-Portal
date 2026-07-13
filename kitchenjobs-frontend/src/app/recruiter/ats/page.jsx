@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { SimpleLoader } from "@/components/ui/kitchen";
 
 const stageTone = {
   applied: "bg-blue-50 text-blue-700",
@@ -290,10 +291,9 @@ export default function RecruiterAtsPage() {
         <div className="grid min-w-[1180px] grid-cols-7 gap-4">
           {loading
             ? Array.from({ length: 7 }).map((_, index) => (
-                <div
-                  key={index}
-                  className="h-[420px] animate-pulse rounded-[24px] border border-orange-100 bg-orange-50/60"
-                />
+                <div key={index} className="min-h-[420px] rounded-[24px] border border-orange-100 bg-white">
+                  <SimpleLoader label="Loading pipeline..." className="min-h-[420px]" />
+                </div>
               ))
             : stages.map((stage) => (
                 <section
@@ -343,3 +343,5 @@ export default function RecruiterAtsPage() {
     </div>
   );
 }
+
+

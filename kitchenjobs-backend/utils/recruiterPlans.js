@@ -8,8 +8,10 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     jobDurationDays: 15,
     interviewCredits: 0,
     candidateUnlocks: 0,
+    resumeSearchCredits: 0,
     aiCredits: 0,
     endorsementCredits: 0,
+    customScreeningQuestionsPerJob: 0,
     analyticsLevel: "basic",
   },
   starter: {
@@ -19,8 +21,10 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     jobDurationDays: 30,
     interviewCredits: 3,
     candidateUnlocks: 25,
+    resumeSearchCredits: 100,
     aiCredits: 0,
     endorsementCredits: 0,
+    customScreeningQuestionsPerJob: 3,
     analyticsLevel: "basic",
   },
   growth: {
@@ -30,8 +34,10 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     jobDurationDays: 45,
     interviewCredits: 10,
     candidateUnlocks: 200,
+    resumeSearchCredits: 1000,
     aiCredits: 1000,
     endorsementCredits: 5,
+    customScreeningQuestionsPerJob: 5,
     analyticsLevel: "advanced",
   },
   professional: {
@@ -41,8 +47,10 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     jobDurationDays: 365,
     interviewCredits: Number.POSITIVE_INFINITY,
     candidateUnlocks: Number.POSITIVE_INFINITY,
+    resumeSearchCredits: Number.POSITIVE_INFINITY,
     aiCredits: Number.POSITIVE_INFINITY,
     endorsementCredits: 20,
+    customScreeningQuestionsPerJob: 8,
     analyticsLevel: "advanced",
   },
   enterprise: {
@@ -52,8 +60,10 @@ export const RECRUITER_PLAN_CATALOG = Object.freeze({
     jobDurationDays: 365,
     interviewCredits: Number.POSITIVE_INFINITY,
     candidateUnlocks: Number.POSITIVE_INFINITY,
+    resumeSearchCredits: Number.POSITIVE_INFINITY,
     aiCredits: Number.POSITIVE_INFINITY,
     endorsementCredits: Number.POSITIVE_INFINITY,
+    customScreeningQuestionsPerJob: 15,
     analyticsLevel: "enterprise",
   },
 });
@@ -123,10 +133,15 @@ export const buildRecruiterPlanSnapshot = (planKey) => {
     ),
     featuredJobCredits: storedCreditValue(catalogPlan.featuredJobCredits, 0),
     candidateUnlocks: storedCreditValue(catalogPlan.candidateUnlocks, 0),
+    resumeSearchCredits: storedCreditValue(catalogPlan.resumeSearchCredits, 0),
     aiCredits: storedCreditValue(catalogPlan.aiCredits, 0),
     endorsementCredits: storedCreditValue(catalogPlan.endorsementCredits, 0),
     interviewCredits: storedCreditValue(catalogPlan.interviewCredits, 0),
     jobDurationDays: storedCreditValue(catalogPlan.jobDurationDays, 15),
+    customScreeningQuestionsPerJob: storedCreditValue(
+      catalogPlan.customScreeningQuestionsPerJob,
+      0
+    ),
     analyticsLevel: catalogPlan.analyticsLevel,
     expiresAt: new Date(Date.now() + catalogPlan.jobDurationDays * 24 * 60 * 60 * 1000),
   };
@@ -151,12 +166,20 @@ export const getRecruiterPlanEntitlements = (plan = {}) => {
         ? Number.POSITIVE_INFINITY
         : safeNumber(plan.interviewCredits, catalogPlan.interviewCredits),
     candidateUnlocks: safeNumber(plan.candidateUnlocks, catalogPlan.candidateUnlocks),
+    resumeSearchCredits: safeNumber(
+      plan.resumeSearchCredits,
+      catalogPlan.resumeSearchCredits
+    ),
     aiCredits: safeNumber(plan.aiCredits, catalogPlan.aiCredits),
     endorsementCredits: safeNumber(
       plan.endorsementCredits,
       catalogPlan.endorsementCredits
     ),
     analyticsLevel: plan.analyticsLevel || catalogPlan.analyticsLevel,
+    customScreeningQuestionsPerJob: safeNumber(
+      plan.customScreeningQuestionsPerJob,
+      catalogPlan.customScreeningQuestionsPerJob
+    ),
   };
 };
 
@@ -213,4 +236,27 @@ export const assertRecruiterCanScheduleInterview = (recruiter) => {
     entitlements,
     availableInterviewCredits,
   };
+};
+
+export const assertRecruiterScreeningQuestionLimit = (
+  recruiter,
+  questions = [],
+  { existingQuestionCount = 0 } = {}
+) => {
+  const entitlements = getRecruiterPlanEntitlements(recruiter?.plan || {});
+  const planLimit = entitlements.customScreeningQuestionsPerJob;
+  const effectiveLimit = Math.max(planLimit, Number(existingQuestionCount || 0));
+  const questionCount = Array.isArray(questions) ? questions.length : 0;
+
+  if (questionCount > effectiveLimit) {
+    const message = planLimit === 0
+      ? "The Free plan includes KitchenJobs default screening questions only. Upgrade your plan to add custom questions."
+      : `Your ${entitlements.name} plan allows ${planLimit} custom screening question${planLimit === 1 ? "" : "s"} per job.`;
+    throw new ApiError(403, message, {
+      code: "SCREENING_QUESTION_PLAN_LIMIT",
+      details: { plan: entitlements.name, limit: planLimit },
+    });
+  }
+
+  return { entitlements, planLimit, effectiveLimit };
 };

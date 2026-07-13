@@ -1,12 +1,11 @@
-import multer from "multer";
+﻿import multer from "multer";
+import sharp from "sharp";
 import ApiError from "../utils/ApiError.js";
+import { scanBufferWithClamAv } from "../utils/clamAvScanner.js";
 
 const storage = multer.memoryStorage();
 
-const resumeMimeTypes = [
-  "application/pdf",
-];
-
+const resumeMimeTypes = ["application/pdf"];
 const imageMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 const verificationDocumentMimeTypes = [
   "application/pdf",
@@ -55,7 +54,41 @@ const validateFileSignature = (file, allowedMimeTypes) => {
   }
 };
 
-const createUpload = ({ allowedMimeTypes, maxSizeBytes, fieldName }) => {
+const replaceExtension = (fileName = "avatar", extension = ".webp") => {
+  const cleanName = String(fileName || "avatar").replace(/\.[^.]+$/, "");
+  return `${cleanName || "avatar"}${extension}`;
+};
+
+const reencodeAvatarImage = async (file) => {
+  if (!file) return;
+
+  try {
+    const output = await sharp(file.buffer, {
+      failOn: "warning",
+      limitInputPixels: 16_000_000,
+    })
+      .rotate()
+      .resize({ width: 512, height: 512, fit: "cover", withoutEnlargement: true })
+      .webp({ quality: 82, effort: 4 })
+      .toBuffer();
+
+    file.buffer = output;
+    file.mimetype = "image/webp";
+    file.originalname = replaceExtension(file.originalname, ".webp");
+    file.size = output.length;
+    file.securityScan = file.securityScan || "clean";
+    file.reencoded = true;
+  } catch {
+    throw new ApiError(400, "This image could not be processed. Please upload a clear JPG, PNG or WEBP image.");
+  }
+};
+
+const createUpload = ({
+  allowedMimeTypes,
+  maxSizeBytes,
+  fieldName,
+  reencodeImage = false,
+}) => {
   const upload = multer({
     storage,
     limits: {
@@ -77,11 +110,19 @@ const createUpload = ({ allowedMimeTypes, maxSizeBytes, fieldName }) => {
   }).single(fieldName);
 
   return (req, res, next) => {
-    upload(req, res, (error) => {
+    upload(req, res, async (error) => {
       if (error) return next(error);
 
       try {
         validateFileSignature(req.file, allowedMimeTypes);
+        if (req.file?.buffer) {
+          const scanResult = await scanBufferWithClamAv(req.file.buffer);
+          req.file.securityScan = scanResult.status;
+        }
+        if (reencodeImage) {
+          await reencodeAvatarImage(req.file);
+          validateFileSignature(req.file, ["image/webp"]);
+        }
         return next();
       } catch (validationError) {
         return next(validationError);
@@ -100,6 +141,7 @@ export const uploadAvatarFile = createUpload({
   allowedMimeTypes: imageMimeTypes,
   maxSizeBytes: 300 * 1024,
   fieldName: "avatar",
+  reencodeImage: true,
 });
 
 export const uploadBlogCoverImageFile = createUpload({

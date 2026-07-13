@@ -1,0 +1,3 @@
+{
+  "/recruiter/dashboard/[jobId]/page": "app/recruiter/dashboard/[jobId]/page.js"
+}

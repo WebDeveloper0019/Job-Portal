@@ -301,7 +301,8 @@ export const isPrettyJobFilterPath = (pathname = "") =>
   (() => {
     const segments = pathname.split("/").filter(Boolean);
     return (
-      segments.length > 2 ||
-      (segments.length === 2 && segments[1].toLowerCase().endsWith("-jobs"))
+      segments[0] === "jobs" &&
+      (segments.length > 2 ||
+        (segments.length === 2 && segments[1].toLowerCase().endsWith("-jobs")))
     );
   })();

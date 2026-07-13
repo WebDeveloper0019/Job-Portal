@@ -7,6 +7,10 @@ import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FileText, Loader2, MapPin, 
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
+const customQuestionLimits = { free: 0, starter: 3, growth: 5, professional: 8, enterprise: 15 };
+const getCustomQuestionLimit = (planName) =>
+  customQuestionLimits[String(planName || "free").trim().toLowerCase()] ?? 0;
+
 const categoryOptions = [
   ["chef", "Chef"],
   ["bakery", "Bakery"],
@@ -244,6 +248,8 @@ export default function EditRecruiterJobPage() {
   const [form, setForm] = useState(emptyForm);
   const [job, setJob] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [planName, setPlanName] = useState(null);
+  const [initialQuestionCount, setInitialQuestionCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [submitMode, setSubmitMode] = useState("save");
   const [error, setError] = useState("");
@@ -256,12 +262,20 @@ export default function EditRecruiterJobPage() {
       setLoading(true);
       setError("");
       try {
-        const response = await apiFetch(`/recruiter/jobs/${jobId}`);
-        const result = await readApiJson(response, "Unable to load this job post.");
+        const [response, profileResponse] = await Promise.all([
+          apiFetch(`/recruiter/jobs/${jobId}`),
+          apiFetch("/recruiter/profile"),
+        ]);
+        const [result, profileResult] = await Promise.all([
+          readApiJson(response, "Unable to load this job post."),
+          readApiJson(profileResponse, "Unable to load recruiter plan."),
+        ]);
         const loadedJob = result.data?.job;
         if (!active) return;
         setJob(loadedJob || null);
         setForm(mapJobToForm(loadedJob));
+        setInitialQuestionCount(loadedJob?.screeningQuestions?.length || 0);
+        setPlanName(profileResult.data?.recruiter?.plan?.name || "Free");
       } catch (requestError) {
         if (active) setError(requestError.message || "Unable to load this job post.");
       } finally {
@@ -276,6 +290,8 @@ export default function EditRecruiterJobPage() {
   }, [jobId]);
 
   const jobTitle = useMemo(() => form.title || job?.title || "Edit job post", [form.title, job?.title]);
+  const screeningQuestionLimit = getCustomQuestionLimit(planName);
+  const effectiveQuestionLimit = Math.max(screeningQuestionLimit, initialQuestionCount);
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
@@ -288,6 +304,7 @@ export default function EditRecruiterJobPage() {
   };
 
   const addScreeningQuestion = () => {
+    if (form.screeningQuestions.length >= effectiveQuestionLimit) return;
     updateField("screeningQuestions", [
       ...form.screeningQuestions,
       { question: "", type: "short_text", options: "", required: false },
@@ -511,6 +528,17 @@ export default function EditRecruiterJobPage() {
 
         <Card title="Application questions" description="Customize what candidates answer before applying." icon={CheckCircle2}>
           <div className="space-y-4">
+            {screeningQuestionLimit === 0 ? (
+              <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4 text-sm text-slate-700">
+                <p className="font-black text-slate-900">Free plan: default questions only</p>
+                <p className="mt-1 leading-6">You cannot add custom questions. KitchenJobs default questions remain active for applicants.</p>
+                <Link href="/recruiter/billing" className="mt-3 inline-flex font-black text-orange-600 underline underline-offset-4">View plans</Link>
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
+                {planName} plan: {form.screeningQuestions.length} of {screeningQuestionLimit} custom questions used for this job.
+              </div>
+            )}
             {form.screeningQuestions.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-orange-200 bg-orange-50/40 p-4 text-sm text-slate-600">
                 No custom questions added. KitchenJobs default apply questions will be used.
@@ -577,15 +605,17 @@ export default function EditRecruiterJobPage() {
               </div>
             ))}
 
-            <button
-              type="button"
-              onClick={addScreeningQuestion}
-              disabled={form.screeningQuestions.length >= 8}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-orange-200 px-4 py-3 text-sm font-black text-orange-600 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Plus className="h-4 w-4" />
-              Add question
-            </button>
+            {screeningQuestionLimit > 0 ? (
+              <button
+                type="button"
+                onClick={addScreeningQuestion}
+                disabled={form.screeningQuestions.length >= effectiveQuestionLimit}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-orange-200 px-4 py-3 text-sm font-black text-orange-600 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Plus className="h-4 w-4" />
+                Add question ({Math.max(screeningQuestionLimit - form.screeningQuestions.length, 0)} remaining)
+              </button>
+            ) : null}
           </div>
         </Card>
 

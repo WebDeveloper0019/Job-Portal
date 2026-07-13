@@ -1,4 +1,4 @@
-import express from "express";
+﻿import express from "express";
 import {
   deleteCandidateResume,
   generateAiResumeDraft,
@@ -8,6 +8,7 @@ import {
   getMyCandidateProfile,
   uploadCandidateAvatar,
   uploadCandidateResume,
+  scheduleCandidateAccountDeletion,
   updateCandidateSettings,
   updateMyCandidateProfile,
 } from "../controllers/candidateController.js";
@@ -43,6 +44,7 @@ router.post("/avatar/upload", uploadAvatarFile, uploadCandidateAvatar);
 router.get("/avatar", getCandidateAvatar);
 
 router.patch("/settings", updateCandidateSettings);
+router.delete("/account", scheduleCandidateAccountDeletion);
 
 router.get("/jobs/:jobId/application-status", getMyJobApplicationStatus);
 router.get("/saved-jobs", getMySavedJobs);
@@ -51,3 +53,5 @@ router.post("/saved-jobs/:jobId", saveJob);
 router.delete("/saved-jobs/:jobId", removeSavedJob);
 
 export default router;
+
+

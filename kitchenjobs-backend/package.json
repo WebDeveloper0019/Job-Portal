@@ -49,6 +49,7 @@
     "node-cron": "^4.2.1",
     "qs": "^6.15.2",
     "resend": "^6.14.0",
+    "sharp": "^0.35.3",
     "slugify": "^1.6.9",
     "socket.io": "^4.8.3",
     "socket.io-client": "^4.8.3",

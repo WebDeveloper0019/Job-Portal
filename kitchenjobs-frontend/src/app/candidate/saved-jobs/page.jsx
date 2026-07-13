@@ -14,8 +14,10 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 export default function CandidateSavedJobsPage() {
+  const { t } = useCandidateLanguage();
   const [savedJobs, setSavedJobs] = useState([]);
   const [keyword, setKeyword] = useState("");
   const [jobType, setJobType] = useState("");
@@ -86,15 +88,15 @@ export default function CandidateSavedJobsPage() {
 
         <div className="relative z-10">
           <p className="text-sm font-semibold text-[#F97316]">
-            Candidate Saved Jobs
+            {t("candidateSavedJobs")}
           </p>
 
           <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
-            Saved Jobs
+            {t("savedJobs")}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-            Keep track of hospitality jobs you want to apply for later.
+            {t("savedJobsDescription")}
           </p>
         </div>
       </section>
@@ -108,7 +110,7 @@ export default function CandidateSavedJobsPage() {
               type="text"
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
-              placeholder="Search saved jobs..."
+              placeholder={t("searchSavedJobs")}
               className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
             />
           </div>
@@ -118,16 +120,16 @@ export default function CandidateSavedJobsPage() {
             onChange={(event) => setJobType(event.target.value)}
             className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none"
           >
-            <option value="">All Job Types</option>
+            <option value="">{t("allJobTypes")}</option>
             <option>Full Time</option>
             <option>Internship</option>
             <option>Part Time</option>
           </select>
 
           <select className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
-            <option>Recently Saved</option>
-            <option>Salary High to Low</option>
-            <option>Location</option>
+            <option>{t("recentlySaved")}</option>
+            <option>{t("salaryHighToLow")}</option>
+            <option>{t("location")}</option>
           </select>
         </div>
       </section>
@@ -136,11 +138,11 @@ export default function CandidateSavedJobsPage() {
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
-              Your saved jobs
+              {t("yourSavedJobs")}
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              {savedJobs.length} jobs saved for later.
+              {savedJobs.length} {t("jobsSavedLater")}
             </p>
           </div>
 
@@ -148,7 +150,7 @@ export default function CandidateSavedJobsPage() {
             href="/jobs"
             className="hidden rounded-xl bg-[#F97316] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 sm:inline-flex"
           >
-            Browse More Jobs
+            {t("browseMoreJobs")}
           </Link>
         </div>
 
@@ -157,7 +159,7 @@ export default function CandidateSavedJobsPage() {
             <div className="lg:col-span-2">
               <StateMessage
                 type="loading"
-                title="Loading saved jobs"
+                title={t("loadingSavedJobs")}
                 description="Fetching jobs you saved for later."
               />
             </div>
@@ -166,7 +168,7 @@ export default function CandidateSavedJobsPage() {
             <div className="lg:col-span-2">
               <StateMessage
                 type="error"
-                title="Saved jobs could not be loaded"
+                title={t("savedJobsLoadError")}
                 description={error}
                 action={
                   <button
@@ -174,7 +176,7 @@ export default function CandidateSavedJobsPage() {
                     onClick={() => setRequestKey((current) => current + 1)}
                     className="kj-button-primary"
                   >
-                    Try again
+                    {t("tryAgain")}
                   </button>
                 }
               />
@@ -184,9 +186,9 @@ export default function CandidateSavedJobsPage() {
             <div className="lg:col-span-2">
               <StateMessage
                 type="empty"
-                title="No saved jobs found"
+                title={t("noSavedJobsFound")}
                 description="Save jobs you like and return later when you are ready to apply."
-                actionLabel="Browse jobs"
+                actionLabel={t("browseJobs")}
                 actionHref="/jobs"
               />
             </div>
@@ -259,7 +261,7 @@ export default function CandidateSavedJobsPage() {
                   href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
                 >
-                  View Job
+                  {t("viewJob")}
                 </Link>
 
                 <Link
@@ -279,7 +281,7 @@ export default function CandidateSavedJobsPage() {
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-[#F97316] shadow-sm">
               <Bookmark size={16} />
-              Job Tip
+              {t("jobTip")}
             </div>
 
             <h2 className=" text-xl font-bold text-[#1F2937]">
@@ -295,7 +297,7 @@ export default function CandidateSavedJobsPage() {
             href="/jobs"
             className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
           >
-            Explore Similar Jobs
+            {t("exploreSimilarJobs")}
           </Link>
         </div>
       </section>

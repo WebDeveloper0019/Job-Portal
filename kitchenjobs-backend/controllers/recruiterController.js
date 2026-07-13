@@ -1,4 +1,4 @@
-import slugify from "slugify";
+﻿import slugify from "slugify";
 import Candidate from "../models/Candidate.js";
 import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
 import Recruiter from "../models/Recruiter.js";
@@ -28,7 +28,12 @@ import {
 import {
   assertRecruiterCanPublishJob,
   assertRecruiterCanScheduleInterview,
+  assertRecruiterScreeningQuestionLimit,
 } from "../utils/recruiterPlans.js";
+import {
+  normalizeGstin,
+  verifyGstinLive,
+} from "../utils/gstVerifyClient.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -83,6 +88,18 @@ const recruiterApplicationStatuses = [
 
 const interviewModes = ["online", "in_person", "phone"];
 const interviewRecommendations = ["", "strong_hire", "hire", "hold", "reject"];
+const verificationDocumentTypes = new Set([
+  "registration",
+  "license",
+  "authorization",
+  "address_proof",
+  "other",
+]);
+
+const normalizeVerificationDocumentType = (value) => {
+  const documentType = String(value || "other").trim().toLowerCase();
+  return verificationDocumentTypes.has(documentType) ? documentType : "other";
+};
 
 const statusLabels = {
   applied: "Applied",
@@ -180,7 +197,7 @@ const normalizeScreeningQuestions = (questions) => {
       };
     })
     .filter(Boolean)
-    .slice(0, 8);
+    .slice(0, 15);
 };
 
 const pickAllowedFields = (body, allowedFields) => {
@@ -322,19 +339,66 @@ const normalizeCompanyLinks = (data) => {
 };
 
 const calculateRecruiterCompletion = (profile) => {
+  const verification = profile.verification || {};
+  const gstLookup = verification.gstLookup || {};
+  const contact = profile.contactPerson || {};
+  const address = profile.address || {};
+  const verificationAddress = verification.address || {};
+  const instagram = profile.socialLinks?.instagram || verification.socialLinks?.instagram;
+  const hasValue = (value) => Boolean(String(value || "").trim());
   let score = 0;
 
-  if (profile.companyName) score += 20;
-  if (profile.businessType) score += 10;
-  if (profile.description) score += 15;
-  if (profile.contactPerson?.name) score += 10;
-  if (profile.contactPerson?.email) score += 10;
-  if (profile.contactPerson?.phone) score += 10;
-  if (profile.address?.city) score += 10;
-  if (profile.companyLogo?.url) score += 10;
-  if (profile.website) score += 5;
+  if (hasValue(profile.companyName || verification.companyName || gstLookup.tradeName)) score += 10;
+  if (hasValue(verification.companyLegalName || gstLookup.legalName)) score += 10;
+  if (hasValue(verification.registrationNumber || gstLookup.gstin)) score += 10;
+  if (hasValue(profile.description)) score += 10;
+  if (hasValue(contact.name || profile.user?.name)) score += 10;
+  if (hasValue(contact.email || profile.user?.email)) score += 10;
+  if (hasValue(contact.phone || profile.user?.phone)) score += 10;
+  if (hasValue(contact.designation || verification.designation)) score += 5;
+  if (hasValue(address.line1 || verificationAddress.line1)) score += 2;
+  if (hasValue(address.city || verificationAddress.city)) score += 2;
+  if (hasValue(address.state || verificationAddress.state)) score += 2;
+  if (hasValue(address.country || verificationAddress.country)) score += 2;
+  if (hasValue(address.pincode || verificationAddress.pincode)) score += 2;
+  if (hasValue(profile.companyLogo?.url)) score += 5;
+  if (hasValue(profile.website || verification.website)) score += 5;
+  if (hasValue(instagram)) score += 5;
 
-  return Math.min(score, 100);
+  return score;
+};
+
+const assertRecruiterCanEditVerification = (recruiter) => {
+  if (
+    recruiter.verification?.status === "verified" &&
+    !recruiter.verification?.updateAllowed
+  ) {
+    throw new ApiError(
+      403,
+      "Your verified details are locked. Contact KitchenJobs to request an update.",
+      { code: "VERIFICATION_UPDATE_NOT_ALLOWED" }
+    );
+  }
+};
+
+const extractIndianPincode = (address = "") =>
+  String(address).match(/\b[1-9][0-9]{5}\b/)?.[0] || "";
+
+const syncGstDetailsToRecruiter = (recruiter, gstDetails) => {
+  const companyName = gstDetails.tradeName || gstDetails.legalName;
+  const pincode = extractIndianPincode(gstDetails.address);
+
+  recruiter.companyName = companyName;
+  recruiter.companySlug = slugify(companyName, {
+    lower: true,
+    strict: true,
+    trim: true,
+  });
+  recruiter.address.line1 = gstDetails.address || recruiter.address.line1;
+  recruiter.address.state = gstDetails.state || recruiter.address.state;
+  recruiter.address.country = "India";
+  recruiter.address.pincode = pincode || recruiter.address.pincode;
+  recruiter.profileCompletion = calculateRecruiterCompletion(recruiter);
 };
 
 const getOrCreateRecruiter = async (user) => {
@@ -353,6 +417,12 @@ const getOrCreateRecruiter = async (user) => {
       },
     });
     recruiter = await recruiter.populate("user", "name email phone role avatar");
+  }
+
+  const currentCompletion = calculateRecruiterCompletion(recruiter);
+  if (recruiter.profileCompletion !== currentCompletion) {
+    recruiter.profileCompletion = currentCompletion;
+    await recruiter.save();
   }
 
   return recruiter;
@@ -691,6 +761,16 @@ export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
     pickAllowedFields(req.body, allowedProfileFields)
   );
 
+  if (updateData.contactPerson) {
+    const currentRecruiter = await getOrCreateRecruiter(req.user);
+    updateData.contactPerson = {
+      ...(currentRecruiter.contactPerson?.toObject?.() || currentRecruiter.contactPerson || {}),
+      ...updateData.contactPerson,
+      email: currentRecruiter.contactPerson?.email || req.user.email,
+      phone: currentRecruiter.contactPerson?.phone || req.user.phone,
+    };
+  }
+
   if (updateData.companyName) {
     updateData.companySlug = slugify(updateData.companyName, {
       lower: true,
@@ -707,6 +787,19 @@ export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
 
   recruiter.profileCompletion = calculateRecruiterCompletion(recruiter);
   await recruiter.save();
+
+  await Job.updateMany(
+    { postedBy: req.user._id },
+    {
+      $set: {
+        "company.name": recruiter.companyName,
+        "company.description": recruiter.description,
+        "company.industry": recruiter.industry,
+        "company.website": recruiter.website,
+        "company.socialLinks": recruiter.socialLinks,
+      },
+    }
+  );
 
   res.status(200).json({
     success: true,
@@ -819,6 +912,114 @@ export const getRecruiterVerification = asyncHandler(async (req, res) => {
     success: true,
     data: {
       verification,
+      recruiter: {
+        website: recruiter.website,
+        socialLinks: recruiter.socialLinks,
+      },
+    },
+  });
+});
+
+export const verifyRecruiterGstin = asyncHandler(async (req, res) => {
+  const recruiter = await getOrCreateRecruiter(req.user);
+  assertRecruiterCanEditVerification(recruiter);
+  const gstin = normalizeGstin(req.body?.gstin);
+  const existingLookup = recruiter.verification?.gstLookup;
+  const existingVerifiedAt = existingLookup?.verifiedAt
+    ? new Date(existingLookup.verifiedAt).getTime()
+    : 0;
+  const localCacheMs = Number(
+    process.env.GSTVERIFY_LOCAL_CACHE_MS || 30 * 24 * 60 * 60 * 1000
+  );
+  const canUseLocalResult =
+    existingLookup?.gstin === gstin &&
+    existingVerifiedAt > 0 &&
+    Date.now() - existingVerifiedAt < localCacheMs;
+
+  let gstDetails;
+  let source = "live";
+
+  if (canUseLocalResult) {
+    gstDetails = existingLookup.toObject
+      ? existingLookup.toObject()
+      : existingLookup;
+    source = "kitchenjobs_cache";
+  } else {
+    gstDetails = await verifyGstinLive(gstin);
+  }
+
+  if (String(gstDetails.status).trim().toLowerCase() !== "active") {
+    throw new ApiError(400, `This GSTIN is ${gstDetails.status || "not active"}.`, {
+      code: "GSTIN_NOT_ACTIVE",
+    });
+  }
+
+  const previousGstin = recruiter.verification?.gstLookup?.gstin;
+  const verifiedAt = canUseLocalResult
+    ? recruiter.verification.gstLookup.verifiedAt
+    : new Date();
+  const pincode = extractIndianPincode(gstDetails.address);
+
+  recruiter.verification.gstLookup = {
+    provider: "gstverify",
+    gstin: gstDetails.gstin,
+    legalName: gstDetails.legalName,
+    tradeName: gstDetails.tradeName,
+    status: gstDetails.status,
+    constitution: gstDetails.constitution,
+    taxpayerType: gstDetails.taxpayerType,
+    registrationDate: gstDetails.registrationDate,
+    state: gstDetails.state,
+    pan: gstDetails.pan,
+    address: gstDetails.address,
+    natureOfBusiness: gstDetails.natureOfBusiness || [],
+    providerCached: Boolean(gstDetails.cached),
+    verifiedAt,
+  };
+  recruiter.verification.verificationMethod = "gstin";
+  recruiter.verification.companyName =
+    gstDetails.tradeName || gstDetails.legalName;
+  recruiter.verification.companyLegalName = gstDetails.legalName;
+  recruiter.verification.registrationNumber = gstDetails.gstin;
+  recruiter.verification.address.line1 =
+    gstDetails.address || recruiter.verification.address.line1;
+  recruiter.verification.address.state =
+    gstDetails.state || recruiter.verification.address.state;
+  recruiter.verification.address.country = "India";
+  recruiter.verification.address.countryCode = "IN";
+  recruiter.verification.address.pincode =
+    pincode || recruiter.verification.address.pincode;
+
+  if (previousGstin && previousGstin !== gstDetails.gstin) {
+    recruiter.verification.status = "not_started";
+    recruiter.verification.submittedAt = undefined;
+    recruiter.verification.verifiedAt = undefined;
+    recruiter.verification.rejectionReason = undefined;
+  }
+
+  syncGstDetailsToRecruiter(recruiter, gstDetails);
+  await recruiter.save();
+
+  await Job.updateMany(
+    { postedBy: req.user._id },
+    { $set: { "company.name": recruiter.companyName } }
+  );
+
+  res.status(200).json({
+    success: true,
+    message:
+      source === "live"
+        ? "GSTIN verified with live GST data."
+        : "GSTIN loaded from the recent KitchenJobs verification.",
+    data: {
+      gst: recruiter.verification.gstLookup,
+      verification: recruiter.verification,
+      recruiter: {
+        companyName: recruiter.companyName,
+        address: recruiter.address,
+        profileCompletion: recruiter.profileCompletion,
+      },
+      source,
     },
   });
 });
@@ -830,6 +1031,8 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
     }
 
     const recruiter = await getOrCreateRecruiter(req.user);
+    assertRecruiterCanEditVerification(recruiter);
+    const documentType = normalizeVerificationDocumentType(req.body?.documentType);
 
     const key = buildR2Key({
       folder: "recruiters/verification",
@@ -847,6 +1050,7 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
         userId: String(req.user._id),
         originalName: req.file.originalname,
         securityScan: req.file.securityScan || "unknown",
+        documentType,
       },
     });
 
@@ -855,6 +1059,7 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
     const document = {
       url: "",
       key: uploadedFile.key,
+      documentType,
       originalName: req.file.originalname,
       fileType: req.file.mimetype,
       size: req.file.size,
@@ -880,6 +1085,7 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
 export const deleteRecruiterVerificationDocument = asyncHandler(
   async (req, res) => {
     const recruiter = await getOrCreateRecruiter(req.user);
+    assertRecruiterCanEditVerification(recruiter);
     const document = recruiter.verification.documents.id(req.params.documentId);
 
     if (!document) {
@@ -902,35 +1108,153 @@ export const deleteRecruiterVerificationDocument = asyncHandler(
 
 export const submitRecruiterVerification = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
+  assertRecruiterCanEditVerification(recruiter);
   const {
+    verificationMethod,
+    companyName,
     companyLegalName,
     registrationNumber,
     designation,
     website,
+    socialLinks,
     address,
   } = req.body;
+  const method = verificationMethod === "gstin" ? "gstin" : "manual";
+  const normalizedCompanyLinks = normalizeCompanyLinks({
+    website: String(website || "").trim(),
+    socialLinks: socialLinks || {},
+  });
 
-  if (!companyLegalName || !designation || !address?.city) {
-    throw new ApiError(
-      400,
-      "Company legal name, designation and address.city are required."
-    );
+  const normalizedAddress = {
+    line1: String(address?.line1 || "").trim(),
+    line2: String(address?.line2 || "").trim(),
+    city: String(address?.city || "").trim(),
+    state: String(address?.state || "").trim(),
+    country: String(address?.country || "").trim(),
+    countryCode: String(address?.countryCode || "").trim().toUpperCase(),
+    pincode: String(address?.pincode || "").trim(),
+  };
+
+  const verifiedGst = recruiter.verification?.gstLookup;
+  const submittedGstin = normalizeGstin(registrationNumber);
+
+  if (method === "gstin") {
+    if (
+      !verifiedGst?.verifiedAt ||
+      verifiedGst.gstin !== submittedGstin ||
+      String(verifiedGst.status).toLowerCase() !== "active"
+    ) {
+      throw new ApiError(400, "Verify this GSTIN with the live GST service first.", {
+        code: "GSTIN_LIVE_VERIFICATION_REQUIRED",
+      });
+    }
+
+    if (
+      String(companyName || "").trim().toLowerCase() !==
+      String(verifiedGst.tradeName || verifiedGst.legalName || "").trim().toLowerCase()
+    ) {
+      throw new ApiError(400, "Company name must match the GST trade name.", {
+        code: "GSTIN_TRADE_NAME_MISMATCH",
+      });
+    }
+
+    if (
+      String(companyLegalName || "").trim().toLowerCase() !==
+      String(verifiedGst.legalName || "").trim().toLowerCase()
+    ) {
+      throw new ApiError(400, "Company legal name must match the live GST record.", {
+        code: "GSTIN_COMPANY_NAME_MISMATCH",
+      });
+    }
+
+    normalizedAddress.line1 = verifiedGst.address || normalizedAddress.line1;
+    normalizedAddress.state = verifiedGst.state || normalizedAddress.state;
+    normalizedAddress.country = "India";
+    normalizedAddress.countryCode = "IN";
+    normalizedAddress.pincode =
+      extractIndianPincode(verifiedGst.address) || normalizedAddress.pincode;
   }
 
-  if (!recruiter.verification.documents.length) {
-    throw new ApiError(400, "Upload at least one verification document.");
+  if (!String(companyName || "").trim()) {
+    throw new ApiError(400, "Company name is required.");
   }
 
-  recruiter.verification.companyLegalName = companyLegalName;
-  recruiter.verification.registrationNumber = registrationNumber;
-  recruiter.verification.designation = designation;
-  recruiter.verification.website = website;
-  recruiter.verification.address = address;
+  if (!String(companyLegalName || "").trim()) {
+    throw new ApiError(400, "Registered legal name is required.");
+  }
+
+  if (!String(registrationNumber || "").trim()) {
+    throw new ApiError(400, "GST or company registration number is required.");
+  }
+
+  if (!String(designation || "").trim()) {
+    throw new ApiError(400, "Recruiter designation is required.");
+  }
+
+  if (!normalizedCompanyLinks.website) {
+    throw new ApiError(400, "Company website is required.");
+  }
+
+  if (!normalizedCompanyLinks.socialLinks.instagram) {
+    throw new ApiError(400, "Company Instagram link is required.");
+  }
+
+  if (
+    !normalizedAddress.city ||
+    !normalizedAddress.state ||
+    !normalizedAddress.country ||
+    !normalizedAddress.countryCode
+  ) {
+    throw new ApiError(400, "City, state, country and country code are required.");
+  }
+
+  const hasRegistrationProof = recruiter.verification.documents.some(
+    (document) => (document.documentType || "other") === "registration"
+  );
+
+  if (!hasRegistrationProof) {
+    throw new ApiError(400, "Upload GST or company registration proof.");
+  }
+
+  recruiter.verification.verificationMethod = method;
+  recruiter.verification.companyName =
+    method === "gstin"
+      ? verifiedGst.tradeName || verifiedGst.legalName
+      : String(companyName || "").trim();
+  recruiter.verification.companyLegalName =
+    method === "gstin"
+      ? verifiedGst.legalName
+      : String(companyLegalName || "").trim();
+  recruiter.verification.registrationNumber =
+    method === "gstin"
+      ? verifiedGst.gstin
+      : String(registrationNumber || "").trim();
+  recruiter.verification.designation = String(designation || "").trim();
+  recruiter.verification.website = normalizedCompanyLinks.website;
+  recruiter.verification.socialLinks = normalizedCompanyLinks.socialLinks;
+  recruiter.verification.address = normalizedAddress;
   recruiter.verification.status = "pending";
+  recruiter.verification.updateAllowed = false;
+  recruiter.verification.updateAllowedAt = undefined;
+  recruiter.verification.updateAllowedBy = undefined;
   recruiter.verification.submittedAt = new Date();
   recruiter.verification.rejectionReason = undefined;
 
+  recruiter.website = normalizedCompanyLinks.website;
+  recruiter.socialLinks = normalizedCompanyLinks.socialLinks;
+  recruiter.profileCompletion = calculateRecruiterCompletion(recruiter);
+
   await recruiter.save();
+
+  await Job.updateMany(
+    { postedBy: req.user._id },
+    {
+      $set: {
+        "company.website": recruiter.website,
+        "company.socialLinks": recruiter.socialLinks,
+      },
+    }
+  );
 
   res.status(200).json({
     success: true,
@@ -940,7 +1264,6 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
     },
   });
 });
-
 export const getRecruiterDashboard = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
 
@@ -1395,6 +1718,11 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Title, description and location.city are required.");
   }
 
+  assertRecruiterScreeningQuestionLimit(
+    recruiter,
+    jobData.screeningQuestions || []
+  );
+
   let entitlements = null;
   let creditUpdate = null;
 
@@ -1487,6 +1815,13 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
   const updateData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
+  if (updateData.screeningQuestions !== undefined) {
+    assertRecruiterScreeningQuestionLimit(
+      recruiter,
+      updateData.screeningQuestions,
+      { existingQuestionCount: job.screeningQuestions?.length || 0 }
+    );
+  }
   const shouldPublish = req.body?.publish === true && job.status !== "active";
   let creditUpdate = null;
   let entitlements = null;

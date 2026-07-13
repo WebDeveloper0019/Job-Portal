@@ -1,5 +1,5 @@
-import Link from "next/link";
-import { Building2 } from "lucide-react";
+﻿import Link from "next/link";
+import { Building2, Loader2 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
@@ -95,9 +95,10 @@ export default function DesktopNav() {
         </Link>
           </>
         ) : (
-          <div className="h-11 w-36 animate-pulse rounded-xl bg-orange-50" />
+          <div className="grid h-11 w-36 place-items-center rounded-xl bg-orange-50 text-[#F97316]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
         )}
       </div>
     </nav>
   );
 }
+

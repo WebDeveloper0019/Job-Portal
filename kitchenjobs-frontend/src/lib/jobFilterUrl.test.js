@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildJobFilterPath,
+  isPrettyJobFilterPath,
   parseJobFilterPath,
 } from "./jobFilterUrl.js";
 
@@ -101,4 +102,12 @@ test("all active jobs-page filters survive a shareable URL round-trip", () => {
     postedDate: "3d",
     sort: "salary_high_to_low",
   });
+});
+
+
+test("pretty job matcher only accepts jobs routes", () => {
+  assert.equal(isPrettyJobFilterPath("/jobs/full-time-jobs"), true);
+  assert.equal(isPrettyJobFilterPath("/jobs/all-jobs/in-delhi"), true);
+  assert.equal(isPrettyJobFilterPath("/candidate/saved-jobs"), false);
+  assert.equal(isPrettyJobFilterPath("/recruiter/posted-jobs"), false);
 });

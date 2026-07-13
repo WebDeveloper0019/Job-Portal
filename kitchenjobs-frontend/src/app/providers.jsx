@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect } from "react";
 import { Provider } from "react-redux";
@@ -85,9 +85,10 @@ async function fetchCurrentUser() {
 function AuthHydrator({ children }) {
   useEffect(() => {
     let active = true;
+    let sessionEnded = false;
 
     const applyUser = (user) => {
-      if (!active) return;
+      if (!active || sessionEnded) return;
 
       if (user) {
         store.dispatch(setCredentials({ user }));
@@ -123,8 +124,14 @@ function AuthHydrator({ children }) {
         ? window.requestIdleCallback(refreshUser, { timeout: 1200 })
         : window.setTimeout(refreshUser, 0);
 
-    const handleSessionRefreshed = (event) => applyUser(event.detail?.user);
-    const handleSessionEnded = () => applyUser(null);
+    const handleSessionRefreshed = (event) => {
+      if (!sessionEnded) applyUser(event.detail?.user);
+    };
+    const handleSessionEnded = () => {
+      sessionEnded = true;
+      store.dispatch(logout());
+      if (!store.getState().auth.hasHydrated) store.dispatch(setAuthHydrated());
+    };
 
     window.addEventListener("kitchenjobs:session-refreshed", handleSessionRefreshed);
     window.addEventListener("kitchenjobs:session-ended", handleSessionEnded);
@@ -155,3 +162,4 @@ export default function AppProviders({ children }) {
     </Provider>
   );
 }
+

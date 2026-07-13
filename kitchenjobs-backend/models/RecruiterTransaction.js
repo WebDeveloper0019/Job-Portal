@@ -25,6 +25,15 @@ const recruiterTransactionSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    purchaseType: {
+      type: String,
+      enum: ["plan", "cart"],
+      default: "plan",
+    },
+    items: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
     amount: {
       type: Number,
       required: true,

@@ -42,14 +42,23 @@ import {
   submitRecruiterVerification,
   uploadRecruiterCompanyLogo,
   uploadRecruiterVerificationDocument,
+  verifyRecruiterGstin,
 } from "../controllers/recruiterController.js";
 import { allowRoles, protect } from "../middlewares/auth.middleware.js";
+import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import {
   uploadAvatarFile,
   uploadVerificationDocumentFile,
 } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
+const gstVerificationLimiter = valkeyRateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  keyPrefix: "recruiter-gst-verification",
+  message: "Too many GST verification attempts. Try again in 15 minutes.",
+  keyGenerator: (req) => String(req.user?._id || req.ip || "unknown"),
+});
 
 router.use(protect);
 router.use(allowRoles("recruiter"));
@@ -83,6 +92,11 @@ router.post("/company-logo/upload", uploadAvatarFile, uploadRecruiterCompanyLogo
 router.delete("/company-logo", deleteRecruiterCompanyLogo);
 
 router.get("/verification", getRecruiterVerification);
+router.post(
+  "/verification/gstin",
+  gstVerificationLimiter,
+  verifyRecruiterGstin
+);
 router.post(
   "/verification/documents",
   uploadVerificationDocumentFile,

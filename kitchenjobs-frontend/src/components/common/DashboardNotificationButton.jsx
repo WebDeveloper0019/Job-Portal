@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import { SimpleLoader } from "@/components/ui/kitchen";
 
 const notificationMeta = {
   interview_reminder: {
@@ -178,11 +179,7 @@ export default function DashboardNotificationButton({
 
           <div className="max-h-[420px] overflow-y-auto p-2">
             {loading ? (
-              <div className="space-y-2 p-2">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <div key={index} className="h-20 animate-pulse rounded-2xl bg-orange-50" />
-                ))}
-              </div>
+              <SimpleLoader label="Loading notifications..." />
             ) : null}
 
             {!loading && error ? (
@@ -234,7 +231,7 @@ export default function DashboardNotificationButton({
                         {notification.message}
                       </span>
                       <span className="mt-2 block text-[11px] font-bold text-slate-400">
-                        {meta.label} · {formatTimeAgo(notification.createdAt)}
+                        {meta.label} Â· {formatTimeAgo(notification.createdAt)}
                       </span>
                     </span>
                   </div>
@@ -287,3 +284,5 @@ export default function DashboardNotificationButton({
     </div>
   );
 }
+
+

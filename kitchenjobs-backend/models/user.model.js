@@ -113,6 +113,28 @@ const userSchema = new mongoose.Schema(
       enum: ["active", "blocked", "deleted"],
       default: "active",
     },
+
+    deletionRequestedAt: {
+      type: Date,
+      default: undefined,
+    },
+
+    deletionScheduledAt: {
+      type: Date,
+      default: undefined,
+      index: true,
+    },
+
+    deletionCancelledAt: {
+      type: Date,
+      default: undefined,
+    },
+
+    deletionReason: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+    },
     tokenVersion: {
       type: Number,
       default: 0,
@@ -141,3 +163,4 @@ userSchema.methods.comparePassword = async function (password) {
 const User = mongoose.model("User", userSchema);
 
 export default User;
+

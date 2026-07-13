@@ -47,6 +47,17 @@ const formatDate = (value) => {
   }).format(new Date(value));
 };
 
+const verificationDocumentLabels = {
+  registration: "GST / Registration proof",
+  license: "Trade / FSSAI / Shop license",
+  authorization: "Authorization letter / Employee ID",
+  address_proof: "Business address proof",
+  other: "Other supporting document",
+};
+
+const formatDocumentType = (value) =>
+  verificationDocumentLabels[value] || verificationDocumentLabels.other;
+
 function StatCard({ label, value, icon: Icon, tone = "orange" }) {
   const toneClass =
     tone === "green"
@@ -488,7 +499,9 @@ export default function AdminRecruitersPage() {
                           <p className="truncate text-sm font-bold text-gray-900">
                             {document.originalName || "Document"}
                           </p>
-                          <p className="text-xs text-gray-500">{document.fileType || "-"}</p>
+                          <p className="text-xs text-gray-500">
+                            {formatDocumentType(document.documentType)} · {document.fileType || "-"}
+                          </p>
                         </div>
                       </div>
                       {document.signedUrl ? (

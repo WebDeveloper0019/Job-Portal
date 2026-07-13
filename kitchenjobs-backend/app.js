@@ -14,7 +14,9 @@ import jobRoutes from "./routes/jobRoutes.js";
 import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import inquiryRoutes from "./routes/inquiryRoutes.js";
+import masterDataRoutes from "./routes/masterDataRoutes.js";
 import {
+  getRecruiterBillingCatalog,
   handleRecruiterCcavenueReturn,
 } from "./controllers/recruiterBillingController.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
@@ -56,6 +58,7 @@ app.use("/api/v1", (req, res, next) => {
   next();
 });
 app.use("/api/v1", csrfMiddleware);
+app.get("/api/v1/billing/recruiter-catalog", getRecruiterBillingCatalog);
 
 const generalApiLimiter = valkeyRateLimit({
   windowMs: 15 * 60 * 1000,
@@ -120,6 +123,7 @@ app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/inquiries", inquiryRoutes);
+app.use("/api/v1/master-data", masterDataRoutes);
 app.use("/api/v1", applicationRoutes);
 app.get("/", (req, res) => {
   res.status(200).json({

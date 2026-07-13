@@ -1,8 +1,10 @@
-import Candidate from "../models/Candidate.js";
+﻿import Candidate from "../models/Candidate.js";
 import Application from "../models/Application.js";
 import SavedJob from "../models/SavedJob.js";
 import User from "../models/user.model.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { sendEmailSafely } from "../utils/sendEmail.js";
+import { accountDeletionScheduledEmail } from "../utils/emailTemplates.js";
 import ApiError from "../utils/ApiError.js";
 import axios from "axios";
 import { Readable } from "stream";
@@ -17,6 +19,7 @@ import {
 const allowedProfileFields = [
   "headline",
   "currentCity",
+  "country",
   "gender",
   "dateOfBirth",
   "totalExperienceMonths",
@@ -192,29 +195,47 @@ const extractGeminiJson = (text = "") => {
   return JSON.parse(clean.slice(start, end + 1));
 };
 
+const PROFILE_COMPLETION_RULES = [
+  { weight: 5, isDone: (candidate) => Boolean(candidate.user?.name) },
+  { weight: 8, isDone: (candidate) => Boolean(candidate.currentCity) },
+  { weight: 8, isDone: (candidate) => Boolean(candidate.headline) },
+  { weight: 8, isDone: (candidate) => Boolean(candidate.jobPreferences?.preferredRoles?.length) },
+  { weight: 8, isDone: (candidate) => Boolean(candidate.jobPreferences?.preferredLocations?.length) },
+  { weight: 5, isDone: (candidate) => Boolean(candidate.jobPreferences?.jobTypes?.length) },
+  { weight: 6, isDone: (candidate) => Boolean(candidate.jobPreferences?.expectedSalaryMin || candidate.jobPreferences?.expectedSalaryMax) },
+  { weight: 6, isDone: (candidate) => Boolean(candidate.jobPreferences?.noticePeriod || candidate.jobPreferences?.availableFrom) },
+  { weight: 4, isDone: (candidate) => Boolean(candidate.jobPreferences?.shiftTypes?.length) },
+  { weight: 4, isDone: (candidate) => Boolean(candidate.jobPreferences?.willingToRelocate || candidate.jobPreferences?.openToLiveIn) },
+  { weight: 6, isDone: (candidate) => Boolean(candidate.hospitalityDepartments?.length) },
+  { weight: 6, isDone: (candidate) => Boolean(candidate.cuisineSpecializations?.length) },
+  { weight: 10, isDone: (candidate) => Boolean(candidate.skills?.length) },
+  { weight: 8, isDone: (candidate) => Boolean(candidate.experience?.length) },
+  { weight: 6, isDone: (candidate) => Boolean(candidate.education?.length) },
+  { weight: 4, isDone: (candidate) => Boolean(candidate.languages?.length || candidate.englishLevel) },
+  { weight: 3, isDone: (candidate) => Boolean(candidate.certificates?.length) },
+  { weight: 15, isDone: (candidate) => Boolean(candidate.resume?.url || candidate.resume?.publicId) },
+];
+
+const PROFILE_COMPLETION_TOTAL = PROFILE_COMPLETION_RULES.reduce((total, rule) => total + rule.weight, 0);
+
 const calculateProfileCompletion = (candidate) => {
-  let score = 0;
+  const earnedWeight = PROFILE_COMPLETION_RULES.reduce(
+    (total, rule) => total + (rule.isDone(candidate) ? rule.weight : 0),
+    0
+  );
 
-  if (candidate.user?.name) score += 5;
-  if (candidate.currentCity) score += 8;
-  if (candidate.headline) score += 8;
-  if (candidate.jobPreferences?.preferredRoles?.length) score += 8;
-  if (candidate.jobPreferences?.preferredLocations?.length) score += 8;
-  if (candidate.jobPreferences?.jobTypes?.length) score += 5;
-  if (candidate.jobPreferences?.expectedSalaryMin || candidate.jobPreferences?.expectedSalaryMax) score += 6;
-  if (candidate.jobPreferences?.noticePeriod || candidate.jobPreferences?.availableFrom) score += 6;
-  if (candidate.jobPreferences?.shiftTypes?.length) score += 4;
-  if (candidate.jobPreferences?.willingToRelocate || candidate.jobPreferences?.openToLiveIn) score += 4;
-  if (candidate.hospitalityDepartments?.length) score += 6;
-  if (candidate.cuisineSpecializations?.length) score += 6;
-  if (candidate.skills?.length) score += 10;
-  if (candidate.experience?.length) score += 8;
-  if (candidate.education?.length) score += 6;
-  if (candidate.languages?.length || candidate.englishLevel) score += 4;
-  if (candidate.certificates?.length) score += 3;
-  if (candidate.resume?.url || candidate.resume?.publicId) score += 15;
+  return Math.min(100, Math.round((earnedWeight / PROFILE_COMPLETION_TOTAL) * 100));
+};
 
-  return Math.min(score, 100);
+const syncCandidateProfileCompletion = async (candidate) => {
+  const nextCompletion = calculateProfileCompletion(candidate);
+
+  if (candidate.profileCompletion !== nextCompletion) {
+    candidate.profileCompletion = nextCompletion;
+    await candidate.save({ validateBeforeSave: false });
+  }
+
+  return candidate;
 };
 
 const getOrCreateCandidate = async (userId) => {
@@ -253,7 +274,9 @@ const pickAllowedFields = (body, allowedFields) => {
 };
 
 export const getMyCandidateProfile = asyncHandler(async (req, res) => {
-  const candidate = await getOrCreateCandidate(req.user._id);
+  const candidate = await syncCandidateProfileCompletion(
+    await getOrCreateCandidate(req.user._id)
+  );
 
   res.status(200).json({
     success: true,
@@ -432,7 +455,9 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
 });
 
 export const getCandidateDashboard = asyncHandler(async (req, res) => {
-  const candidate = await getOrCreateCandidate(req.user._id);
+  const candidate = await syncCandidateProfileCompletion(
+    await getOrCreateCandidate(req.user._id)
+  );
   const [applicationStats, latestApplications, savedJobsCount] = await Promise.all([
     Application.aggregate([
       { $match: { candidateUser: req.user._id } },
@@ -606,59 +631,67 @@ export const uploadCandidateAvatar = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Avatar file is required.");
   }
 
-  const candidate = await getOrCreateCandidate(req.user._id);
-  const user = await User.findById(req.user._id).select("+avatarKey");
+  const candidate = await Candidate.findOne({ user: req.user._id })
+    .select("+avatarReview.pendingKey")
+    .populate("user", "name email phone role avatar +avatarKey");
 
-  if (!user) {
-    throw new ApiError(404, "User not found.");
-  }
+  const activeCandidate = candidate || (await getOrCreateCandidate(req.user._id));
 
   const key = buildR2Key({
-    folder: "candidates/avatars",
-    ownerId: candidate._id,
+    folder: "candidates/avatar-reviews",
+    ownerId: activeCandidate._id,
     originalName: req.file.originalname,
   });
 
-  const previousAvatarKey = user.avatarKey;
+  const previousPendingKey = activeCandidate.avatarReview?.pendingKey;
   const uploadedFile = await uploadBufferToR2({
     key,
     buffer: req.file.buffer,
     contentType: req.file.mimetype,
-    isPublic: true,
-    cacheControl: "public, max-age=31536000, immutable",
+    access: "private",
+    cacheControl: "private, no-store",
     metadata: {
-      candidateId: String(candidate._id),
+      candidateId: String(activeCandidate._id),
       userId: String(req.user._id),
       originalName: req.file.originalname,
       securityScan: req.file.securityScan || "unknown",
+      reviewStatus: "pending",
     },
   });
 
-  const avatarUrl = uploadedFile.url || "/api/v1/candidate/avatar";
+  activeCandidate.avatarReview = {
+    status: "pending",
+    pendingKey: uploadedFile.key,
+    pendingOriginalName: req.file.originalname,
+    pendingContentType: req.file.mimetype,
+    pendingSize: req.file.size,
+    uploadedAt: new Date(),
+    reviewedAt: undefined,
+    reviewedBy: undefined,
+    rejectionReason: "",
+  };
+  await activeCandidate.save();
 
-  try {
-    user.avatar = avatarUrl;
-    user.avatarKey = uploadedFile.key;
-    await user.save();
-  } catch (error) {
-    await deleteFromR2(uploadedFile.key, { isPublic: true }).catch((cleanupError) => {
-      console.error("Failed to cleanup unused uploaded avatar:", cleanupError.message);
+  if (previousPendingKey && previousPendingKey !== uploadedFile.key) {
+    deleteFromR2(previousPendingKey, { access: "private" }).catch((cleanupError) => {
+      console.error("Failed to delete previous pending candidate avatar:", cleanupError.message);
     });
-    throw error;
   }
 
-  if (previousAvatarKey && previousAvatarKey !== uploadedFile.key) {
-    deleteFromR2(previousAvatarKey, { isPublic: true }).catch((cleanupError) => {
-      console.error("Failed to delete previous candidate avatar:", cleanupError.message);
-    });
-  }
+  const visibleAvatar = activeCandidate.user?.avatarKey
+    ? "/api/v1/candidate/avatar"
+    : activeCandidate.user?.avatar || "";
 
-  res.status(200).json({
+  res.status(202).json({
     success: true,
-    message: "Avatar uploaded successfully.",
+    message: "Profile photo uploaded for review. It will appear after admin approval.",
     data: {
-      avatar: avatarUrl,
-      avatarKey: uploadedFile.key,
+      avatar: visibleAvatar,
+      avatarReview: {
+        status: "pending",
+        hasPendingAvatar: true,
+        uploadedAt: activeCandidate.avatarReview.uploadedAt,
+      },
     },
   });
 });
@@ -729,4 +762,67 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
 
 
 
+
+
+
+export const scheduleCandidateAccountDeletion = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.user._id).select("+tokenVersion");
+
+  if (!user || user.role !== "candidate") {
+    throw new ApiError(404, "Candidate account not found.");
+  }
+
+  const now = new Date();
+  const deletionScheduledAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const reason = sanitizeText(req.body?.reason, 300);
+
+  user.deletionRequestedAt = now;
+  user.deletionScheduledAt = deletionScheduledAt;
+  user.deletionCancelledAt = undefined;
+  user.deletionReason = reason || undefined;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+
+  await Candidate.findOneAndUpdate(
+    { user: user._id },
+    {
+      $set: {
+        openToWork: false,
+        "settings.profileVisibility": "private",
+      },
+    },
+    { new: true }
+  );
+
+  const deletionDate = deletionScheduledAt.toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
+
+  await sendEmailSafely(
+    {
+      to: user.email,
+      subject: "KitchenJobs account deletion scheduled",
+      html: accountDeletionScheduledEmail({
+        name: user.name,
+        deletionDate,
+        loginUrl: clientUrl ? `${clientUrl}/login` : undefined,
+      }),
+      tags: [{ name: "category", value: "account_deletion_scheduled" }],
+    },
+    "candidate account deletion email"
+  );
+
+  res.status(202).json({
+    success: true,
+    message:
+      "Your account deletion request is scheduled. Sign in within 30 days to cancel it.",
+    data: {
+      deletionScheduledAt,
+      recoveryAvailableUntil: deletionScheduledAt,
+    },
+  });
+});
 

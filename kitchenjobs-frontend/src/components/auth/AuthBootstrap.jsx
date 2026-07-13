@@ -1,29 +1,37 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { store } from "@/redux/store";
-import { setAuthHydrated, setCredentials } from "@/redux/slices/authSlice";
-
-const isSameUser = (currentUser, nextUser) =>
-  currentUser?.id && nextUser?.id && String(currentUser.id) === String(nextUser.id);
+import {
+  logout,
+  setAuthHydrated,
+  setCredentials,
+} from "@/redux/slices/authSlice";
 
 export default function AuthBootstrap({ children, user }) {
-  const authState = store.getState().auth;
-
-  if (user && !isSameUser(authState.user, user)) {
-    store.dispatch(setCredentials({ user }));
-  }
-
-  if (!store.getState().auth.hasHydrated) {
-    store.dispatch(setAuthHydrated());
-  }
+  const initialUser = useRef(user);
+  const hasBootstrapped = useRef(false);
 
   useEffect(() => {
-    if (user) {
-      localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
+    if (hasBootstrapped.current) return;
+    hasBootstrapped.current = true;
+
+    const serverUser = initialUser.current;
+
+    if (serverUser) {
+      store.dispatch(setCredentials({ user: serverUser }));
+      localStorage.setItem("kitchenjobs_user", JSON.stringify(serverUser));
+      localStorage.removeItem("kitchenjobs_access_token");
+    } else {
+      store.dispatch(logout());
+      localStorage.removeItem("kitchenjobs_user");
       localStorage.removeItem("kitchenjobs_access_token");
     }
-  }, [user]);
+
+    if (!store.getState().auth.hasHydrated) {
+      store.dispatch(setAuthHydrated());
+    }
+  }, []);
 
   return children;
 }

@@ -6,6 +6,7 @@ import {
   updateAdminInquiryStatus,
   addAdminInquiryNote,
   replyAdminInquiry,
+  approveCandidateAvatar,
   approveRecruiterVerification,
   createAdminBlogPost,
   createAdminBlogCategory,
@@ -19,6 +20,7 @@ import {
   getAdminBlogPostById,
   getAdminBlogPosts,
   getAdminBlogCategories,
+  forceDeleteAdminCandidate,
   getAdminCandidateById,
   getAdminCandidates,
   getAdminComplaintById,
@@ -30,6 +32,7 @@ import {
   getAdminJobs,
   getAdminJobsReport,
   getAdminPlanCatalog,
+  updateAdminPlanCatalog,
   getAdminRoles,
   getAdminSettings,
   getAdminSubscriptions,
@@ -42,6 +45,7 @@ import {
   getAdminPaymentTransactions,
   getAdminRevenueReport,
   getAdminUsersReport,
+  rejectCandidateAvatar,
   rejectRecruiterVerification,
   saveAdminAssignment,
   updateAdminApplicationStatus,
@@ -51,7 +55,9 @@ import {
   updateAdminEmploymentEndorsement,
   updateAdminJob,
   updateAdminTransactionRefund,
+  updateAdminUserContact,
   updateAdminUserStatus,
+  updateRecruiterVerificationAccess,
   uploadAdminBlogCoverImage,
 } from "../controllers/adminController.js";
 import { protectAdmin } from "../middlewares/auth.middleware.js";
@@ -91,6 +97,9 @@ router.delete("/assignments/:assignmentId", deleteAdminAssignment);
 router.patch("/users/:userId/status", updateAdminUserStatus);
 router.get("/users/candidates", getAdminCandidates);
 router.get("/users/candidates/:candidateId", getAdminCandidateById);
+router.patch("/users/candidates/:candidateId/avatar/approve", approveCandidateAvatar);
+router.patch("/users/candidates/:candidateId/avatar/reject", rejectCandidateAvatar);
+router.delete("/users/candidates/:candidateId/force-delete", forceDeleteAdminCandidate);
 router.get("/users/admins", getAdminUsers);
 router.get("/cms/blog-categories", getAdminBlogCategories);
 router.post("/cms/blog-categories", createAdminBlogCategory);
@@ -115,6 +124,7 @@ router.get("/reports/users", getAdminUsersReport);
 router.get("/reports/jobs", getAdminJobsReport);
 router.get("/reports/revenue", getAdminRevenueReport);
 router.get("/plans", getAdminPlanCatalog);
+router.patch("/plans", updateAdminPlanCatalog);
 router.get("/subscriptions", getAdminSubscriptions);
 router.get("/payments/transactions", getAdminPaymentTransactions);
 router.get("/payments/invoices", getAdminInvoices);
@@ -146,6 +156,11 @@ router.patch(
   "/recruiters/:recruiterId/verification/reject",
   rejectRecruiterVerification
 );
+router.patch(
+  "/recruiters/:recruiterId/verification/update-access",
+  updateRecruiterVerificationAccess
+);
+router.patch("/users/:userId/contact", updateAdminUserContact);
 
 export default router;
 

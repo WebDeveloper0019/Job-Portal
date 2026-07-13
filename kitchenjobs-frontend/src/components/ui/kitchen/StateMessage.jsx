@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { AlertCircle, Inbox, Loader2, ShieldAlert, WifiOff } from "lucide-react";
+﻿import Link from "next/link";
+import { AlertCircle, Inbox, ShieldAlert, WifiOff } from "lucide-react";
+import SimpleLoader from "./SimpleLoader";
 
 const stateConfig = {
   empty: {
@@ -9,10 +10,6 @@ const stateConfig = {
   error: {
     icon: AlertCircle,
     className: "kj-error-state",
-  },
-  loading: {
-    icon: Loader2,
-    className: "kj-loading-card text-center",
   },
   offline: {
     icon: WifiOff,
@@ -33,6 +30,15 @@ export default function StateMessage({
   action,
   className = "",
 }) {
+  if (type === "loading") {
+    return (
+      <SimpleLoader
+        label={title || description || "Loading..."}
+        className={className || "rounded-3xl border border-orange-100 bg-white shadow-sm"}
+      />
+    );
+  }
+
   const config = stateConfig[type] || stateConfig.empty;
   const Icon = config.icon;
 
@@ -42,15 +48,10 @@ export default function StateMessage({
       role={["error", "offline", "permission"].includes(type) ? "alert" : "status"}
     >
       <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-white text-orange-500 shadow-sm">
-        <Icon
-          size={22}
-          className={type === "loading" ? "animate-spin" : undefined}
-        />
+        <Icon size={22} />
       </div>
 
-      {title ? (
-        <h3 className="kj-heading mt-4 text-lg">{title}</h3>
-      ) : null}
+      {title ? <h3 className="kj-heading mt-4 text-lg">{title}</h3> : null}
 
       {description ? (
         <p className="kj-body mx-auto mt-2 max-w-md text-sm text-gray-500">

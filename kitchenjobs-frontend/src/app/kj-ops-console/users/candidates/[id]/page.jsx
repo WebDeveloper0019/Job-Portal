@@ -1,5 +1,6 @@
-"use client";
+﻿"use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -7,6 +8,7 @@ import {
   ArrowLeft,
   Ban,
   Bookmark,
+  CheckCircle2,
   BriefcaseBusiness,
   Download,
   FileText,
@@ -14,7 +16,9 @@ import {
   Mail,
   MapPin,
   Phone,
+  XCircle,
   ShieldCheck,
+  Trash2,
   UserCheck,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
@@ -29,6 +33,18 @@ const formatDate = (value) =>
       }).format(new Date(value))
     : "-";
 
+const getDeletionInfo = (user = {}) => {
+  if (!user.deletionScheduledAt) return null;
+  const scheduledAt = new Date(user.deletionScheduledAt);
+  const now = new Date();
+  const msLeft = scheduledAt.getTime() - now.getTime();
+  const daysLeft = Math.max(0, Math.ceil(msLeft / (24 * 60 * 60 * 1000)));
+  return {
+    scheduledAt,
+    daysLeft,
+    label: daysLeft > 0 ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left` : "Due now",
+  };
+};
 function StatCard({ icon: Icon, title, value }) {
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
@@ -84,6 +100,29 @@ export default function AdminCandidateDetailPage() {
   const candidate = data?.candidate;
   const applications = data?.applications || [];
   const isBlocked = candidate?.user?.status === "blocked";
+  const isDeleted = candidate?.user?.status === "deleted";
+  const deletionInfo = getDeletionInfo(candidate?.user);
+
+
+  const reviewCandidateAvatar = async (decision) => {
+    if (!candidate?.id) return;
+    setAction(`avatar-${decision}`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/candidates/${candidate.id}/avatar/${decision}`, {
+        method: "PATCH",
+        body: decision === "reject" ? JSON.stringify({ reason: "Profile photo did not meet KitchenJobs guidelines." }) : undefined,
+      });
+      const result = await readApiJson(response, `Unable to ${decision} profile photo.`);
+      setMessage(result.message || `Profile photo ${decision === "approve" ? "approved" : "rejected"}.`);
+      await loadCandidate();
+    } catch (requestError) {
+      setError(requestError.message || `Unable to ${decision} profile photo.`);
+    } finally {
+      setAction("");
+    }
+  };
 
   const updateUserStatus = async () => {
     const nextStatus = isBlocked ? "active" : "blocked";
@@ -105,6 +144,30 @@ export default function AdminCandidateDetailPage() {
     }
   };
 
+
+  const forceDeleteCandidate = async () => {
+    if (!candidate?.id) return;
+    const confirmed = window.confirm(
+      "Delete this candidate account immediately? This revokes access now and cannot be undone from this screen."
+    );
+    if (!confirmed) return;
+
+    setAction("force-delete");
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/candidates/${candidate.id}/force-delete`, {
+        method: "DELETE",
+      });
+      const result = await readApiJson(response, "Unable to delete candidate account.");
+      setMessage(result.message || "Candidate account deleted immediately.");
+      await loadCandidate();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to delete candidate account.");
+    } finally {
+      setAction("");
+    }
+  };
   if (loading) {
     return (
       <div className="grid min-h-[420px] place-items-center rounded-2xl border border-gray-200 bg-white">
@@ -172,6 +235,59 @@ export default function AdminCandidateDetailPage() {
         <StatCard icon={BriefcaseBusiness} title="Applications" value={candidate.applicationsCount || applications.length} />
         <StatCard icon={Bookmark} title="Saved jobs" value={candidate.savedJobsCount || 0} />
       </div>
+
+      {deletionInfo ? (
+        <SectionCard title="Account deletion timer" description="Candidate requested account deletion. Login before the scheduled date cancels the request automatically.">
+          <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm text-amber-800">
+            <p className="font-black">{deletionInfo.label}</p>
+            <p className="mt-1">Scheduled date: <span className="font-bold">{formatDate(candidate.user?.deletionScheduledAt)}</span></p>
+            {candidate.user?.deletionReason ? <p className="mt-1">Reason: <span className="font-bold">{candidate.user.deletionReason}</span></p> : null}
+          </div>
+        </SectionCard>
+      ) : null}
+      <SectionCard title="Profile photo review" description="New candidate profile photos appear only after admin approval.">
+        {candidate.avatarReview?.status === "pending" ? (
+          <div className="flex flex-col gap-5 md:flex-row md:items-center">
+            <div className="h-32 w-32 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
+              {candidate.avatarReview?.pendingPreviewUrl ? (
+                <Image src={candidate.avatarReview.pendingPreviewUrl} alt="Pending profile photo" width={128} height={128} className="h-full w-full object-cover" unoptimized />
+              ) : (
+                <div className="grid h-full w-full place-items-center text-sm font-bold text-orange-600">Preview unavailable</div>
+              )}
+            </div>
+            <div className="flex-1">
+              <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-black text-amber-700">Pending admin review</span>
+              <p className="mt-3 text-sm text-gray-600">Uploaded: <span className="font-bold">{formatDate(candidate.avatarReview.uploadedAt)}</span></p>
+              <p className="mt-1 text-sm text-gray-600">File: <span className="font-bold">{candidate.avatarReview.pendingOriginalName || "Profile photo"}</span></p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => reviewCandidateAvatar("approve")}
+                  disabled={action === "avatar-approve"}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {action === "avatar-approve" ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                  Approve photo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => reviewCandidateAvatar("reject")}
+                  disabled={action === "avatar-reject"}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-100 px-5 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60"
+                >
+                  {action === "avatar-reject" ? <Loader2 size={16} className="animate-spin" /> : <XCircle size={16} />}
+                  Reject photo
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">
+            Current status: <span className="font-black capitalize text-gray-900">{candidate.avatarReview?.status || "none"}</span>
+            {candidate.avatarReview?.rejectionReason ? <p className="mt-2 text-red-600">Reason: {candidate.avatarReview.rejectionReason}</p> : null}
+          </div>
+        )}
+      </SectionCard>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <SectionCard title="Contact details" description="Account and candidate profile information.">
@@ -248,3 +364,5 @@ export default function AdminCandidateDetailPage() {
     </div>
   );
 }
+
+

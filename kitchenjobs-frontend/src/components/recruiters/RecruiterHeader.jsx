@@ -1,7 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   BriefcaseBusiness,
   BarChart3,
@@ -21,7 +22,7 @@ import { HIRING_SOLUTIONS_MENU } from "@/constants/hiringSolutionsMenu";
 import { HIRING_SOLUTIONS_MENU as HIRE_BY_ROLE_MENU } from "@/constants/hireByRoleMenu";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
-import { apiFetch } from "@/lib/apiClient";
+import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import DashboardNotificationButton from "@/components/common/DashboardNotificationButton";
 
 const resourceLinks = [
@@ -38,15 +39,17 @@ const profileLinks = [
   { name: "Manage Job Posts", href: "/recruiter/dashboard", icon: BriefcaseBusiness },
   { name: "ATS Pipeline", href: "/recruiter/ats", icon: FileText },
   { name: "Analytics & Reports", href: "/recruiter/analytics", icon: BarChart3 },
-  { name: "Candidate Database", href: "/recruiter/candidates", icon: Users },
-  { name: "Endorsements", href: "/recruiter/endorsements", icon: ShieldCheck },
+  { name: "Candidate Database", href: "/recruiter/candidates", icon: Users, entitlement: "database" },
+  { name: "Endorsements", href: "/recruiter/endorsements", icon: ShieldCheck, entitlement: "endorsements" },
   { name: "Edit Profile", href: "/recruiter/profile/edit", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },
 ];
 
 export default function RecruiterHeader() {
+  const router = useRouter();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [plan, setPlan] = useState(null);
   const profileRef = useRef(null);
   const dispatch = useAppDispatch();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
@@ -54,6 +57,13 @@ export default function RecruiterHeader() {
   const displayName = user?.name || "Recruiter";
   const displayEmail = user?.email || "Manage hiring, profile and job posts";
   const avatarInitial = displayName.charAt(0).toUpperCase();
+  const visibleProfileLinks = profileLinks.filter((item) => {
+    if (item.entitlement === "database") {
+      return Number(plan?.resumeSearchCredits || 0) > 0 || Number(plan?.candidateUnlocks || 0) > 0;
+    }
+    if (item.entitlement === "endorsements") return Number(plan?.endorsementCredits || 0) > 0;
+    return true;
+  });
 
   const handleLogout = async () => {
     try {
@@ -64,10 +74,11 @@ export default function RecruiterHeader() {
       // Local cleanup still runs if the network request fails.
     }
 
-    localStorage.removeItem("kitchenjobs_user");
-    localStorage.removeItem("kitchenjobs_access_token");
+    clearClientSession({ code: "USER_LOGOUT" });
     dispatch(logout());
     setIsProfileOpen(false);
+    router.replace("/recruiter");
+    router.refresh();
   };
 
   useEffect(() => {
@@ -80,6 +91,16 @@ export default function RecruiterHeader() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!isRecruiterLoggedIn) return;
+    let active = true;
+    apiFetch("/recruiter/profile")
+      .then((response) => response.json())
+      .then((result) => { if (active) setPlan(result.data?.recruiter?.plan || {}); })
+      .catch(() => { if (active) setPlan({}); });
+    return () => { active = false; };
+  }, [isRecruiterLoggedIn]);
 
   return (
     <nav className="hidden items-center gap-8 lg:flex">
@@ -128,7 +149,7 @@ export default function RecruiterHeader() {
         {!isRecruiterLoggedIn ? (
           <>
            <Link
-              href="/recruiter/billing"
+              href="/recruiter-pricing"
               className="rounded-xl border border-orange-200 bg-white px-5 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
             >
               View Plans
@@ -174,7 +195,7 @@ export default function RecruiterHeader() {
                   </div>
 
                   <div className="p-2">
-                    {profileLinks.map((item) => {
+                    {visibleProfileLinks.map((item) => {
                       const Icon = item.icon;
 
                       return (

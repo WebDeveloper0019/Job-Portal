@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import {
   assertRecruiterCanPublishJob,
   assertRecruiterCanScheduleInterview,
+  assertRecruiterScreeningQuestionLimit,
   getRecruiterPlanEntitlements,
 } from "../utils/recruiterPlans.js";
 
@@ -16,7 +17,37 @@ test("recruiter plan catalog exposes job, unlock and AI entitlements", () => {
   assert.equal(growth.featuredJobCredits, 5);
   assert.equal(growth.candidateUnlocks, 200);
   assert.equal(growth.aiCredits, 1000);
+  assert.equal(growth.customScreeningQuestionsPerJob, 5);
   assert.equal(growth.analyticsLevel, "advanced");
+});
+
+test("custom screening questions follow the recruiter plan per job", () => {
+  assert.throws(
+    () => assertRecruiterScreeningQuestionLimit(
+      { plan: { name: "Free" } },
+      [{ question: "Custom question" }]
+    ),
+    /default screening questions only/
+  );
+
+  assert.doesNotThrow(() => assertRecruiterScreeningQuestionLimit(
+    { plan: { name: "Starter" } },
+    Array.from({ length: 3 }, (_, index) => ({ question: `Question ${index + 1}` }))
+  ));
+
+  assert.throws(
+    () => assertRecruiterScreeningQuestionLimit(
+      { plan: { name: "Starter" } },
+      Array.from({ length: 4 }, (_, index) => ({ question: `Question ${index + 1}` }))
+    ),
+    /allows 3 custom screening questions/
+  );
+
+  assert.doesNotThrow(() => assertRecruiterScreeningQuestionLimit(
+    { plan: { name: "Free" } },
+    Array.from({ length: 2 }, (_, index) => ({ question: `Legacy ${index + 1}` })),
+    { existingQuestionCount: 2 }
+  ));
 });
 
 test("recruiter cannot publish without verification or job credits", () => {

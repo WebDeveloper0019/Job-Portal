@@ -1,0 +1,19 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/new/layout,_N_T_/new/(admin)/layout,_N_T_/new/(admin)/(others-pages)/layout,_N_T_/new/(admin)/(others-pages)/(forms)/layout,_N_T_/new/(admin)/(others-pages)/(forms)/form-elements/layout,_N_T_/new/(admin)/(others-pages)/(forms)/form-elements/page,_N_T_/new/form-elements"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/new/!KGFkbWluKQ/!KG90aGVycy1wYWdlcyk/!KGZvcm1zKQ/form-elements/__PAGE__",
+    "/new/!KGFkbWluKQ/!KG90aGVycy1wYWdlcyk/!KGZvcm1zKQ/form-elements",
+    "/new/!KGFkbWluKQ/!KG90aGVycy1wYWdlcyk/!KGZvcm1zKQ",
+    "/new/!KGFkbWluKQ/!KG90aGVycy1wYWdlcyk",
+    "/new/!KGFkbWluKQ",
+    "/new",
+    "/_index",
+    "/_head"
+  ]
+}

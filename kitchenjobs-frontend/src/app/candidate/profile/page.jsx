@@ -1,9 +1,9 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -11,102 +11,314 @@ import {
   Check,
   FileText,
   GraduationCap,
+  Languages,
+  Loader2,
   MapPin,
+  Mic,
   Pencil,
   Plus,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
   UserRound,
   X,
 } from "lucide-react";
-import { apiFetch, apiPath } from "@/lib/apiClient";
+import { apiFetch, apiPath, clearClientSession } from "@/lib/apiClient";
+import { getUserSafeErrorMessage } from "@/lib/apiErrors";
+import { SimpleLoader } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 
-const profileItems = [
-  { label: "Basic Details", done: true },
-  { label: "Job Preferences", done: true },
-  { label: "Skills", done: true },
-  { label: "Experience", done: false },
-  { label: "Education", done: false },
-  { label: "Resume", done: false },
-];
-
 const roleSuggestions = [
+  "Kitchen Helper",
+  "Kitchen Cleaner",
+  "Dishwasher",
+  "Utility Staff",
   "Commis Chef",
-  "Demi Chef",
-  "Chef de Partie",
+  "Tandoor Chef",
+  "Continental Chef",
+  "Bakery Chef",
+  "Steward",
+  "QSR Crew",
+  "Food Packing Staff",
+  "Kitchen Supervisor",
+  "Kitchen Manager",
   "Sous Chef",
   "Executive Chef",
-  "Pastry Chef",
-  "Bakery Chef",
-  "Kitchen Helper",
-  "Steward",
-  "Bartender",
-  "Waiter",
   "Restaurant Manager",
-  "Hotel Manager",
+  "Cloud Kitchen Manager",
+  "Food Safety Executive",
+  "Operations Manager",
+  "Pot Washer",
+  "Utensil Washer",
+  "Utility Boy",
+  "Scullery Staff",
+  "Kitchen Staff",
+  "Kitchen Assistant",
+  "Cook Helper",
+  "Prep Cook",
+  "Vegetable Cutter",
+  "Kitchen Trainee",
+  "Commis 1",
+  "Commis 2",
+  "Commis 3",
+  "Demi Chef",
+  "Chef de Partie",
+  "Senior Chef de Partie",
+  "Junior Sous Chef",
+  "Executive Sous Chef",
+  "Head Chef",
+  "Corporate Chef",
+  "Indian Curry Chef",
+  "South Indian Chef",
+  "Chinese Chef",
+  "Multi Cuisine Chef",
+  "Pantry Chef",
+  "Cold Kitchen Chef",
+  "Grill Chef",
+  "Pizza Chef",
+  "Biryani Cook",
+  "Breakfast Chef",
+  "Banquet Chef",
+  "Production Chef",
+  "Central Kitchen Chef",
+  "Cloud Kitchen Chef",
+  "Pastry Chef",
+  "Baker",
+  "Cake Decorator",
+  "Halwai",
+  "Butcher",
+  "Fast Food Crew",
+  "Food Production Associate",
+  "Food Dispatch Executive",
+  "Counter Staff",
+  "Catering Staff",
+  "Canteen Cook",
+  "Mess Cook",
+  "Cook",
+  "Line Cook",
+  "Kitchen Captain",
+  "Central Kitchen Manager",
+  "Food Production Manager",
+  "Stewarding Supervisor",
+  "Chief Steward",
+  "Store Keeper",
+  "Purchase Executive",
+  "Inventory Executive",
+  "Cost Controller",
+  "Hygiene Officer",
+  "Quality Controller",
+  "F&B Associate",
+  "Waiter",
+  "Captain",
+  "Restaurant Supervisor",
+  "Barista",
+  "Bartender",
   "Housekeeping Staff",
   "Front Office Executive",
+  "Hotel Manager",
+  "F&B Manager",
+  "General Manager - Restaurant",
 ];
 
-const locationSuggestions = [
-  "Delhi",
-  "Gurgaon",
-  "Noida",
-  "Mumbai",
-  "Bengaluru",
-  "Goa",
-  "Pune",
-  "Hyderabad",
-  "Chennai",
-  "Kolkata",
+const countryOptions = ["India", "United Arab Emirates", "Qatar", "Saudi Arabia", "Kuwait", "Oman", "Bahrain"];
+const cityByCountry = {
+  India: ["Delhi", "Gurgaon", "Noida", "Mumbai", "Bengaluru", "Goa", "Pune", "Hyderabad", "Chennai", "Kolkata", "Jaipur", "Ahmedabad", "Lucknow", "Chandigarh"],
+  "United Arab Emirates": ["Dubai", "Abu Dhabi", "Sharjah", "Ajman", "Ras Al Khaimah"],
+  Qatar: ["Doha", "Al Wakrah", "Al Rayyan"],
+  "Saudi Arabia": ["Riyadh", "Jeddah", "Dammam", "Mecca", "Medina"],
+  Kuwait: ["Kuwait City", "Hawally", "Salmiya"],
+  Oman: ["Muscat", "Salalah", "Sohar"],
+  Bahrain: ["Manama", "Riffa", "Muharraq"],
+};
+
+const experienceOptions = Array.from({ length: 101 }, (_, years) => ({
+  label: years === 0 ? "Fresher" : `${years} ${years === 1 ? "Year" : "Years"}`,
+  value: years === 0 ? "Fresher" : `${years} Years`,
+}));
+
+const yearOptions = Array.from({ length: 60 }, (_, index) => String(new Date().getFullYear() - index));
+const departmentSuggestions = ["Kitchen Operations", "Food Production", "Cloud Kitchen", "QSR Operations", "Bakery & Pastry", "Tandoor", "Indian Kitchen", "Continental Kitchen", "Pantry", "Utility & Stewarding", "Stores & Inventory", "F&B Service", "Restaurant Management", "Hotel Operations", "Housekeeping", "Front Office"];
+const cuisineSuggestions = ["Indian", "Tandoor", "Continental", "Chinese", "Bakery", "Pastry", "South Indian", "Italian", "Food Safety"];
+const workplaceSuggestions = ["Hotel", "Restaurant", "Cloud Kitchen", "Central Kitchen", "Cafe", "Bakery", "QSR", "Resort", "Catering", "Banquet", "Food Court", "Canteen", "Mess", "Cruise Kitchen"];
+const skillSuggestions = ["Kitchen Cleaning", "Dishwashing", "Pot Washing", "Utensil Washing", "Scullery Operations", "Stewarding", "Garbage Handling", "Floor Cleaning", "Surface Sanitization", "Vegetable Washing", "Vegetable Cutting", "Food Preparation", "Kitchen Hygiene", "Tandoor", "Indian Cuisine", "Continental", "Bakery", "Food Packing", "Order Dispatch", "Inventory", "Store Management", "Guest Service", "Food Safety", "FSSAI"];
+
+const simpleRoleOptions = [
+  "Kitchen Helper",
+  "Dishwasher",
+  "Kitchen Cleaner",
+  "Utility Staff",
+  "Cook",
+  "Commis Chef",
+  "Tandoor Chef",
+  "Bakery Chef",
+  "Steward",
+  "Waiter",
+  "Packing Staff",
+  "Kitchen Supervisor",
+  "Sous Chef",
+  "Executive Chef",
 ];
 
-const departmentSuggestions = [
-  "Kitchen Operations",
-  "Bakery & Pastry",
-  "F&B Service",
-  "Housekeeping",
-  "Front Office",
-  "Restaurant Management",
-  "Hotel Operations",
-];
-
-const cuisineSuggestions = [
-  "Indian",
+const simpleSkillOptions = [
+  "Cleaning",
+  "Dishwashing",
+  "Vegetable Cutting",
+  "Food Preparation",
   "Tandoor",
-  "Continental",
-  "Chinese",
+  "Indian Cooking",
   "Bakery",
-  "Pastry",
-  "South Indian",
-  "Italian",
-  "Food Safety",
+  "Packing",
+  "Stewarding",
+  "Hygiene",
+  "Inventory",
+  "Guest Service",
 ];
 
-const workplaceSuggestions = [
-  "Hotel",
-  "Restaurant",
-  "Cloud Kitchen",
-  "Cafe",
-  "Bakery",
-  "Resort",
-  "Catering",
+const simpleSalaryOptions = [10000, 12000, 15000, 18000, 20000, 25000, 30000, 40000, 50000];
+const simpleOptionLabels = {
+  hi: {
+    "Kitchen Helper": "किचन हेल्पर",
+    Dishwasher: "बर्तन धोने वाला",
+    "Kitchen Cleaner": "किचन सफाई कर्मचारी",
+    "Utility Staff": "यूटिलिटी स्टाफ",
+    Cook: "कुक",
+    "Commis Chef": "Commis Chef / जूनियर शेफ",
+    "Tandoor Chef": "तंदूर शेफ",
+    "Continental Chef": "कॉन्टिनेंटल शेफ",
+    "Bakery Chef": "बेकरी शेफ",
+    Steward: "स्टेवर्ड",
+    Waiter: "वेटर",
+    "QSR Crew": "QSR स्टाफ",
+    "Food Packing Staff": "फूड पैकिंग स्टाफ",
+    "Packing Staff": "पैकिंग स्टाफ",
+    "Kitchen Supervisor": "किचन सुपरवाइजर",
+    "Sous Chef": "Sous Chef / सीनियर शेफ",
+    "Executive Chef": "Executive Chef / हेड शेफ",
+    Delhi: "दिल्ली",
+    Gurgaon: "गुरुग्राम",
+    Gurugram: "गुरुग्राम",
+    Noida: "नोएडा",
+    Mumbai: "मुंबई",
+    Bengaluru: "बेंगलुरु",
+    Bangalore: "बेंगलुरु",
+    Goa: "गोवा",
+    Cleaning: "सफाई",
+    Dishwashing: "बर्तन धोना",
+    "Vegetable Cutting": "सब्जी काटना",
+    "Food Preparation": "खाना तैयार करना",
+    Tandoor: "तंदूर काम",
+    "Indian Cooking": "भारतीय खाना बनाना",
+    Bakery: "बेकरी काम",
+    Packing: "पैकिंग",
+    Stewarding: "स्टेवर्डिंग",
+    Hygiene: "साफ-सफाई / Hygiene",
+    Inventory: "स्टॉक संभालना",
+    "Guest Service": "गेस्ट सर्विस",
+    Fresher: "फ्रेशर",
+    "1 Year": "1 साल",
+    "2 Years": "2 साल",
+    "3 Years": "3 साल",
+    "5 Years": "5 साल",
+    "10 Years": "10 साल",
+    Immediate: "तुरंत",
+    "7 days": "7 दिन",
+    "15 days": "15 दिन",
+    "30 days": "30 दिन",
+  },
+  hinglish: {
+    Dishwasher: "Dishwasher / bartan dhona",
+    "Kitchen Cleaner": "Kitchen cleaner / safai",
+    "Utility Staff": "Utility staff",
+    "Food Packing Staff": "Food packing staff",
+    "Packing Staff": "Packing staff",
+    Cleaning: "Cleaning / safai",
+    Dishwashing: "Dishwashing / bartan",
+    "Vegetable Cutting": "Vegetable cutting",
+    "Food Preparation": "Food preparation",
+    Hygiene: "Hygiene / safai",
+    Inventory: "Inventory / stock",
+    Immediate: "Immediate / turant",
+    "7 days": "7 days / 7 din",
+    "15 days": "15 days / 15 din",
+    "30 days": "30 days / 30 din",
+  },
+};
+
+const getSimpleOptionLabel = (value, language) => {
+  const raw = String(value || "");
+  return simpleOptionLabels[language]?.[raw] || raw;
+};
+
+const formatSimpleSalaryLabel = (amount, language) => {
+  const formatted = formatSalaryAmount(amount, "monthly");
+  if (language === "hi") return `${formatted.replace("/month", "")}/महीना`;
+  if (language === "hinglish") return `${formatted.replace("/month", "")}/mahina`;
+  return formatted;
+};
+const simpleNoticeOptions = ["Immediate", "7 days", "15 days", "30 days"];
+
+const monthlySalaryOptions = Array.from({ length: 41 }, (_, index) => index * 5000);
+const yearlySalaryOptions = Array.from({ length: 51 }, (_, index) => index * 100000);
+const salaryPeriodOptions = [
+  { label: "Monthly", value: "monthly" },
+  { label: "Yearly / LPA", value: "yearly" },
+];
+
+const currencySymbol = "\u20B9";
+
+const formatSalaryAmount = (amount = 0, period = "monthly") => {
+  const value = Number(amount) || 0;
+  if (!value) return "Not Added";
+  if (period === "yearly") {
+    const lpa = value / 100000;
+    return `${currencySymbol}${Number.isInteger(lpa) ? lpa : lpa.toFixed(1)} LPA`;
+  }
+  return `${currencySymbol}${value.toLocaleString("en-IN")}/month`;
+};
+
+const formatSalaryRange = (min = 0, max = 0, period = "monthly") => {
+  const start = Number(min) || 0;
+  const end = Number(max) || 0;
+  if (!start && !end) return "Not Added";
+  if (!start || !end || start === end) return formatSalaryAmount(start || end, period);
+  if (period === "yearly") {
+    const startLpa = start / 100000;
+    const endLpa = end / 100000;
+    const formatLpa = (value) => (Number.isInteger(value) ? value : value.toFixed(1));
+    return `${currencySymbol}${formatLpa(startLpa)} - ${currencySymbol}${formatLpa(endLpa)} LPA`;
+  }
+  return `${currencySymbol}${start.toLocaleString("en-IN")} - ${currencySymbol}${end.toLocaleString("en-IN")}/month`;
+};
+
+const profileQuickLinks = [
+  { label: "Preferences", id: "preferences" },
+  { label: "Education", id: "education" },
+  { label: "Skills", id: "skills" },
+  { label: "Work Experience", id: "work-experience" },
+  { label: "Languages", id: "languages" },
+  { label: "Summary", id: "summary" },
+  { label: "Resume", id: "resume" },
 ];
 
 const defaultProfile = {
   name: "",
   email: "",
   phone: "",
+  country: "India",
   city: "",
+  gender: "",
   dateOfBirth: "",
   avatar: "",
+  avatarReview: { status: "none", hasPendingAvatar: false, rejectionReason: "" },
   preferredRole: "",
   preferredLocation: "",
-  expectedSalary: "",
-  jobType: "",
+  expectedSalaryMin: "",
+  expectedSalaryMax: "",
+  salaryPeriod: "monthly",
+  jobType: "full_time",
   availabilityStatus: "actively_looking",
   noticePeriod: "",
   availableFrom: "",
@@ -115,6 +327,7 @@ const defaultProfile = {
   cuisineSpecialization: "",
   preferredWorkplace: "",
   currentSalary: "",
+  currentSalaryPeriod: "monthly",
   openToRelocate: false,
   openToLiveIn: false,
   languagesText: "",
@@ -122,154 +335,17 @@ const defaultProfile = {
   certificatesText: "",
   currentRole: "",
   currentCompany: "",
+  experienceCity: "",
   experienceStartDate: "",
   experienceEndDate: "",
   experienceDescription: "",
-  experience: "",
-  education: "",
+  experience: "Fresher",
+  bio: "",
   educationEntries: [],
   skills: [],
+  profileCompletion: 0,
+  resume: null,
 };
-
-const normalizeJobType = (jobType = "") => {
-  const normalized = String(jobType).toLowerCase().replace(/[\s-]+/g, "_");
-  const allowedTypes = ["full_time", "part_time", "internship", "contract", "temporary"];
-
-  return allowedTypes.includes(normalized) ? normalized : "full_time";
-};
-
-const parseExperienceMonths = (experience = "") => {
-  const value = String(experience).match(/\d+/)?.[0];
-  if (!value) return 0;
-
-  return Number(value) * 12;
-};
-
-const createEducationEntry = () => ({
-  id: `education-${Date.now()}`,
-  level: "certification",
-  course: "",
-  institute: "",
-  city: "",
-  startYear: "",
-  endYear: "",
-});
-
-
-const normalizeAvatarUrl = (value = "") => {
-  const avatar = String(value || "").trim();
-  if (!avatar) return "";
-  if (/googleusercontent\.com/i.test(avatar)) return "";
-  if (avatar.startsWith("blob:") || avatar.startsWith("data:") || avatar.startsWith("http")) {
-    return avatar;
-  }
-  if (avatar.startsWith("/api/proxy/")) {
-    return avatar;
-  }
-  if (avatar.startsWith("/api/v1/")) {
-    return apiPath(avatar.replace(/^\/api\/v1\/?/, ""));
-  }
-  if (avatar.startsWith("/candidate/avatar")) {
-    return apiPath(avatar);
-  }
-  return avatar;
-};
-const formatExperienceMonths = (months = 0) => {
-  const total = Number(months) || 0;
-  if (total <= 0) return "Fresher";
-  const years = Math.floor(total / 12);
-  const remainingMonths = total % 12;
-  return [
-    years ? years + " " + (years === 1 ? "Year" : "Years") : "",
-    remainingMonths
-      ? remainingMonths + " " + (remainingMonths === 1 ? "Month" : "Months")
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-};
-
-const formatSalaryPreference = (preferences = {}) => {
-  const min = Number(preferences.expectedSalaryMin) || 0;
-  const max = Number(preferences.expectedSalaryMax) || 0;
-  const period = preferences.salaryPeriod === "yearly" ? "year" : "month";
-
-  if (!min && !max) return "";
-  if (min && max) {
-    return "Rs. " + min.toLocaleString("en-IN") + " - " + max.toLocaleString("en-IN") + "/" + period;
-  }
-  return "Rs. " + (min || max).toLocaleString("en-IN") + "/" + period;
-};
-
-const parseSalaryAmount = (value = "", label = "salary") => {
-  const raw = String(value || "").trim();
-  if (!raw) return undefined;
-  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
-    throw new Error(`Enter a valid ${label} amount.`);
-  }
-
-  const normalized = raw.replace(/,/g, "").toLowerCase();
-  const match = normalized.match(/\d+(?:\.\d+)?/);
-  if (!match) throw new Error(`Enter a valid ${label} amount.`);
-
-  let amount = Number(match[0]);
-  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
-  else if (/\bk\b/.test(normalized)) amount *= 1000;
-
-  amount = Math.round(amount);
-  if (!Number.isFinite(amount) || amount < 0) {
-    throw new Error(`Enter a valid ${label} amount.`);
-  }
-  if (amount > 12000000) {
-    throw new Error(`${label} looks too high. Please enter a realistic amount.`);
-  }
-
-  return amount;
-};
-
-const parseSalaryPreference = (value = "") => {
-  const raw = String(value || "").trim();
-  if (!raw) {
-    return {
-      expectedSalaryMin: undefined,
-      expectedSalaryMax: undefined,
-      salaryPeriod: "monthly",
-    };
-  }
-
-  if (/[<>]|https?:\/\/|www\./i.test(raw)) {
-    throw new Error("Enter salary amount only. Links or HTML are not allowed.");
-  }
-
-  const normalized = raw.replace(/,/g, "").toLowerCase();
-  const numbers =
-    normalized.match(/\d+(?:\.\d+)?/g)?.map((item) => {
-      let amount = Number(item);
-      if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
-      else if (/\bk\b/.test(normalized)) amount *= 1000;
-      return Math.round(amount);
-    }) || [];
-  const hasYearly = /year|lpa|annual/i.test(raw);
-  const min = numbers[0];
-  const max = numbers[1] || numbers[0];
-
-  if (!min || !Number.isFinite(min) || min < 0) {
-    throw new Error("Enter a valid expected salary amount.");
-  }
-  if (max > 12000000) {
-    throw new Error("Expected salary looks too high. Please enter a realistic amount.");
-  }
-  if (max < min) {
-    throw new Error("Maximum expected salary must be higher than minimum expected salary.");
-  }
-
-  return {
-    expectedSalaryMin: min,
-    expectedSalaryMax: max,
-    salaryPeriod: hasYearly ? "yearly" : "monthly",
-  };
-};
-
 
 const splitList = (value = "") =>
   String(value || "")
@@ -278,100 +354,54 @@ const splitList = (value = "") =>
     .filter(Boolean);
 
 const joinList = (items = []) => (Array.isArray(items) ? items.join(", ") : "");
-
 const formatDateInput = (value) => (value ? String(value).slice(0, 10) : "");
-const mapCandidateToForm = (candidate, authUser) => {
-  const account = candidate?.user || authUser || {};
-  const preferences = candidate?.jobPreferences || {};
-  const educationEntries =
-    Array.isArray(candidate?.education) && candidate.education.length
-      ? candidate.education.map((item, index) => ({
-          id: item._id || "education-" + index,
-          level: item.level || "other",
-          course: item.course || "",
-          institute: item.institute || "",
-          city: item.city || "",
-          startYear: item.startYear ? String(item.startYear) : "",
-          endYear: item.endYear ? String(item.endYear) : "",
-        }))
-      : defaultProfile.educationEntries;
-  const experienceEntries = Array.isArray(candidate?.experience)
-    ? candidate.experience
-    : [];
-  const firstExperience = experienceEntries[0] || {};
 
-  return {
-    ...defaultProfile,
-    name: account.name || authUser?.name || "",
-    email: account.email || authUser?.email || "",
-    phone: account.phone || authUser?.phone || "",
-    city: candidate?.currentCity || authUser?.city || authUser?.location || "",
-    dateOfBirth: candidate?.dateOfBirth
-      ? String(candidate.dateOfBirth).slice(0, 10)
-      : "",
-    avatar: normalizeAvatarUrl(account.avatar || authUser?.avatar || ""),
-    preferredRole: preferences.preferredRoles?.[0] || "",
-    preferredLocation: preferences.preferredLocations?.[0] || "",
-    expectedSalary: formatSalaryPreference(preferences),
-    jobType: preferences.jobTypes?.[0] || defaultProfile.jobType,
-    availabilityStatus: preferences.availabilityStatus || defaultProfile.availabilityStatus,
-    noticePeriod: preferences.noticePeriod || "",
-    availableFrom: formatDateInput(preferences.availableFrom),
-    preferredShift: preferences.shiftTypes?.[0] || defaultProfile.preferredShift,
-    department: joinList(candidate?.hospitalityDepartments),
-    cuisineSpecialization: joinList(candidate?.cuisineSpecializations),
-    preferredWorkplace: joinList(preferences.preferredWorkplaces),
-    currentSalary: preferences.currentSalary ? String(preferences.currentSalary) : "",
-    openToRelocate: Boolean(preferences.willingToRelocate),
-    openToLiveIn: Boolean(preferences.openToLiveIn),
-    languagesText: joinList(candidate?.languages),
-    englishLevel: candidate?.englishLevel || "",
-    certificatesText: joinList(candidate?.certificates),
-    currentRole: candidate?.headline || firstExperience.title || "",
-    currentCompany: firstExperience.company || "",
-    experienceStartDate: formatDateInput(firstExperience.startDate),
-    experienceEndDate: formatDateInput(firstExperience.endDate),
-    experienceDescription: firstExperience.description || "",
-    experience: formatExperienceMonths(candidate?.totalExperienceMonths),
-    education: educationEntries[0]?.course || "",
-    educationEntries,
-    experienceEntries,
-    skills: Array.isArray(candidate?.skills) && candidate.skills.length
-      ? candidate.skills
-      : [],
-    profileCompletion: Number(candidate?.profileCompletion) || 0,
-    resume: candidate?.resume || null,
-  };
+const normalizeJobType = (jobType = "") => {
+  const normalized = String(jobType).toLowerCase().replace(/[\s-]+/g, "_");
+  return ["full_time", "part_time", "internship", "contract", "temporary"].includes(normalized)
+    ? normalized
+    : "full_time";
 };
 
-const buildProfileChecklist = (data) => [
-  { label: "Basic Details", done: Boolean(data.name && data.city) },
-  {
-    label: "Job Preferences",
-    done: Boolean(data.preferredRole || data.preferredLocation || data.jobType),
-  },
-  { label: "Skills", done: Boolean(data.skills?.length) },
-  {
-    label: "Experience",
-    done: Boolean(
-      parseExperienceMonths(data.experience) ||
-        data.currentRole ||
-        data.experienceEntries?.length
-    ),
-  },
-  {
-    label: "Education",
-    done: Boolean(
-      data.educationEntries?.some((entry) => entry.course || entry.institute)
-    ),
-  },
-  {
-    label: "Resume",
-    done: Boolean(
-      data.resume?.originalName || data.resume?.url || data.resume?.signedUrl
-    ),
-  },
-];
+const parseExperienceMonths = (experience = "") => {
+  const raw = String(experience || "").toLowerCase();
+  if (!raw || raw.includes("fresh")) return 0;
+  const value = raw.match(/\d+/)?.[0];
+  return value ? Number(value) * 12 : 0;
+};
+
+const formatExperienceMonths = (months = 0) => {
+  const years = Math.floor((Number(months) || 0) / 12);
+  return years <= 0 ? "Fresher" : `${years} ${years === 1 ? "Year" : "Years"}`;
+};
+
+const normalizeAvatarUrl = (value = "") => {
+  const avatar = String(value || "").trim();
+  if (!avatar || /googleusercontent\.com/i.test(avatar)) return "";
+  if (avatar.startsWith("blob:") || avatar.startsWith("data:") || avatar.startsWith("http")) return avatar;
+  if (avatar.startsWith("/api/v1/")) return apiPath(avatar.replace(/^\/api\/v1\/?/, ""));
+  if (avatar.startsWith("/candidate/avatar")) return apiPath(avatar);
+  return avatar;
+};
+
+const createEducationEntry = () => ({
+  id: `education-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+  level: "certification",
+  course: "",
+  institute: "",
+  city: "",
+  startYear: "",
+  endYear: "",
+});
+
+const formatSalaryPreference = (preferences = {}) =>
+  formatSalaryRange(preferences.expectedSalaryMin, preferences.expectedSalaryMax, preferences.salaryPeriod || "monthly");
+
+const normalizeSalaryValue = (value = "") => {
+  const amount = Number(value) || 0;
+  if (!amount) return undefined;
+  return amount;
+};
 
 const normalizeEducationEntries = (entries = []) =>
   entries
@@ -385,16 +415,143 @@ const normalizeEducationEntries = (entries = []) =>
       endYear: entry.endYear ? Number(entry.endYear) : undefined,
     }));
 
+const mapCandidateToForm = (candidate, authUser) => {
+  const account = candidate?.user || authUser || {};
+  const preferences = candidate?.jobPreferences || {};
+  const educationEntries =
+    Array.isArray(candidate?.education) && candidate.education.length
+      ? candidate.education.map((item, index) => ({
+          id: item._id || `education-${index}`,
+          level: item.level || "other",
+          course: item.course || "",
+          institute: item.institute || "",
+          city: item.city || "",
+          startYear: item.startYear ? String(item.startYear) : "",
+          endYear: item.endYear ? String(item.endYear) : "",
+        }))
+      : [];
+  const firstExperience = Array.isArray(candidate?.experience) ? candidate.experience[0] || {} : {};
+  return {
+    ...defaultProfile,
+    name: account.name || authUser?.name || "",
+    email: account.email || authUser?.email || "",
+    phone: account.phone || authUser?.phone || "",
+    country: candidate?.country || authUser?.country || "India",
+    city: candidate?.currentCity || authUser?.city || authUser?.location || "",
+    gender: candidate?.gender || "",
+    dateOfBirth: formatDateInput(candidate?.dateOfBirth),
+    avatar: normalizeAvatarUrl(account.avatar || authUser?.avatar || ""),
+    avatarReview: candidate?.avatarReview || { status: "none", hasPendingAvatar: false, rejectionReason: "" },
+    preferredRole: preferences.preferredRoles?.[0] || "",
+    preferredLocation: preferences.preferredLocations?.[0] || "",
+    expectedSalaryMin: preferences.expectedSalaryMin ? String(preferences.expectedSalaryMin) : "",
+    expectedSalaryMax: preferences.expectedSalaryMax ? String(preferences.expectedSalaryMax) : "",
+    salaryPeriod: preferences.salaryPeriod || "monthly",
+    jobType: preferences.jobTypes?.[0] || defaultProfile.jobType,
+    availabilityStatus: preferences.availabilityStatus || defaultProfile.availabilityStatus,
+    noticePeriod: preferences.noticePeriod || "",
+    availableFrom: formatDateInput(preferences.availableFrom),
+    preferredShift: preferences.shiftTypes?.[0] || "",
+    department: joinList(candidate?.hospitalityDepartments),
+    cuisineSpecialization: joinList(candidate?.cuisineSpecializations),
+    preferredWorkplace: joinList(preferences.preferredWorkplaces),
+    currentSalary: preferences.currentSalary ? String(preferences.currentSalary) : "",
+    currentSalaryPeriod: preferences.salaryPeriod || "monthly",
+    openToRelocate: Boolean(preferences.willingToRelocate),
+    openToLiveIn: Boolean(preferences.openToLiveIn),
+    languagesText: joinList(candidate?.languages),
+    englishLevel: candidate?.englishLevel || "",
+    certificatesText: joinList(candidate?.certificates),
+    currentRole: candidate?.headline || firstExperience.title || "",
+    currentCompany: firstExperience.company || "",
+    experienceCity: firstExperience.city || "",
+    experienceStartDate: formatDateInput(firstExperience.startDate),
+    experienceEndDate: formatDateInput(firstExperience.endDate),
+    experienceDescription: firstExperience.description || "",
+    experience: formatExperienceMonths(candidate?.totalExperienceMonths),
+    bio: candidate?.bio || "",
+    educationEntries,
+    skills: Array.isArray(candidate?.skills) ? candidate.skills : [],
+    profileCompletion: Number(candidate?.profileCompletion) || 0,
+    resume: candidate?.resume || null,
+  };
+};
+
+const buildChecklist = (data) => [
+  { label: "Add name", points: 5, target: "basic", done: Boolean(data.name) },
+  { label: "Add current city", points: 8, target: "basic", done: Boolean(data.city) },
+  { label: "Add job title", points: 8, target: "experience", done: Boolean(data.currentRole) },
+  { label: "Add preferred role", points: 8, target: "preferences", done: Boolean(data.preferredRole) },
+  { label: "Add preferred location", points: 8, target: "preferences", done: Boolean(data.preferredLocation) },
+  { label: "Choose job type", points: 5, target: "preferences", done: Boolean(data.jobType) },
+  { label: "Add expected salary", points: 6, target: "preferences", done: Boolean(data.expectedSalaryMin || data.expectedSalaryMax) },
+  { label: "Add notice period or availability date", points: 6, target: "preferences", done: Boolean(data.noticePeriod || data.availableFrom) },
+  { label: "Add preferred shift", points: 4, target: "preferences", done: Boolean(data.preferredShift) },
+  { label: "Add relocation/live-in preference", points: 4, target: "preferences", done: Boolean(data.openToRelocate || data.openToLiveIn) },
+  { label: "Add department", points: 6, target: "languages", done: Boolean(data.department) },
+  { label: "Add cuisine specialization", points: 6, target: "languages", done: Boolean(data.cuisineSpecialization) },
+  { label: "Add key skills", points: 10, target: "skills", done: Boolean(data.skills?.length) },
+  { label: "Add work experience", points: 8, target: "experience", done: Boolean(data.currentRole || data.currentCompany || parseExperienceMonths(data.experience)) },
+  { label: "Add education", points: 6, target: "education", done: Boolean(data.educationEntries?.some((entry) => entry.course || entry.institute)) },
+  { label: "Add language or English level", points: 4, target: "languages", done: Boolean(data.languagesText || data.englishLevel) },
+  { label: "Add certificates", points: 3, target: "languages", done: Boolean(data.certificatesText) },
+  { label: "Upload resume", points: 15, target: "resume", done: Boolean(data.resume?.originalName || data.resume?.url || data.resume?.signedUrl) },
+];
+
+const getChecklistTotalWeight = (items) => items.reduce((total, item) => total + item.points, 0);
+
+const normalizeChecklistScores = (items) => {
+  const totalWeight = getChecklistTotalWeight(items) || 1;
+
+  return items.map((item) => ({
+    ...item,
+    displayPoints: (item.points / totalWeight) * 100,
+  }));
+};
+
+const calculateChecklistCompletion = (items) => {
+  const totalWeight = getChecklistTotalWeight(items) || 1;
+  const earnedWeight = items.reduce((total, item) => total + (item.done ? item.points : 0), 0);
+
+  return Math.min(100, Math.round((earnedWeight / totalWeight) * 100));
+};
+
+const formatChecklistPercent = (value = 0) => {
+  const percent = Number(value) || 0;
+  if (!percent) return "0";
+  return Number.isInteger(percent) ? String(percent) : percent.toFixed(1).replace(/\.0$/, "");
+};
+
+const hasData = (section, data) => {
+  switch (section) {
+    case "preferences":
+      return Boolean(data.preferredRole || data.preferredLocation || data.expectedSalaryMin || data.expectedSalaryMax || data.jobType);
+    case "skills":
+      return Boolean(data.skills?.length);
+    case "experience":
+      return Boolean(data.currentRole || data.currentCompany || parseExperienceMonths(data.experience));
+    case "education":
+      return Boolean(data.educationEntries?.some((entry) => entry.course || entry.institute));
+    case "summary":
+      return Boolean(data.bio);
+    case "languages":
+      return Boolean(data.languagesText || data.englishLevel || data.certificatesText);
+    case "resume":
+      return Boolean(data.resume?.originalName);
+    default:
+      return false;
+  }
+};
+
 export default function CandidateProfilePage() {
+  const { t } = useCandidateLanguage();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
-  const [isEditingBasic, setIsEditingBasic] = useState(false);
-  const [isEditingPrefs, setIsEditingPrefs] = useState(false);
-  const [isEditingSkills, setIsEditingSkills] = useState(false);
-  const [isEditingExperience, setIsEditingExperience] = useState(false);
-  const [isEditingEducation, setIsEditingEducation] = useState(false);
+  const [activeModal, setActiveModal] = useState("");
+  const [activeSection, setActiveSection] = useState(profileQuickLinks[0].id);
   const [avatarError, setAvatarError] = useState("");
+  const [avatarMessage, setAvatarMessage] = useState("");
   const [profileError, setProfileError] = useState("");
   const [profileMessage, setProfileMessage] = useState("");
   const [isLoadingProfile, setIsLoadingProfile] = useState(true);
@@ -402,33 +559,180 @@ export default function CandidateProfilePage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [skillInput, setSkillInput] = useState("");
+  const [isSimpleModeOpen, setIsSimpleModeOpen] = useState(true);
+  const [simpleStep, setSimpleStep] = useState(0);
+  const [simpleLanguage, setSimpleLanguage] = useState("hinglish");
+  const [simpleModeMessage, setSimpleModeMessage] = useState("");
   const [formData, setFormData] = useState(defaultProfile);
+  const [masterData, setMasterData] = useState({
+    countries: countryOptions,
+    cities: cityByCountry.India,
+    roles: roleSuggestions,
+    skills: skillSuggestions,
+    institutes: [],
+    companies: [],
+  });
   const avatarInputRef = useRef(null);
   const resumeInputRef = useRef(null);
   const cachedProfileAppliedRef = useRef(false);
 
-  const isAuthReady = hasHydrated;
-  const candidateAvatar = isAuthReady
-    ? normalizeAvatarUrl(
-        formData.avatar || user?.avatar
-      )
-    : null;
+  const normalizeSuggestionNames = (items = []) =>
+    items
+      .map((item) => (typeof item === "string" ? item : item?.name))
+      .filter(Boolean);
+
+  const cityOptions = normalizeSuggestionNames(masterData.cities).length
+    ? normalizeSuggestionNames(masterData.cities)
+    : cityByCountry[formData.country] || cityByCountry.India;
+  const countrySelectOptions = normalizeSuggestionNames(masterData.countries).length
+    ? normalizeSuggestionNames(masterData.countries)
+    : countryOptions;
+  const roleOptions = normalizeSuggestionNames(masterData.roles).length ? normalizeSuggestionNames(masterData.roles) : roleSuggestions;
+  const skillOptions = normalizeSuggestionNames(masterData.skills).length ? normalizeSuggestionNames(masterData.skills) : skillSuggestions;
+  const instituteOptions = normalizeSuggestionNames(masterData.institutes);
+  const companyOptions = normalizeSuggestionNames(masterData.companies);
+  const candidateAvatar = hasHydrated ? normalizeAvatarUrl(formData.avatar || user?.avatar) : null;
+  const avatarReview = formData.avatarReview || {};
+  const isAvatarPending = avatarReview.status === "pending" || avatarReview.hasPendingAvatar;
+  const isAvatarRejected = avatarReview.status === "rejected";
   const displayName = formData.name || user?.name || "Candidate";
-  const displayRole = formData.currentRole || user?.headline || "Job seeker";
-  const displayLocation =
-    formData.city || user?.city || user?.location || formData.preferredLocation || "Location not added";
+  const displayRole = formData.currentRole || formData.preferredRole || "Job seeker";
+  const displayLocation = formData.city || formData.preferredLocation || "Location not added";
+  const checklist = useMemo(() => normalizeChecklistScores(buildChecklist(formData)), [formData]);
+  const completion = useMemo(() => calculateChecklistCompletion(checklist), [checklist]);
+  const missingItems = useMemo(() => checklist.filter((item) => !item.done), [checklist]);
+  const visibleChecklist = useMemo(() => {
+    const completed = checklist.filter((item) => item.done);
+    return [...missingItems.slice(0, 3), ...completed.slice(0, Math.max(0, 3 - missingItems.length))];
+  }, [checklist, missingItems]);
+  const firstMissingItem = missingItems[0];
+  const missingCount = missingItems.length;
+  const openMissingDetails = () => {
+    if (!firstMissingItem) return;
+    if (firstMissingItem.target === "resume") {
+      resumeInputRef.current?.click();
+      return;
+    }
+    setActiveModal(firstMissingItem.target || "basic");
+  };
+  const openChecklistItem = (item) => {
+    if (item.done) return;
+    if (item.target === "resume") {
+      resumeInputRef.current?.click();
+      return;
+    }
+    setActiveModal(item.target || "basic");
+  };
+  const initials = useMemo(
+    () => displayName.split(" ").map((part) => part[0]).join("").slice(0, 2).toUpperCase(),
+    [displayName]
+  );
 
   useEffect(() => {
-    if (!isAuthReady) return;
+    const sectionIds = profileQuickLinks.map((section) => section.id);
 
+    const updateActiveSection = () => {
+      const readingLine = Math.min(window.innerHeight * 0.38, 320);
+      const sections = sectionIds
+        .map((id) => {
+          const section = document.getElementById(id);
+          if (!section) return null;
+          return { id, rect: section.getBoundingClientRect() };
+        })
+        .filter(Boolean);
+
+      const sectionAtReadingLine = sections.find(({ rect }) => rect.top <= readingLine && rect.bottom >= readingLine);
+      const nearestSection = sections.reduce((nearest, section) => {
+        if (!nearest) return section;
+        return Math.abs(section.rect.top - readingLine) < Math.abs(nearest.rect.top - readingLine) ? section : nearest;
+      }, null);
+      const nextActiveSection = sectionAtReadingLine?.id || nearestSection?.id || sectionIds[0];
+
+      setActiveSection((current) => (current === nextActiveSection ? current : nextActiveSection));
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", updateActiveSection, { passive: true });
+    window.addEventListener("resize", updateActiveSection);
+
+    return () => {
+      window.removeEventListener("scroll", updateActiveSection);
+      window.removeEventListener("resize", updateActiveSection);
+    };
+  }, []);
+
+  const searchMasterData = useCallback(async (type, q = "", extra = {}) => {
+    try {
+      const query = new URLSearchParams({ type, limit: "12" });
+      if (q) query.set("q", q);
+      if (extra.country) query.set("country", extra.country);
+      if (extra.city) query.set("city", extra.city);
+      const response = await apiFetch(`/master-data/search?${query.toString()}`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) return [];
+      return result.data?.suggestions || [];
+    } catch {
+      return [];
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadMasterData = async () => {
+      try {
+        const response = await apiFetch("/master-data/countries");
+        const result = await response.json().catch(() => ({}));
+        if (active && response.ok && result.success) {
+          setMasterData((current) => ({ ...current, countries: result.data?.countries || current.countries }));
+        }
+      } catch {
+        // Keep local fallback data.
+      }
+
+      const [cities, roles, skills] = await Promise.all([
+        searchMasterData("city", "", { country: formData.country || "India" }),
+        searchMasterData("job_role", ""),
+        searchMasterData("skill", ""),
+      ]);
+      if (!active) return;
+      setMasterData((current) => ({
+        ...current,
+        cities: cities.length ? cities : current.cities,
+        roles: roles.length ? roles : current.roles,
+        skills: skills.length ? skills : current.skills,
+      }));
+    };
+    loadMasterData();
+    return () => {
+      active = false;
+    };
+  }, [formData.country, searchMasterData]);
+
+  const updateSuggestions = useCallback(
+    async (type, q, extra = {}) => {
+      const suggestions = await searchMasterData(type, q, extra);
+      if (!suggestions.length) return;
+      const keyMap = {
+        city: "cities",
+        institute: "institutes",
+        company: "companies",
+        job_role: "roles",
+        skill: "skills",
+      };
+      const key = keyMap[type];
+      if (key) setMasterData((current) => ({ ...current, [key]: suggestions }));
+    },
+    [searchMasterData]
+  );
+
+  useEffect(() => {
+    if (!hasHydrated) return;
     let active = true;
     const hasCachedUser = Boolean(user?.id || user?._id || user?.email || user?.name);
-
     if (hasCachedUser && !cachedProfileAppliedRef.current) {
       cachedProfileAppliedRef.current = true;
       setFormData(mapCandidateToForm(null, user));
     }
-
     const loadCandidateProfile = async () => {
       setIsLoadingProfile(true);
       setProfileError("");
@@ -437,84 +741,83 @@ export default function CandidateProfilePage() {
           apiFetch("/candidate/me"),
           apiFetch("/candidate/resume"),
         ]);
-
         const profileResult = await profileResponse.json().catch(() => ({}));
         const resumeResult = await resumeResponse.json().catch(() => ({}));
-
-        if (!profileResponse.ok || !profileResult.success) {
-          throw new Error(
-            profileResult.message || "Unable to load candidate profile."
-          );
-        }
-
-        const candidate = profileResult.data?.candidate || {};
-        const resume = resumeResponse.ok
-          ? resumeResult.data?.resume || null
-          : null;
-        const nextData = mapCandidateToForm({ ...candidate, resume }, user);
-
+        if (!profileResponse.ok || !profileResult.success) throw new Error(profileResult.message || "Unable to load candidate profile.");
+        const resume = resumeResponse.ok ? resumeResult.data?.resume || null : null;
+        const nextData = mapCandidateToForm({ ...(profileResult.data?.candidate || {}), resume }, user);
         if (!active) return;
         setFormData(nextData);
-
         const nextUser = {
           ...(user || {}),
           name: nextData.name,
           email: nextData.email,
           phone: nextData.phone,
           avatar: nextData.avatar,
+          country: nextData.country,
           city: nextData.city,
           location: nextData.city,
           headline: nextData.currentRole,
           skills: nextData.skills,
-          languages: splitList(nextData.languagesText),
-          hospitalityDepartments: splitList(nextData.department),
-          cuisineSpecializations: splitList(nextData.cuisineSpecialization),
-          certificates: splitList(nextData.certificatesText),
-          englishLevel: nextData.englishLevel || "",
-          education: nextData.educationEntries,
+          profileCompletion: nextData.profileCompletion,
         };
         dispatch(updateAuthUser(nextUser));
         localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
-      } catch (requestError) {
-        if (active) {
-          setProfileError(
-            hasCachedUser
-              ? "Could not refresh profile. Showing saved profile data from this device."
-              : requestError.message || "Unable to load candidate profile."
-          );
-        }
+      } catch (error) {
+        if (active) setProfileError(hasCachedUser ? "Could not refresh profile. Showing saved profile data from this device." : getUserSafeErrorMessage(error));
       } finally {
         if (active) setIsLoadingProfile(false);
       }
     };
-
     loadCandidateProfile();
-  return () => {
+    return () => {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthReady]);
+  }, [hasHydrated]);
 
-  const initials = useMemo(
-    () =>
-      displayName
-        .split(" ")
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase(),
-    [displayName]
-  );
+  const updateField = (field, value) => setFormData((current) => ({ ...current, [field]: value }));
+
+  const updateSimpleProfile = (patch) => {
+    setSimpleModeMessage("");
+    setFormData((current) => ({ ...current, ...patch }));
+  };
+
+  const toggleSimpleSkill = (skill) => {
+    setSimpleModeMessage("");
+    setFormData((current) => {
+      const exists = current.skills.some((item) => item.toLowerCase() === skill.toLowerCase());
+      return {
+        ...current,
+        skills: exists ? current.skills.filter((item) => item.toLowerCase() !== skill.toLowerCase()) : [...current.skills, skill],
+      };
+    });
+  };
+
+  const saveSimpleProfile = async () => {
+    try {
+      await persistProfile();
+      setSimpleModeMessage("Profile saved. Aapki details recruiter ko clearly dikhegi.");
+    } catch (error) {
+      setProfileError(getUserSafeErrorMessage(error));
+    }
+  };
+
+  const markNoResume = () => {
+    setSimpleModeMessage("No problem. Aapki profile details se recruiter ko kaam ki information mil jayegi. Resume baad me bana sakte ho.");
+  };
 
   const persistProfile = async (nextData = formData) => {
     setProfileError("");
     setProfileMessage("");
-
-    const salaryPreference = parseSalaryPreference(nextData.expectedSalary);
-    const currentSalary = parseSalaryAmount(nextData.currentSalary, "current salary");
-
+    const expectedSalaryMin = normalizeSalaryValue(nextData.expectedSalaryMin);
+    const expectedSalaryMax = normalizeSalaryValue(nextData.expectedSalaryMax);
+    if (expectedSalaryMin !== undefined && expectedSalaryMax !== undefined && expectedSalaryMax < expectedSalaryMin) {
+      setProfileError("Maximum expected salary must be higher than minimum expected salary.");
+      return;
+    }
+    const currentSalary = normalizeSalaryValue(nextData.currentSalary);
     setIsSavingProfile(true);
-
     try {
       const response = await apiFetch("/candidate/me", {
         method: "PATCH",
@@ -522,7 +825,10 @@ export default function CandidateProfilePage() {
           name: nextData.name,
           headline: nextData.currentRole,
           currentCity: nextData.city,
+          country: nextData.country,
+          gender: nextData.gender || undefined,
           dateOfBirth: nextData.dateOfBirth || null,
+          bio: nextData.bio,
           totalExperienceMonths: parseExperienceMonths(nextData.experience),
           skills: nextData.skills,
           languages: splitList(nextData.languagesText),
@@ -531,25 +837,23 @@ export default function CandidateProfilePage() {
           certificates: splitList(nextData.certificatesText),
           englishLevel: nextData.englishLevel || "",
           education: normalizeEducationEntries(nextData.educationEntries),
-          experience: nextData.currentRole || nextData.currentCompany
-            ? [
-                {
-                  title: nextData.currentRole,
-                  company: nextData.currentCompany,
-                  startDate: nextData.experienceStartDate || undefined,
-                  endDate: nextData.experienceEndDate || undefined,
-                  currentlyWorking: !nextData.experienceEndDate,
-                  description: nextData.experienceDescription,
-                },
-              ]
-            : [],
+          experience:
+            nextData.currentRole || nextData.currentCompany
+              ? [
+                  {
+                    title: nextData.currentRole,
+                    company: nextData.currentCompany,
+                    city: nextData.experienceCity,
+                    startDate: nextData.experienceStartDate || undefined,
+                    endDate: nextData.experienceEndDate || undefined,
+                    currentlyWorking: !nextData.experienceEndDate,
+                    description: nextData.experienceDescription,
+                  },
+                ]
+              : [],
           jobPreferences: {
-            preferredRoles: nextData.preferredRole
-              ? [nextData.preferredRole]
-              : [],
-            preferredLocations: nextData.preferredLocation
-              ? [nextData.preferredLocation]
-              : [],
+            preferredRoles: nextData.preferredRole ? [nextData.preferredRole] : [],
+            preferredLocations: nextData.preferredLocation ? [nextData.preferredLocation] : [],
             jobTypes: [normalizeJobType(nextData.jobType)],
             shiftTypes: nextData.preferredShift ? [nextData.preferredShift] : [],
             preferredWorkplaces: splitList(nextData.preferredWorkplace),
@@ -559,36 +863,29 @@ export default function CandidateProfilePage() {
             availabilityStatus: nextData.availabilityStatus || "actively_looking",
             willingToRelocate: Boolean(nextData.openToRelocate),
             openToLiveIn: Boolean(nextData.openToLiveIn),
-            ...salaryPreference,
+            expectedSalaryMin,
+            expectedSalaryMax,
+            salaryPeriod: nextData.salaryPeriod || "monthly",
           },
         }),
       });
-
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to save profile changes.");
-      }
-
-      const candidate = result.data?.candidate;
-      const savedData = candidate ? mapCandidateToForm(candidate, user) : nextData;
-      setFormData((current) => ({
-        ...savedData,
-        resume: current.resume || savedData.resume,
-      }));
-
+      if (!response.ok || !result.success) throw new Error(result.message || "Unable to save profile changes.");
+      const savedData = result.data?.candidate ? mapCandidateToForm(result.data.candidate, user) : nextData;
+      setFormData((current) => ({ ...savedData, resume: current.resume || savedData.resume }));
       const nextUser = {
         ...(user || {}),
         name: savedData.name,
         email: savedData.email,
         phone: savedData.phone,
+        avatar: savedData.avatar,
+        country: savedData.country,
         city: savedData.city,
         location: savedData.city,
-        avatar: savedData.avatar,
         headline: savedData.currentRole,
         skills: savedData.skills,
-        education: savedData.educationEntries,
+        profileCompletion: savedData.profileCompletion,
       };
-
       dispatch(updateAuthUser(nextUser));
       localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
       setProfileMessage("Profile updated successfully.");
@@ -598,172 +895,80 @@ export default function CandidateProfilePage() {
     }
   };
 
-  const updateField = (field, value) => {
-    setFormData((current) => ({ ...current, [field]: value }));
-  };
-
-  const handleSaveBasic = async () => {
+  const saveModal = async () => {
     try {
       await persistProfile();
-      setIsEditingBasic(false);
+      setActiveModal("");
     } catch (error) {
-      setProfileError(error.message || "Unable to save profile.");
+      setProfileError(getUserSafeErrorMessage(error));
     }
   };
-
-  const handleSavePrefs = async () => {
-    try {
-      await persistProfile();
-      setIsEditingPrefs(false);
-    } catch (error) {
-      setProfileError(error.message || "Unable to save preferences.");
-    }
-  };
-
-  const handleSaveExperience = async () => {
-    try {
-      await persistProfile();
-      setIsEditingExperience(false);
-    } catch (error) {
-      setProfileError(error.message || "Unable to save experience.");
-    }
-  };
-
-  const handleSaveEducation = async () => {
-    try {
-      await persistProfile();
-      setIsEditingEducation(false);
-    } catch (error) {
-      setProfileError(error.message || "Unable to save education.");
-    }
-  };
-
-  const liveProfileItems = useMemo(() => buildProfileChecklist(formData), [formData]);
-  const completion = Number(formData.profileCompletion) || 0;
 
   const addSkill = () => {
     const skill = skillInput.trim();
     if (!skill) return;
-
-    const exists = formData.skills.some(
-      (item) => item.toLowerCase() === skill.toLowerCase()
-    );
-    if (exists) {
+    if (formData.skills.some((item) => item.toLowerCase() === skill.toLowerCase())) {
       setSkillInput("");
       return;
     }
-
-    const nextData = {
-      ...formData,
-      skills: [...formData.skills, skill],
-    };
-
-    setFormData(nextData);
-    persistProfile(nextData).catch((error) => setProfileError(error.message || "Unable to save profile."));
+    setFormData((current) => ({ ...current, skills: [...current.skills, skill] }));
     setSkillInput("");
   };
 
-  const removeSkill = (skill) => {
-    const nextData = {
-      ...formData,
-      skills: formData.skills.filter((item) => item !== skill),
-    };
-
-    setFormData(nextData);
-    persistProfile(nextData).catch((error) => setProfileError(error.message || "Unable to save profile."));
-  };
-
-  const addEducationEntry = () => {
+  const removeSkill = (skill) =>
+    setFormData((current) => ({ ...current, skills: current.skills.filter((item) => item !== skill) }));
+  const addEducationEntry = () =>
+    setFormData((current) => ({ ...current, educationEntries: [...current.educationEntries, createEducationEntry()] }));
+  const updateEducationEntry = (id, field, value) =>
     setFormData((current) => ({
       ...current,
-      educationEntries: [...current.educationEntries, createEducationEntry()],
+      educationEntries: current.educationEntries.map((entry) => (entry.id === id ? { ...entry, [field]: value } : entry)),
     }));
-    setIsEditingEducation(true);
-  };
-
-  const updateEducationEntry = (id, field, value) => {
-    setFormData((current) => ({
-      ...current,
-      educationEntries: current.educationEntries.map((entry) =>
-        entry.id === id ? { ...entry, [field]: value } : entry
-      ),
-    }));
-  };
-
-  const removeEducationEntry = (id) => {
-    const nextEntries = formData.educationEntries.filter(
-      (entry) => entry.id !== id
-    );
-    const nextData = {
-      ...formData,
-      educationEntries: nextEntries.length ? nextEntries : [createEducationEntry()],
-    };
-
-    setFormData(nextData);
-    persistProfile(nextData).catch((error) => setProfileError(error.message || "Unable to save profile."));
-  };
+  const removeEducationEntry = (id) =>
+    setFormData((current) => ({ ...current, educationEntries: current.educationEntries.filter((entry) => entry.id !== id) }));
 
   const handleAvatarChange = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     setAvatarError("");
-
+    setAvatarMessage("");
     if (!file) return;
-
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
-    if (!allowedTypes.includes(file.type)) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setAvatarError("Only JPG, PNG or WEBP images are allowed.");
       return;
     }
-
     if (file.size > 300 * 1024) {
       setAvatarError("Profile image must be 300KB or less.");
       return;
     }
-
     const previewUrl = URL.createObjectURL(file);
-    const optimisticData = { ...formData, avatar: previewUrl };
-    setFormData(optimisticData);
+    setFormData((current) => ({ ...current, avatar: previewUrl }));
     setIsUploadingAvatar(true);
-
+    setAvatarMessage("Uploading and checking image. This can take a few seconds.");
     try {
       const uploadData = new FormData();
       uploadData.append("avatar", file);
-
-      const response = await apiFetch("/candidate/avatar/upload", {
-        method: "POST",
-        body: uploadData,
-      });
-      const result = await response.json();
-
+      const response = await apiFetch("/candidate/avatar/upload", { method: "POST", body: uploadData });
+      const result = await response.json().catch(() => ({}));
       if (response.status === 401) {
         const error = new Error("Your session expired. Please login again.");
         error.code = "SESSION_EXPIRED";
         throw error;
       }
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to upload profile image.");
-      }
-
-      const avatar = `${apiPath("/candidate/avatar")}?v=${Date.now()}`;
-      const nextData = { ...formData, avatar };
-      const nextUser = { ...(user || {}), avatar };
-
-      setFormData(nextData);
+      if (!response.ok || !result.success) throw new Error(result.message || "Unable to upload profile image.");
+      const approvedAvatar = normalizeAvatarUrl(result.data?.avatar || user?.avatar || "");
+      const avatarReview = result.data?.avatarReview || { status: "pending", hasPendingAvatar: true };
+      const nextUser = { ...(user || {}), avatar: approvedAvatar };
+      setFormData((current) => ({ ...current, avatar: approvedAvatar, avatarReview }));
       dispatch(updateAuthUser(nextUser));
       localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
+      setAvatarMessage(result.message || "Profile photo uploaded for admin review. Your current photo will stay visible until approval.");
     } catch (error) {
-      setFormData((current) => ({
-        ...current,
-        avatar: normalizeAvatarUrl(user?.avatar || ""),
-      }));
-      setAvatarError(error.message || "Unable to upload profile image.");
-
+      setFormData((current) => ({ ...current, avatar: normalizeAvatarUrl(user?.avatar || "") }));
+      setAvatarError(getUserSafeErrorMessage(error));
       if (error.code === "SESSION_EXPIRED") {
+        clearClientSession({ code: "SESSION_EXPIRED" });
         dispatch(logout());
-        localStorage.removeItem("kitchenjobs_user");
-        localStorage.removeItem("kitchenjobs_access_token");
         router.replace("/login");
       }
     } finally {
@@ -777,868 +982,1108 @@ export default function CandidateProfilePage() {
     event.target.value = "";
     setProfileError("");
     setProfileMessage("");
-
     if (!file) return;
-
-    if (file.type !== "application/pdf") {
-      setProfileError("Resume must be a PDF file.");
-      return;
-    }
-
-    if (file.size > 1 * 1024 * 1024) {
-      setProfileError("Resume must be 1MB or less.");
-      return;
-    }
-
+    if (file.type !== "application/pdf") return setProfileError("Resume must be a PDF file.");
+    if (file.size > 1 * 1024 * 1024) return setProfileError("Resume must be 1MB or less.");
     setIsUploadingResume(true);
-
     try {
       const uploadData = new FormData();
       uploadData.append("resume", file);
-
-      const response = await apiFetch("/candidate/resume/upload", {
-        method: "POST",
-        body: uploadData,
-      });
+      const response = await apiFetch("/candidate/resume/upload", { method: "POST", body: uploadData });
       const result = await response.json().catch(() => ({}));
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to upload resume.");
-      }
-
-      const resume = result.data?.resume || null;
+      if (!response.ok || !result.success) throw new Error(result.message || "Unable to upload resume.");
       setFormData((current) => ({
         ...current,
-        resume,
-        profileCompletion:
-          Number(result.data?.profileCompletion) ||
-          Number(current.profileCompletion) ||
-          0,
+        resume: result.data?.resume || null,
+        profileCompletion: Number(result.data?.profileCompletion) || Number(current.profileCompletion) || 0,
       }));
       setProfileMessage("Resume uploaded successfully.");
     } catch (error) {
-      setProfileError(error.message || "Unable to upload resume.");
+      setProfileError(getUserSafeErrorMessage(error));
     } finally {
       setIsUploadingResume(false);
     }
   };
+
+  if (isLoadingProfile && !formData.name && !user?.name) {
+    return <SimpleLoader label={t("loadingProfile")} fullHeight />;
+  }
+
   return (
-    <div className="space-y-8">
-      <section className="overflow-hidden rounded-[34px] border border-orange-100 bg-white shadow-sm">
-        <div className="relative min-h-40 overflow-hidden bg-gradient-to-br from-orange-100 via-white to-amber-100 px-6 py-7 lg:px-8">
-         
-          <div className="absolute inset-0 " />
-          <div className="absolute right-8 top-6 hidden rounded-full border border-orange-100 bg-white/85 px-4 py-2 text-xs font-bold text-[#F97316] shadow-sm backdrop-blur md:inline-flex">
-            Candidate Profile
-          </div>
-          <div className="absolute -bottom-12 -right-10 h-40 w-40 rounded-full bg-orange-100/70 blur-2xl" />
-          <div className="absolute -left-12 top-8 h-32 w-32 rounded-full bg-amber-100/70 blur-2xl" />
-        </div>
-
-        <div className="relative px-6 pb-7 lg:px-8">
-          <div className="-mt-16 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-[28px] border-4 border-white bg-gradient-to-br from-[#F97316] to-[#EA580C] text-2xl font-black text-white shadow-xl shadow-orange-100">
-                {!isAuthReady ? (
-                  <span className="block h-full w-full animate-pulse bg-white/20" />
-                ) : candidateAvatar ? (
-                  <Image
-                    src={candidateAvatar}
-                    alt={displayName}
-                    fill
-                    sizes="112px"
-                    className="object-cover"
-                    unoptimized
-                  />
+    <div className="mx-auto max-w-6xl space-y-6">
+      <section className="rounded-[28px] border border-orange-100 bg-white p-6 shadow-sm md:p-8">
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px] lg:items-center">
+          <div className="flex flex-col gap-5 md:flex-row md:items-center">
+            <div className="relative h-32 w-32 shrink-0 rounded-full border-[10px] border-orange-50 bg-white p-1 shadow-sm">
+              <div className="relative h-full w-full overflow-hidden rounded-full bg-gradient-to-br from-slate-700 to-orange-500 text-2xl font-black text-white">
+                {candidateAvatar ? (
+                  <Image src={candidateAvatar} alt={displayName} fill sizes="128px" className="object-cover" unoptimized />
                 ) : (
-                  <span className="grid h-full w-full place-items-center">
-                    {initials || <UserRound size={38} />}
-                  </span>
+                  <span className="grid h-full w-full place-items-center">{initials || <UserRound size={34} />}</span>
                 )}
-
-                <button
-                  type="button"
-                  onClick={() => avatarInputRef.current?.click()}
-                  className="absolute bottom-2 right-2 grid h-9 w-9 place-items-center rounded-full bg-white text-[#F97316] shadow-lg transition hover:scale-105"
-                  aria-label="Change profile image"
-                >
-                  {isUploadingAvatar ? (
-                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-orange-200 border-t-[#F97316]" />
-                  ) : (
-                    <Camera size={18} />
-                  )}
-                </button>
+                {isUploadingAvatar ? (
+                  <div className="absolute inset-0 grid place-items-center bg-black/45 text-white">
+                    <Loader2 className="h-7 w-7 animate-spin" />
+                  </div>
+                ) : null}
               </div>
-
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={handleAvatarChange}
-              />
-
-              <div className="pb-1">
-                <h1 className=" text-3xl font-black tracking-tight text-[#111827]">
-                  {isAuthReady ? (
-                    displayName
-                  ) : (
-                    <span className="block h-8 w-48 animate-pulse rounded-full bg-orange-100" />
-                  )}
-                </h1>
-
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-[#F97316]">
-                    <BriefcaseBusiness size={14} />
-                    {displayRole}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-50 px-3 py-1.5 text-xs font-bold text-gray-600">
-                    <MapPin size={14} />
-                    {displayLocation}
-                  </span>
-                  {formData.dateOfBirth && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
-                      <CalendarDays size={14} />
-                      DOB added
-                    </span>
-                  )}
-                </div>
-                {avatarError && (
-                  <p className="mt-2 text-xs font-semibold text-red-500">
-                    {avatarError}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setIsEditingBasic(true);
-                setIsEditingPrefs(true);
-                setIsEditingSkills(true);
-              }}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F97316] px-6 text-sm font-bold text-white shadow-lg shadow-orange-200 transition hover:-translate-y-0.5 hover:bg-orange-600"
-            >
-              <Pencil size={17} />
-              Edit Profile
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {profileError && (
-        <div className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
-          {profileError}
-        </div>
-      )}
-      {profileMessage && (
-        <div className="rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
-          {profileMessage}
-        </div>
-      )}
-
-      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-        <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:items-center">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
-              <Sparkles size={15} />
-              Profile Strength
-            </div>
-
-            <h2 className="mt-4 text-2xl font-bold text-[#1F2937]">
-              Complete your profile to get better job matches
-            </h2>
-
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-              Add your skills, experience, education and resume to improve your
-              visibility to hospitality recruiters.
-            </p>
-
-            <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {liveProfileItems.map((item) => (
-                <div
-                  key={item.label}
-                  className={`rounded-2xl border p-4 ${
-                    item.done
-                      ? "border-emerald-100 bg-emerald-50"
-                      : "border-orange-100 bg-orange-50"
-                  }`}
-                >
-                  <p
-                    className={`flex items-center gap-2 text-sm font-bold ${
-                      item.done ? "text-emerald-700" : "text-[#F97316]"
-                    }`}
-                  >
-                    {item.done ? <Check size={15} /> : <Plus size={15} />}
-                    {item.label}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-[28px] border  bg-gradient-to-br from-orange-50 via-white to-white p-6">
-            <div className="flex items-end justify-between">
-              <div>
-                <p className="text-sm font-semibold text-gray-500">
-                  Completion
-                </p>
-                <h3 className="mt-1 text-4xl font-bold text-[#1F2937]">
-                  {completion}%
-                </h3>
-              </div>
-
-              <ShieldCheck size={34} className="text-[#F97316]" />
-            </div>
-
-            <div className="mt-6 h-3 overflow-hidden rounded-full bg-orange-100">
-              <div className="h-full rounded-full bg-gradient-to-r from-[#F97316] to-[#EA580C]" style={{ width: completion + "%" }} />
-            </div>
-
-            <button type="button" onClick={() => resumeInputRef.current?.click()} disabled={isUploadingResume} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"><Upload size={17} />{isUploadingResume ? "Uploading..." : formData.resume?.originalName ? "Replace Resume" : "Upload Resume"}</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <EditableCard
-            title="Basic Details"
-            isEditing={isEditingBasic}
-            onEdit={() => setIsEditingBasic(true)}
-            onCancel={() => setIsEditingBasic(false)}
-            onSave={handleSaveBasic}
-            isSaving={isSavingProfile}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <EditableInfo
-                label="Full Name"
-                value={formData.name}
-                editable={isEditingBasic}
-                placeholder="Enter full name"
-                onChange={(value) => updateField("name", value)}
-              />
-              <EditableInfo
-                label="Email"
-                value={formData.email}
-                editable={false}
-                placeholder="Enter email"
-                type="email"
-                onChange={(value) => updateField("email", value)}
-              />
-              <EditableInfo
-                label="Phone"
-                value={formData.phone}
-                editable={false}
-                placeholder="Enter phone number"
-                onChange={(value) => updateField("phone", value)}
-              />
-              <EditableInfo
-                label="Current City"
-                value={formData.city}
-                editable={isEditingBasic}
-                placeholder="Enter current city"
-                onChange={(value) => updateField("city", value)}
-              />
-              <EditableInfo
-                label="Date of Birth"
-                value={formData.dateOfBirth}
-                editable={isEditingBasic}
-                placeholder="Optional"
-                type="date"
-                onChange={(value) => updateField("dateOfBirth", value)}
-              />
-            </div>
-          </EditableCard>
-
-          <EditableCard
-            title="Job Preferences"
-            isEditing={isEditingPrefs}
-            onEdit={() => setIsEditingPrefs(true)}
-            onCancel={() => setIsEditingPrefs(false)}
-            onSave={handleSavePrefs}
-            isSaving={isSavingProfile}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <EditableInfo
-                label="Preferred Role"
-                value={formData.preferredRole}
-                editable={isEditingPrefs}
-                suggestions={roleSuggestions}
-                onChange={(value) => updateField("preferredRole", value)}
-              />
-              <EditableInfo
-                label="Preferred Location"
-                value={formData.preferredLocation}
-                editable={isEditingPrefs}
-                suggestions={locationSuggestions}
-                onChange={(value) => updateField("preferredLocation", value)}
-              />
-              <EditableInfo
-                label="Expected Salary"
-                value={formData.expectedSalary}
-                editable={isEditingPrefs}
-                onChange={(value) => updateField("expectedSalary", value)}
-              />
-              <EditableInfo
-                label="Job Type"
-                options={["Full Time", "Part Time", "Internship", "Contract"]}
-                value={formData.jobType}
-                editable={isEditingPrefs}
-                onChange={(value) => updateField("jobType", value)}
-              />
-              <EditableInfo label="Availability" options={[{ label: "Actively looking", value: "actively_looking" }, { label: "Open to offers", value: "open_to_offers" }, { label: "Not looking", value: "not_looking" }]} value={formData.availabilityStatus} editable={isEditingPrefs} placeholder="actively_looking / open_to_offers / not_looking" onChange={(value) => updateField("availabilityStatus", value)} />
-              <EditableInfo label="Notice Period" value={formData.noticePeriod} editable={isEditingPrefs} placeholder="Immediate / 15 days / 30 days" suggestions={["Immediate", "7 days", "15 days", "30 days", "45 days", "60 days"]} onChange={(value) => updateField("noticePeriod", value)} />
-              <EditableInfo label="Available From" value={formData.availableFrom} editable={isEditingPrefs} type="date" onChange={(value) => updateField("availableFrom", value)} />
-              <EditableInfo label="Preferred Shift" options={[{ label: "Morning", value: "morning" }, { label: "Evening", value: "evening" }, { label: "Night", value: "night" }, { label: "Rotational", value: "rotational" }, { label: "Split shift", value: "split" }]} value={formData.preferredShift} editable={isEditingPrefs} placeholder="morning / evening / night / rotational / split" onChange={(value) => updateField("preferredShift", value)} />
-              <EditableInfo label="Department" value={formData.department} editable={isEditingPrefs} placeholder="Kitchen Operations, Bakery & Pastry" suggestions={departmentSuggestions} onChange={(value) => updateField("department", value)} />
-              <EditableInfo label="Cuisine / Specialization" value={formData.cuisineSpecialization} editable={isEditingPrefs} placeholder="Indian, Tandoor, Bakery" suggestions={cuisineSuggestions} onChange={(value) => updateField("cuisineSpecialization", value)} />
-              <EditableInfo label="Preferred Workplace" value={formData.preferredWorkplace} editable={isEditingPrefs} placeholder="Hotel, Restaurant, Cloud kitchen" suggestions={workplaceSuggestions} onChange={(value) => updateField("preferredWorkplace", value)} />
-              <EditableInfo label="Current Salary" value={formData.currentSalary} editable={isEditingPrefs} placeholder="e.g. 25000" onChange={(value) => updateField("currentSalary", value)} />
-              <EditableInfo label="Languages" value={formData.languagesText} editable={isEditingPrefs} placeholder="Hindi, English, Marathi" onChange={(value) => updateField("languagesText", value)} />
-              <EditableInfo label="English Level" options={[{ label: "Basic", value: "basic" }, { label: "Good", value: "good" }, { label: "Fluent", value: "fluent" }]} value={formData.englishLevel} editable={isEditingPrefs} placeholder="basic / good / fluent" onChange={(value) => updateField("englishLevel", value)} />
-              <EditableInfo label="Certificates" value={formData.certificatesText} editable={isEditingPrefs} placeholder="Food Safety, Hotel Management" onChange={(value) => updateField("certificatesText", value)} />
-              <ToggleInfo label="Open to Relocate" checked={formData.openToRelocate} editable={isEditingPrefs} onChange={(value) => updateField("openToRelocate", value)} />
-              <ToggleInfo label="Open to Live-in Accommodation" checked={formData.openToLiveIn} editable={isEditingPrefs} onChange={(value) => updateField("openToLiveIn", value)} />
-            </div>
-          </EditableCard>
-
-          <div className="rounded-[30px] border  bg-white p-6 shadow-sm">
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className=" text-xl font-bold text-[#1F2937]">
-                Skills
-              </h2>
               <button
                 type="button"
-                onClick={() => setIsEditingSkills((value) => !value)}
-                className="inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]"
+                onClick={() => avatarInputRef.current?.click()}
+                className="absolute bottom-2 right-0 grid h-11 w-11 place-items-center rounded-full border-4 border-white bg-[#F97316] text-white shadow-lg"
+                aria-label={t("uploadProfilePhoto")}
               >
-                {isEditingSkills ? <X size={16} /> : <Plus size={16} />}
-                {isEditingSkills ? "Done" : "Add Skill"}
+                {candidateAvatar ? <Camera size={18} /> : <Plus size={19} />}
               </button>
+              <input ref={avatarInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleAvatarChange} />
+              <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 rounded-full bg-white px-3 py-1 text-xs font-black text-[#F97316] shadow-sm">
+                {completion}%
+              </span>
             </div>
 
-            {isEditingSkills && (
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row">
-                <input
-                  type="text"
-                  value={skillInput}
-                  onChange={(event) => setSkillInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      addSkill();
-                    }
-                  }}
-                  placeholder="e.g. Bakery, Continental, Inventory"
-                  className="h-12 flex-1 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 text-sm font-semibold text-[#1F2937] outline-none focus:border-[#F97316]"
-                />
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="truncate text-2xl font-black text-slate-950 md:text-3xl">{displayName}</h1>
                 <button
                   type="button"
-                  onClick={addSkill}
-                  className="h-12 rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
+                  onClick={() => setActiveModal("basic")}
+                  className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-orange-50 hover:text-[#F97316]"
+                  aria-label="Edit basic details"
                 >
-                  Add
+                  <Pencil size={16} />
                 </button>
               </div>
-            )}
-
-            <div className="flex flex-wrap gap-3">
-              {formData.skills.map((skill) => (
-                <span
-                  key={skill}
-                  className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]"
-                >
-                  {skill}
-                  {isEditingSkills && (
-                    <button
-                      type="button"
-                      onClick={() => removeSkill(skill)}
-                      className="rounded-full text-orange-400 transition hover:text-red-500"
-                      aria-label={`Remove ${skill}`}
-                    >
-                      <X size={14} />
-                    </button>
-                  )}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <StaticSection
-            title="Work Experience"
-            isEditing={isEditingExperience}
-            onEdit={() => setIsEditingExperience(true)}
-            onCancel={() => setIsEditingExperience(false)}
-            onSave={handleSaveExperience}
-            isSaving={isSavingProfile}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <EditableInfo
-                label="Current Role"
-                value={formData.currentRole}
-                editable={isEditingExperience}
-                suggestions={roleSuggestions}
-                onChange={(value) => updateField("currentRole", value)}
-              />
-              <EditableInfo
-                label="Experience"
-                value={formData.experience}
-                editable={isEditingExperience}
-                onChange={(value) => updateField("experience", value)}
-              />
-              <EditableInfo label="Company / Outlet" value={formData.currentCompany} editable={isEditingExperience} placeholder="Current or last company" onChange={(value) => updateField("currentCompany", value)} />
-              <EditableInfo label="Start Date" value={formData.experienceStartDate} editable={isEditingExperience} type="date" onChange={(value) => updateField("experienceStartDate", value)} />
-              <EditableInfo label="End Date" value={formData.experienceEndDate} editable={isEditingExperience} type="date" placeholder="Leave blank if current" onChange={(value) => updateField("experienceEndDate", value)} />
-              <EditableInfo label="Description" value={formData.experienceDescription} editable={isEditingExperience} placeholder="Describe your responsibilities" onChange={(value) => updateField("experienceDescription", value)} />
-            </div>
-            <div className="mt-4 rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
-              <h3 className="font-bold text-[#1F2937]">
-                {formData.currentRole || "Current role not added"}
-              </h3>
-              <p className="mt-1 text-sm text-gray-500">
-                {formData.experience || "Experience not added"}
-              </p>
-              <p className="mt-3 text-sm leading-6 text-gray-500">
-                This section now saves your headline and total experience to the backend.
-              </p>
-            </div>
-          </StaticSection>
-
-          <StaticSection
-            title="Education"
-            isEditing={isEditingEducation}
-            onEdit={() => setIsEditingEducation(true)}
-            onCancel={() => setIsEditingEducation(false)}
-            onSave={handleSaveEducation}
-            isSaving={isSavingProfile}
-          >
-            <div className="space-y-4">
-              {formData.educationEntries.map((entry, index) => (
-                <EducationEntryCard
-                  key={entry.id}
-                  entry={entry}
-                  index={index}
-                  isEditing={isEditingEducation}
-                  onChange={updateEducationEntry}
-                  onRemove={removeEducationEntry}
-                />
-              ))}
-
-              {isEditingEducation && (
-                <button
-                  type="button"
-                  onClick={addEducationEntry}
-                  className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-orange-200 bg-orange-50 text-sm font-bold text-[#F97316] transition hover:bg-orange-100"
-                >
-                  <Plus size={17} />
-                  Add certificate, diploma or degree
+              <p className="mt-1 text-sm font-semibold text-slate-600">{displayRole}</p>
+              {formData.bio ? (
+                <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{formData.bio}</p>
+              ) : (
+                <button type="button" onClick={() => setActiveModal("summary")} className="mt-2 text-sm font-bold text-[#315DFF]">
+                  {t("addProfileSummary")}
                 </button>
               )}
-            </div>
-          </StaticSection>
-        </div>
-
-        <aside className="space-y-6">
-          <div className="rounded-[30px] border  bg-white p-6 shadow-sm">
-            <h2 className=" text-xl font-bold text-[#1F2937]">
-              Resume
-            </h2>
-
-            <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-orange-50 p-5 text-center">
-              <FileText className="mx-auto text-[#F97316]" size={34} />
-              <p className="mt-3 text-sm font-semibold text-[#1F2937]">
-                {formData.resume?.originalName || "No resume uploaded"}
-              </p>
-              <p className="mt-1 text-xs text-gray-500">
-                {formData.resume?.uploadedAt
-                  ? "Uploaded " + new Date(formData.resume.uploadedAt).toLocaleDateString("en-IN")
-                  : "Upload your latest resume to apply faster."}
-              </p>
-
-              <input ref={resumeInputRef} type="file" accept="application/pdf" className="hidden" onChange={handleResumeUpload} /><button type="button" onClick={() => resumeInputRef.current?.click()} disabled={isUploadingResume} className="mt-5 inline-flex rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60">{isUploadingResume ? "Uploading..." : formData.resume?.originalName ? "Replace Resume" : "Upload Resume"}</button><Link href="/candidate/resume" className="mt-3 block text-xs font-bold text-[#F97316] hover:text-orange-700">Open resume builder</Link>
+              <div className="mt-5 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+                <InfoLine icon={MapPin} text={displayLocation} />
+                <InfoLine icon={CalendarDays} text={formData.dateOfBirth ? `Born ${new Date(formData.dateOfBirth).toLocaleDateString("en-IN")}` : t("addBirthday")} onClick={() => setActiveModal("basic")} />
+                <InfoLine icon={UserRound} text={formData.gender ? formData.gender.replaceAll("_", " ") : t("addGender")} onClick={() => setActiveModal("basic")} />
+                <InfoLine icon={ShieldCheck} text={formData.phone ? `${formData.phone} verified` : t("verifyMobile")} />
+              </div>
+              {isAvatarPending ? (
+                <div className="mt-3 rounded-2xl border border-amber-100 bg-amber-50 px-4 py-3 text-xs font-bold leading-5 text-amber-700">
+                  {t("photoUnderReview")}
+                </div>
+              ) : null}
+              {isAvatarRejected ? (
+                <div className="mt-3 rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-xs font-bold leading-5 text-red-600">
+                  Previous profile photo request was rejected{avatarReview.rejectionReason ? `: ${avatarReview.rejectionReason}` : "."} You can upload another photo.
+                </div>
+              ) : null}
+              {avatarMessage ? <p className="mt-3 text-xs font-bold text-emerald-600">{avatarMessage}</p> : null}
+              {avatarError ? <p className="mt-3 text-xs font-bold text-red-500">{avatarError}</p> : null}
             </div>
           </div>
 
-          <div className="rounded-[30px] border  bg-white p-6 shadow-sm">
-            <h2 className=" text-xl font-bold text-[#1F2937]">
-              Career Summary
-            </h2>
-
-            <div className="mt-5 space-y-4">
-              <Summary
-                icon={BriefcaseBusiness}
-                label="Experience"
-                value={formData.experience}
-              />
-              <Summary
-                icon={MapPin}
-                label="Location"
-                value={formData.preferredLocation || formData.city || "Not added"}
-              />
-              <Summary
-                icon={GraduationCap}
-                label="Education"
-                value={
-                  formData.educationEntries[0]?.course ||
-                  formData.educationEntries[0]?.level ||
-                  "Not added"
-                }
-              />
+          <div className="rounded-3xl bg-orange-50 p-5">
+            <div className="flex items-end justify-between">
+              <div>
+                <p className="text-sm font-bold text-slate-600">{t("profileStrength")}</p>
+                <p className="mt-1 text-4xl font-black text-slate-950">{completion}%</p>
+              </div>
+              <Sparkles className="text-[#F97316]" size={30} />
             </div>
-          </div>
-        </aside>
-      </section>
-    </div>
-  );
-}
-
-function EditableCard({ title, children, isEditing, onEdit, onCancel, onSave, isSaving }) {
-  return (
-    <div className="rounded-[30px] border bg-white p-6 shadow-sm transition hover:border-orange-100">
-      <div className="mb-5 flex items-center justify-between gap-3">
-        <div>
-          <h2 className=" text-xl font-black text-[#111827]">
-            {title}
-          </h2>
-          <p className="mt-1 text-xs font-medium text-gray-500">
-            {isEditing ? "Update details and save changes" : "Click edit to update this section"}
-          </p>
-        </div>
-        {isEditing ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-500 transition hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={isSaving}
-              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
-            >
-              {isSaving ? "Saving..." : "Save"}
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="rounded-xl bg-orange-50 px-4 py-2 text-sm font-bold text-[#F97316] transition hover:bg-orange-100"
-          >
-            Edit
-          </button>
-        )}
-      </div>
-
-      {children}
-    </div>
-  );
-}
-
-function EditableInfo({
-  label,
-  value,
-  editable,
-  onChange,
-  placeholder = "Not added",
-  type = "text",
-  options,
-  suggestions,
-}) {
-  const suggestionListId = suggestions?.length
-    ? `candidate-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-suggestions`
-    : undefined;
-
-  return (
-    <div className="rounded-2xl border border-gray-100 bg-[#FAFAFA] p-4 transition focus-within:border-orange-200 focus-within:bg-white">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-        {label}
-      </p>
-      {editable ? (
-        options?.length ? (
-          <select
-            value={value}
-            onChange={(event) => onChange(event.target.value)}
-            className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
-          >
-            <option value="">Select</option>
-            {options.map((option) => (
-              <option key={option.value || option} value={option.value || option}>
-                {option.label || option}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <>
-            <input
-              type={type}
-              value={value}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder={placeholder}
-              list={suggestionListId}
-              className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
-            />
-            {suggestionListId ? (
-              <datalist id={suggestionListId}>
-                {suggestions.map((suggestion) => (
-                  <option key={suggestion} value={suggestion} />
-                ))}
-              </datalist>
+            <div className="mt-4 h-2 rounded-full bg-white">
+              <div className="h-full rounded-full bg-[#F97316]" style={{ width: `${completion}%` }} />
+            </div>
+            <div className="mt-4 space-y-3">
+              {visibleChecklist.map((item) => (
+                <ChecklistItem key={item.label} item={item} onOpen={() => openChecklistItem(item)} />
+              ))}
+            </div>
+            {missingCount ? (
+              <button
+                type="button"
+                onClick={openMissingDetails}
+                className="mt-5 h-11 w-full rounded-2xl bg-[#F97316] text-sm font-black text-white shadow-lg shadow-orange-100"
+              >
+                {`Add ${missingCount} missing ${missingCount === 1 ? "detail" : "details"}`}
+              </button>
             ) : null}
-          </>
-        )
-      ) : (
-        <p className="mt-2 text-sm font-bold text-[#111827]">
-          {value || "Not added"}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function ToggleInfo({ label, checked, editable, onChange }) {
-  return (
-    <div className="rounded-2xl border border-gray-100 bg-[#FAFAFA] p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-        {label}
-      </p>
-      {editable ? (
-        <button
-          type="button"
-          onClick={() => onChange(!checked)}
-          className={`mt-3 inline-flex rounded-full px-4 py-2 text-sm font-bold transition ${
-            checked ? "bg-[#F97316] text-white" : "bg-white text-gray-600 ring-1 ring-gray-200"
-          }`}
-        >
-          {checked ? "Yes" : "No"}
-        </button>
-      ) : (
-        <p className="mt-2 text-sm font-bold text-[#111827]">
-          {checked ? "Yes" : "No"}
-        </p>
-      )}
-    </div>
-  );
-}
-function StaticSection({
-  title,
-  children,
-  isEditing,
-  onEdit,
-  onCancel,
-  onSave,
-  isSaving,
-}) {
-  return (
-    <div className="rounded-[30px] border border-gray-100 bg-white p-6 shadow-sm transition hover:border-orange-100">
-      <div className="mb-5 flex items-center justify-between">
-        <div>
-          <h2 className=" text-xl font-black text-[#111827]">
-            {title}
-          </h2>
-          <p className="mt-1 text-xs font-medium text-gray-500">
-            {isEditing ? "Update and save this section" : "Keep this profile section current"}
-          </p>
-        </div>
-        {isEditing ? (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-bold text-gray-500 transition hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onSave}
-              disabled={isSaving}
-              className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-bold text-white transition hover:bg-orange-600 disabled:opacity-60"
-            >
-              {isSaving ? "Saving..." : "Save"}
-            </button>
           </div>
-        ) : (
-          <button
-            type="button"
-            onClick={onEdit}
-            className="inline-flex items-center gap-1 rounded-xl bg-orange-50 px-4 py-2 text-sm font-bold text-[#F97316] transition hover:bg-orange-100"
-          >
-            <Pencil size={16} />
-            Edit
-          </button>
-        )}
+        </div>
+      </section>
+
+      {profileError ? <AlertMessage tone="error" text={profileError} /> : null}
+      {profileMessage ? <AlertMessage tone="success" text={profileMessage} /> : null}
+
+      <EasyProfileSetup
+        formData={formData}
+        isOpen={isSimpleModeOpen}
+        step={simpleStep}
+        language={simpleLanguage}
+        cityOptions={cityOptions}
+        roleOptions={roleOptions}
+        skillOptions={skillOptions}
+        message={simpleModeMessage}
+        isSaving={isSavingProfile}
+        onToggleOpen={() => setIsSimpleModeOpen((value) => !value)}
+        onStepChange={setSimpleStep}
+        onLanguageChange={setSimpleLanguage}
+        onUpdate={updateSimpleProfile}
+        onToggleSkill={toggleSimpleSkill}
+        onUpdateSuggestions={updateSuggestions}
+        onSave={saveSimpleProfile}
+        onUploadResume={() => resumeInputRef.current?.click()}
+        onNoResume={markNoResume}
+      />
+
+      <div className="grid items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
+        <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
+          <nav className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-slate-100 bg-white p-4 shadow-sm" aria-label="Profile quick links">
+            <p className="px-3 py-2 text-sm font-black text-slate-950">{t("quickLinks")}</p>
+            <div className="space-y-1">
+              {profileQuickLinks.map((item) => {
+                const isActive = activeSection === item.id;
+
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={() => setActiveSection(item.id)}
+                    aria-current={isActive ? "true" : undefined}
+                    className={`block rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+                      isActive
+                        ? "border-orange-100 bg-orange-50 text-[#F97316] shadow-sm"
+                        : "border-transparent text-slate-600 hover:bg-orange-50 hover:text-[#F97316]"
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </div>
+          </nav>
+        </aside>
+
+        <main className="space-y-4">
+          <ProfileSection id="preferences" title={t("careerPreferences")} hasData={hasData("preferences", formData)} onAction={() => setActiveModal("preferences")}>
+            <TwoColumnDetails items={[
+              ["Preferred job type", labelJobType(formData.jobType)],
+              ["Preferred role", formData.preferredRole],
+              ["Preferred location", formData.preferredLocation],
+              ["Expected salary", formatSalaryRange(formData.expectedSalaryMin, formData.expectedSalaryMax, formData.salaryPeriod)],
+              ["Availability", labelAvailability(formData.availabilityStatus)],
+              ["Notice period", formData.noticePeriod],
+            ]} />
+          </ProfileSection>
+
+          <ProfileSection id="education" title={t("education")} hasData={hasData("education", formData)} onAction={() => setActiveModal("education")}>
+            {formData.educationEntries.length ? (
+              <div className="space-y-4">{formData.educationEntries.map((entry) => <EducationView key={entry.id} entry={entry} />)}</div>
+            ) : (
+              <EmptyHint text="Add degree, diploma, certification or hotel management course." />
+            )}
+          </ProfileSection>
+
+          <ProfileSection id="skills" title={t("keySkills")} hasData={hasData("skills", formData)} onAction={() => setActiveModal("skills")}>
+            <ChipList items={formData.skills} empty="Add skills like Kitchen Cleaning, Dishwashing, Stewarding, Food Packing, Tandoor or Bakery." />
+          </ProfileSection>
+
+          <ProfileSection id="work-experience" title={t("workExperience")} hasData={hasData("experience", formData)} onAction={() => setActiveModal("experience")}>
+            {hasData("experience", formData) ? (
+              <div>
+                <h3 className="font-black text-slate-950">{formData.currentRole || t("roleNotAdded")}</h3>
+                <p className="mt-1 text-sm font-semibold text-slate-600">
+                  {formData.currentCompany || t("companyNotAdded")}{formData.experienceCity ? ` â€¢ ${formData.experienceCity}` : ""}
+                </p>
+                <p className="mt-1 text-sm text-slate-500">{formData.experience}</p>
+                {formData.experienceDescription ? <p className="mt-3 text-sm leading-6 text-slate-500">{formData.experienceDescription}</p> : null}
+              </div>
+            ) : (
+              <EmptyHint text="Talk about where you worked, your designation and responsibilities." />
+            )}
+          </ProfileSection>
+
+          <ProfileSection id="languages" title={t("languagesCertifications")} hasData={hasData("languages", formData)} onAction={() => setActiveModal("languages")}>
+            <TwoColumnDetails items={[
+              ["Languages", formData.languagesText],
+              ["English level", formData.englishLevel],
+              ["Certificates", formData.certificatesText],
+              ["Department", formData.department],
+              ["Cuisine", formData.cuisineSpecialization],
+              ["Workplace", formData.preferredWorkplace],
+            ]} />
+          </ProfileSection>
+
+          <ProfileSection id="summary" title={t("profileSummary")} hasData={hasData("summary", formData)} onAction={() => setActiveModal("summary")}>
+            {formData.bio ? <p className="text-sm leading-6 text-slate-600">{formData.bio}</p> : <EmptyHint text="Write a short summary of your hospitality experience and career goal." />}
+          </ProfileSection>
+
+          <ProfileSection id="resume" title={t("resume")} hasData={hasData("resume", formData)} onAction={() => resumeInputRef.current?.click()} actionLabel={formData.resume?.originalName ? t("update") : t("add")}>
+            <div className="rounded-2xl border border-dashed border-slate-200 p-5 text-center">
+              <FileText className="mx-auto text-[#F97316]" size={32} />
+              <p className="mt-3 text-sm font-black text-slate-950">{formData.resume?.originalName || t("noResumeUploaded")}</p>
+              <p className="mt-1 text-xs text-slate-500">{formData.resume?.uploadedAt ? `Uploaded ${new Date(formData.resume.uploadedAt).toLocaleDateString("en-IN")}` : "PDF only, up to 1MB."}</p>
+              <button type="button" onClick={() => resumeInputRef.current?.click()} disabled={isUploadingResume} className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-orange-200 px-5 text-sm font-black text-[#F97316] disabled:opacity-60">
+                <Upload size={16} />{isUploadingResume ? "Uploading..." : formData.resume?.originalName ? t("updateResume") : t("uploadResume")}
+              </button>
+              <Link href="/candidate/resume" className="mt-3 block text-xs font-bold text-[#315DFF]">{t("openResumeBuilder")}</Link>
+              <input ref={resumeInputRef} type="file" accept="application/pdf" className="hidden" onChange={handleResumeUpload} />
+            </div>
+          </ProfileSection>
+        </main>
       </div>
 
-      {children}
+      {activeModal ? (
+        <ProfileModal title={modalTitle(activeModal)} onClose={() => setActiveModal("")} onSave={saveModal} isSaving={isSavingProfile}>
+          {activeModal === "basic" && <BasicForm formData={formData} updateField={updateField} cityOptions={cityOptions} countrySelectOptions={countrySelectOptions} updateSuggestions={updateSuggestions} />}
+          {activeModal === "preferences" && <PreferencesForm formData={formData} updateField={updateField} cityOptions={cityOptions} roleOptions={roleOptions} updateSuggestions={updateSuggestions} />}
+          {activeModal === "skills" && <SkillsForm formData={formData} skillInput={skillInput} setSkillInput={setSkillInput} skillOptions={skillOptions} updateSuggestions={updateSuggestions} addSkill={addSkill} removeSkill={removeSkill} />}
+          {activeModal === "experience" && <ExperienceForm formData={formData} updateField={updateField} cityOptions={cityOptions} roleOptions={roleOptions} companyOptions={companyOptions} updateSuggestions={updateSuggestions} />}
+          {activeModal === "education" && <EducationForm formData={formData} cityOptions={cityOptions} instituteOptions={instituteOptions} updateSuggestions={updateSuggestions} addEducationEntry={addEducationEntry} updateEducationEntry={updateEducationEntry} removeEducationEntry={removeEducationEntry} />}
+          {activeModal === "languages" && <LanguagesForm formData={formData} updateField={updateField} />}
+          {activeModal === "summary" && <SummaryForm formData={formData} updateField={updateField} />}
+        </ProfileModal>
+      ) : null}
     </div>
   );
 }
 
-function EducationEntryCard({
-  entry,
-  index,
-  isEditing,
-  onChange,
-  onRemove,
+
+
+function EasyProfileSetup({
+  formData,
+  isOpen,
+  step,
+  language,
+  cityOptions,
+  roleOptions,
+  skillOptions,
+  message,
+  isSaving,
+  onToggleOpen,
+  onStepChange,
+  onLanguageChange,
+  onUpdate,
+  onToggleSkill,
+  onUpdateSuggestions,
+  onSave,
+  onUploadResume,
+  onNoResume,
 }) {
-  const levelLabel = {
-    certification: "Certificate",
-    diploma: "Diploma",
-    degree: "Degree",
-    post_graduate: "Post Graduate",
-    other: "Other",
+  const [voiceStatus, setVoiceStatus] = useState("");
+  const safeStep = Math.min(Math.max(step, 0), 5);
+  const cityChips = [...new Set([...(cityOptions || []), "Delhi", "Gurgaon", "Noida", "Mumbai", "Bengaluru", "Goa"].filter(Boolean))].slice(0, 10);
+  const roleChips = [...new Set([...(roleOptions || []), ...simpleRoleOptions].filter(Boolean))].slice(0, 14);
+  const skillChips = [...new Set([...simpleSkillOptions, ...(skillOptions || [])].filter(Boolean))].slice(0, 14);
+  const isHindi = language === "hi";
+
+  const copy = {
+    badge: isHindi ? "\u0906\u0938\u093e\u0928 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932" : "Easy profile setup",
+    heading: isHindi ? "\u0938\u0930\u0932 \u0924\u0930\u0940\u0915\u093e: \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u091c\u0932\u094d\u0926\u0940 \u092a\u0942\u0930\u0940 \u0915\u0930\u0947\u0902" : "Simple mode: profile jaldi complete karo",
+    subheading: isHindi
+      ? "\u0915\u092e \u091f\u093e\u0907\u092a\u093f\u0902\u0917, \u092c\u0921\u093c\u0947 \u092c\u091f\u0928 \u0914\u0930 \u0939\u093f\u0902\u0926\u0940 \u092e\u0926\u0926\u0964 \u0928\u0940\u091a\u0947 \u092a\u0942\u0930\u0940 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u092d\u0940 \u0930\u0939\u0947\u0917\u0940\u0964"
+      : "Kam typing, bade buttons, Hindi/Hinglish help. Detailed profile neeche same rahega.",
+    hide: isHindi ? "\u0938\u0930\u0932 \u092e\u094b\u0921 \u091b\u0941\u092a\u093e\u090f\u0902" : "Hide simple mode",
+    open: isHindi ? "\u0938\u0930\u0932 \u092e\u094b\u0921 \u0916\u094b\u0932\u0947\u0902" : "Open simple mode",
+    step: isHindi ? "\u0938\u094d\u091f\u0947\u092a" : "Step",
+    of: isHindi ? "\u092e\u0947\u0902 \u0938\u0947" : "of",
+    back: isHindi ? "\u092a\u0940\u091b\u0947" : "Back",
+    save: isHindi ? "\u0938\u0947\u0935 \u0915\u0930\u0947\u0902" : "Save",
+    saving: isHindi ? "\u0938\u0947\u0935 \u0939\u094b \u0930\u0939\u093e \u0939\u0948..." : "Saving...",
+    next: isHindi ? "\u0906\u0917\u0947" : "Next",
+    done: isHindi ? "\u092a\u0942\u0930\u093e \u0915\u0930\u0947\u0902" : "Done",
+    roleVoice: isHindi ? "\u092c\u094b\u0932\u0915\u0930 \u0915\u093e\u092e \u091c\u094b\u0921\u093c\u0947\u0902" : "Role bolkar add karo",
+    cityVoice: isHindi ? "\u092c\u094b\u0932\u0915\u0930 \u0936\u0939\u0930 \u091c\u094b\u0921\u093c\u0947\u0902" : "City bolkar add karo",
+    experience: isHindi ? "\u0905\u0928\u0941\u092d\u0935" : "Experience",
+    joining: isHindi ? "\u0915\u092c \u091c\u0941\u0921\u093c \u0938\u0915\u0924\u0947 \u0939\u0948\u0902" : "Joining",
+    resumeUpload: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902" : "Resume upload karo",
+    resumeUploadHelp: isHindi ? "\u0905\u0917\u0930 PDF \u092b\u093e\u0907\u0932 \u0939\u0948 \u0924\u094b \u092f\u0939\u093e\u0902 \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902\u0964" : "PDF file hai to yahan upload karo.",
+    noResume: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948" : "Resume nahi hai",
+    noResumeHelp: isHindi ? "\u0915\u094b\u0908 \u092c\u093e\u0924 \u0928\u0939\u0940\u0902\u0964 \u0906\u092a\u0915\u0940 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u091c\u093e\u0928\u0915\u093e\u0930\u0940 recruiter \u0915\u094b \u0926\u093f\u0916\u0947\u0917\u0940\u0964" : "Koi baat nahi. Profile details recruiter ko dikhegi.",
+    voiceUnsupported: isHindi ? "\u0907\u0938 \u092c\u094d\u0930\u093e\u0909\u091c\u093c\u0930 \u092e\u0947\u0902 \u092c\u094b\u0932\u0915\u0930 \u0932\u093f\u0916\u0928\u093e \u0909\u092a\u0932\u092c\u094d\u0927 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u0906\u092a \u092c\u091f\u0928 \u0907\u0938\u094d\u0924\u0947\u092e\u093e\u0932 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964" : "Voice typing is not supported in this browser. Aap buttons use kar sakte ho.",
+    voiceStart: isHindi ? "\u0905\u092c \u092c\u094b\u0932\u0928\u093e \u0936\u0941\u0930\u0942 \u0915\u0930\u0947\u0902..." : "Bolna shuru karo...",
+    voiceAdded: isHindi ? "\u091c\u094b\u0921\u093c \u0926\u093f\u092f\u093e" : "Added",
+    voiceError: isHindi ? "\u0906\u0935\u093e\u091c\u093c \u0928\u0939\u0940\u0902 \u0906 \u092a\u093e\u0908\u0964 \u0926\u094b\u092c\u093e\u0930\u093e \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902 \u092f\u093e \u092c\u091f\u0928 \u091a\u0941\u0928\u0947\u0902\u0964" : "Voice nahi aa payi. Dobara try karo ya button select karo.",
+    micError: isHindi ? "\u092e\u093e\u0907\u0915 \u0936\u0941\u0930\u0942 \u0928\u0939\u0940\u0902 \u0939\u094b \u092a\u093e\u092f\u093e\u0964 Browser permission check \u0915\u0930\u0947\u0902\u0964" : "Mic start nahi ho paya. Browser permission check karo.",
   };
 
-  if (!isEditing) {
-  return (
-      <div className="rounded-2xl border  bg-[#FFFCFA] p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+  const stepCopy = [
+    {
+      title: isHindi ? "\u0906\u092a \u0915\u094c\u0928 \u0938\u093e \u0915\u093e\u092e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902?" : "Aap kaunsa kaam chahte ho?",
+      hint: isHindi ? "\u0915\u093e\u092e \u091a\u0941\u0928\u0947\u0902\u0964 \u0938\u0939\u0940 \u0915\u093e\u092e \u0928 \u092e\u093f\u0932\u0947 \u0924\u094b \u092e\u093e\u0907\u0915 \u0938\u0947 \u092c\u094b\u0932 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964" : "Role select karo. Agar exact role na mile to mic se bol sakte ho.",
+    },
+    {
+      title: isHindi ? "\u0906\u092a\u0915\u094b \u0915\u0939\u093e\u0902 \u0928\u094c\u0915\u0930\u0940 \u091a\u093e\u0939\u093f\u090f?" : "Kahan job chahiye?",
+      hint: isHindi ? "\u0936\u0939\u0930 \u091a\u0941\u0928\u0947\u0902\u0964 \u0907\u0938\u0938\u0947 \u0938\u0939\u0940 \u0928\u094c\u0915\u0930\u0940 \u092e\u093f\u0932\u093e\u0928\u0947 \u092e\u0947\u0902 \u092e\u0926\u0926 \u092e\u093f\u0932\u0947\u0917\u0940\u0964" : "Shehar select karo. Ye job matching me kaam aayega.",
+    },
+    {
+      title: isHindi ? "\u0906\u092a\u0915\u094b \u0915\u093f\u0924\u0928\u0940 salary \u091a\u093e\u0939\u093f\u090f?" : "Kitni salary chahiye?",
+      hint: isHindi ? "\u092e\u0939\u0940\u0928\u0947 \u0915\u0940 salary \u091a\u0941\u0928\u0947\u0902\u0964 \u091f\u093e\u0907\u092a \u0915\u0930\u0928\u0947 \u0915\u0940 \u091c\u0930\u0942\u0930\u0924 \u0928\u0939\u0940\u0902\u0964" : "Monthly salary choose karo. Typing ki zarurat nahi.",
+    },
+    {
+      title: isHindi ? "\u0906\u092a\u0915\u094b \u0915\u094c\u0928 \u0938\u093e \u0915\u093e\u092e \u0906\u0924\u093e \u0939\u0948?" : "Aapko kaunsa kaam aata hai?",
+      hint: isHindi ? "\u0915\u093e\u092e/skill \u092a\u0930 tap \u0915\u0930\u0947\u0902\u0964 \u090f\u0915 \u0938\u0947 \u091c\u094d\u092f\u093e\u0926\u093e \u091a\u0941\u0928 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964" : "Skills tap karo. Multiple select kar sakte ho.",
+    },
+    {
+      title: isHindi ? "\u0905\u0928\u0941\u092d\u0935 \u0914\u0930 joining" : "Experience aur joining",
+      hint: isHindi ? "\u0906\u092a fresher \u0939\u0948\u0902 \u092f\u093e \u0915\u093f\u0924\u0928\u0947 \u0938\u093e\u0932 \u0915\u093e \u0905\u0928\u0941\u092d\u0935 \u0939\u0948?" : "Aap fresher ho ya kitne saal ka experience hai?",
+    },
+    {
+      title: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0939\u0948 \u092f\u093e \u0928\u0939\u0940\u0902?" : "Resume hai ya nahi?",
+      hint: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948 \u0924\u094b \u092d\u0940 profile \u092a\u0942\u0930\u0940 \u0939\u094b \u0938\u0915\u0924\u0940 \u0939\u0948\u0964" : "Resume nahi hai to bhi profile complete ho sakti hai.",
+    },
+  ];
+
+  const startVoice = (field) => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setVoiceStatus(copy.voiceUnsupported);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = isHindi ? "hi-IN" : "hi-IN";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setVoiceStatus(copy.voiceStart);
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+      if (!transcript) return;
+      onUpdate({ [field]: transcript });
+      setVoiceStatus(`${copy.voiceAdded}: ${transcript}`);
+    };
+    recognition.onerror = () => setVoiceStatus(copy.voiceError);
+    recognition.onend = () => setTimeout(() => setVoiceStatus(""), 2500);
+    try {
+      recognition.start();
+    } catch {
+      setVoiceStatus(copy.micError);
+    }
+  };
+
+  const steps = [
+    {
+      ...stepCopy[0],
+      content: (
+        <>
+          <SimpleChipGrid
+            items={roleChips}
+            getLabel={(item) => getSimpleOptionLabel(item, language)}
+            selectedItems={[formData.preferredRole, formData.currentRole].filter(Boolean)}
+            onSelect={(role) => {
+              onUpdate({ preferredRole: role, currentRole: formData.currentRole || role });
+              onUpdateSuggestions("job_role", role);
+            }}
+          />
+          <SimpleVoiceButton label={copy.roleVoice} onClick={() => startVoice("preferredRole")} />
+        </>
+      ),
+    },
+    {
+      ...stepCopy[1],
+      content: (
+        <>
+          <SimpleChipGrid
+            items={cityChips}
+            getLabel={(item) => getSimpleOptionLabel(item, language)}
+            selectedItems={[formData.preferredLocation, formData.city].filter(Boolean)}
+            onSelect={(city) => {
+              onUpdate({ preferredLocation: city, city: formData.city || city });
+              onUpdateSuggestions("city", city, { country: formData.country || "India" });
+            }}
+          />
+          <SimpleVoiceButton label={copy.cityVoice} onClick={() => startVoice("preferredLocation")} />
+        </>
+      ),
+    },
+    {
+      ...stepCopy[2],
+      content: (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {simpleSalaryOptions.map((salary) => {
+            const selected = String(formData.expectedSalaryMin) === String(salary);
+            return (
+              <button
+                key={salary}
+                type="button"
+                onClick={() => onUpdate({ salaryPeriod: "monthly", expectedSalaryMin: String(salary), expectedSalaryMax: String(salary + 5000) })}
+                className={`rounded-2xl border px-4 py-4 text-left text-sm font-black transition ${selected ? "border-[#F97316] bg-orange-50 text-[#F97316] shadow-sm" : "border-slate-100 bg-white text-slate-800 hover:border-orange-200"}`}
+              >
+                {formatSimpleSalaryLabel(salary, language)}
+              </button>
+            );
+          })}
+        </div>
+      ),
+    },
+    {
+      ...stepCopy[3],
+      content: <SimpleChipGrid items={skillChips} getLabel={(item) => getSimpleOptionLabel(item, language)} selectedItems={formData.skills} onSelect={onToggleSkill} multiple />,
+    },
+    {
+      ...stepCopy[4],
+      content: (
+        <div className="space-y-5">
           <div>
-            <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
-              {levelLabel[entry.level] || "Education"}
-            </span>
-            <h3 className="mt-3 font-bold text-[#1F2937]">
-              {entry.course || "Course not added"}
-            </h3>
-            <p className="mt-1 text-sm text-gray-500">
-              {entry.institute || "Institute not added"}
-              {entry.city ? ` - ${entry.city}` : ""}
-            </p>
+            <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">{copy.experience}</p>
+            <SimpleChipGrid
+              items={["Fresher", "1 Year", "2 Years", "3 Years", "5 Years", "10 Years"]}
+              getLabel={(item) => getSimpleOptionLabel(item, language)}
+              selectedItems={[formData.experience]}
+              onSelect={(experience) => onUpdate({ experience })}
+            />
           </div>
-          <p className="text-sm font-semibold text-gray-500">
-            {[entry.startYear, entry.endYear].filter(Boolean).join(" - ") ||
-              "Year not added"}
-          </p>
+          <div>
+            <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">{copy.joining}</p>
+            <SimpleChipGrid items={simpleNoticeOptions} getLabel={(item) => getSimpleOptionLabel(item, language)} selectedItems={[formData.noticePeriod]} onSelect={(noticePeriod) => onUpdate({ noticePeriod })} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <SimpleToggleCard title={isHindi ? "\u0926\u0942\u0938\u0930\u0947 \u0936\u0939\u0930 \u091c\u093e \u0938\u0915\u0924\u093e/\u0938\u0915\u0924\u0940 \u0939\u0942\u0902" : "Dusre shehar ja sakta hoon"} text={isHindi ? "\u092c\u093e\u0939\u0930 \u0936\u0939\u0930 \u0915\u0940 \u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0924\u0948\u092f\u093e\u0930" : "Outstation job ke liye ready"} checked={formData.openToRelocate} onClick={() => onUpdate({ openToRelocate: !formData.openToRelocate })} />
+            <SimpleToggleCard title={isHindi ? "Live-in \u0928\u094c\u0915\u0930\u0940 \u0915\u0930 \u0938\u0915\u0924\u093e/\u0938\u0915\u0924\u0940 \u0939\u0942\u0902" : "Live-in job kar sakta hoon"} text={isHindi ? "\u0930\u0939\u0928\u0947 \u0915\u0940 \u0938\u0941\u0935\u093f\u0927\u093e \u0935\u093e\u0932\u0940 \u0928\u094c\u0915\u0930\u0940" : "Stay/accommodation wali job"} checked={formData.openToLiveIn} onClick={() => onUpdate({ openToLiveIn: !formData.openToLiveIn })} />
+          </div>
+        </div>
+      ),
+    },
+    {
+      ...stepCopy[5],
+      content: (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button type="button" onClick={onUploadResume} className="rounded-2xl border border-orange-100 bg-white p-5 text-left transition hover:border-[#F97316] hover:bg-orange-50">
+            <Upload className="mb-3 text-[#F97316]" size={24} />
+            <span className="block text-sm font-black text-slate-950">{copy.resumeUpload}</span>
+            <span className="mt-1 block text-xs font-semibold text-slate-500">{copy.resumeUploadHelp}</span>
+          </button>
+          <button type="button" onClick={onNoResume} className="rounded-2xl border border-slate-100 bg-white p-5 text-left transition hover:border-[#F97316] hover:bg-orange-50">
+            <FileText className="mb-3 text-[#F97316]" size={24} />
+            <span className="block text-sm font-black text-slate-950">{copy.noResume}</span>
+            <span className="mt-1 block text-xs font-semibold text-slate-500">{copy.noResumeHelp}</span>
+          </button>
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <section className="rounded-[28px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-5 shadow-sm md:p-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div>
+          <span className="inline-flex rounded-full bg-orange-100 px-3 py-1 text-xs font-black text-[#F97316]">{copy.badge}</span>
+          <h2 className="mt-3 text-xl font-black text-slate-950">{copy.heading}</h2>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">{copy.subheading}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="rounded-2xl border border-orange-100 bg-white p-1">
+            {[
+              { label: "Hinglish", value: "hinglish" },
+              { label: "\u0939\u093f\u0902\u0926\u0940", value: "hi" },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => onLanguageChange(option.value)}
+                className={`h-9 rounded-xl px-3 text-xs font-black transition ${language === option.value ? "bg-[#F97316] text-white" : "text-slate-600 hover:bg-orange-50"}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={onToggleOpen} className="h-11 rounded-2xl border border-orange-200 bg-white px-5 text-sm font-black text-[#F97316]">
+            {isOpen ? copy.hide : copy.open}
+          </button>
         </div>
       </div>
+
+      {isOpen ? (
+        <div className="mt-5 rounded-3xl border border-orange-100 bg-white p-4 md:p-5">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-500">{copy.step} {safeStep + 1} {copy.of} {steps.length}</p>
+              <h3 className="mt-1 text-lg font-black text-slate-950">{steps[safeStep].title}</h3>
+              <p className="mt-1 text-sm font-semibold text-slate-500">{steps[safeStep].hint}</p>
+            </div>
+            <div className="h-2 w-32 overflow-hidden rounded-full bg-orange-100">
+              <div className="h-full rounded-full bg-[#F97316]" style={{ width: `${((safeStep + 1) / steps.length) * 100}%` }} />
+            </div>
+          </div>
+
+          {steps[safeStep].content}
+          {voiceStatus ? <p className="mt-3 rounded-2xl bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">{voiceStatus}</p> : null}
+          {message ? <p className="mt-3 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">{message}</p> : null}
+
+          <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <button type="button" onClick={() => onStepChange(Math.max(0, safeStep - 1))} disabled={safeStep === 0} className="h-11 rounded-2xl border border-slate-200 px-5 text-sm font-black text-slate-600 disabled:opacity-40">
+              {copy.back}
+            </button>
+            <div className="flex gap-3">
+              <button type="button" onClick={onSave} disabled={isSaving} className="h-11 rounded-2xl border border-orange-200 bg-white px-5 text-sm font-black text-[#F97316] disabled:opacity-60">
+                {isSaving ? copy.saving : copy.save}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (safeStep === steps.length - 1) {
+                    onSave();
+                    return;
+                  }
+                  onStepChange(Math.min(steps.length - 1, safeStep + 1));
+                }}
+                disabled={isSaving}
+                className="h-11 rounded-2xl bg-[#F97316] px-6 text-sm font-black text-white shadow-lg shadow-orange-100 disabled:opacity-60"
+              >
+                {safeStep === steps.length - 1 ? (isSaving ? copy.saving : copy.done) : copy.next}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function SimpleChipGrid({ items, selectedItems = [], onSelect, multiple = false, getLabel = (item) => item }) {
+  const selected = selectedItems.map((item) => String(item || "").toLowerCase());
+  return (
+    <div className="flex flex-wrap gap-2">
+      {items.map((item) => {
+        const isSelected = selected.includes(String(item).toLowerCase());
+        return (
+          <button
+            key={item}
+            type="button"
+            onClick={() => onSelect(item)}
+            className={`rounded-2xl border px-4 py-3 text-sm font-black transition ${isSelected ? "border-[#F97316] bg-orange-50 text-[#F97316] shadow-sm" : "border-slate-100 bg-white text-slate-700 hover:border-orange-200 hover:bg-orange-50/50"}`}
+            aria-pressed={isSelected}
+          >
+            {multiple && isSelected ? "✓ " : ""}{getLabel(item)}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function SimpleToggleCard({ title, text, checked, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className={`rounded-2xl border p-4 text-left transition ${checked ? "border-[#F97316] bg-orange-50 shadow-sm" : "border-slate-100 bg-white hover:border-orange-200"}`} aria-pressed={checked}>
+      <span className="flex items-center gap-2 text-sm font-black text-slate-950">
+        <span className={`grid h-5 w-5 place-items-center rounded-md border ${checked ? "border-[#F97316] bg-[#F97316] text-white" : "border-slate-300 text-transparent"}`}><Check size={13} /></span>
+        {title}
+      </span>
+      <span className="mt-2 block text-xs font-semibold text-slate-500">{text}</span>
+    </button>
+  );
+}
+
+function SimpleVoiceButton({ label, onClick }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-3 inline-flex h-11 items-center gap-2 rounded-2xl border border-orange-200 bg-white px-4 text-sm font-black text-[#F97316] transition hover:bg-orange-50">
+      <Mic size={16} /> {label}
+    </button>
+  );
+}
+
+function modalTitle(section) {
+  return {
+    basic: "Basic details",
+    preferences: "Career preferences",
+    skills: "Key skills",
+    experience: "Work experience",
+    education: "Education",
+    languages: "Languages & certifications",
+    summary: "Profile summary",
+  }[section] || "Profile details";
+}
+
+function InfoLine({ icon: Icon, text, onClick }) {
+  const className = "flex items-center gap-2 text-left capitalize";
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} className={className}>
+        <Icon size={16} className="text-slate-400" /><span>{text}</span>
+      </button>
     );
   }
+  return <div className={className}><Icon size={16} className="text-slate-400" /><span>{text}</span></div>;
+}
+
+function ChecklistItem({ item, onOpen }) {
+  const content = (
+    <>
+      <span className="flex items-center gap-2 text-slate-700">
+        {item.done ? <Check size={15} className="text-emerald-600" /> : <Plus size={15} className="text-[#F97316]" />}
+        {item.label}
+      </span>
+      <span className={item.done ? "text-emerald-600" : "text-[#F97316]"}>{item.done ? "Done" : `+${formatChecklistPercent(item.displayPoints)}%`}</span>
+    </>
+  );
+
+  if (!item.done) {
+    return (
+      <button type="button" onClick={onOpen} className="flex w-full items-center justify-between gap-3 rounded-2xl bg-white/70 px-3 py-2 text-left text-sm font-bold transition hover:bg-white hover:shadow-sm">
+        {content}
+      </button>
+    );
+  }
+
+  return <div className="flex items-center justify-between gap-3 rounded-2xl bg-white/70 px-3 py-2 text-sm font-bold">{content}</div>;
+}
+
+function AlertMessage({ tone, text }) {
+  return <div className={`rounded-2xl border px-4 py-3 text-sm font-bold ${tone === "success" ? "border-emerald-100 bg-emerald-50 text-emerald-700" : "border-red-100 bg-red-50 text-red-700"}`}>{text}</div>;
+}
+
+function ProfileSection({ id, title, hasData: sectionHasData, children, onAction, actionLabel }) {
   return (
-    <div className="rounded-2xl border  bg-[#FFFCFA] p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <p className="text-sm font-black text-[#111827]">
-          Education {index + 1}
-        </p>
-        <button
-          type="button"
-          onClick={() => onRemove(entry.id)}
-          className="inline-flex items-center gap-1 rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-500 transition hover:bg-red-100"
-        >
-          <X size={14} />
-          Remove
+    <section id={id} className="scroll-mt-28 rounded-[22px] border border-slate-100 bg-white p-5 shadow-sm md:p-6">
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <h2 className="text-lg font-black text-slate-950">{title}</h2>
+        <button type="button" onClick={onAction} className="inline-flex items-center gap-1 text-sm font-black text-[#315DFF] hover:text-[#F97316]">
+          {sectionHasData ? <Pencil size={15} /> : <Plus size={15} />}
+          {actionLabel || (sectionHasData ? "Edit" : "Add")}
         </button>
       </div>
+      {children}
+    </section>
+  );
+}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-2xl border border-gray-100 bg-white p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-            Type
-          </p>
-          <select
-            value={entry.level}
-            onChange={(event) =>
-              onChange(entry.id, "level", event.target.value)
-            }
-            className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
-          >
-            <option value="certification">Certificate</option>
-            <option value="diploma">Diploma</option>
-            <option value="degree">Degree</option>
-            <option value="post_graduate">Post Graduate</option>
-            <option value="other">Other</option>
-          </select>
+function TwoColumnDetails({ items }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <p className="text-xs font-bold text-slate-400">{label}</p>
+          <p className="mt-1 text-sm font-bold capitalize text-slate-800">{value || "Not added"}</p>
         </div>
+      ))}
+    </div>
+  );
+}
 
-        <EducationInput
-          label="Course / Certificate"
-          value={entry.course}
-          placeholder="e.g. Diploma in Culinary Arts"
-          onChange={(value) => onChange(entry.id, "course", value)}
-        />
-        <EducationInput
-          label="Institute"
-          value={entry.institute}
-          placeholder="Institute name"
-          onChange={(value) => onChange(entry.id, "institute", value)}
-        />
-        <EducationInput
-          label="City"
-          value={entry.city}
-          placeholder="City"
-          onChange={(value) => onChange(entry.id, "city", value)}
-        />
-        <EducationInput
-          label="Start Year"
-          value={entry.startYear}
-          placeholder="2022"
-          type="number"
-          onChange={(value) => onChange(entry.id, "startYear", value)}
-        />
-        <EducationInput
-          label="End Year"
-          value={entry.endYear}
-          placeholder="2023"
-          type="number"
-          onChange={(value) => onChange(entry.id, "endYear", value)}
-        />
+function ChipList({ items, empty }) {
+  if (!items?.length) return <EmptyHint text={empty} />;
+  return <div className="flex flex-wrap gap-2">{items.map((item) => <span key={item} className="rounded-full border border-slate-200 px-3 py-1.5 text-sm font-bold text-slate-700">{item}</span>)}</div>;
+}
+
+function EmptyHint({ text }) {
+  return <p className="text-sm leading-6 text-slate-500">{text}</p>;
+}
+
+function EducationView({ entry }) {
+  return (
+    <div className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">
+      <h3 className="font-black text-slate-950">{entry.course || entry.level}</h3>
+      <p className="mt-1 text-sm text-slate-600">{entry.institute || "Institute not added"}{entry.city ? `, ${entry.city}` : ""}</p>
+      <p className="mt-1 text-xs font-semibold text-slate-400">{[entry.startYear, entry.endYear].filter(Boolean).join(" - ") || "Year not added"}</p>
+    </div>
+  );
+}
+
+function ProfileModal({ title, children, onClose, onSave, isSaving }) {
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/45 px-3 py-3 backdrop-blur-sm md:items-center md:px-6">
+      <div className="max-h-[94vh] w-full max-w-2xl overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.25)]">
+        <div className="relative overflow-hidden border-b border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 px-5 py-5 md:px-6">
+          <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-orange-200/30 blur-2xl" />
+          <div className="relative flex items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#F97316]">Candidate profile</p>
+              <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{title}</h2>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{modalDescription(title)}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-orange-100 bg-white text-slate-500 shadow-sm transition hover:bg-orange-50 hover:text-[#F97316]"
+              aria-label="Close profile form"
+            >
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+        <div className="max-h-[62vh] overflow-y-auto bg-[#FFFCFA] px-5 py-5 md:px-6">{children}</div>
+        <div className="flex flex-col-reverse gap-3 border-t border-orange-100 bg-white px-5 py-4 sm:flex-row sm:justify-end md:px-6">
+          <button type="button" onClick={onClose} className="h-12 rounded-2xl border border-slate-200 bg-white px-6 text-sm font-black text-slate-600 transition hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={onSave} disabled={isSaving} className="h-12 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#EA580C] px-7 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60">{isSaving ? "Saving..." : "Save changes"}</button>
+        </div>
       </div>
     </div>
   );
 }
 
-function EducationInput({ label, value, onChange, placeholder, type = "text" }) {
+function modalDescription(title) {
+  return {
+    "Basic details": "Keep your name, country, city, gender and birthday accurate for recruiter matching.",
+    "Career preferences": "Tell employers what role, location, salary and availability you prefer.",
+    "Key skills": "Add kitchen, production, service or operations skills recruiters search for.",
+    "Work experience": "Add your latest or current role with dates and a short responsibility summary.",
+    Education: "Add certificate, diploma, degree or hospitality training details.",
+    "Languages & certifications": "Add languages, English comfort, departments, cuisines and certificates.",
+    "Profile summary": "Write a short professional summary recruiters can read quickly.",
+  }[title] || "Update this profile section and save your changes.";
+}
+
+function FormGrid({ children }) {
+  return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
+}
+
+function Field({ label, value, onChange, placeholder, type = "text", options, suggestions, textarea = false, readOnly = false }) {
+  const inputRef = useRef(null);
+  const listId = suggestions?.length ? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : undefined;
+  const resolvedPlaceholder = placeholder || getFieldPlaceholder(label, type);
+  const inputClass = "mt-2 h-12 w-full rounded-2xl border border-orange-100 bg-white px-4 text-sm font-bold text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-orange-200 focus:border-[#F97316] focus:ring-4 focus:ring-orange-100 read-only:bg-slate-50 read-only:text-slate-400";
+  const dateInputClass = type === "date" ? `${inputClass} cursor-pointer pr-12 [color-scheme:light]` : inputClass;
+  const openNativeDatePicker = () => {
+    if (type !== "date" || readOnly) return;
+    try {
+      inputRef.current?.showPicker?.();
+    } catch {
+      inputRef.current?.focus?.();
+    }
+  };
+
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
-        {label}
-      </p>
-      <input
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100"
-      />
-    </div>
+    <label className={textarea ? "block sm:col-span-2" : "block"}>
+      <span className="text-sm font-black text-slate-900">{label}</span>
+      {options ? (
+        <select value={value || ""} onChange={(event) => onChange(event.target.value)} className={inputClass} disabled={readOnly}>
+          <option value="">{resolvedPlaceholder}</option>
+          {options.map((option) => <option key={option.value || option} value={option.value || option}>{option.label || option}</option>)}
+        </select>
+      ) : textarea ? (
+        <textarea value={value || ""} onChange={(event) => onChange(event.target.value)} placeholder={resolvedPlaceholder} rows={5} className="mt-2 w-full rounded-2xl border border-orange-100 bg-white px-4 py-3 text-sm font-semibold text-slate-900 outline-none transition placeholder:text-slate-400 hover:border-orange-200 focus:border-[#F97316] focus:ring-4 focus:ring-orange-100" />
+      ) : (
+        <>
+          <div className={type === "date" ? "relative" : ""}>
+            <input
+              ref={inputRef}
+              type={type}
+              value={value || ""}
+              onChange={(event) => onChange(event.target.value)}
+              onClick={openNativeDatePicker}
+              onFocus={openNativeDatePicker}
+              placeholder={resolvedPlaceholder}
+              list={listId}
+              readOnly={readOnly}
+              className={dateInputClass}
+            />
+            {type === "date" ? (
+              <button
+                type="button"
+                onClick={openNativeDatePicker}
+                className="absolute right-3 top-[1.05rem] grid h-9 w-9 place-items-center rounded-xl bg-orange-50 text-[#F97316] transition hover:bg-orange-100"
+                aria-label={`Open ${label} calendar`}
+                tabIndex={-1}
+              >
+                <CalendarDays size={18} />
+              </button>
+            ) : null}
+          </div>
+          {listId ? <datalist id={listId}>{suggestions.map((item) => <option key={item} value={item} />)}</datalist> : null}
+        </>
+      )}
+      <p className="mt-1.5 text-xs font-medium text-slate-400">{getFieldHelp(label, type, readOnly)}</p>
+    </label>
   );
 }
 
-function Summary({ icon: Icon, label, value }) {
+function getFieldPlaceholder(label, type) {
+  if (type === "date") return "Select date";
+  const placeholders = {
+    "Full name": "Enter your full name",
+    Email: "Verified email address",
+    "Mobile number": "Verified mobile number",
+    Country: "Select country",
+    "Current city": "Start typing your city",
+    Gender: "Select gender",
+    Birthday: "Select birthday",
+    "Preferred role": "Example: Kitchen Cleaner, Dishwasher, Kitchen Helper",
+    "Preferred location": "Start typing preferred city",
+    "Job type": "Select job type",
+    "Expected salary": "Choose salary from dropdown",
+    Availability: "Select availability",
+    "Notice period": "Example: Immediate / 30 days",
+    "Available from": "Select joining date",
+    "Preferred shift": "Select preferred shift",
+    "Add skill": "Example: Dishwashing, Stewarding, Food Packing",
+    "Designation / title": "Example: Kitchen Cleaner, Utility Staff, Steward",
+    "Total experience": "Select experience",
+    "Company / outlet": "Example: Taj Hospitality",
+    "Work city": "Start typing work city",
+    "Start date": "Select start date",
+    "End date": "Select end date or leave blank",
+    "Work description": "Mention responsibilities, section handled, team size and achievements",
+    Type: "Select education type",
+    Course: "Example: Diploma in Culinary Arts",
+    Institute: "Enter institute name",
+    City: "Enter city",
+    "Start year": "Select start year",
+    "End year": "Select end year",
+    Languages: "Example: Hindi, English",
+    "English level": "Select English level",
+    Department: "Example: Kitchen Operations",
+    "Cuisine specialization": "Example: Indian, Tandoor",
+    "Preferred workplace": "Example: Hotel, Restaurant",
+    Certificates: "Example: FSSAI, Food Safety",
+    "Profile summary": "Write 3-4 lines about your kitchen, service or hospitality experience",
+  };
+  return placeholders[label] || `Enter ${label.toLowerCase()}`;
+}
+
+function getFieldHelp(label, type, readOnly) {
+  if (readOnly) return "This is verified from your account and cannot be edited here.";
+  if (type === "date") return "Use the calendar picker for correct date format.";
+  if (["Current city", "Preferred location", "Work city"].includes(label)) return "Suggestions change according to selected country.";
+  if (label === "Expected salary") return "Choose monthly or yearly salary. No typing needed.";
+  if (label === "Total experience") return "Choose Fresher or years of experience from 0 to 100.";
+  return " ";
+}
+
+function FormIntro({ icon: Icon, title, text }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-orange-50 p-4">
-      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#F97316]">
-        <Icon size={19} />
+    <div className="flex gap-3 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm">
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-orange-50 text-[#F97316]">
+        <Icon size={20} />
       </div>
       <div>
-        <p className="text-xs text-gray-500">{label}</p>
-        <p className="text-sm font-bold text-[#1F2937]">{value}</p>
+        <h3 className="text-sm font-black text-slate-950">{title}</h3>
+        <p className="mt-1 text-xs leading-5 text-slate-500">{text}</p>
+      </div>
+    </div>
+  );
+}
+function BasicForm({ formData, updateField, cityOptions, countrySelectOptions, updateSuggestions }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={UserRound} title="Personal identity" text="These details help recruiters identify and contact the right candidate." />
+      <FormGrid>
+      <Field label="Full name" value={formData.name} onChange={(value) => updateField("name", value)} />
+      <Field label="Email" value={formData.email} onChange={() => {}} readOnly />
+      <Field label="Mobile number" value={formData.phone} onChange={() => {}} readOnly />
+      <Field label="Country" value={formData.country} options={countrySelectOptions} onChange={(value) => { updateField("country", value); updateField("city", ""); updateSuggestions("city", "", { country: value }); }} />
+      <Field label="Current city" value={formData.city} suggestions={cityOptions} onChange={(value) => { updateField("city", value); updateSuggestions("city", value, { country: formData.country }); }} />
+      <Field label="Gender" value={formData.gender} options={[{ label: "Male", value: "male" }, { label: "Female", value: "female" }, { label: "Other", value: "other" }, { label: "Prefer not to say", value: "prefer_not_to_say" }]} onChange={(value) => updateField("gender", value)} />
+      <Field label="Birthday" type="date" value={formData.dateOfBirth} onChange={(value) => updateField("dateOfBirth", value)} />
+      </FormGrid>
+    </div>
+  );
+}
+
+function PreferencesForm({ formData, updateField, cityOptions, roleOptions, updateSuggestions }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={BriefcaseBusiness} title="Career matching" text="Add the role, location, salary and availability you want recruiters to see." />
+      <FormGrid>
+      <Field label="Preferred role" value={formData.preferredRole} suggestions={roleOptions} onChange={(value) => { updateField("preferredRole", value); updateSuggestions("job_role", value); }} />
+      <Field label="Preferred location" value={formData.preferredLocation} suggestions={cityOptions} onChange={(value) => { updateField("preferredLocation", value); updateSuggestions("city", value, { country: formData.country }); }} />
+      <Field label="Job type" value={formData.jobType} options={[{ label: "Full Time", value: "full_time" }, { label: "Part Time", value: "part_time" }, { label: "Internship", value: "internship" }, { label: "Contract", value: "contract" }]} onChange={(value) => updateField("jobType", value)} />
+      <SalaryRangeField label="Expected salary" minValue={formData.expectedSalaryMin} maxValue={formData.expectedSalaryMax} period={formData.salaryPeriod} onMinChange={(value) => updateField("expectedSalaryMin", value)} onMaxChange={(value) => updateField("expectedSalaryMax", value)} onPeriodChange={(value) => { updateField("salaryPeriod", value); updateField("expectedSalaryMin", ""); updateField("expectedSalaryMax", ""); }} />
+      <Field label="Availability" value={formData.availabilityStatus} options={[{ label: "Actively looking", value: "actively_looking" }, { label: "Open to offers", value: "open_to_offers" }, { label: "Not looking", value: "not_looking" }]} onChange={(value) => updateField("availabilityStatus", value)} />
+      <Field label="Notice period" value={formData.noticePeriod} suggestions={["Immediate", "7 days", "15 days", "30 days", "45 days", "60 days"]} onChange={(value) => updateField("noticePeriod", value)} />
+      <Field label="Available from" type="date" value={formData.availableFrom} onChange={(value) => updateField("availableFrom", value)} />
+      <Field label="Preferred shift" value={formData.preferredShift} options={[{ label: "Morning", value: "morning" }, { label: "Evening", value: "evening" }, { label: "Night", value: "night" }, { label: "Rotational", value: "rotational" }, { label: "Split shift", value: "split" }]} onChange={(value) => updateField("preferredShift", value)} />
+      <RelocationPreferenceField
+        openToRelocate={formData.openToRelocate}
+        openToLiveIn={formData.openToLiveIn}
+        onRelocateChange={(value) => updateField("openToRelocate", value)}
+        onLiveInChange={(value) => updateField("openToLiveIn", value)}
+      />
+      </FormGrid>
+    </div>
+  );
+}
+
+function RelocationPreferenceField({ openToRelocate, openToLiveIn, onRelocateChange, onLiveInChange }) {
+  const options = [
+    {
+      title: "Open to relocate",
+      description: "I can move to another city for the right kitchen or hospitality role.",
+      checked: openToRelocate,
+      onChange: onRelocateChange,
+    },
+    {
+      title: "Open to live-in job",
+      description: "I am comfortable with employer-provided accommodation/live-in work.",
+      checked: openToLiveIn,
+      onChange: onLiveInChange,
+    },
+  ];
+
+  return (
+    <div className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4 sm:col-span-2">
+      <div className="mb-3">
+        <p className="text-sm font-black text-slate-950">Relocation & stay preference</p>
+        <p className="mt-1 text-xs font-semibold text-slate-500">Choose at least one if you are flexible for outstation or live-in opportunities.</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {options.map((option) => (
+          <button
+            key={option.title}
+            type="button"
+            onClick={() => option.onChange(!option.checked)}
+            className={`flex items-start gap-3 rounded-2xl border bg-white p-4 text-left transition ${
+              option.checked
+                ? "border-[#F97316] shadow-sm shadow-orange-100"
+                : "border-slate-100 hover:border-orange-200 hover:bg-orange-50/50"
+            }`}
+            aria-pressed={option.checked}
+          >
+            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-md border ${option.checked ? "border-[#F97316] bg-[#F97316] text-white" : "border-slate-300 text-transparent"}`}>
+              <Check size={13} />
+            </span>
+            <span>
+              <span className="block text-sm font-black text-slate-900">{option.title}</span>
+              <span className="mt-1 block text-xs font-semibold leading-5 text-slate-500">{option.description}</span>
+            </span>
+          </button>
+        ))}
       </div>
     </div>
   );
 }
 
+function SalaryRangeField({ label, minValue, maxValue, period, onMinChange, onMaxChange, onPeriodChange }) {
+  const options = period === "yearly" ? yearlySalaryOptions : monthlySalaryOptions;
+  const amountOptions = options.map((amount) => ({ label: amount ? formatSalaryAmount(amount, period) : "No preference", value: amount ? String(amount) : "" }));
 
+  return (
+    <div className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4 sm:col-span-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-black text-slate-950">{label}</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">Choose a clean range so recruiters can match you correctly.</p>
+        </div>
+        <select value={period} onChange={(event) => onPeriodChange(event.target.value)} className="h-10 rounded-xl border border-orange-100 bg-white px-3 text-sm font-bold text-slate-700 outline-none focus:border-[#F97316] focus:ring-2 focus:ring-orange-100">
+          {salaryPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Minimum salary" value={minValue} options={amountOptions} onChange={onMinChange} />
+        <Field label="Maximum salary" value={maxValue} options={amountOptions} onChange={onMaxChange} />
+      </div>
+      <p className="mt-3 rounded-xl bg-white px-3 py-2 text-sm font-black text-[#F97316]">
+        Selected: {formatSalaryRange(minValue, maxValue, period)}
+      </p>
+    </div>
+  );
+}
 
+function SalaryAmountField({ label, value, period, onChange, onPeriodChange }) {
+  const options = period === "yearly" ? yearlySalaryOptions : monthlySalaryOptions;
+  const amountOptions = options.map((amount) => ({ label: amount ? formatSalaryAmount(amount, period) : "Not added", value: amount ? String(amount) : "" }));
 
+  return (
+    <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:col-span-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-black text-slate-950">{label}</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">Select amount and whether it is monthly or yearly.</p>
+        </div>
+        <select value={period} onChange={(event) => onPeriodChange(event.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 outline-none focus:border-[#F97316] focus:ring-2 focus:ring-orange-100">
+          {salaryPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div>
+      <Field label="Salary amount" value={value} options={amountOptions} onChange={onChange} />
+      <p className="mt-3 text-xs font-bold text-slate-500">Selected: {formatSalaryAmount(value, period)}</p>
+    </div>
+  );
+}
 
+function SkillsForm({ formData, skillInput, setSkillInput, skillOptions, updateSuggestions, addSkill, removeSkill }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={Sparkles} title="Searchable skills" text="Add practical kitchen, production, service or operations skills one by one. Keep each skill short." />
+      <div className="flex gap-2">
+        <div className="flex-1"><Field label="Add skill" value={skillInput} suggestions={skillOptions} onChange={(value) => { setSkillInput(value); updateSuggestions("skill", value); }} /></div>
+        <button type="button" onClick={addSkill} className="mt-7 h-12 rounded-xl bg-[#F97316] px-5 text-sm font-black text-white">Add</button>
+      </div>
+      <div className="mt-5 flex flex-wrap gap-2">
+        {formData.skills.map((skill) => (
+          <span key={skill} className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1.5 text-sm font-bold text-slate-700">
+            {skill}<button type="button" onClick={() => removeSkill(skill)}><X size={14} /></button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
 
+function ExperienceForm({ formData, updateField, cityOptions, roleOptions, companyOptions, updateSuggestions }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={BriefcaseBusiness} title="Work history" text="Add your latest kitchen, service, production or hospitality experience with exact dates." />
+      <FormGrid>
+      <Field label="Designation / title" value={formData.currentRole} suggestions={roleOptions} onChange={(value) => { updateField("currentRole", value); updateSuggestions("job_role", value); }} />
+      <Field label="Total experience" value={formData.experience} options={experienceOptions} onChange={(value) => updateField("experience", value)} />
+      <SalaryAmountField label="Current salary" value={formData.currentSalary} period={formData.currentSalaryPeriod} onChange={(value) => updateField("currentSalary", value)} onPeriodChange={(value) => { updateField("currentSalaryPeriod", value); updateField("currentSalary", ""); }} />
+      <Field label="Company / outlet" value={formData.currentCompany} suggestions={companyOptions} onChange={(value) => { updateField("currentCompany", value); updateSuggestions("company", value, { country: formData.country, city: formData.experienceCity || formData.city }); }} />
+      <Field label="Work city" value={formData.experienceCity} suggestions={cityOptions} onChange={(value) => { updateField("experienceCity", value); updateSuggestions("city", value, { country: formData.country }); }} />
+      <Field label="Start date" type="date" value={formData.experienceStartDate} onChange={(value) => updateField("experienceStartDate", value)} />
+      <Field label="End date" type="date" value={formData.experienceEndDate} onChange={(value) => updateField("experienceEndDate", value)} />
+      <Field label="Work description" textarea value={formData.experienceDescription} placeholder="Describe responsibilities, section handled, station/shift, team size and achievements..." onChange={(value) => updateField("experienceDescription", value)} />
+      </FormGrid>
+    </div>
+  );
+}
 
+function EducationForm({ formData, cityOptions, instituteOptions, updateSuggestions, addEducationEntry, updateEducationEntry, removeEducationEntry }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={GraduationCap} title="Education and training" text="Add hospitality certificates, school, diploma or degree details. Use years only for education duration." />
+      {formData.educationEntries.map((entry, index) => (
+        <div key={entry.id} className="rounded-2xl border border-slate-100 p-4">
+          <div className="mb-4 flex justify-between">
+            <p className="font-black">Education {index + 1}</p>
+            <button type="button" onClick={() => removeEducationEntry(entry.id)} className="text-red-500"><Trash2 size={17} /></button>
+          </div>
+          <FormGrid>
+            <Field label="Type" value={entry.level} options={["10th", "12th", "diploma", "degree", "post_graduate", "certification", "other"]} onChange={(value) => updateEducationEntry(entry.id, "level", value)} />
+            <Field label="Course" value={entry.course} onChange={(value) => updateEducationEntry(entry.id, "course", value)} />
+            <Field label="Institute" value={entry.institute} suggestions={instituteOptions} onChange={(value) => { updateEducationEntry(entry.id, "institute", value); updateSuggestions("institute", value, { country: formData.country, city: entry.city || formData.city }); }} />
+            <Field label="City" value={entry.city} suggestions={cityOptions} onChange={(value) => { updateEducationEntry(entry.id, "city", value); updateSuggestions("city", value, { country: formData.country }); }} />
+            <Field label="Start year" value={entry.startYear} options={yearOptions} onChange={(value) => updateEducationEntry(entry.id, "startYear", value)} />
+            <Field label="End year" value={entry.endYear} options={yearOptions} onChange={(value) => updateEducationEntry(entry.id, "endYear", value)} />
+          </FormGrid>
+        </div>
+      ))}
+      <button type="button" onClick={addEducationEntry} className="h-12 w-full rounded-2xl border border-dashed border-orange-200 text-sm font-black text-[#F97316]">
+        <Plus size={16} className="mr-1 inline" />Add education
+      </button>
+    </div>
+  );
+}
 
+function LanguagesForm({ formData, updateField }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={Languages} title="Communication and specialization" text="Add languages, departments, cuisine specialization and certificates that improve recruiter trust." />
+      <FormGrid>
+      <Field label="Languages" value={formData.languagesText} placeholder="Hindi, English" onChange={(value) => updateField("languagesText", value)} />
+      <Field label="English level" value={formData.englishLevel} options={[{ label: "Basic", value: "basic" }, { label: "Good", value: "good" }, { label: "Fluent", value: "fluent" }]} onChange={(value) => updateField("englishLevel", value)} />
+      <Field label="Department" value={formData.department} suggestions={departmentSuggestions} onChange={(value) => updateField("department", value)} />
+      <Field label="Cuisine specialization" value={formData.cuisineSpecialization} suggestions={cuisineSuggestions} onChange={(value) => updateField("cuisineSpecialization", value)} />
+      <Field label="Preferred workplace" value={formData.preferredWorkplace} suggestions={workplaceSuggestions} onChange={(value) => updateField("preferredWorkplace", value)} />
+      <Field label="Certificates" value={formData.certificatesText} onChange={(value) => updateField("certificatesText", value)} />
+      </FormGrid>
+    </div>
+  );
+}
 
+function SummaryForm({ formData, updateField }) {
+  return (
+    <div className="space-y-5">
+      <FormIntro icon={FileText} title="Recruiter-facing summary" text="Write a compact, professional summary. Avoid phone numbers, links or unrelated personal details." />
+      <Field label="Profile summary" textarea value={formData.bio} placeholder="Example: Kitchen Helper with experience in cleaning, dishwashing, hygiene and food preparation..." onChange={(value) => updateField("bio", value)} />
+    </div>
+  );
+}
 
+function labelJobType(value) {
+  return { full_time: "Full Time", part_time: "Part Time", internship: "Internship", contract: "Contract", temporary: "Temporary" }[value] || value || "Not added";
+}
 
-
-
-
-
-
-
+function labelAvailability(value) {
+  return { actively_looking: "Actively looking", open_to_offers: "Open to offers", not_looking: "Not looking" }[value] || "Not added";
+}
 
 
 

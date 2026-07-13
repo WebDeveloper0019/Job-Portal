@@ -1,4 +1,4 @@
-const escapeHtml = (value = "") =>
+﻿const escapeHtml = (value = "") =>
   String(value)
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -164,6 +164,27 @@ export const inquiryConfirmationEmail = ({ name, type }) =>
     `,
   });
 
+
+export const accountDeletionScheduledEmail = ({ name, deletionDate, loginUrl }) =>
+  layout({
+    eyebrow: "Account deletion scheduled",
+    title: "Your KitchenJobs account is scheduled for deletion",
+    content: `
+      ${greeting(name || "Candidate")}
+      ${textParagraph(
+        `We received your request to delete your KitchenJobs account. Your account is scheduled for deletion on <strong style="color:#111827">${escapeHtml(
+          deletionDate || "after 30 days"
+        )}</strong>.`
+      )}
+      ${textParagraph(
+        "If this was a mistake, sign in again before the deletion date and your deletion request will be cancelled automatically."
+      )}
+      ${textParagraph(
+        "After the deletion date, your candidate profile, saved jobs, resume access and account data may no longer be recoverable."
+      )}
+    `,
+    action: loginUrl ? { label: "Keep my account", href: loginUrl } : undefined,
+  });
 export const applicationSubmittedEmail = ({ name, jobTitle, companyName, jobUrl }) =>
   layout({
     eyebrow: "Application submitted",
@@ -356,3 +377,4 @@ export const adminAccessEmail = ({
     `,
     action: loginUrl ? { label: "Open admin login", href: loginUrl } : undefined,
   });
+

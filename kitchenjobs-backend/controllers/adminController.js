@@ -1,6 +1,7 @@
 ﻿import Recruiter from "../models/Recruiter.js";
 import crypto from "crypto";
 import mongoose from "mongoose";
+import { Readable } from "stream";
 import User from "../models/user.model.js";
 import Job from "../models/Job.js";
 import Application from "../models/Application.js";
@@ -24,11 +25,17 @@ import {
   RECRUITER_BILLING_PLANS,
   RECRUITER_PLAN_CATALOG,
 } from "../utils/recruiterPlans.js";
+import {
+  loadRecruiterBillingCatalog,
+  saveRecruiterBillingCatalog,
+} from "../utils/billingCatalogAdmin.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
 import {
   buildR2Key,
+  deleteFromR2,
+  getR2Object,
   getR2SignedUrl,
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
@@ -72,6 +79,47 @@ const formatRecruiterVerification = async (recruiter) => {
   };
 };
 
+
+const r2BodyToBuffer = async (body) => {
+  if (!body) return Buffer.alloc(0);
+  if (Buffer.isBuffer(body)) return body;
+  if (body.transformToByteArray) return Buffer.from(await body.transformToByteArray());
+  if (body.getReader) {
+    const chunks = [];
+    for await (const chunk of Readable.fromWeb(body)) chunks.push(Buffer.from(chunk));
+    return Buffer.concat(chunks);
+  }
+  if (body.pipe || body[Symbol.asyncIterator]) {
+    const chunks = [];
+    for await (const chunk of body) chunks.push(Buffer.from(chunk));
+    return Buffer.concat(chunks);
+  }
+  return Buffer.from(body);
+};
+
+const formatCandidateAvatarReview = async (candidate, { includePreview = false } = {}) => {
+  const review = candidate.avatarReview || {};
+  const payload = {
+    status: review.status || "none",
+    hasPendingAvatar: review.status === "pending",
+    pendingOriginalName: review.pendingOriginalName || "",
+    pendingContentType: review.pendingContentType || "",
+    pendingSize: review.pendingSize || 0,
+    uploadedAt: review.uploadedAt,
+    reviewedAt: review.reviewedAt,
+    reviewedBy: formatUserSummary(review.reviewedBy),
+    rejectionReason: review.rejectionReason || "",
+  };
+
+  if (includePreview && review.status === "pending" && review.pendingKey) {
+    payload.pendingPreviewUrl = await getR2SignedUrl(review.pendingKey, 60 * 10, {
+      access: "private",
+    });
+  }
+
+  return payload;
+};
+
 const formatUserSummary = (user) => ({
   id: user?._id,
   name: user?.name || "",
@@ -82,6 +130,10 @@ const formatUserSummary = (user) => ({
   isEmailVerified: Boolean(user?.isEmailVerified),
   isPhoneVerified: Boolean(user?.isPhoneVerified),
   createdAt: user?.createdAt,
+  deletionRequestedAt: user?.deletionRequestedAt,
+  deletionScheduledAt: user?.deletionScheduledAt,
+  deletionCancelledAt: user?.deletionCancelledAt,
+  deletionReason: user?.deletionReason || "",
 });
 
 const formatAdminAssignment = (assignment) => ({
@@ -256,6 +308,14 @@ const formatAdminCandidate = (candidate, extras = {}) => ({
   profileCompletion: candidate.profileCompletion || 0,
   resume: candidate.resume || {},
   jobPreferences: candidate.jobPreferences || {},
+  avatarReview: extras.avatarReview || {
+    status: candidate.avatarReview?.status || "none",
+    hasPendingAvatar: candidate.avatarReview?.status === "pending",
+    pendingOriginalName: candidate.avatarReview?.pendingOriginalName || "",
+    uploadedAt: candidate.avatarReview?.uploadedAt,
+    reviewedAt: candidate.avatarReview?.reviewedAt,
+    rejectionReason: candidate.avatarReview?.rejectionReason || "",
+  },
   educationCount: candidate.education?.length || 0,
   experienceCount: candidate.experience?.length || 0,
   createdAt: candidate.createdAt,
@@ -509,6 +569,9 @@ export const approveRecruiterVerification = asyncHandler(async (req, res) => {
   }
 
   recruiter.verification.status = "verified";
+  recruiter.verification.updateAllowed = false;
+  recruiter.verification.updateAllowedAt = undefined;
+  recruiter.verification.updateAllowedBy = undefined;
   recruiter.verification.verifiedAt = new Date();
   recruiter.verification.rejectionReason = undefined;
   await recruiter.save();
@@ -539,6 +602,123 @@ export const approveRecruiterVerification = asyncHandler(async (req, res) => {
   });
 });
 
+export const updateAdminUserContact = asyncHandler(async (req, res) => {
+  const name = String(req.body?.name || "").trim();
+  const email = sanitizeEmail(req.body?.email);
+  const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
+
+  if (name.length < 2 || name.length > 80) {
+    throw new ApiError(400, "Enter a valid recruiter name.");
+  }
+  if (!isValidEmail(email)) {
+    throw new ApiError(400, "Enter a valid email address.");
+  }
+  if (!isValidIndianPhone(phone)) {
+    throw new ApiError(400, "Enter a valid 10-digit mobile number.");
+  }
+
+  const user = await User.findById(req.params.userId).select("+tokenVersion");
+  if (!user) {
+    throw new ApiError(404, "User not found.");
+  }
+
+  const duplicate = await User.findOne({
+    _id: { $ne: user._id },
+    $or: [{ email }, { phone }],
+  }).select("email phone");
+  if (duplicate) {
+    throw new ApiError(
+      409,
+      duplicate.email === email
+        ? "This email is already used by another account."
+        : "This phone number is already used by another account."
+    );
+  }
+
+  const emailChanged = user.email !== email;
+  const phoneChanged = user.phone !== phone;
+  user.name = name;
+  user.email = email;
+  user.phone = phone;
+  if (emailChanged) user.isEmailVerified = false;
+  if (phoneChanged) user.isPhoneVerified = false;
+  if (emailChanged || phoneChanged) {
+    user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  }
+  await user.save();
+
+  await Recruiter.updateOne(
+    { user: user._id },
+    {
+      $set: {
+        "contactPerson.name": name,
+        "contactPerson.email": email,
+        "contactPerson.phone": phone,
+      },
+    }
+  );
+
+  await writeAdminAuditLog(req, {
+    action: "user_contact_updated",
+    entityType: "user",
+    entityId: user._id,
+    message: `Admin updated contact details for ${email}.`,
+    metadata: { emailChanged, phoneChanged },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Recruiter contact details updated successfully.",
+    data: { user: formatUserSummary(user) },
+  });
+});
+export const updateRecruiterVerificationAccess = asyncHandler(async (req, res) => {
+  const allowed = req.body?.allowed === true;
+  const recruiter = await Recruiter.findById(req.params.recruiterId);
+
+  if (!recruiter) {
+    throw new ApiError(404, "Recruiter not found.");
+  }
+
+  if (allowed && recruiter.verification?.status !== "verified") {
+    throw new ApiError(400, "Update access is only required for verified recruiters.");
+  }
+
+  recruiter.verification.updateAllowed = allowed;
+  recruiter.verification.updateAllowedAt = allowed ? new Date() : undefined;
+  recruiter.verification.updateAllowedBy = allowed ? req.user._id : undefined;
+  await recruiter.save();
+
+  await writeAdminAuditLog(req, {
+    action: allowed ? "recruiter_verification_update_enabled" : "recruiter_verification_update_disabled",
+    entityType: "recruiter",
+    entityId: recruiter._id,
+    message: allowed
+      ? "Recruiter verification update access enabled."
+      : "Recruiter verification update access disabled.",
+  });
+
+  if (allowed) {
+    await createNotification({
+      recipient: recruiter.user,
+      type: "system",
+      title: "Verification update enabled",
+      message: "You can now update your company verification details and documents, then resubmit them for review.",
+      entityType: "verification",
+      entityId: recruiter._id,
+      actionUrl: "/recruiter/verification",
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: allowed
+      ? "Recruiter can now update verification details and documents."
+      : "Recruiter verification updates have been locked.",
+    data: { verification: recruiter.verification },
+  });
+});
+
 export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
   const { reason } = req.body;
 
@@ -553,6 +733,9 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
   }
 
   recruiter.verification.status = "rejected";
+  recruiter.verification.updateAllowed = false;
+  recruiter.verification.updateAllowedAt = undefined;
+  recruiter.verification.updateAllowedBy = undefined;
   recruiter.verification.verifiedAt = undefined;
   recruiter.verification.rejectionReason = reason;
   await recruiter.save();
@@ -796,11 +979,12 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
 });
 
 const buildCandidateStats = async () => {
-  const [total, openToWork, resumeUploaded, highCompletion, userRows] = await Promise.all([
+  const [total, openToWork, resumeUploaded, highCompletion, pendingAvatarReviews, userRows] = await Promise.all([
     Candidate.countDocuments({}),
     Candidate.countDocuments({ openToWork: true }),
     Candidate.countDocuments({ "resume.url": { $exists: true, $ne: "" } }),
     Candidate.countDocuments({ profileCompletion: { $gte: 70 } }),
+    Candidate.countDocuments({ "avatarReview.status": "pending" }),
     User.aggregate([
       { $match: { role: "candidate" } },
       { $group: { _id: "$status", count: { $sum: 1 } } },
@@ -815,7 +999,7 @@ const buildCandidateStats = async () => {
     { active: 0, blocked: 0, deleted: 0 }
   );
 
-  return { total, openToWork, resumeUploaded, highCompletion, users };
+  return { total, openToWork, resumeUploaded, highCompletion, pendingAvatarReviews, users };
 };
 
 export const getAdminCandidates = asyncHandler(async (req, res) => {
@@ -851,7 +1035,8 @@ export const getAdminCandidates = asyncHandler(async (req, res) => {
 
   const [candidates, total, stats] = await Promise.all([
     Candidate.find(filter)
-      .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt")
+      .select("+avatarReview.pendingKey")
+      .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt deletionRequestedAt deletionScheduledAt deletionCancelledAt deletionReason")
       .sort({ updatedAt: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -877,7 +1062,9 @@ export const getAdminCandidates = asyncHandler(async (req, res) => {
 
 export const getAdminCandidateById = asyncHandler(async (req, res) => {
   const candidate = await Candidate.findById(req.params.candidateId)
-    .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt")
+    .select("+avatarReview.pendingKey")
+    .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt deletionRequestedAt deletionScheduledAt deletionCancelledAt deletionReason")
+    .populate("avatarReview.reviewedBy", "name email phone role status")
     .lean();
 
   if (!candidate) {
@@ -900,8 +1087,155 @@ export const getAdminCandidateById = asyncHandler(async (req, res) => {
       candidate: formatAdminCandidate(candidate, {
         applicationsCount: applications.length,
         savedJobsCount,
+        avatarReview: await formatCandidateAvatarReview(candidate, { includePreview: true }),
       }),
       applications: applications.map(formatAdminApplication),
+    },
+  });
+});
+
+
+export const approveCandidateAvatar = asyncHandler(async (req, res) => {
+  const candidate = await Candidate.findById(req.params.candidateId)
+    .select("+avatarReview.pendingKey")
+    .populate("user", "name email phone role status avatar +avatarKey");
+
+  if (!candidate || !candidate.user) {
+    throw new ApiError(404, "Candidate not found.");
+  }
+
+  if (candidate.avatarReview?.status !== "pending" || !candidate.avatarReview?.pendingKey) {
+    throw new ApiError(400, "No pending profile photo found for this candidate.");
+  }
+
+  const pendingKey = candidate.avatarReview.pendingKey;
+  const pendingObject = await getR2Object(pendingKey, { access: "private" });
+  const pendingBuffer = await r2BodyToBuffer(pendingObject.Body);
+
+  if (!pendingBuffer.length) {
+    throw new ApiError(404, "Pending profile photo file is unavailable.");
+  }
+
+  const approvedKey = buildR2Key({
+    folder: "candidates/avatars",
+    ownerId: candidate._id,
+    originalName: candidate.avatarReview.pendingOriginalName || "profile-avatar.webp",
+  });
+
+  const approvedFile = await uploadBufferToR2({
+    key: approvedKey,
+    buffer: pendingBuffer,
+    contentType: pendingObject.ContentType || candidate.avatarReview.pendingContentType || "image/webp",
+    isPublic: true,
+    cacheControl: "public, max-age=31536000, immutable",
+    metadata: {
+      candidateId: String(candidate._id),
+      userId: String(candidate.user._id),
+      approvedBy: String(req.user._id),
+      source: "admin-avatar-approval",
+    },
+  });
+
+  const previousAvatarKey = candidate.user.avatarKey;
+  candidate.user.avatar = approvedFile.url || "/api/v1/candidate/avatar";
+  candidate.user.avatarKey = approvedFile.key;
+  await candidate.user.save();
+
+  candidate.avatarReview = {
+    status: "approved",
+    pendingOriginalName: candidate.avatarReview.pendingOriginalName || "",
+    pendingContentType: candidate.avatarReview.pendingContentType || "",
+    pendingSize: candidate.avatarReview.pendingSize || 0,
+    uploadedAt: candidate.avatarReview.uploadedAt,
+    reviewedAt: new Date(),
+    reviewedBy: req.user._id,
+    rejectionReason: "",
+  };
+  await candidate.save();
+
+  await Promise.allSettled([
+    deleteFromR2(pendingKey, { access: "private" }),
+    previousAvatarKey && previousAvatarKey !== approvedFile.key
+      ? deleteFromR2(previousAvatarKey, { isPublic: true })
+      : Promise.resolve(),
+  ]);
+
+  await writeAdminAuditLog(req, {
+    action: "candidate_avatar_approved",
+    entityType: "candidate",
+    entityId: candidate._id,
+    message: `Profile photo approved for ${candidate.user.email || candidate.user.name || "candidate"}.`,
+    metadata: { candidateId: String(candidate._id), userId: String(candidate.user._id) },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Candidate profile photo approved.",
+    data: {
+      candidate: formatAdminCandidate(candidate.toObject(), {
+        avatarReview: await formatCandidateAvatarReview(candidate.toObject()),
+      }),
+      avatar: candidate.user.avatar,
+    },
+  });
+});
+
+export const rejectCandidateAvatar = asyncHandler(async (req, res) => {
+  const reason = String(req.body?.reason || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/https?:\/\/\S+/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+
+  const candidate = await Candidate.findById(req.params.candidateId)
+    .select("+avatarReview.pendingKey")
+    .populate("user", "name email phone role status avatar");
+
+  if (!candidate || !candidate.user) {
+    throw new ApiError(404, "Candidate not found.");
+  }
+
+  if (candidate.avatarReview?.status !== "pending" || !candidate.avatarReview?.pendingKey) {
+    throw new ApiError(400, "No pending profile photo found for this candidate.");
+  }
+
+  const pendingKey = candidate.avatarReview.pendingKey;
+  candidate.avatarReview = {
+    status: "rejected",
+    pendingOriginalName: candidate.avatarReview.pendingOriginalName || "",
+    pendingContentType: candidate.avatarReview.pendingContentType || "",
+    pendingSize: candidate.avatarReview.pendingSize || 0,
+    uploadedAt: candidate.avatarReview.uploadedAt,
+    reviewedAt: new Date(),
+    reviewedBy: req.user._id,
+    rejectionReason: reason || "Profile photo did not meet KitchenJobs guidelines.",
+  };
+  await candidate.save();
+
+  await deleteFromR2(pendingKey, { access: "private" }).catch((cleanupError) => {
+    console.error("Failed to delete rejected candidate avatar:", cleanupError.message);
+  });
+
+  await writeAdminAuditLog(req, {
+    action: "candidate_avatar_rejected",
+    entityType: "candidate",
+    entityId: candidate._id,
+    message: `Profile photo rejected for ${candidate.user.email || candidate.user.name || "candidate"}.`,
+    metadata: {
+      candidateId: String(candidate._id),
+      userId: String(candidate.user._id),
+      reason: candidate.avatarReview.rejectionReason,
+    },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Candidate profile photo rejected.",
+    data: {
+      candidate: formatAdminCandidate(candidate.toObject(), {
+        avatarReview: await formatCandidateAvatarReview(candidate.toObject()),
+      }),
     },
   });
 });
@@ -1517,8 +1851,11 @@ const jsonSafePlanValue = (value) =>
   value === Number.POSITIVE_INFINITY ? "unlimited" : value;
 
 export const getAdminPlanCatalog = asyncHandler(async (req, res) => {
-  const transactionRows = await RecruiterTransaction.aggregate([
-    { $group: { _id: "$planKey", transactions: { $sum: 1 }, revenue: { $sum: "$amount" } } },
+  const [transactionRows, billingCatalog] = await Promise.all([
+    RecruiterTransaction.aggregate([
+      { $group: { _id: "$planKey", transactions: { $sum: 1 }, revenue: { $sum: "$amount" } } },
+    ]),
+    loadRecruiterBillingCatalog(),
   ]);
   const transactionStats = transactionRows.reduce((acc, row) => {
     acc[row._id || "unknown"] = { transactions: row.transactions, revenue: row.revenue };
@@ -1542,7 +1879,28 @@ export const getAdminPlanCatalog = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    data: { plans },
+    data: { plans, billingCatalog },
+  });
+});
+
+export const updateAdminPlanCatalog = asyncHandler(async (req, res) => {
+  const billingCatalog = await saveRecruiterBillingCatalog(
+    req.body?.billingCatalog,
+    req.user?._id
+  );
+
+  await AdminAuditLog.create({
+    actor: req.user?._id,
+    action: "recruiter_billing_catalog_updated",
+    entityType: "RecruiterBillingConfig",
+    message: "Recruiter plans and pricing were updated.",
+    metadata: { sections: Object.keys(billingCatalog.availability || {}) },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Recruiter plans and pricing updated successfully.",
+    data: { billingCatalog },
   });
 });
 
@@ -3207,5 +3565,54 @@ export const replyAdminInquiry = asyncHandler(async (req, res) => {
     success: true,
     message: "Reply sent successfully.",
     data: { inquiry: formatInquiry(inquiry.toObject()) },
+  });
+});
+
+export const forceDeleteAdminCandidate = asyncHandler(async (req, res) => {
+  const candidate = await Candidate.findById(req.params.candidateId).populate(
+    "user",
+    "name email phone role status +tokenVersion deletionRequestedAt deletionScheduledAt deletionReason"
+  );
+
+  if (!candidate || !candidate.user) {
+    throw new ApiError(404, "Candidate not found.");
+  }
+
+  if (candidate.user.role !== "candidate") {
+    throw new ApiError(400, "Only candidate accounts can be deleted from this action.");
+  }
+
+  const now = new Date();
+  candidate.user.status = "deleted";
+  candidate.user.deletionRequestedAt = candidate.user.deletionRequestedAt || now;
+  candidate.user.deletionScheduledAt = now;
+  candidate.user.deletionCancelledAt = undefined;
+  candidate.user.tokenVersion = Number(candidate.user.tokenVersion || 0) + 1;
+  await candidate.user.save();
+
+  candidate.openToWork = false;
+  candidate.settings = {
+    ...(candidate.settings?.toObject?.() || candidate.settings || {}),
+    profileVisibility: "private",
+  };
+  await candidate.save();
+
+  await writeAdminAuditLog(req, {
+    action: "candidate_force_deleted",
+    entityType: "candidate",
+    entityId: candidate._id,
+    message: `Candidate account force deleted: ${candidate.user.email}.`,
+    metadata: {
+      userId: candidate.user._id,
+      email: candidate.user.email,
+    },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Candidate account deleted immediately.",
+    data: {
+      candidate: formatAdminCandidate(candidate.toObject()),
+    },
   });
 });

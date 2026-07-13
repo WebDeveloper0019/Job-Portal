@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -20,22 +20,44 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 const fallbackStats = [
-  { title: "Total Applications", value: "24", icon: BriefcaseBusiness },
-  { title: "Shortlisted", value: "6", icon: UserCheck },
-  { title: "Interviews", value: "3", icon: CalendarDays },
-  { title: "Offers Received", value: "1", icon: Gift },
+  { titleKey: "totalApplications", value: "24", icon: BriefcaseBusiness },
+  { titleKey: "shortlisted", value: "6", icon: UserCheck },
+  { titleKey: "interviews", value: "3", icon: CalendarDays },
+  { titleKey: "offersReceived", value: "1", icon: Gift },
 ];
 
-const statusTabs = ["All", "Applied", "Under Review", "Interview", "Offer"];
+const statusTabs = [
+  { labelKey: "all", value: "All" },
+  { labelKey: "applied", value: "Applied" },
+  { labelKey: "underReview", value: "Under Review" },
+  { labelKey: "interview", value: "Interview" },
+  { labelKey: "offer", value: "Offer" },
+];
 
-const steps = ["Applied", "Viewed", "Interview", "Offer"];
+const steps = [
+  { value: "Applied", labelKey: "applied" },
+  { value: "Viewed", labelKey: "viewed" },
+  { value: "Interview", labelKey: "interview" },
+  { value: "Offer", labelKey: "offer" },
+];
 
 const modeLabels = {
   online: "Online",
   in_person: "In person",
   phone: "Phone call",
+};
+
+const statusLabelKeys = {
+  Applied: "applied",
+  Viewed: "viewed",
+  "Under Review": "underReview",
+  Interview: "interview",
+  "Interview Scheduled": "interviewScheduledStatus",
+  Offer: "offer",
+  Rejected: "rejected",
 };
 
 const formatDateTime = (value) => {
@@ -73,6 +95,7 @@ function getStatusClass(status) {
 }
 
 export default function CandidateApplicationsPage() {
+  const { t } = useCandidateLanguage();
   const [applications, setApplications] = useState([]);
   const [statsData, setStatsData] = useState(null);
   const [activeTab, setActiveTab] = useState("All");
@@ -149,16 +172,15 @@ export default function CandidateApplicationsPage() {
         <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm body-font font-semibold text-[#F97316]">
-              Candidate Applications
+              {t("candidateApplications")}
             </p>
 
             <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
-              My Applications
+              {t("myApplications")}
             </h1>
 
             <p className="mt-2 body-font max-w-2xl text-sm leading-6 text-gray-500">
-              Track your job applications, recruiter activity, interviews, and
-              hiring progress in one place.
+              {t("applicationsDescription")}
             </p>
           </div>
 
@@ -166,7 +188,7 @@ export default function CandidateApplicationsPage() {
             href="/jobs"
             className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 sm:w-auto"
           >
-            Browse More Jobs
+            {t("browseMoreJobs")}
           </Link>
         </div>
       </section>
@@ -178,7 +200,7 @@ export default function CandidateApplicationsPage() {
 
           return (
             <div
-              key={item.title}
+              key={item.titleKey}
               className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:shadow-[0_18px_45px_rgba(249,115,22,0.12)]"
             >
               <div className="flex items-center justify-between">
@@ -192,7 +214,7 @@ export default function CandidateApplicationsPage() {
               </div>
 
               <p className="mt-4 text-sm font-semibold text-gray-500">
-                {item.title}
+                {t(item.titleKey)}
               </p>
             </div>
           );
@@ -205,16 +227,16 @@ export default function CandidateApplicationsPage() {
           <div className="flex flex-wrap gap-2">
             {statusTabs.map((tab) => (
               <button
-                key={tab}
+                key={tab.value}
                 type="button"
-                onClick={() => setActiveTab(tab)}
+                onClick={() => setActiveTab(tab.value)}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                  activeTab === tab
+                  activeTab === tab.value
                     ? "bg-[#F97316] text-white shadow-lg shadow-orange-200"
                     : "bg-orange-50 text-gray-600 hover:bg-orange-100 hover:text-[#F97316]"
                 }`}
               >
-                {tab}
+                {t(tab.labelKey)}
               </button>
             ))}
           </div>
@@ -226,22 +248,22 @@ export default function CandidateApplicationsPage() {
                 type="text"
                 value={keyword}
                 onChange={(event) => setKeyword(event.target.value)}
-                placeholder="Search job or company..."
+                placeholder={t("searchJobCompany")}
                 className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
               />
             </div>
 
             <select className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
-              <option>Last 30 Days</option>
-              <option>Last 7 Days</option>
-              <option>Last 3 Months</option>
-              <option>All Time</option>
+              <option>{t("last30Days")}</option>
+              <option>{t("last7Days")}</option>
+              <option>{t("last3Months")}</option>
+              <option>{t("allTime")}</option>
             </select>
           </div>
         </div>
       </section>
 
-      {/* Upcoming Interview */}
+      {/* {t("upcomingInterview")} */}
       <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
@@ -251,13 +273,13 @@ export default function CandidateApplicationsPage() {
 
             <div>
               <div className="mb-2 inline-flex rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#F97316] shadow-sm">
-                Upcoming Interview
+                {t("upcomingInterview")}
               </div>
 
               <h2 className=" text-xl font-bold text-[#1F2937]">
                 {upcomingInterview
                   ? `${upcomingInterview.jobTitle} - ${upcomingInterview.company}`
-                  : "No upcoming interview"}
+                  : t("noUpcomingInterview")}
               </h2>
 
               <p className="mt-2 text-sm text-gray-500">
@@ -265,7 +287,7 @@ export default function CandidateApplicationsPage() {
                   ? `${formatDateTime(upcomingInterview.interview.scheduledAt)} • ${
                       modeLabels[upcomingInterview.interview.mode] || "Interview"
                     }`
-                  : "Interview details will appear here when scheduled."}
+                  : t("interviewDetailsAppear")}
               </p>
             </div>
           </div>
@@ -277,14 +299,14 @@ export default function CandidateApplicationsPage() {
               rel="noopener noreferrer"
               className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
             >
-              Open Meeting Link
+              {t("openMeetingLink")}
             </a>
           ) : (
             <Link
               href="/candidate/applications"
               className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
             >
-              View Interview Details
+              {t("viewInterviewDetails")}
             </Link>
           )}
         </div>
@@ -295,11 +317,11 @@ export default function CandidateApplicationsPage() {
         <div className="mb-6 flex items-center justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
-              Application History
+              {t("applicationHistory")}
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              Recent applications with recruiter activity and progress.
+              {t("recentApplicationsDescription")}
             </p>
           </div>
         </div>
@@ -308,14 +330,14 @@ export default function CandidateApplicationsPage() {
           {loading && (
             <StateMessage
               type="loading"
-              title="Loading applications"
-              description="Fetching your latest application and interview updates."
+              title={t("loadingApplications")}
+              description={t("fetchingApplications")}
             />
           )}
           {!loading && error && (
             <StateMessage
               type="error"
-              title="Applications could not be loaded"
+              title={t("applicationsLoadError")}
               description={error}
               action={
                 <button
@@ -323,7 +345,7 @@ export default function CandidateApplicationsPage() {
                   onClick={() => setRequestKey((current) => current + 1)}
                   className="kj-button-primary"
                 >
-                  Try again
+                  {t("tryAgain")}
                 </button>
               }
             />
@@ -331,9 +353,9 @@ export default function CandidateApplicationsPage() {
           {!loading && !error && applications.length === 0 && (
             <StateMessage
               type="empty"
-              title="No applications found"
-              description="Start applying to hospitality jobs and track every update here."
-              actionLabel="Browse jobs"
+              title={t("noApplicationsFound")}
+              description={t("startApplyingDescription")}
+              actionLabel={t("browseJobs")}
               actionHref="/jobs"
             />
           )}
@@ -365,7 +387,7 @@ export default function CandidateApplicationsPage() {
                           item.status
                         )}`}
                       >
-                        {item.status}
+                        {t(statusLabelKeys[item.status] || item.status)}
                       </span>
                     </div>
 
@@ -386,7 +408,7 @@ export default function CandidateApplicationsPage() {
 
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        Applied on {item.appliedDate}
+                        {t("appliedOn")} {item.appliedDate}
                       </span>
                     </div>
 
@@ -408,7 +430,7 @@ export default function CandidateApplicationsPage() {
                     href={item.jobSlug ? `/jobs/${item.jobSlug}` : "/jobs"}
                     className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
                   >
-                    View Job
+                    {t("viewJob")}
                   </Link>
 
                   {item.interview?.meetingLink ? (
@@ -418,7 +440,7 @@ export default function CandidateApplicationsPage() {
                       rel="noopener noreferrer"
                       className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
                     >
-                      Join Interview
+                      {t("joinInterview")}
                     </a>
                   ) : null}
                 </div>
@@ -430,11 +452,11 @@ export default function CandidateApplicationsPage() {
                     <div>
                       <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm">
                         <Video size={14} />
-                        Interview Scheduled
+                        {t("interviewScheduled")}
                       </div>
                       <h4 className="mt-3 text-lg font-bold text-[#1F2937]">
                         {formatDateTime(item.interview.scheduledAt) ||
-                          "Date/time will be shared soon"}
+                          t("dateTimeSharedSoon")}
                       </h4>
                       <p className="mt-2 text-sm text-gray-600">
                         {modeLabels[item.interview.mode] || "Interview"}
@@ -451,7 +473,7 @@ export default function CandidateApplicationsPage() {
                         rel="noopener noreferrer"
                         className="inline-flex h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-100"
                       >
-                        Open Meeting Link
+                        {t("openMeetingLink")}
                       </a>
                     ) : null}
                   </div>
@@ -459,7 +481,7 @@ export default function CandidateApplicationsPage() {
                   {(item.interview.notes || getLatestInterviewNote(item)) && (
                     <div className="mt-4 rounded-2xl bg-white p-4 text-sm leading-6 text-gray-600">
                       <span className="font-bold text-gray-800">
-                        Recruiter note:{" "}
+                        {t("recruiterNote")}: {" "}
                       </span>
                       {item.interview.notes || getLatestInterviewNote(item)}
                     </div>
@@ -474,7 +496,7 @@ export default function CandidateApplicationsPage() {
                     const active = index < item.progress;
 
                     return (
-                      <div key={step} className="flex items-center gap-2">
+                      <div key={step.value} className="flex items-center gap-2">
                         <div
                           className={`flex h-8 w-8 items-center justify-center rounded-full ${
                             active
@@ -490,8 +512,7 @@ export default function CandidateApplicationsPage() {
                             active ? "text-[#F97316]" : "text-gray-400"
                           }`}
                         >
-                          {step}
-                        </span>
+                          {t(step.labelKey)}</span>
                       </div>
                     );
                   })}
@@ -503,18 +524,14 @@ export default function CandidateApplicationsPage() {
 
         {/* Pagination */}
         <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">
-            Previous
-          </button>
+          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">{t("previous")}</button>
           <button className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white">
             1
           </button>
           <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">
             2
           </button>
-          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">
-            Next
-          </button>
+          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">{t("next")}</button>
         </div>
       </section>
     </div>

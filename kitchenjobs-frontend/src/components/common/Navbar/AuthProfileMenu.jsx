@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import Image from "next/image";
@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { apiFetch, apiPath } from "@/lib/apiClient";
+import { apiFetch, apiPath, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 
@@ -110,7 +110,6 @@ export default function AuthProfileMenu({
   const roleLabel = isCandidate
     ? user?.headline || user?.profileTitle || "Job seeker"
     : user?.companyName || "Recruiter";
-  const profileStrength = Number(user?.profileCompletion || 35);
   const initials = name
     .split(" ")
     .map((part) => part[0])
@@ -138,8 +137,7 @@ export default function AuthProfileMenu({
     } catch {
       // Local state still clears if the request is unavailable.
     }
-    localStorage.removeItem("kitchenjobs_user");
-    localStorage.removeItem("kitchenjobs_access_token");
+    clearClientSession({ code: "USER_LOGOUT" });
     dispatch(logout());
     closeMenu();
     router.replace("/");
@@ -153,7 +151,6 @@ export default function AuthProfileMenu({
         name={name}
         roleLabel={roleLabel}
         initials={initials}
-        profileStrength={profileStrength}
         links={links}
         onNavigate={closeMenu}
         onLogout={handleLogout}
@@ -222,8 +219,7 @@ export default function AuthProfileMenu({
               name={name}
               roleLabel={roleLabel}
               initials={initials}
-              profileStrength={profileStrength}
-              links={links}
+                    links={links}
               onNavigate={closeMenu}
               onLogout={handleLogout}
             />
@@ -248,7 +244,6 @@ function CandidateMenuContent({
   name,
   roleLabel,
   initials,
-  profileStrength,
   links,
   onNavigate,
   onLogout,
@@ -270,18 +265,6 @@ function CandidateMenuContent({
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               {roleLabel}
             </p>
-          </div>
-        </div>
-        <div className="mt-4">
-          <div className="mb-2 flex justify-between text-xs">
-            <span className="text-gray-500">Profile strength</span>
-            <span className="font-bold text-[#F97316]">{profileStrength}%</span>
-          </div>
-          <div className="h-2 overflow-hidden rounded-full bg-orange-100">
-            <div
-              className="h-full rounded-full bg-[#F97316]"
-              style={{ width: `${Math.min(profileStrength, 100)}%` }}
-            />
           </div>
         </div>
       </div>
@@ -414,3 +397,4 @@ function Avatar({ user, name, initials, candidate = false, large = false }) {
     </span>
   );
 }
+

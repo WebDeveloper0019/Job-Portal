@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 const templates = [
   {
@@ -106,7 +107,7 @@ const joinCsv = (items) => (Array.isArray(items) ? items.join(", ") : "");
 const safeText = (value, fallback = "Not added") =>
   String(value || "").trim() || fallback;
 
-const metaJoin = (items) => items.filter(Boolean).join(" • ");
+const metaJoin = (items) => items.filter(Boolean).join(" â€¢ ");
 
 const resumeTextClass = "text-[12.5px] leading-[1.58] text-slate-600";
 const resumeMetaClass = "text-[10.5px] font-medium leading-[1.45] text-slate-500";
@@ -685,6 +686,7 @@ function ResumePrintStyles() {
 }
 
 export default function CandidateResumePage() {
+  const { t } = useCandidateLanguage();
   const fileInputRef = useRef(null);
   const [resume, setResume] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -824,10 +826,10 @@ export default function CandidateResumePage() {
           <div>
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F97316]">
               <Sparkles size={16} />
-              Resume Studio
+              {t("resumeStudio")}
             </p>
             <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
-              Build a hospitality resume that gets interviews
+              {t("resumeHeroTitle")}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
               Choose a free template, edit your details, preview instantly, or
@@ -835,9 +837,9 @@ export default function CandidateResumePage() {
             </p>
           </div>
           <div className="rounded-2xl bg-orange-50 px-5 py-4 text-sm">
-            <p className="font-black text-[#F97316]">{completionScore}% Ready</p>
+            <p className="font-black text-[#F97316]">{completionScore}% {t("ready")}</p>
             <p className="mt-1 text-xs font-medium text-gray-500">
-              Complete key sections for stronger recruiter response.
+              {t("resumeReadyText")}
             </p>
           </div>
         </div>
@@ -853,19 +855,19 @@ export default function CandidateResumePage() {
                 </div>
                 <div>
                   <p className="text-xs font-black uppercase tracking-[0.18em] text-[#F97316]">
-                    Template Gallery
+                    {t("templateGallery")}
                   </p>
                   <h2 className="text-xl font-bold text-[#1F2937]">
-                    Choose a professional resume design
+                    {t("chooseResumeDesign")}
                   </h2>
                   <p className="text-sm text-gray-500">
-                    Real preview thumbnails, instant live preview, and ATS-safe structure.
+                    {t("resumeDesignText")}
                   </p>
                 </div>
               </div>
               <div className="inline-flex w-fit items-center gap-2 rounded-full bg-emerald-50 px-4 py-2 text-xs font-black text-emerald-700">
                 <CheckCircle2 size={15} />
-                Free + PRO templates
+                {t("freeProTemplates")}
               </div>
             </div>
 
@@ -888,41 +890,41 @@ export default function CandidateResumePage() {
               </div>
               <div>
                 <h2 className="text-xl font-bold text-[#1F2937]">
-                  Resume details
+                  {t("resumeDetails")}
                 </h2>
                 <p className="text-sm text-gray-500">
-                  Start from your profile data, then edit anything you want.
+                  {t("resumeDetailsText")}
                 </p>
               </div>
             </div>
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Field label="Full name" value={draft.name} onChange={(value) => updateDraft("name", value)} placeholder="Rahul Sharma" />
-              <Field label="Headline" value={draft.headline} onChange={(value) => updateDraft("headline", value)} placeholder="Commis Chef | Indian Cuisine" />
-              <Field label="City" value={draft.city} onChange={(value) => updateDraft("city", value)} placeholder="Delhi" />
-              <Field label="Phone" value={draft.phone} onChange={(value) => updateDraft("phone", value)} placeholder="+91 98765 43210" />
-              <Field label="Email" value={draft.email} onChange={(value) => updateDraft("email", value)} placeholder="you@example.com" />
-              <Field label="Skills, comma separated" value={joinCsv(draft.skills)} onChange={(value) => updateDraft("skills", splitCsv(value))} placeholder="Food prep, Tandoor, Hygiene" />
+              <Field label={t("fullName")} value={draft.name} onChange={(value) => updateDraft("name", value)} placeholder="Rahul Sharma" />
+              <Field label={t("headline")} value={draft.headline} onChange={(value) => updateDraft("headline", value)} placeholder="Commis Chef | Indian Cuisine" />
+              <Field label={t("city")} value={draft.city} onChange={(value) => updateDraft("city", value)} placeholder="Delhi" />
+              <Field label={t("phone")} value={draft.phone} onChange={(value) => updateDraft("phone", value)} placeholder="+91 98765 43210" />
+              <Field label={t("email")} value={draft.email} onChange={(value) => updateDraft("email", value)} placeholder="you@example.com" />
+              <Field label={t("skillsComma")} value={joinCsv(draft.skills)} onChange={(value) => updateDraft("skills", splitCsv(value))} placeholder="Food prep, Tandoor, Hygiene" />
               <div className="md:col-span-2">
-                <Field label="Professional summary" value={draft.summary} onChange={(value) => updateDraft("summary", value)} placeholder="Write 3-4 lines about your experience and strengths." textarea />
+                <Field label={t("professionalSummary")} value={draft.summary} onChange={(value) => updateDraft("summary", value)} placeholder="Write 3-4 lines about your experience and strengths." textarea />
               </div>
-              <Field label="Languages, comma separated" value={joinCsv(draft.languages)} onChange={(value) => updateDraft("languages", splitCsv(value))} placeholder="Hindi, English" />
-              <Field label="Certifications, comma separated" value={joinCsv(draft.certifications)} onChange={(value) => updateDraft("certifications", splitCsv(value))} placeholder="FSSAI, Food Safety" />
+              <Field label={t("languagesComma")} value={joinCsv(draft.languages)} onChange={(value) => updateDraft("languages", splitCsv(value))} placeholder="Hindi, English" />
+              <Field label={t("certificationsComma")} value={joinCsv(draft.certifications)} onChange={(value) => updateDraft("certifications", splitCsv(value))} placeholder="FSSAI, Food Safety" />
             </div>
           </section>
 
           <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-[#1F2937]">Experience</h2>
+            <h2 className="text-xl font-bold text-[#1F2937]">{t("experience")}</h2>
             <div className="mt-5 space-y-5">
               {draft.experience.map((item, index) => (
                 <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Field label="Role" value={item.title} onChange={(value) => updateArrayItem("experience", index, "title", value)} placeholder="Commis Chef" />
-                    <Field label="Company" value={item.company} onChange={(value) => updateArrayItem("experience", index, "company", value)} placeholder="Taj Hotel" />
-                    <Field label="City" value={item.city} onChange={(value) => updateArrayItem("experience", index, "city", value)} placeholder="Mumbai" />
-                    <Field label="Duration" value={item.duration} onChange={(value) => updateArrayItem("experience", index, "duration", value)} placeholder="2022 - Present" />
+                    <Field label={t("role")} value={item.title} onChange={(value) => updateArrayItem("experience", index, "title", value)} placeholder="Commis Chef" />
+                    <Field label={t("company")} value={item.company} onChange={(value) => updateArrayItem("experience", index, "company", value)} placeholder="Taj Hotel" />
+                    <Field label={t("city")} value={item.city} onChange={(value) => updateArrayItem("experience", index, "city", value)} placeholder="Mumbai" />
+                    <Field label={t("duration")} value={item.duration} onChange={(value) => updateArrayItem("experience", index, "duration", value)} placeholder="2022 - Present" />
                     <div className="md:col-span-2">
-                      <Field label="Responsibilities" value={item.description} onChange={(value) => updateArrayItem("experience", index, "description", value)} placeholder="Prepared mise en place, supported live kitchen operations..." textarea />
+                      <Field label={t("responsibilities")} value={item.description} onChange={(value) => updateArrayItem("experience", index, "description", value)} placeholder="Prepared mise en place, supported live kitchen operations..." textarea />
                     </div>
                   </div>
                 </div>
@@ -933,20 +935,20 @@ export default function CandidateResumePage() {
               onClick={() => addArrayItem("experience", emptyDraft.experience[0])}
               className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50"
             >
-              Add experience
+              {t("addExperience")}
             </button>
           </section>
 
           <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-[#1F2937]">Education</h2>
+            <h2 className="text-xl font-bold text-[#1F2937]">{t("education")}</h2>
             <div className="mt-5 space-y-5">
               {draft.education.map((item, index) => (
                 <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Field label="Course" value={item.course} onChange={(value) => updateArrayItem("education", index, "course", value)} placeholder="Diploma in Hotel Management" />
-                    <Field label="Institute" value={item.institute} onChange={(value) => updateArrayItem("education", index, "institute", value)} placeholder="Institute name" />
-                    <Field label="City" value={item.city} onChange={(value) => updateArrayItem("education", index, "city", value)} placeholder="Delhi" />
-                    <Field label="Year" value={item.year} onChange={(value) => updateArrayItem("education", index, "year", value)} placeholder="2024" />
+                    <Field label={t("course")} value={item.course} onChange={(value) => updateArrayItem("education", index, "course", value)} placeholder="Diploma in Hotel Management" />
+                    <Field label={t("institute")} value={item.institute} onChange={(value) => updateArrayItem("education", index, "institute", value)} placeholder="Institute name" />
+                    <Field label={t("city")} value={item.city} onChange={(value) => updateArrayItem("education", index, "city", value)} placeholder="Delhi" />
+                    <Field label={t("year")} value={item.year} onChange={(value) => updateArrayItem("education", index, "year", value)} placeholder="2024" />
                   </div>
                 </div>
               ))}
@@ -956,7 +958,7 @@ export default function CandidateResumePage() {
               onClick={() => addArrayItem("education", emptyDraft.education[0])}
               className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50"
             >
-              Add education
+              {t("addEducation")}
             </button>
           </section>
 
@@ -999,7 +1001,7 @@ export default function CandidateResumePage() {
                   </h2>
                   <p className="mt-2 text-sm text-gray-500">
                     {resume
-                      ? `Uploaded on ${new Date(resume.uploadedAt).toLocaleDateString("en-IN")} • ${resume.fileType || "Document"} • ${formatSize(resume.size)}`
+                      ? `Uploaded on ${new Date(resume.uploadedAt).toLocaleDateString("en-IN")} â€¢ ${resume.fileType || "Document"} â€¢ ${formatSize(resume.size)}`
                       : "Upload your existing PDF/DOC resume if you already have one."}
                   </p>
                   <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600">

@@ -1,4 +1,4 @@
-import {
+﻿import {
   ShieldCheck,
   FileText,
   UserCheck,
@@ -198,8 +198,7 @@ export default function TermsConditions() {
                     .
                   </p>
                   <p>
-                    Registered address: 199-A, East Azad Nagar, Street No. 10,
-                    Delhi 110051, India.
+                    Registered address: 199-A East Azad Nagar, Street No-10, Delhi 110051, India.
                   </p>
                   <p>
                     GST:{" "}
@@ -237,3 +236,4 @@ export default function TermsConditions() {
     </main>
   );
 }
+

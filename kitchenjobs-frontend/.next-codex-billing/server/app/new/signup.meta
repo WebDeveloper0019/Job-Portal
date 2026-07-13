@@ -1,0 +1,18 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/new/layout,_N_T_/new/(full-width-pages)/layout,_N_T_/new/(full-width-pages)/(auth)/layout,_N_T_/new/(full-width-pages)/(auth)/signup/layout,_N_T_/new/(full-width-pages)/(auth)/signup/page,_N_T_/new/signup"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/new/!KGZ1bGwtd2lkdGgtcGFnZXMp/!KGF1dGgp/signup/__PAGE__",
+    "/new/!KGZ1bGwtd2lkdGgtcGFnZXMp/!KGF1dGgp/signup",
+    "/new/!KGZ1bGwtd2lkdGgtcGFnZXMp/!KGF1dGgp",
+    "/new/!KGZ1bGwtd2lkdGgtcGFnZXMp",
+    "/new",
+    "/_index",
+    "/_head"
+  ]
+}
