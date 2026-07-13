@@ -1,1 +1,0 @@
-{"version":3,"sources":["../../../../src/app/kj-ops-console/%28full-width-pages%29/layout.jsx"],"sourcesContent":["export default function FullWidthPageLayout({ children }) {\r\n  return <div>{children}</div>;\r\n}"],"names":["FullWidthPageLayout","children"],"mappings":"uEAAe,SAASA,AAAoB,UAAEC,CAAQ,CAAE,EACtD,MAAO,CAAA,EAAA,EAAA,GAAA,EAAC,MAAA,UAAKA,GACf"}
