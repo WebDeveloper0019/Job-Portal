@@ -1,6 +1,8 @@
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const PROXY_TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS || 10000);
+
 const hopByHopHeaders = new Set([
   "connection",
   "keep-alive",
@@ -68,6 +70,7 @@ const proxyRequest = async (req, context) => {
       body: hasBody ? await req.arrayBuffer() : undefined,
       cache: "no-store",
       redirect: "manual",
+      signal: AbortSignal.timeout(PROXY_TIMEOUT_MS),
     });
 
     const responseHeaders = new Headers();
@@ -105,12 +108,18 @@ const proxyRequest = async (req, context) => {
       headers: responseHeaders,
     });
   } catch (error) {
+    const timedOut =
+      error?.name === "TimeoutError" || error?.name === "AbortError";
+
     return Response.json(
       {
         success: false,
-        message: error.message || "Proxy request failed.",
+        code: timedOut ? "UPSTREAM_TIMEOUT" : "PROXY_REQUEST_FAILED",
+        message: timedOut
+          ? "KitchenJobs is taking longer than expected. Please try again."
+          : error.message || "Proxy request failed.",
       },
-      { status: 500 }
+      { status: timedOut ? 504 : 500 }
     );
   }
 };

@@ -1,7 +1,7 @@
 ﻿import { getFriendlyErrorMessage } from "@/lib/apiErrors";
 
 const API_PROXY_BASE = "/api/proxy";
-const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const invalidSessionCodes = new Set([
   "SESSION_EXPIRED",

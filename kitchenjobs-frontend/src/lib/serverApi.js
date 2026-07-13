@@ -1,5 +1,7 @@
 import { cookies } from "next/headers";
 
+const SERVER_API_TIMEOUT_MS = Number(process.env.SERVER_API_TIMEOUT_MS || 10000);
+
 const getBackendBaseUrl = () => {
   const baseUrl = process.env.BACKEND_API_URL;
 
@@ -31,6 +33,7 @@ export const serverApiFetch = async (path, options = {}) => {
       Cookie: cookieHeader,
     },
     cache: "no-store",
+    signal: options.signal || AbortSignal.timeout(SERVER_API_TIMEOUT_MS),
   });
 
   return response;

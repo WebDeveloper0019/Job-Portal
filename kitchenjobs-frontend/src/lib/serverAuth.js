@@ -1,5 +1,10 @@
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
+
+const SERVER_AUTH_TIMEOUT_MS = Number(
+  process.env.SERVER_AUTH_TIMEOUT_MS || 5000
+);
 
 const getBackendBaseUrl = () => {
   const baseUrl = process.env.BACKEND_API_URL;
@@ -29,6 +34,7 @@ const fetchServerApi = async (path, cookieHeader) => {
         Cookie: cookieHeader,
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(SERVER_AUTH_TIMEOUT_MS),
     });
 
     if (!response.ok) return null;
@@ -96,7 +102,7 @@ const mergeCandidateProfile = (user, candidate) => {
   };
 };
 
-export const getServerAuthUser = async () => {
+export const getServerAuthUser = cache(async () => {
   const cookieHeader = await buildCookieHeader();
   const authResult = await fetchServerApi("/auth/me", cookieHeader);
   const user = authResult?.success ? authResult.data?.user : null;
@@ -111,12 +117,12 @@ export const getServerAuthUser = async () => {
     : null;
 
   return mergeCandidateProfile(user, candidate);
-};
+});
 
-export const getServerAdminUser = async () => {
+export const getServerAdminUser = cache(async () => {
   const cookieHeader = await buildCookieHeader();
   const authResult = await fetchServerApi("/admin-auth/me", cookieHeader);
   const admin = authResult?.success ? authResult.data?.admin : null;
 
   return admin?.role === "admin" ? admin : null;
-};
+});

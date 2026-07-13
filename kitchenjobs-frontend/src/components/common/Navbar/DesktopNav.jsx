@@ -1,5 +1,5 @@
 ﻿import Link from "next/link";
-import { Building2, Loader2 } from "lucide-react";
+import { Building2 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
@@ -25,7 +25,7 @@ const employerLinks = [
 ];
 
 export default function DesktopNav() {
-  const { hasHydrated, isAuthenticated, user } = useAppSelector(
+  const { isAuthenticated, user } = useAppSelector(
     (state) => state.auth
   );
   return (
@@ -69,9 +69,9 @@ export default function DesktopNav() {
       </div>
 
       <div className="ml-8 flex items-center gap-3 xl:ml-12">
-        {hasHydrated && isAuthenticated ? (
+        {isAuthenticated && user ? (
           <AuthProfileMenu user={user} />
-        ) : hasHydrated ? (
+        ) : (
           <>
             <Link
           href="/login"
@@ -94,8 +94,6 @@ export default function DesktopNav() {
           Hire Talent
         </Link>
           </>
-        ) : (
-          <div className="grid h-11 w-36 place-items-center rounded-xl bg-orange-50 text-[#F97316]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
         )}
       </div>
     </nav>

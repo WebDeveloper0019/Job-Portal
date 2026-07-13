@@ -9,7 +9,6 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-  Loader2,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
@@ -73,7 +72,7 @@ function getMegaMenuLinks(menuData, rightKey) {
 }
 
 export default function MobileNav() {
-  const { hasHydrated, isAuthenticated, user } = useAppSelector(
+  const { isAuthenticated, user } = useAppSelector(
     (state) => state.auth
   );
   const [open, setOpen] = useState(false);
@@ -403,9 +402,9 @@ lg:hidden
 
             <hr className="my-5" />
 
-            {hasHydrated && isAuthenticated ? (
+            {isAuthenticated && user ? (
               <AuthProfileMenu user={user} mobile onNavigate={closeMenu} />
-            ) : hasHydrated ? (
+            ) : (
               <>
                 <Link
                   href="/login"
@@ -429,8 +428,6 @@ lg:hidden
                   Hire Talent
                 </Link>
               </>
-            ) : (
-              <div className="grid h-12 w-full place-items-center rounded-xl bg-orange-50 text-[#F97316]"><Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /></div>
             )}
           </div>
         </div>
