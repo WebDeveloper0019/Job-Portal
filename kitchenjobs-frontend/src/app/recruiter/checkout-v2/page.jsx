@@ -19,7 +19,7 @@ export default function RecruiterCheckoutPage() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Unable to start checkout.");
       if (result.data?.method !== "POST" || !result.data?.fields?.encRequest || !result.data?.fields?.access_code) throw new Error("Payment gateway details are incomplete.");
-      const form = document.createElement("form"); form.method = "POST"; form.action = result.data.url; form.style.display = "none";
+      const form = document.createElement("form"); form.method = "POST"; form.action = result.data.url; form.acceptCharset = "UTF-8"; form.style.display = "none";
       Object.entries(result.data.fields).forEach(([name, value]) => { const input = document.createElement("input"); input.type = "hidden"; input.name = name; input.value = String(value || ""); form.appendChild(input); });
       document.body.appendChild(form); form.submit();
     } catch (requestError) { setError(requestError.message || "Unable to start checkout."); setSubmitting(false); }

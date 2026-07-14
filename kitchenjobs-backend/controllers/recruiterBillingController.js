@@ -8,6 +8,7 @@ import {
   encryptCcavenueRequest,
   getCcavenueConfig,
   getCcavenueOrderStatus,
+  validateCcavenueCheckoutPayload,
 } from "../utils/ccavenue.js";
 import {
   loadRecruiterBillingCatalog,
@@ -53,6 +54,20 @@ const buildCcavenueReturnUrls = () => {
     process.env.CCAVENUE_RECRUITER_RETURN_URL ||
     `${serverUrl}/api/v1/recruiter/billing/ccavenue/return`;
 
+  let parsedCallbackUrl;
+  try {
+    parsedCallbackUrl = new URL(callbackUrl);
+  } catch {
+    throw new ApiError(503, "Payment callback URL is not configured correctly.");
+  }
+  if (
+    !["http:", "https:"].includes(parsedCallbackUrl.protocol) ||
+    callbackUrl.length > 100 ||
+    (process.env.NODE_ENV === "production" && parsedCallbackUrl.protocol !== "https:")
+  ) {
+    throw new ApiError(503, "Payment callback URL is not configured correctly.");
+  }
+
   return {
     redirectUrl: callbackUrl,
     cancelUrl: callbackUrl,
@@ -62,11 +77,27 @@ const buildCcavenueReturnUrls = () => {
 const createCcavenueOrderId = () =>
   `KJR${Date.now()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
 
+// CCAvenue's NodeJS kit requires a numeric transaction identifier.
+const createCcavenueTid = () =>
+  `${Date.now()}${crypto.randomInt(1000, 10000)}`;
+
 const formatAmountInRupees = (amountInPaise) =>
   (Number(amountInPaise || 0) / 100).toFixed(2);
 
 const sanitizeText = (value, maxLength = 500) =>
   String(value || "").trim().slice(0, maxLength);
+
+const sanitizeCcavenueName = (value) =>
+  sanitizeText(value, 60)
+    .replace(/[^A-Za-z ]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim() || "Recruiter";
+
+const sanitizeCcavenuePhone = (value) =>
+  String(value || "").replace(/\D+/g, "").slice(-20);
+
+const sanitizeCcavenueEmail = (value) =>
+  sanitizeText(value, 70).replace(/[^A-Za-z0-9@._+-]/g, "");
 
 const getSafeCcavenueMetadata = (payload = {}) => ({
   orderStatus: sanitizeText(payload.order_status, 40),
@@ -297,8 +328,8 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
   const { redirectUrl, cancelUrl } = buildCcavenueReturnUrls();
   const orderId = createCcavenueOrderId();
 
-  const requestPayload = {
-    tid: orderId,
+  const requestPayload = validateCcavenueCheckoutPayload({
+    tid: createCcavenueTid(),
     merchant_id: ccavenue.merchantId,
     order_id: orderId,
     currency: "INR",
@@ -306,14 +337,20 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
     redirect_url: redirectUrl,
     cancel_url: cancelUrl,
     language: "EN",
-    billing_name: req.user.name || recruiter.contactPerson?.name || "Recruiter",
-    billing_email: req.user.email || recruiter.contactPerson?.email || "",
-    billing_tel: req.user.phone || recruiter.contactPerson?.phone || "",
+    billing_name: sanitizeCcavenueName(
+      req.user.name || recruiter.contactPerson?.name || "Recruiter"
+    ),
+    billing_email: sanitizeCcavenueEmail(
+      req.user.email || recruiter.contactPerson?.email || ""
+    ),
+    billing_tel: sanitizeCcavenuePhone(
+      req.user.phone || recruiter.contactPerson?.phone || ""
+    ),
     merchant_param1: "recruiter_cart",
     merchant_param2: planKey,
     merchant_param3: String(req.user._id),
     merchant_param4: String(recruiter._id),
-  };
+  });
 
   await RecruiterTransaction.findOneAndUpdate(
     {
@@ -341,6 +378,9 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
             planKey,
             items: quote.items,
             redirectUrl,
+            tid: requestPayload.tid,
+            encryptionVersion: ccavenue.encryptionVersion,
+            gatewayHost: new URL(ccavenue.paymentUrl).hostname,
           },
         },
       },
@@ -348,7 +388,11 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
     { upsert: true }
   );
 
-  const encRequest = encryptCcavenueRequest(requestPayload, ccavenue.workingKey);
+  const encRequest = encryptCcavenueRequest(
+    requestPayload,
+    ccavenue.workingKey,
+    ccavenue.encryptionVersion
+  );
 
   res.status(200).json({
     success: true,
@@ -537,7 +581,8 @@ export const handleRecruiterCcavenueReturn = asyncHandler(async (req, res) => {
     const ccavenue = getCcavenueConfig();
     responsePayload = decryptCcavenueResponse(
       req.body?.encResp,
-      ccavenue.workingKey
+      ccavenue.workingKey,
+      ccavenue.encryptionVersion
     );
   } catch {
     return res.redirect(
