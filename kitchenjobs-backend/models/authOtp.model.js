@@ -4,8 +4,13 @@ const authOtpSchema = new mongoose.Schema(
   {
     purpose: {
       type: String,
-      enum: ["login", "reset_password", "phone_verification"],
-      required: true,
+      enum: ["login", "reset_password", "phone_verification", "email_verification"],
+      index: true,
+    },
+    email: {
+      type: String,
+      lowercase: true,
+      trim: true,
       index: true,
     },
     phone: {
@@ -38,7 +43,8 @@ const authOtpSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-authOtpSchema.index({ purpose: 1, phone: 1 }, { unique: true });
+authOtpSchema.index({ purpose: 1, phone: 1 }, { unique: true, partialFilterExpression: { phone: { $type: "string" } } });
+authOtpSchema.index({ purpose: 1, email: 1 }, { unique: true, partialFilterExpression: { email: { $type: "string" } } });
 
 const AuthOtp = mongoose.model("AuthOtp", authOtpSchema);
 

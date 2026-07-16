@@ -10,6 +10,7 @@ import {
   getSafeSearchRegex,
 } from "../utils/querySafety.js";
 import { getR2SignedUrl } from "../utils/r2Storage.js";
+import { getActiveCandidatePlan } from "../utils/candidatePlans.js";
 
 const sanitizeStringArray = (items, maxItems = 20) => {
   if (!Array.isArray(items)) return [];
@@ -106,7 +107,7 @@ const buildSort = (sort) => {
       return { "resume.atsScore": -1, profileCompletion: -1, updatedAt: -1 };
     case "recent":
     default:
-      return { updatedAt: -1, profileCompletion: -1 };
+      return { profileCompletion: -1, updatedAt: -1 };
   }
 };
 
@@ -122,6 +123,7 @@ const formatCandidate = (candidate, relation) => {
   const user = candidate.user || {};
   const unlocked = Boolean(relation?.unlocked);
   const resume = candidate.resume || {};
+  const activePlan = getActiveCandidatePlan(candidate.plan);
 
   return {
     id: candidate._id,
@@ -147,9 +149,11 @@ const formatCandidate = (candidate, relation) => {
     atsScore: resume.atsScore || 0,
     hasResume: Boolean(resume.publicId || resume.url),
     verificationStatus: {
-      email: Boolean(user.isEmailVerified),
+      email: Boolean(user.emailOtpVerified),
       phone: Boolean(user.isPhoneVerified),
     },
+    premiumProfileBadge: Boolean(activePlan.entitlements.premiumProfileBadge),
+    verifiedPremiumBadge: Boolean(activePlan.entitlements.premiumProfileBadge && user.emailOtpVerified && user.isPhoneVerified),
     saved: Boolean(relation?.saved),
     unlocked,
     viewedAt: relation?.viewedAt || null,
@@ -195,7 +199,7 @@ const getCandidateOrThrow = async (candidateId) => {
     _id: candidateId,
     openToWork: true,
     "settings.profileVisibility": "public",
-  }).populate("user", "name email phone avatar isEmailVerified isPhoneVerified status");
+  }).populate("user", "name email phone avatar isEmailVerified emailOtpVerified isPhoneVerified status");
 
   if (!candidate || candidate.user?.status !== "active") {
     throw new ApiError(404, "Candidate not found or no longer available.");
@@ -232,7 +236,7 @@ export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
 
   const [candidates, total] = await Promise.all([
     Candidate.find(filter)
-      .populate("user", "name email phone avatar isEmailVerified isPhoneVerified status")
+      .populate("user", "name email phone avatar isEmailVerified emailOtpVerified isPhoneVerified status")
       .sort(sort)
       .skip(skip)
       .limit(limit)

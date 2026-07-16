@@ -15,6 +15,7 @@ import {
   applicationSubmittedEmail,
   newApplicationEmail,
 } from "../utils/emailTemplates.js";
+import { getActiveCandidatePlan, getCandidateApplicationDayWindow } from "../utils/candidatePlans.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -325,12 +326,14 @@ const formatApplicationCard = (application) => ({
   salary: application.jobSnapshot.salary,
   experience: application.jobSnapshot.experience,
   screeningAnswers: application.screeningAnswers || [],
+  coverNote: application.coverNote || "",
   recruiterActivity:
     application.recruiterActivity?.lastActionLabel ||
     "Application submitted successfully",
   progress: getProgressStep(application.status),
   interview: application.interview,
   timeline: application.timeline,
+  canWithdraw: !["hired", "rejected", "withdrawn"].includes(application.status),
 });
 
 export const applyToJob = asyncHandler(async (req, res) => {
@@ -367,6 +370,19 @@ export const applyToJob = asyncHandler(async (req, res) => {
     throw new ApiError(409, "You have already applied to this job.");
   }
 
+  const activePlan = getActiveCandidatePlan(candidate.plan);
+  const applicationLimit = activePlan.entitlements.applicationsPerDay;
+  if (applicationLimit !== null) {
+    const applicationDay = getCandidateApplicationDayWindow();
+    const applicationCount = await Application.countDocuments({
+      candidate: candidate._id,
+      appliedAt: { $gte: applicationDay.start, $lt: applicationDay.resetsAt },
+    });
+    if (applicationCount >= applicationLimit) {
+      throw new ApiError(403, `Your ${activePlan.name} plan includes ${applicationLimit} job applications per day. Upgrade your plan to apply to more jobs.`, { code: "CANDIDATE_APPLICATION_LIMIT_REACHED", details: { plan: activePlan.key, limit: applicationLimit, used: applicationCount, resetsAt: applicationDay.resetsAt, timeZone: applicationDay.timeZone } });
+    }
+  }
+
   const screeningAnswers = buildScreeningAnswers(job, answers);
 
   const application = await Application.create({
@@ -374,6 +390,8 @@ export const applyToJob = asyncHandler(async (req, res) => {
     candidateUser: req.user._id,
     job: job._id,
     recruiter: job.postedBy?._id,
+    priorityApplication: Boolean(activePlan.entitlements.priorityApplications),
+    candidatePlanAtApply: activePlan.key,
     coverNote: sanitizeText(coverNote, 1000),
     screeningAnswers,
     jobSnapshot: {
@@ -490,6 +508,10 @@ export const getMyApplications = asyncHandler(async (req, res) => {
     filter.status = req.query.status;
   }
 
+  const dateRanges = { "7d": 7, "30d": 30, "90d": 90 };
+  const rangeDays = dateRanges[req.query.dateRange];
+  if (rangeDays) filter.appliedAt = { $gte: new Date(Date.now() - rangeDays * 86400000) };
+
   const keyword = getSafeSearchRegex(req.query.keyword);
   if (keyword) {
     filter.$or = [
@@ -498,7 +520,7 @@ export const getMyApplications = asyncHandler(async (req, res) => {
     ];
   }
 
-  const [applications, total, stats] = await Promise.all([
+  const [applications, total, stats, upcomingInterview] = await Promise.all([
     Application.find(filter).sort({ appliedAt: -1 }).skip(skip).limit(limit).lean(),
     Application.countDocuments(filter),
     Application.aggregate([
@@ -510,6 +532,7 @@ export const getMyApplications = asyncHandler(async (req, res) => {
         },
       },
     ]),
+    Application.findOne({ candidateUser: req.user._id, status: "interview_scheduled", "interview.scheduledAt": { $gte: new Date() }, "interview.status": { $in: ["scheduled", "rescheduled"] } }).sort({ "interview.scheduledAt": 1 }).lean(),
   ]);
 
   const statsMap = stats.reduce((acc, item) => {
@@ -527,6 +550,7 @@ export const getMyApplications = asyncHandler(async (req, res) => {
         offers: statsMap.offer || 0,
       },
       applications: applications.map(formatApplicationCard),
+      upcomingInterview: upcomingInterview ? formatApplicationCard(upcomingInterview) : null,
       pagination: {
         page,
         limit,
@@ -535,6 +559,28 @@ export const getMyApplications = asyncHandler(async (req, res) => {
       },
     },
   });
+});
+
+export const withdrawMyApplication = asyncHandler(async (req, res) => {
+  const application = await Application.findOne({ _id: req.params.applicationId, candidateUser: req.user._id });
+  if (!application) throw new ApiError(404, "Application not found.");
+  if (["hired", "rejected", "withdrawn"].includes(application.status)) {
+    throw new ApiError(409, `This application cannot be withdrawn because it is already ${statusLabels[application.status].toLowerCase()}.`);
+  }
+  const reason = sanitizeText(req.body?.reason, 300);
+  application.status = "withdrawn";
+  if (application.interview?.scheduledAt && ["scheduled", "rescheduled"].includes(application.interview.status)) {
+    application.interview.status = "cancelled";
+    application.interview.cancelledAt = new Date();
+    application.interview.cancellationReason = reason || "Candidate withdrew the application.";
+  }
+  application.timeline.push({ status: "withdrawn", label: "Withdrawn", note: reason || "Application withdrawn by candidate.", at: new Date(), by: req.user._id });
+  application.recruiterActivity = { ...application.recruiterActivity, lastActionAt: new Date(), lastActionLabel: "Withdrawn by candidate" };
+  await application.save();
+  if (application.recruiter) {
+    await createNotification({ recipient: application.recruiter, type: "application_status_updated", title: "Application withdrawn", message: `${application.candidateSnapshot.name || "A candidate"} withdrew their application for ${application.jobSnapshot.title}.`, entityType: "application", entityId: application._id, actionUrl: "/recruiter/applications" });
+  }
+  res.status(200).json({ success: true, message: "Application withdrawn successfully.", data: { application: formatApplicationCard(application) } });
 });
 
 export const getMyApplicationById = asyncHandler(async (req, res) => {

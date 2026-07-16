@@ -22,6 +22,7 @@ import {
   getRecruiterBillingCatalog,
   handleRecruiterCcavenueReturn,
 } from "./controllers/recruiterBillingController.js";
+import { handleCandidateCcavenueReturn } from "./controllers/candidateBillingController.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
@@ -49,6 +50,11 @@ app.post(
   "/api/v1/recruiter/billing/ccavenue/return",
   express.urlencoded({ extended: false, limit: "32kb" }),
   handleRecruiterCcavenueReturn
+);
+app.post(
+  "/api/v1/candidate/billing/ccavenue/return",
+  express.urlencoded({ extended: false, limit: "32kb" }),
+  handleCandidateCcavenueReturn
 );
 
 app.use(express.json({ limit: "1mb" }));

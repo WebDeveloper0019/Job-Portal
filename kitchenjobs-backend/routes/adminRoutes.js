@@ -36,6 +36,8 @@ import {
   getAdminRoles,
   getAdminSettings,
   getAdminSubscriptions,
+  updateAdminCandidateSubscription,
+  updateAdminCandidateRefund,
   getAdminUsers,
   getRecruiterVerificationById,
   getRecruiterVerifications,
@@ -139,6 +141,8 @@ router.get("/reports/revenue", getAdminRevenueReport);
 router.get("/plans", getAdminPlanCatalog);
 router.patch("/plans", updateAdminPlanCatalog);
 router.get("/subscriptions", getAdminSubscriptions);
+router.patch("/subscriptions/candidates/:candidateId", updateAdminCandidateSubscription);
+router.patch("/payments/candidate-transactions/:transactionId/refund", updateAdminCandidateRefund);
 router.get("/payments/transactions", getAdminPaymentTransactions);
 router.get("/payments/invoices", getAdminInvoices);
 router.get("/payments/invoices/:invoiceId", getAdminInvoiceById);

@@ -88,6 +88,8 @@ const applicationSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    priorityApplication: { type: Boolean, default: false, index: true },
+    candidatePlanAtApply: { type: String, enum: ["free", "pro", "premium"], default: "free" },
     candidateUser: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

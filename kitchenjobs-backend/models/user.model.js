@@ -84,6 +84,11 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
+    emailOtpVerified: {
+      type: Boolean,
+      default: false,
+    },
+
     isPhoneVerified: {
       type: Boolean,
       default: false,

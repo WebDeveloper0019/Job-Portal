@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Lock, Mail, Save, ShieldCheck, Trash2, Upload, UserCog } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import EmailVerificationControl from "@/components/auth/EmailVerificationControl";
 
 const emptyForm = {
   contactName: "",
@@ -296,6 +297,7 @@ export default function RecruiterAccountSettingsPage() {
                   disabled
                   className="mt-2 h-11 w-full rounded-md border border-gray-200 bg-gray-50 px-3 text-sm text-gray-500"
                 />
+                <EmailVerificationControl email={form.email} isVerified={Boolean(recruiter?.user?.emailOtpVerified)} onVerified={(user) => setRecruiter((current) => ({ ...current, user: { ...current?.user, ...user } }))} />
               </div>
 
               <div>
@@ -403,7 +405,7 @@ export default function RecruiterAccountSettingsPage() {
             <div className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Email</span>
-                <span className="font-medium text-green-600">Verified</span>
+                <span className={`font-medium ${recruiter?.user?.emailOtpVerified ? "text-green-600" : "text-amber-600"}`}>{recruiter?.user?.emailOtpVerified ? "Verified by email OTP" : "Pending email OTP"}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-500">Company</span>

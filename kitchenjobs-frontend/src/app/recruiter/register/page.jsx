@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -74,6 +74,8 @@ const persistAuth = ({ user }) => {
 };
 
 export default function RecruiterRegisterPage() {
+  const [fromGoogleLogin, setFromGoogleLogin] = useState(false);
+  useEffect(() => { setFromGoogleLogin(new URLSearchParams(window.location.search).get("from") === "google"); }, []);
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [formData, setFormData] = useState(initialForm);
@@ -85,6 +87,7 @@ export default function RecruiterRegisterPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "recruiter",
+    mode: "signup",
     registrationConsents: { termsAccepted: formData.termsAccepted, contactConsent: formData.contactConsent, jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent },
   });
 
@@ -276,6 +279,12 @@ export default function RecruiterRegisterPage() {
               Start hiring chefs, kitchen staff and hospitality professionals
               with a verified KitchenJobs employer profile.
             </p>
+            {fromGoogleLogin ? (
+              <div className="mt-4 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-left text-sm leading-5 text-orange-900">
+                <strong className="block">Create your recruiter account to continue</strong>
+                <span className="text-xs text-orange-700">Review and accept the Terms in the form, then choose Continue with Google again.</span>
+              </div>
+            ) : null}
 
             <button
               type="button"
@@ -439,12 +448,75 @@ export default function RecruiterRegisterPage() {
                 )}
               </div>
 
-              {!otpSent ? <div className="space-y-2.5 rounded-xl border border-orange-100 bg-orange-50/30 p-3.5">
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700"><input type="checkbox" name="termsAccepted" checked={formData.termsAccepted} onChange={handleChange} className="mt-1 h-4 w-4 accent-orange-500" /><span>I accept the <Link href="/terms-conditions" target="_blank" className="font-bold text-orange-600 hover:underline">Terms &amp; Conditions</Link> and <Link href="/privacy-policy" target="_blank" className="font-bold text-orange-600 hover:underline">Privacy Policy</Link>. <span className="font-bold text-red-500">*</span></span></label>
-                {fieldErrors.termsAccepted ? <p className="text-xs font-medium text-red-500">{fieldErrors.termsAccepted}</p> : null}
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700"><input type="checkbox" name="contactConsent" checked={formData.contactConsent} onChange={handleChange} className="mt-1 h-4 w-4 accent-orange-500" /><span>I allow KitchenJobs to use my phone number and email address to contact me.</span></label>
-                <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700"><input type="checkbox" name="jobAlertsNewsletterConsent" checked={formData.jobAlertsNewsletterConsent} onChange={handleChange} className="mt-1 h-4 w-4 accent-orange-500" /><span>Send me updates and newsletters by email.</span></label>
-              </div> : null}
+              {!otpSent ? (
+                <fieldset className="border-t border-gray-200 pt-4">
+                  <legend className="sr-only">
+                    Consent and communication preferences
+                  </legend>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-transparent bg-gray-50 px-3 py-2.5 text-[13px] leading-5 text-gray-600 transition hover:bg-gray-100 has-[:checked]:border-orange-200 has-[:checked]:bg-orange-50/60">
+                    <input
+                      type="checkbox"
+                      name="termsAccepted"
+                      required
+                      checked={formData.termsAccepted}
+                      onChange={handleChange}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500"
+                    />
+                    <span>
+                      I agree to the{" "}
+                      <Link
+                        href="/terms-conditions"
+                        target="_blank"
+                        className="font-semibold text-gray-800 underline decoration-gray-300 underline-offset-2 hover:text-orange-600"
+                      >
+                        Terms
+                      </Link>{" "}
+                      and{" "}
+                      <Link
+                        href="/privacy-policy"
+                        target="_blank"
+                        className="font-semibold text-gray-800 underline decoration-gray-300 underline-offset-2 hover:text-orange-600"
+                      >
+                        Privacy Policy
+                      </Link>
+                      <span className="ml-0.5 text-red-500" aria-hidden="true">*</span>
+                    </span>
+                  </label>
+                  {fieldErrors.termsAccepted ? (
+                    <p className="mt-1.5 text-xs font-medium text-red-500">
+                      {fieldErrors.termsAccepted}
+                    </p>
+                  ) : null}
+
+                  <div className="mt-3">
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-gray-400">
+                      Optional updates
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 text-xs leading-4 text-gray-600">
+                    <label className="flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-2.5 py-2 transition hover:border-orange-200 hover:bg-orange-50/40 has-[:checked]:border-orange-300 has-[:checked]:bg-orange-50/70 has-[:checked]:text-gray-800">
+                      <input
+                        type="checkbox"
+                        name="contactConsent"
+                        checked={formData.contactConsent}
+                        onChange={handleChange}
+                        className="h-4 w-4 shrink-0 accent-orange-500"
+                      />
+                      <span>Phone &amp; email contact</span>
+                    </label>
+                    <label className="flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-2.5 py-2 transition hover:border-orange-200 hover:bg-orange-50/40 has-[:checked]:border-orange-300 has-[:checked]:bg-orange-50/70 has-[:checked]:text-gray-800">
+                      <input
+                        type="checkbox"
+                        name="jobAlertsNewsletterConsent"
+                        checked={formData.jobAlertsNewsletterConsent}
+                        onChange={handleChange}
+                        className="h-4 w-4 shrink-0 accent-orange-500"
+                      />
+                      <span>Hiring tips &amp; newsletter</span>
+                    </label>
+                    </div>
+                  </div>
+                </fieldset>
+              ) : null}
 
               {otpSent && (
                 <div>

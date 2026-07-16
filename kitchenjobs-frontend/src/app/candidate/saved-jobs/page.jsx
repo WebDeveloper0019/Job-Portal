@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Bookmark,
   BriefcaseBusiness,
@@ -16,18 +16,35 @@ import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
+const getSavedJobHref = (job, apply = false) => {
+  if (!job.slug) return job.type === "Internship" ? "/internships" : "/jobs";
+  const base = job.type === "Internship" ? `/internships/${job.slug}` : `/jobs/${job.slug}`;
+  return apply ? `${base}?apply=1` : base;
+};
+
 export default function CandidateSavedJobsPage() {
   const { t } = useCandidateLanguage();
   const [savedJobs, setSavedJobs] = useState([]);
   const [keyword, setKeyword] = useState("");
   const [jobType, setJobType] = useState("");
+  const [sort, setSort] = useState("recent");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
+  const [unavailableCount, setUnavailableCount] = useState(0);
+  const [removingId, setRemovingId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     let mounted = true;
-    apiFetch("/candidate/saved-jobs?limit=50")
+    const timer = window.setTimeout(() => {
+    setLoading(true);
+    setError("");
+    const query = new URLSearchParams({ limit: "10", page: String(page), sort });
+    if (keyword.trim()) query.set("keyword", keyword.trim());
+    if (jobType) query.set("jobType", jobType);
+    apiFetch(`/candidate/saved-jobs?${query.toString()}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || "Unable to load saved jobs.");
@@ -41,6 +58,10 @@ export default function CandidateSavedJobsPage() {
             savedDate: item.savedDate,
           }))
         );
+        const nextPagination = result.data?.pagination || { page: 1, total: 0, totalPages: 1 };
+        setPagination(nextPagination);
+        setUnavailableCount(result.data?.unavailableCount || 0);
+        if (page > Math.max(nextPagination.totalPages || 1, 1)) setPage(Math.max(nextPagination.totalPages || 1, 1));
       })
       .catch((requestError) => {
         if (!mounted) return;
@@ -50,35 +71,30 @@ export default function CandidateSavedJobsPage() {
       .finally(() => {
         if (mounted) setLoading(false);
       });
+    }, 250);
 
     return () => {
       mounted = false;
+      window.clearTimeout(timer);
     };
-  }, [requestKey]);
-
-  const visibleJobs = useMemo(
-    () =>
-      savedJobs.filter((job) => {
-        const text = `${job.title} ${job.company}`.toLowerCase();
-        return (
-          text.includes(keyword.toLowerCase()) &&
-          (!jobType || job.type === jobType)
-        );
-      }),
-    [jobType, keyword, savedJobs]
-  );
+  }, [jobType, keyword, page, requestKey, sort]);
 
   const removeSavedJob = async (jobId) => {
+    if (removingId || !window.confirm("Remove this job from your saved jobs?")) return;
+    setRemovingId(jobId);
+    setError("");
     try {
       const response = await apiFetch(`/candidate/saved-jobs/${jobId}`, {
         method: "DELETE",
       });
-      if (response.ok) {
-        setSavedJobs((current) => current.filter((job) => job.id !== jobId));
-      }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to remove saved job.");
+      setSavedJobs((current) => current.filter((job) => job.id !== jobId));
+      setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
+      setRequestKey((current) => current + 1);
     } catch (requestError) {
       setError(requestError.message || "Unable to remove saved job.");
-    }
+    } finally { setRemovingId(""); }
   };
 
   return (
@@ -109,7 +125,7 @@ export default function CandidateSavedJobsPage() {
             <input
               type="text"
               value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
+              onChange={(event) => { setKeyword(event.target.value); setPage(1); }}
               placeholder={t("searchSavedJobs")}
               className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
             />
@@ -117,19 +133,22 @@ export default function CandidateSavedJobsPage() {
 
           <select
             value={jobType}
-            onChange={(event) => setJobType(event.target.value)}
+            onChange={(event) => { setJobType(event.target.value); setPage(1); }}
             className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none"
           >
             <option value="">{t("allJobTypes")}</option>
-            <option>Full Time</option>
-            <option>Internship</option>
-            <option>Part Time</option>
+            <option value="full_time">Full Time</option>
+            <option value="internship">Internship</option>
+            <option value="part_time">Part Time</option>
+            <option value="contract">Contract</option>
+            <option value="temporary">Temporary</option>
+            <option value="freelance">Freelance</option>
           </select>
 
-          <select className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
-            <option>{t("recentlySaved")}</option>
-            <option>{t("salaryHighToLow")}</option>
-            <option>{t("location")}</option>
+          <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }} className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
+            <option value="recent">{t("recentlySaved")}</option>
+            <option value="salary_high">{t("salaryHighToLow")}</option>
+            <option value="location">{t("location")}</option>
           </select>
         </div>
       </section>
@@ -142,7 +161,8 @@ export default function CandidateSavedJobsPage() {
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
-              {savedJobs.length} {t("jobsSavedLater")}
+              {pagination.total} {t("jobsSavedLater")}
+              {unavailableCount ? ` ${unavailableCount} currently unavailable.` : ""}
             </p>
           </div>
 
@@ -182,7 +202,7 @@ export default function CandidateSavedJobsPage() {
               />
             </div>
           )}
-          {!loading && !error && visibleJobs.length === 0 && (
+          {!loading && !error && savedJobs.length === 0 && (
             <div className="lg:col-span-2">
               <StateMessage
                 type="empty"
@@ -193,10 +213,10 @@ export default function CandidateSavedJobsPage() {
               />
             </div>
           )}
-          {!loading && !error && visibleJobs.map((job) => (
+          {!loading && !error && savedJobs.map((job) => (
             <div
               key={job.id || `${job.title}-${job.company}`}
-              className="rounded-[28px] border border-orange-100 bg-[#FFFCFA] p-5 transition-all hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]"
+              className={`rounded-[28px] border p-5 transition-all ${job.available ? "border-orange-100 bg-[#FFFCFA] hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]" : "border-gray-200 bg-gray-50 opacity-80"}`}
             >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 gap-4">
@@ -229,9 +249,11 @@ export default function CandidateSavedJobsPage() {
                 <button
                   type="button"
                   onClick={() => removeSavedJob(job.id)}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100"
+                  disabled={Boolean(removingId)}
+                  aria-label={`Remove ${job.title} from saved jobs`}
+                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  <Trash2 size={18} />
+                  {removingId === job.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-red-200 border-t-red-500" /> : <Trash2 size={18} />}
                 </button>
               </div>
 
@@ -256,24 +278,33 @@ export default function CandidateSavedJobsPage() {
                 {job.salary}
               </div>
 
+              {!job.available ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">No longer available <span className="mt-1 block text-xs font-normal text-amber-700">{job.unavailableReason}</span></div> : null}
+
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-                <Link
-                  href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
+                {job.available ? <Link
+                  href={getSavedJobHref(job)}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
                 >
                   {t("viewJob")}
-                </Link>
+                </Link> : <span className="inline-flex h-11 flex-1 cursor-not-allowed items-center justify-center rounded-xl border border-gray-200 bg-gray-100 px-5 text-sm font-semibold text-gray-400">Job closed</span>}
 
-                <Link
-                  href={job.slug ? `/jobs/${job.slug}` : "/jobs"}
+                {job.available ? <Link
+                  href={getSavedJobHref(job, true)}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
                 >
                   Apply Now
-                </Link>
+                </Link> : null}
               </div>
             </div>
           ))}
         </div>
+        {pagination.totalPages > 1 ? (
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+            {Array.from({ length: pagination.totalPages }, (_, index) => index + 1).filter((pageNumber) => pageNumber === 1 || pageNumber === pagination.totalPages || Math.abs(pageNumber - page) <= 1).map((pageNumber) => <button key={pageNumber} type="button" onClick={() => setPage(pageNumber)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${pageNumber === page ? "bg-[#F97316] text-white" : "border border-orange-100 bg-white text-gray-500 hover:bg-orange-50"}`}>{pageNumber}</button>)}
+            <button type="button" disabled={page >= pagination.totalPages || loading} onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+          </div>
+        ) : null}
       </section>
 
       <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">

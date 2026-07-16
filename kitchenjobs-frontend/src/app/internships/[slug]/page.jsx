@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
   Bookmark,
@@ -27,6 +27,7 @@ import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
 import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { StateMessage } from "@/components/ui/kitchen";
+import { useAppSelector } from "@/redux/hooks";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 
 const formatDate = (value) => {
@@ -81,6 +82,8 @@ const formatApplicantCount = (count = 0) => {
 export default function InternshipDetailsPage() {
   const { slug } = useParams();
   const router = useRouter();
+  const { hasHydrated } = useAppSelector((state) => state.auth);
+  const applyIntentHandledRef = useRef(false);
   const [internship, setInternship] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -164,6 +167,16 @@ export default function InternshipDetailsPage() {
       window.clearInterval(interval);
     };
   }, []);
+
+  useEffect(() => {
+    if (!internship?.id || !hasHydrated || applyIntentHandledRef.current) return;
+    if (new URLSearchParams(window.location.search).get("apply") !== "1") return;
+    const timer = window.setTimeout(() => {
+      applyIntentHandledRef.current = true;
+      if (startApply()) setApplyModalOpen(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [hasHydrated, internship?.id, startApply]);
 
   const submitApplication = async (payload) => {
     const success = await apply(payload);

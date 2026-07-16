@@ -12,6 +12,8 @@ import { refreshCompanyActiveJobs, syncCompanyFromRecruiter } from "../utils/com
 import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
 import Inquiry from "../models/Inquiry.js";
 import Candidate from "../models/Candidate.js";
+import CandidateTransaction from "../models/CandidateTransaction.js";
+import { CANDIDATE_PLAN_CATALOG } from "../utils/candidatePlans.js";
 import Notification from "../models/Notification.js";
 import SavedJob from "../models/SavedJob.js";
 import AuthOtp from "../models/authOtp.model.js";
@@ -2023,6 +2025,21 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
     maxLimit: 100,
   });
 
+  if (req.query.accountType === "candidate") {
+    const candidateFilter = {};
+    if (req.query.plan && req.query.plan !== "all") candidateFilter["plan.name"] = String(req.query.plan).toLowerCase();
+    const keyword = getSafeSearchRegex(req.query.keyword, 80);
+    const userIds = keyword ? await User.find({ role: "candidate", $or: [{ name: keyword }, { email: keyword }, { phone: keyword }] }).distinct("_id") : null;
+    if (userIds) candidateFilter.user = { $in: userIds };
+    const [candidates, total, rows, refundRequests] = await Promise.all([
+      Candidate.find(candidateFilter).populate("user", "name email phone role status").sort({ "plan.expiresAt": -1, updatedAt: -1 }).skip(skip).limit(limit).lean(),
+      Candidate.countDocuments(candidateFilter),
+      Candidate.aggregate([{ $group: { _id: "$plan.name", count: { $sum: 1 } } }]),
+      CandidateTransaction.find({ status: "refund_requested" }).populate("user", "name email phone").sort({ "refund.requestedAt": 1 }).limit(50).lean(),
+    ]);
+    return res.json({ success: true, data: { accountType: "candidate", subscriptions: candidates.map((candidate) => ({ id: candidate._id, user: formatUserSummary(candidate.user), plan: candidate.plan || { name: "free", billingCycle: "free" }, profileCompletion: candidate.profileCompletion || 0, createdAt: candidate.createdAt, updatedAt: candidate.updatedAt })), refundRequests: refundRequests.map((item) => ({ id: item._id, user: formatUserSummary(item.user), planName: item.planName, amount: item.amount, reason: item.refund?.reason, requestedAt: item.refund?.requestedAt })), stats: { total: rows.reduce((sum, row) => sum + row.count, 0), byPlan: Object.fromEntries(rows.map((row) => [row._id || "free", row.count])) }, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } } });
+  }
+
   const filter = {};
   if (req.query.plan && req.query.plan !== "all") {
     filter["plan.name"] = new RegExp(`^${String(req.query.plan).trim()}$`, "i");
@@ -2085,6 +2102,34 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
       },
     },
   });
+});
+
+export const updateAdminCandidateSubscription = asyncHandler(async (req, res) => {
+  const candidate = await Candidate.findById(req.params.candidateId);
+  if (!candidate) throw new ApiError(404, "Candidate subscription not found.");
+  const name = String(req.body?.name || "").toLowerCase();
+  if (!CANDIDATE_PLAN_CATALOG[name]) throw new ApiError(400, "Select a valid candidate plan.");
+  const billingCycle = name === "free" ? "free" : String(req.body?.billingCycle || "monthly").toLowerCase();
+  if (name !== "free" && !["monthly", "yearly"].includes(billingCycle)) throw new ApiError(400, "Select monthly or yearly billing.");
+  const now = new Date();
+  const suppliedExpiry = req.body?.expiresAt ? new Date(req.body.expiresAt) : null;
+  const expiresAt = name === "free" ? null : suppliedExpiry && Number.isFinite(suppliedExpiry.getTime()) ? suppliedExpiry : new Date(now.getTime() + (billingCycle === "yearly" ? 365 : 30) * 86400000);
+  candidate.plan = { name, billingCycle, startedAt: name === "free" ? null : now, expiresAt, cancellation: { status: "none" } };
+  await candidate.save();
+  await writeAdminAuditLog(req, { action: "candidate_subscription_updated", entityType: "Candidate", entityId: candidate._id, message: `Candidate plan changed to ${name}.`, metadata: { billingCycle, expiresAt } });
+  res.json({ success: true, message: "Candidate subscription updated.", data: { plan: candidate.plan } });
+});
+
+export const updateAdminCandidateRefund = asyncHandler(async (req, res) => {
+  const transaction = await CandidateTransaction.findById(req.params.transactionId);
+  if (!transaction || transaction.status !== "refund_requested") throw new ApiError(400, "Candidate refund request is not available for review.");
+  const decision = String(req.body?.decision || "").toLowerCase();
+  if (!["approve", "reject"].includes(decision)) throw new ApiError(400, "Select approve or reject.");
+  transaction.status = decision === "approve" ? "refunded" : "refund_rejected";
+  transaction.refund = { ...(transaction.refund?.toObject?.() || transaction.refund || {}), reviewedAt: new Date(), reviewedBy: req.user._id, adminNote: String(req.body?.adminNote || "").trim().slice(0, 500) };
+  await transaction.save();
+  if (decision === "approve") await Candidate.updateOne({ _id: transaction.candidate, "plan.sourceTransactionId": transaction._id }, { $set: { plan: { name: "free", billingCycle: "free" } } });
+  res.json({ success: true, message: `Candidate refund ${decision === "approve" ? "approved" : "rejected"}.` });
 });
 
 export const getAdminInvoiceById = asyncHandler(async (req, res) => {

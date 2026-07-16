@@ -123,6 +123,38 @@ test("CCAvenue test configuration only permits the test gateway host", () => {
   }
 });
 
+test("CCAvenue AES-128 configuration uses the standard transaction endpoint", () => {
+  const names = [
+    "CCAVENUE_MODE",
+    "CCAVENUE_MERCHANT_ID",
+    "CCAVENUE_ACCESS_CODE",
+    "CCAVENUE_WORKING_KEY",
+    "CCAVENUE_PAYMENT_URL",
+    "CCAVENUE_ENCRYPTION_VERSION",
+  ];
+  const previous = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+
+  Object.assign(process.env, {
+    CCAVENUE_MODE: "test",
+    CCAVENUE_MERCHANT_ID: "123",
+    CCAVENUE_ACCESS_CODE: "ACCESSCODE12345678",
+    CCAVENUE_WORKING_KEY: "12345678901234567890123456789012",
+    CCAVENUE_ENCRYPTION_VERSION: "aes128",
+    CCAVENUE_PAYMENT_URL: "https://test.ccavenue.com/transaction/transaction.do?command=initiateTransaction",
+  });
+
+  try {
+    const config = getCcavenueConfig();
+    assert.equal(config.encryptionVersion, "aes128");
+    assert.equal(new URL(config.paymentUrl).pathname, "/transaction/transaction.do");
+  } finally {
+    names.forEach((name) => {
+      if (previous[name] === undefined) delete process.env[name];
+      else process.env[name] = previous[name];
+    });
+  }
+});
+
 test("CCAvenue configuration rejects a non-numeric merchant ID", () => {
   const names = [
     "CCAVENUE_MODE",

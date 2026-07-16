@@ -26,6 +26,16 @@ const translations = {
     hinglish: "Settings",
     hi: "\u0938\u0947\u091f\u093f\u0902\u0917\u094d\u0938",
   },
+  plans: {
+    en: "Plans",
+    hinglish: "Plans",
+    hi: "प्लान",
+  },
+  candidatePlansDescription: {
+    en: "Applications and career tools",
+    hinglish: "Applications aur career tools",
+    hi: "Applications और career tools",
+  },
   overviewRecommendations: {
     en: "Overview and recommendations",
     hinglish: "Overview aur job suggestions",

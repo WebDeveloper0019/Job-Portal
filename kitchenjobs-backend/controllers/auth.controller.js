@@ -34,7 +34,7 @@ import {
 import { clearCsrfCookie, setCsrfCookie } from "../utils/csrfToken.js";
 import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
 import { hashPassword } from "../utils/passwordSecurity.js";
-import { sendEmailSafely } from "../utils/sendEmail.js";
+import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
 import { welcomeEmail } from "../utils/emailTemplates.js";
 import {
   createRefreshSession,
@@ -179,7 +179,33 @@ const buildUserPayload = (user) => ({
   avatar: user.avatar || (user.avatarKey ? "/api/v1/candidate/avatar" : ""),
   authProvider: user.authProvider,
   isPhoneVerified: Boolean(user.isPhoneVerified),
+  isEmailVerified: Boolean(user.isEmailVerified),
+  emailOtpVerified: Boolean(user.emailOtpVerified),
 });
+
+const createAndSendEmailVerificationOtp = async (user) => {
+  const email = String(user.email || "").trim().toLowerCase();
+  const otp = String(crypto.randomInt(100000, 1000000));
+  const otpHash = hashOtp(email, otp);
+  const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
+
+  await AuthOtp.findOneAndUpdate(
+    { purpose: "email_verification", email },
+    { $set: { purpose: "email_verification", email, user: user._id, otpHash, otpExpiresAt, attempts: 0 }, $unset: { phone: 1 } },
+    { upsert: true, setDefaultsOnInsert: true }
+  );
+
+  await sendEmail({
+    to: email,
+    subject: `${otp} is your KitchenJobs email verification code`,
+    text: `Your KitchenJobs email verification code is ${otp}. It expires in ${OTP_EXPIRY_MINUTES} minutes. Do not share this code.`,
+    html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px"><h2 style="color:#111827">Verify your email</h2><p style="color:#4b5563">Enter this code in KitchenJobs to verify your email address:</p><p style="font-size:34px;font-weight:800;letter-spacing:8px;color:#f97316">${otp}</p><p style="color:#6b7280">This code expires in ${OTP_EXPIRY_MINUTES} minutes. Do not share it with anyone.</p></div>`,
+    tags: [{ name: "category", value: "email_verification" }],
+    idempotencyKey: `email-verification-${user._id}-${Math.floor(Date.now() / 30000)}`,
+  });
+
+  return process.env.NODE_ENV !== "production" && process.env.EXPOSE_TEST_OTP === "true" ? { testOtp: otp } : {};
+};
 
 
 const isDeletionDeadlinePassed = (user) =>
@@ -787,6 +813,38 @@ export const sendPhoneVerificationOtp = async (req, res) => {
   });
 };
 
+export const sendEmailVerificationOtp = async (req, res) => {
+  const user = await User.findById(req.user._id);
+  if (!user?.email || !isValidEmail(user.email)) {
+    return res.status(400).json({ success: false, message: "Add a valid email address before verification." });
+  }
+  if (user.emailOtpVerified) {
+    return res.status(200).json({ success: true, message: "Your email is already verified.", data: { alreadyVerified: true, user: buildUserPayload(user) } });
+  }
+  const otpMeta = await createAndSendEmailVerificationOtp(user);
+  return res.status(200).json({ success: true, message: "Verification code sent to your email.", data: { email: user.email, expiresInMinutes: OTP_EXPIRY_MINUTES, ...otpMeta } });
+};
+
+export const verifyEmailVerificationOtp = async (req, res) => {
+  const otp = String(req.body?.otp || "").replace(/\D/g, "").slice(0, 6);
+  if (!isValidOtp(otp)) return res.status(400).json({ success: false, message: "Enter the 6-digit verification code." });
+
+  const user = await User.findById(req.user._id);
+  const email = String(user?.email || "").trim().toLowerCase();
+  const otpRecord = await AuthOtp.findOne({ purpose: "email_verification", email }).select("+otpHash");
+  if (!otpRecord) return res.status(404).json({ success: false, message: "No verification code found. Request a new code." });
+  if (otpRecord.otpExpiresAt < new Date()) { await AuthOtp.deleteOne({ _id: otpRecord._id }); return res.status(410).json({ success: false, message: "Verification code expired. Request a new code." }); }
+  if (otpRecord.attempts >= 5) { await AuthOtp.deleteOne({ _id: otpRecord._id }); return res.status(429).json({ success: false, message: "Too many wrong attempts. Request a new code." }); }
+  if (String(otpRecord.user) !== String(req.user._id)) { await AuthOtp.deleteOne({ _id: otpRecord._id }); return res.status(403).json({ success: false, message: "This code does not belong to your account." }); }
+  if (!isMatchingOtpHash(otpRecord.otpHash, hashOtp(email, otp))) { otpRecord.attempts += 1; await otpRecord.save(); return res.status(401).json({ success: false, code: "OTP_INCORRECT", message: "That verification code is incorrect." }); }
+
+  user.isEmailVerified = true;
+  user.emailOtpVerified = true;
+  await user.save();
+  await AuthOtp.deleteOne({ _id: otpRecord._id });
+  return res.status(200).json({ success: true, message: "Email verified successfully.", data: { user: buildUserPayload(user) } });
+};
+
 export const verifyPhoneVerificationOtp = async (req, res) => {
   const { phone, otp } = sanitizeOtpInput(req.body);
 
@@ -959,6 +1017,7 @@ export const googleAuth = async (req, res) => {
       idToken,
       accessToken: googleAccessToken,
     } = req.body;
+    const googleMode = req.body.googleMode === "signup" ? "signup" : "login";
     const role = sanitizeRole(req.body.role);
     const googleUser = await verifyGoogleCredential({
       idToken,
@@ -1024,6 +1083,15 @@ export const googleAuth = async (req, res) => {
 
       if (shouldSave) await user.save();
     } else {
+      if (googleMode !== "signup") {
+        return res.status(404).json({
+          success: false,
+          code: "GOOGLE_ACCOUNT_NOT_FOUND",
+          message: "No KitchenJobs account is linked to this Google email. Create an account first, then continue with Google.",
+          data: { role },
+        });
+      }
+
       if (!PUBLIC_ROLES.includes(role)) {
         return res.status(400).json({
           success: false,

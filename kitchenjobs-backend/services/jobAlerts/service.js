@@ -28,7 +28,7 @@ const claimChannel = (alertId, channel) => JobAlert.findOneAndUpdate(
 
 const loadAlert = (alertId) => JobAlert.findById(alertId)
   .populate("candidate")
-  .populate("candidateUser", "name email phone status isEmailVerified isPhoneVerified")
+  .populate("candidateUser", "name email phone status isEmailVerified emailOtpVerified isPhoneVerified")
   .populate({ path: "job", populate: [{ path: "companyId", select: "moderationStatus verification.status" }, { path: "postedBy", select: "status" }] });
 
 const deferEmail = async (alert, at) => {
@@ -67,7 +67,7 @@ export const processPublishedJob = async (jobId) => {
   const verified = company?.verification?.status === "verified" || recruiter?.verification?.status === "verified";
   const premium = recruiter?.plan?.name && String(recruiter.plan.name).toLowerCase() !== "free" && (!recruiter.plan.expiresAt || new Date(recruiter.plan.expiresAt) > new Date());
   const candidates = Candidate.find({ openToWork: true, "settings.jobAlerts": { $ne: false }, "jobPreferences.availabilityStatus": { $ne: "not_looking" } })
-    .populate({ path: "user", match: { status: "active" }, select: "name email phone status isEmailVerified isPhoneVerified" }).lean().cursor({ batchSize: config.candidateBatchSize });
+    .populate({ path: "user", match: { status: "active" }, select: "name email phone status isEmailVerified emailOtpVerified isPhoneVerified" }).lean().cursor({ batchSize: config.candidateBatchSize });
   let matched = 0;
   for await (const candidate of candidates) {
     if (!candidate.user) continue;
@@ -109,7 +109,7 @@ export const processEmailAlert = async (alertId) => {
   if (!isJobNotifiable(alert.job) || await hasApplied(alert.candidateUser?._id, alert.job?._id)) { alert.status = "cancelled"; return alert.save(); }
   const settings = alert.candidate?.settings || {};
   const user = alert.candidateUser;
-  if (!user || user.status !== "active" || (config.requireVerifiedEmail && !user.isEmailVerified) || settings.emailNotifications === false || settings.emailJobAlertsConsent !== true || !user.email) { alert.email.status = "skipped"; alert.status = "completed"; return alert.save(); }
+  if (!user || user.status !== "active" || (config.requireVerifiedEmail && !user.emailOtpVerified) || settings.emailNotifications === false || settings.emailJobAlertsConsent !== true || !user.email) { alert.email.status = "skipped"; alert.status = "completed"; return alert.save(); }
   const timezone = settings.timezone || "Asia/Kolkata";
   const cooldownAt = new Date(new Date(alert.job.updatedAt || alert.job.createdAt).getTime() + config.jobCooldownMinutes * 60000);
   const allowedAt = nextAllowedDeliveryAt(cooldownAt > new Date() ? cooldownAt : new Date(), timezone, config);

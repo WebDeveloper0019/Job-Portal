@@ -12,48 +12,39 @@ import {
   ShieldCheck,
   Trash2,
   UserRound,
+  Loader2,
+  Globe2,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { logout } from "@/redux/slices/authSlice";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { StateMessage } from "@/components/ui/kitchen";
 
 const notificationSettings = [
   {
     title: "Email job alerts (opt in)",
     key: "emailJobAlertsConsent",
     text: "I explicitly consent to personalized job-alert emails. Every email includes an unsubscribe link.",
-    enabled: false,
   },
   {
     title: "WhatsApp job reminders (opt in)",
     key: "whatsappJobAlertsConsent",
     text: "I explicitly consent to WhatsApp reminders for matched jobs I have not opened, saved or applied to.",
-    enabled: false,
   },
   {
     titleKey: "jobAlerts",
     key: "jobAlerts",
     textKey: "jobAlertsText",
-    enabled: true,
   },
   
   {
     titleKey: "interviewReminders",
     key: "emailNotifications",
     textKey: "interviewRemindersText",
-    enabled: true,
   },
- 
-];
-
-const employmentTypes = [
-  ["full_time", "Full-Time"],
-  ["part_time", "Part-Time"],
-  ["internship", "Internship"],
-  ["contract", "Contract"],
-  ["freelance", "Freelance"],
-  ["temporary", "Temporary"],
+  { title: "WhatsApp notifications", key: "whatsappNotifications", text: "Allow operational WhatsApp notifications where available." },
+  { title: "SMS notifications", key: "smsNotifications", text: "Allow essential application and account updates by SMS." },
 ];
 
 export default function CandidateSettingsPage() {
@@ -73,43 +64,68 @@ export default function CandidateSettingsPage() {
   const candidateEmail = isAuthReady ? user?.email || "" : "";
   const candidatePhone = isAuthReady ? user?.phone || user?.mobile || "" : "";
   const candidateRole = isAuthReady
-    ? user?.headline || user?.profileTitle || "Commis Chef"
+    ? user?.headline || user?.profileTitle || ""
     : "";
   const [headline, setHeadline] = useState(candidateRole);
-  const [settings, setSettings] = useState({
-    profileVisibility: "public",
-    emailNotifications: true,
-    whatsappNotifications: true,
-    emailJobAlertsConsent: false,
-    whatsappJobAlertsConsent: false,
-    jobAlertReminderHours: 24,
-    timezone: "Asia/Kolkata",
-    smsNotifications: true,
-    jobAlerts: true,
-    recruiterMessages: true,
-  });
-  const [preferredEmploymentTypes, setPreferredEmploymentTypes] = useState([]);
+  const [settings, setSettings] = useState({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [securityMessage, setSecurityMessage] = useState("");
   const [deleteReason, setDeleteReason] = useState("");
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [endingSessions, setEndingSessions] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [messageSection, setMessageSection] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [loadKey, setLoadKey] = useState(0);
+  const [roleSuggestions, setRoleSuggestions] = useState([]);
 
   useEffect(() => {
+    let active = true;
     apiFetch("/candidate/me")
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message);
+        if (!active) return;
         const candidate = result.data?.candidate;
         if (candidate?.headline) setHeadline(candidate.headline);
         if (candidate?.settings) {
           setSettings((current) => ({ ...current, ...candidate.settings }));
         }
-        setPreferredEmploymentTypes(candidate?.jobPreferences?.jobTypes || []);
       })
-      .catch(() => {});
-  }, []);
+      .catch((error) => { if (active) setLoadError(error.message || "Unable to load candidate settings."); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadKey]);
+
+  useEffect(() => {
+    let active = true;
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const query = new URLSearchParams({
+          type: "job_role",
+          limit: "12",
+        });
+        if (headline.trim()) query.set("q", headline.trim());
+        const response = await apiFetch(`/master-data/search?${query.toString()}`);
+        const result = await response.json().catch(() => ({}));
+        if (!active || !response.ok) return;
+        const suggestions = (result.data?.suggestions || [])
+          .map((item) => (typeof item === "string" ? item : item?.name))
+          .filter(Boolean);
+        setRoleSuggestions([...new Set(suggestions)]);
+      } catch {
+        // Current role remains a free-text field if suggestions are unavailable.
+      }
+    }, 250);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timeoutId);
+    };
+  }, [headline]);
 
 
   const endAllSessions = async () => {
@@ -120,10 +136,14 @@ export default function CandidateSettingsPage() {
     setEndingSessions(true);
     setSecurityMessage("");
     try {
-      await apiFetch("/auth/logout", { method: "POST" }).catch(() => null);
+      const response = await apiFetch("/auth/logout", { method: "POST" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to end all sessions.");
       clearClientSession({ code: "USER_LOGOUT" });
       dispatch(logout());
       router.replace("/login");
+    } catch (error) {
+      setSecurityMessage(error.message || "Unable to end all sessions. Please try again.");
     } finally {
       setEndingSessions(false);
     }
@@ -135,7 +155,7 @@ export default function CandidateSettingsPage() {
     if (!confirmed) return;
 
     setDeletingAccount(true);
-    setMessage("");
+    setDeleteError("");
     try {
       const response = await apiFetch("/candidate/account", {
         method: "DELETE",
@@ -148,42 +168,77 @@ export default function CandidateSettingsPage() {
       dispatch(logout());
       router.replace("/login?accountDeletion=scheduled");
     } catch (error) {
-      setMessage(error.message || t("deleteAccountError"));
+      setDeleteError(error.message || t("deleteAccountError"));
     } finally {
       setDeletingAccount(false);
     }
   };
-  const saveSettings = async () => {
+  const saveSettings = async (section) => {
+    if (saving || loading) return;
     setSaving(true);
     setMessage("");
+    setMessageType("");
+    setMessageSection(section);
     try {
-      const [profileResponse, settingsResponse, alertPreferencesResponse] = await Promise.all([
-        apiFetch("/candidate/me", {
-          method: "PATCH",
-          body: JSON.stringify({ headline }),
-        }),
-        apiFetch("/candidate/settings", {
-          method: "PATCH",
-          body: JSON.stringify(settings),
-        }),
-        apiFetch("/candidate/job-alerts/preferences", {
-          method: "PATCH",
-          body: JSON.stringify({ jobTypes: preferredEmploymentTypes }),
-        }),
-      ]);
-      const profileResult = await profileResponse.json().catch(() => ({}));
-      const settingsResult = await settingsResponse.json().catch(() => ({}));
-      const alertPreferencesResult = await alertPreferencesResponse.json().catch(() => ({}));
-      if (!profileResponse.ok) throw new Error(profileResult.message);
-      if (!settingsResponse.ok) throw new Error(settingsResult.message);
-      if (!alertPreferencesResponse.ok) throw new Error(alertPreferencesResult.message);
+      const editableSettings = {
+        headline,
+        profileVisibility: settings.profileVisibility,
+        emailNotifications: settings.emailNotifications,
+        whatsappNotifications: settings.whatsappNotifications,
+        emailJobAlertsConsent: settings.emailJobAlertsConsent,
+        whatsappJobAlertsConsent: settings.whatsappJobAlertsConsent,
+        smsNotifications: settings.smsNotifications,
+        jobAlerts: settings.jobAlerts,
+      };
+      const response = await apiFetch("/candidate/settings", {
+        method: "PATCH",
+        body: JSON.stringify(editableSettings),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || t("settingsSaveError"));
+      if (result.data?.settings) setSettings((current) => ({ ...current, ...result.data.settings }));
       setMessage(t("settingsSaved"));
+      setMessageType("success");
     } catch (error) {
       setMessage(error.message || t("settingsSaveError"));
+      setMessageType("error");
     } finally {
       setSaving(false);
     }
   };
+
+  if (loading) {
+    return (
+      <StateMessage
+        type="loading"
+        title="Loading account settings"
+        description="Fetching your profile, privacy and notification preferences."
+      />
+    );
+  }
+
+  if (loadError) {
+    return (
+      <StateMessage
+        type="error"
+        title="Unable to load settings"
+        description={loadError}
+        action={
+          <button
+            type="button"
+            onClick={() => {
+              setLoading(true);
+              setLoadError("");
+              setLoadKey((current) => current + 1);
+            }}
+            className="kj-button-primary"
+          >
+            Try again
+          </button>
+        }
+      />
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -285,22 +340,66 @@ export default function CandidateSettingsPage() {
                 type="text"
                 value={headline}
                 onChange={(event) => setHeadline(event.target.value)}
-                placeholder="Enter your current role"
+                list="current-role-suggestions"
+                autoComplete="off"
+                aria-describedby="current-role-help"
+                placeholder="Search or enter your current role"
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
+              <datalist id="current-role-suggestions">
+                {roleSuggestions.map((role) => (
+                  <option key={role} value={role} />
+                ))}
+              </datalist>
             </div>
+            <p id="current-role-help" className="mt-2 text-xs leading-5 text-gray-500">
+              Start typing to see role suggestions, or enter your own job title.
+            </p>
           </div>
         </div>
 
+        <label className="mt-4 block rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+          <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
+            <Globe2 size={16} /> Profile visibility
+          </span>
+          <select
+            value={settings.profileVisibility}
+            onChange={(event) =>
+              setSettings((current) => ({
+                ...current,
+                profileVisibility: event.target.value,
+              }))
+            }
+            className="mt-3 w-full rounded-xl border border-orange-200 bg-white px-4 py-3 text-sm font-semibold text-[#1F2937] outline-none focus:border-orange-400"
+          >
+            <option value="public">Visible to recruiters</option>
+            <option value="only_applied_jobs">Only employers I apply to</option>
+            <option value="private">Private</option>
+          </select>
+          <span className="mt-2 block text-sm text-gray-500">
+            Control which employers can discover your candidate profile.
+          </span>
+        </label>
+
         <button
           type="button"
-          onClick={saveSettings}
-          disabled={saving}
-          className="mt-6 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"
+          onClick={() => saveSettings("account")}
+          disabled={saving || loading}
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
+          {saving && <Loader2 size={16} className="animate-spin" />}
           {saving ? t("saving") : t("saveChanges")}
         </button>
-        {message && <p className="mt-3 text-sm text-gray-600">{message}</p>}
+        {messageSection === "account" && message && (
+          <p
+            role={messageType === "error" ? "alert" : "status"}
+            className={`mt-3 text-sm font-medium ${
+              messageType === "error" ? "text-red-600" : "text-green-700"
+            }`}
+          >
+            {message}
+          </p>
+        )}
       </section>
 
       {/* {t("security")} */}
@@ -328,9 +427,12 @@ export default function CandidateSettingsPage() {
             <p className="mt-2 text-sm leading-6 text-gray-500">
               {t("changePasswordText")}
             </p>
-            <button className="mt-5 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50">
+            <Link
+              href="/forgot-password"
+              className="mt-5 inline-flex rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
+            >
               {t("updatePassword")}
-            </button>
+            </Link>
           </div>
 
           <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
@@ -340,12 +442,22 @@ export default function CandidateSettingsPage() {
             <p className="mt-2 text-sm leading-6 text-gray-500">
               {t("loggedInDevice")}
             </p>
-            <button className="mt-5 inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50">
-              <LogOut size={16} />
-              {t("manageSessions")}
+            <button
+              type="button"
+              onClick={endAllSessions}
+              disabled={endingSessions}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {endingSessions ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
+              {endingSessions ? "Ending sessions..." : "End all sessions"}
             </button>
           </div>
         </div>
+        {securityMessage && (
+          <p role="alert" className="mt-4 text-sm font-medium text-red-600">
+            {securityMessage}
+          </p>
+        )}
       </section>
 
       {/* {t("notifications")} */}
@@ -382,6 +494,11 @@ export default function CandidateSettingsPage() {
 
               <button
                 type="button"
+                role="switch"
+                aria-checked={Boolean(settings[item.key])}
+                aria-label={`${item.title || t(item.titleKey)}: ${
+                  settings[item.key] ? "on" : "off"
+                }`}
                 onClick={() =>
                   setSettings((current) => ({
                     ...current,
@@ -400,31 +517,26 @@ export default function CandidateSettingsPage() {
               </button>
             </div>
           ))}
-          <label className="block rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
-            <span className="font-bold text-[#1F2937]">WhatsApp reminder timing</span>
-            <span className="mt-1 block text-sm text-gray-500">Hours after the email before an unengaged job reminder is sent.</span>
-            <select value={settings.jobAlertReminderHours || 24} onChange={(event) => setSettings((current) => ({ ...current, jobAlertReminderHours: Number(event.target.value) }))} className="mt-3 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold">
-              <option value={6}>6 hours</option><option value={12}>12 hours</option><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option>
-            </select>
-          </label>
-          <label className="block rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
-            <span className="font-bold text-[#1F2937]">Notification timezone</span>
-            <span className="mt-1 block text-sm text-gray-500">Quiet hours use this timezone. Alerts are held overnight and sent during daytime.</span>
-            <select value={settings.timezone || "Asia/Kolkata"} onChange={(event) => setSettings((current) => ({ ...current, timezone: event.target.value }))} className="mt-3 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold">
-              <option value="Asia/Kolkata">India (Asia/Kolkata)</option><option value="Asia/Dubai">UAE (Asia/Dubai)</option><option value="Europe/London">United Kingdom</option><option value="America/New_York">US Eastern</option><option value="America/Los_Angeles">US Pacific</option><option value="Asia/Singapore">Singapore</option>
-            </select>
-          </label>
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
-            <h3 className="font-bold text-[#1F2937]">Employment types for job alerts</h3>
-            <p className="mt-1 text-sm text-gray-500">Only selected types are eligible. Leave all unselected to receive any employment type.</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {employmentTypes.map(([value, label]) => {
-                const selected = preferredEmploymentTypes.includes(value);
-                return <button key={value} type="button" onClick={() => setPreferredEmploymentTypes((current) => selected ? current.filter((item) => item !== value) : [...current, value])} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${selected ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-200 bg-white text-gray-600"}`}>{label}</button>;
-              })}
-            </div>
-          </div>
         </div>
+        <button
+          type="button"
+          onClick={() => saveSettings("notifications")}
+          disabled={saving || loading}
+          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving && <Loader2 size={16} className="animate-spin" />}
+          {saving ? t("saving") : "Save notification preferences"}
+        </button>
+        {messageSection === "notifications" && message && (
+          <p
+            role={messageType === "error" ? "alert" : "status"}
+            className={`mt-3 text-sm font-medium ${
+              messageType === "error" ? "text-red-600" : "text-green-700"
+            }`}
+          >
+            {message}
+          </p>
+        )}
       </section>
 {/* {t("dangerZone")} */}
       <section className="rounded-[30px] border border-red-100 bg-white p-6 shadow-sm">
@@ -448,13 +560,40 @@ export default function CandidateSettingsPage() {
             {t("deleteAccount")}
           </h3>
           <p className="mt-2 text-sm leading-6 text-gray-500">
-            Permanently delete your account, applications, resume and profile
-            information from KitchenJobs.
+            Schedule your account for permanent deletion in 30 days. Your sessions
+            will end and your profile will become private immediately. Sign in during
+            the recovery period to cancel deletion.
           </p>
 
-          <button className="mt-5 rounded-xl bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600">
-            {t("deleteAccount")}
+          <label className="mt-4 block text-sm font-semibold text-red-700">
+            Reason for leaving <span className="font-normal text-gray-500">(optional)</span>
+            <textarea
+              value={deleteReason}
+              onChange={(event) => setDeleteReason(event.target.value)}
+              maxLength={300}
+              rows={3}
+              placeholder="Tell us what we could improve"
+              className="mt-2 block w-full resize-y rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-normal text-gray-700 outline-none focus:border-red-400"
+            />
+            <span className="mt-1 block text-right text-xs font-normal text-gray-400">
+              {deleteReason.length}/300
+            </span>
+          </label>
+
+          <button
+            type="button"
+            onClick={requestAccountDeletion}
+            disabled={deletingAccount}
+            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {deletingAccount && <Loader2 size={16} className="animate-spin" />}
+            {deletingAccount ? "Scheduling deletion..." : t("deleteAccount")}
           </button>
+          {deleteError && (
+            <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+              {deleteError}
+            </p>
+          )}
         </div>
       </section>
     </div>

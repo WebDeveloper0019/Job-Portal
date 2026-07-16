@@ -38,5 +38,7 @@ export const getProfileLinks = (role) =>
         { name: "Applications", href: "/candidate/applications" },
         { name: "Saved Jobs", href: "/candidate/saved-jobs" },
         { name: "Resume", href: "/candidate/resume" },
+        { name: "Plans", href: "/candidate/plans" },
+        { name: "Career Tools", href: "/candidate/career-tools" },
         { name: "Settings", href: "/candidate/settings" },
       ];

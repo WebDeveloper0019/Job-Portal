@@ -11,9 +11,11 @@ import {
   sendLoginOtp,
   sendPasswordResetOtp,
   sendPhoneVerificationOtp,
+  sendEmailVerificationOtp,
   sendRegistrationOtp,
   verifyLoginOtp,
   verifyPhoneVerificationOtp,
+  verifyEmailVerificationOtp,
   verifyRegistrationOtp,
 } from "../controllers/auth.controller.js";
 import { protect } from "../middlewares/auth.middleware.js";
@@ -30,6 +32,8 @@ router.post("/password/send-reset-otp", sendPasswordResetOtp);
 router.post("/password/reset-with-otp", resetPasswordWithOtp);
 router.post("/phone/send-otp", protect, sendPhoneVerificationOtp);
 router.post("/phone/verify-otp", protect, verifyPhoneVerificationOtp);
+router.post("/email/send-otp", protect, sendEmailVerificationOtp);
+router.post("/email/verify-otp", protect, verifyEmailVerificationOtp);
 router.post("/google", googleAuth);
 router.post("/refresh", refreshSession);
 router.post("/logout", protect, logout);

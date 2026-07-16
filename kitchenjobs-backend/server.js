@@ -14,16 +14,22 @@ import {
   stopInterviewReminderScheduler,
 } from "./utils/interviewReminders.js";
 import { startJobAlertWorkers, stopJobAlertWorkers } from "./services/jobAlerts/queues.js";
+import { startCandidatePlanOperations, stopCandidatePlanOperations } from "./utils/candidatePlanOperations.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
 const PORT = process.env.PORT || 5000;
 
 await connectDB();
-await connectValkey();
-startJobViewFlusher();
+const valkeyClient = await connectValkey();
 startInterviewReminderScheduler();
-await startJobAlertWorkers();
+if (valkeyClient) {
+  startJobViewFlusher();
+  await startJobAlertWorkers();
+} else {
+  console.warn("Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only.");
+}
+startCandidatePlanOperations();
 
 const httpServer = createServer(app);
 
@@ -37,6 +43,7 @@ process.on("unhandledRejection", (error) => {
     await stopJobViewFlusher().catch(() => {});
     stopInterviewReminderScheduler();
     await stopJobAlertWorkers();
+    stopCandidatePlanOperations();
     await closeValkey();
     process.exit(1);
   });
@@ -55,6 +62,7 @@ const shutdown = (signal) => {
     });
     stopInterviewReminderScheduler();
     await stopJobAlertWorkers();
+    stopCandidatePlanOperations();
     await closeValkey();
     process.exit(0);
   });

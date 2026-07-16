@@ -26,8 +26,7 @@ export const connectValkey = async () => {
   });
 
   valkeyClient.on("ready", () => {
-    valkeyReady = true;
-    console.log("Valkey connected successfully");
+    valkeyReady = false;
   });
 
   valkeyClient.on("error", (error) => {
@@ -41,6 +40,11 @@ export const connectValkey = async () => {
 
   try {
     await valkeyClient.connect();
+    const probeKey = `health:write:${Date.now()}:${Math.random().toString(16).slice(2)}`;
+    await valkeyClient.set(probeKey, "1", "EX", 10);
+    await valkeyClient.del(probeKey);
+    valkeyReady = true;
+    console.log("Valkey connected and writable");
     return valkeyClient;
   } catch (error) {
     valkeyReady = false;

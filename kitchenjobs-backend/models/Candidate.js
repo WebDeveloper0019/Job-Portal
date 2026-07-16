@@ -150,6 +150,27 @@ const candidateSettingsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const candidatePlanSchema = new mongoose.Schema(
+  {
+    name: { type: String, enum: ["free", "pro", "premium"], default: "free" },
+    billingCycle: { type: String, enum: ["free", "monthly", "yearly"], default: "free" },
+    startedAt: Date,
+    expiresAt: Date,
+    sourceTransactionId: { type: mongoose.Schema.Types.ObjectId, ref: "CandidateTransaction" },
+    renewalReminderSentAt: Date,
+    cancellation: { status: { type: String, enum: ["none", "requested", "cancelled"], default: "none" }, reason: { type: String, trim: true, maxlength: 500 }, requestedAt: Date },
+  },
+  { _id: false }
+);
+
+const resumePrintUsageSchema = new mongoose.Schema(
+  {
+    periodStart: Date,
+    count: { type: Number, min: 0, default: 0 },
+  },
+  { _id: false }
+);
+
 const candidateSchema = new mongoose.Schema(
   {
     user: {
@@ -199,6 +220,14 @@ const candidateSchema = new mongoose.Schema(
     settings: {
       type: candidateSettingsSchema,
       default: () => ({}),
+    },
+    plan: {
+      type: candidatePlanSchema,
+      default: () => ({ name: "free", billingCycle: "free" }),
+    },
+    resumePrintUsage: {
+      type: resumePrintUsageSchema,
+      default: () => ({ count: 0 }),
     },
   },
   { timestamps: true }

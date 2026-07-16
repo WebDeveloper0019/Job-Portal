@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -17,6 +17,9 @@ import {
   Star,
   UserCheck,
   Video,
+  X,
+  Loader2,
+  AlertTriangle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
@@ -30,11 +33,15 @@ const fallbackStats = [
 ];
 
 const statusTabs = [
-  { labelKey: "all", value: "All" },
-  { labelKey: "applied", value: "Applied" },
-  { labelKey: "underReview", value: "Under Review" },
-  { labelKey: "interview", value: "Interview" },
-  { labelKey: "offer", value: "Offer" },
+  { label: "All", value: "all" },
+  { label: "Applied", value: "applied" },
+  { label: "Under Review", value: "under_review" },
+  { label: "Shortlisted", value: "shortlisted" },
+  { label: "Interview", value: "interview_scheduled" },
+  { label: "Offer", value: "offer" },
+  { label: "Hired", value: "hired" },
+  { label: "Rejected", value: "rejected" },
+  { label: "Withdrawn", value: "withdrawn" },
 ];
 
 const steps = [
@@ -58,6 +65,9 @@ const statusLabelKeys = {
   "Interview Scheduled": "interviewScheduledStatus",
   Offer: "offer",
   Rejected: "rejected",
+  Shortlisted: "shortlisted",
+  Hired: "Hired",
+  Withdrawn: "Withdrawn",
 };
 
 const formatDateTime = (value) => {
@@ -89,6 +99,10 @@ function getStatusClass(status) {
       return "bg-green-50 text-green-600";
     case "Rejected":
       return "bg-red-50 text-red-600";
+    case "Withdrawn":
+      return "bg-slate-100 text-slate-600";
+    case "Hired":
+      return "bg-emerald-100 text-emerald-700";
     default:
       return "bg-gray-50 text-gray-600";
   }
@@ -98,22 +112,23 @@ export default function CandidateApplicationsPage() {
   const { t } = useCandidateLanguage();
   const [applications, setApplications] = useState([]);
   const [statsData, setStatsData] = useState(null);
-  const [activeTab, setActiveTab] = useState("All");
+  const [activeTab, setActiveTab] = useState("all");
   const [keyword, setKeyword] = useState("");
+  const [dateRange, setDateRange] = useState("30d");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [upcomingInterview, setUpcomingInterview] = useState(null);
+  const [selectedApplication, setSelectedApplication] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [withdrawBusy, setWithdrawBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      const statusMap = {
-        Applied: "applied",
-        "Under Review": "under_review",
-        Interview: "interview_scheduled",
-        Offer: "offer",
-      };
-      const query = new URLSearchParams({ limit: "50" });
-      if (statusMap[activeTab]) query.set("status", statusMap[activeTab]);
+      const query = new URLSearchParams({ limit: "10", page: String(page), dateRange });
+      if (activeTab !== "all") query.set("status", activeTab);
       if (keyword.trim()) query.set("keyword", keyword.trim());
 
       setLoading(true);
@@ -125,8 +140,12 @@ export default function CandidateApplicationsPage() {
           return result;
         })
         .then((result) => {
+          const nextPagination = result.data?.pagination || { page: 1, totalPages: 1, total: 0 };
           setApplications(result.data?.applications || []);
           setStatsData(result.data?.stats || {});
+          setPagination(nextPagination);
+          setUpcomingInterview(result.data?.upcomingInterview || null);
+          if (page > Math.max(nextPagination.totalPages || 1, 1)) setPage(Math.max(nextPagination.totalPages || 1, 1));
         })
         .catch((requestError) => {
           setError(requestError.message);
@@ -136,7 +155,7 @@ export default function CandidateApplicationsPage() {
     }, 250);
 
     return () => clearTimeout(timer);
-  }, [activeTab, keyword, requestKey]);
+  }, [activeTab, dateRange, keyword, page, requestKey]);
 
   const stats = statsData
     ? [
@@ -146,22 +165,33 @@ export default function CandidateApplicationsPage() {
         { ...fallbackStats[3], value: statsData.offers || 0 },
       ]
     : fallbackStats.map((item) => ({ ...item, value: 0 }));
-  const upcomingInterview = useMemo(
-    () =>
-      applications
-        .filter(
-          (item) =>
-            item.rawStatus === "interview_scheduled" &&
-            item.interview?.scheduledAt &&
-            new Date(item.interview.scheduledAt) >= new Date()
-        )
-        .sort(
-          (a, b) =>
-            new Date(a.interview.scheduledAt) -
-            new Date(b.interview.scheduledAt)
-        )[0],
-    [applications]
-  );
+  const openApplicationDetails = async (applicationId) => {
+    setDetailsLoading(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/candidate/applications/${applicationId}`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to load application details.");
+      setSelectedApplication(result.data?.application || null);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setDetailsLoading(false); }
+  };
+
+  const withdrawApplication = async (application) => {
+    if (!application?.canWithdraw || withdrawBusy) return;
+    const reason = window.prompt("Optional: tell the recruiter why you are withdrawing this application.", "");
+    if (reason === null) return;
+    if (!window.confirm(`Withdraw your application for ${application.jobTitle}? This cannot be undone.`)) return;
+    setWithdrawBusy(true);
+    try {
+      const response = await apiFetch(`/candidate/applications/${application.id}/withdraw`, { method: "PATCH", body: JSON.stringify({ reason }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to withdraw application.");
+      setSelectedApplication(result.data?.application || null);
+      setRequestKey((current) => current + 1);
+    } catch (requestError) { setError(requestError.message); }
+    finally { setWithdrawBusy(false); }
+  };
 
   return (
     <div className="min-w-0 space-y-8">
@@ -229,14 +259,14 @@ export default function CandidateApplicationsPage() {
               <button
                 key={tab.value}
                 type="button"
-                onClick={() => setActiveTab(tab.value)}
+                onClick={() => { setActiveTab(tab.value); setPage(1); }}
                 className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
                   activeTab === tab.value
                     ? "bg-[#F97316] text-white shadow-lg shadow-orange-200"
                     : "bg-orange-50 text-gray-600 hover:bg-orange-100 hover:text-[#F97316]"
                 }`}
               >
-                {t(tab.labelKey)}
+                {tab.label}
               </button>
             ))}
           </div>
@@ -247,17 +277,17 @@ export default function CandidateApplicationsPage() {
               <input
                 type="text"
                 value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
+                onChange={(event) => { setKeyword(event.target.value); setPage(1); }}
                 placeholder={t("searchJobCompany")}
                 className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
               />
             </div>
 
-            <select className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
-              <option>{t("last30Days")}</option>
-              <option>{t("last7Days")}</option>
-              <option>{t("last3Months")}</option>
-              <option>{t("allTime")}</option>
+            <select value={dateRange} onChange={(event) => { setDateRange(event.target.value); setPage(1); }} className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
+              <option value="30d">{t("last30Days")}</option>
+              <option value="7d">{t("last7Days")}</option>
+              <option value="90d">{t("last3Months")}</option>
+              <option value="all">{t("allTime")}</option>
             </select>
           </div>
         </div>
@@ -302,12 +332,14 @@ export default function CandidateApplicationsPage() {
               {t("openMeetingLink")}
             </a>
           ) : (
-            <Link
-              href="/candidate/applications"
+            <button
+              type="button"
+              onClick={() => upcomingInterview && openApplicationDetails(upcomingInterview.id)}
+              disabled={!upcomingInterview || detailsLoading}
               className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
             >
-              {t("viewInterviewDetails")}
-            </Link>
+              {detailsLoading ? "Loading..." : t("viewInterviewDetails")}
+            </button>
           )}
         </div>
       </section>
@@ -426,6 +458,14 @@ export default function CandidateApplicationsPage() {
                 </div>
 
                 <div className="flex flex-wrap gap-3 xl:shrink-0 xl:justify-end">
+                  <button
+                    type="button"
+                    onClick={() => openApplicationDetails(item.id)}
+                    disabled={detailsLoading}
+                    className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 bg-white px-5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-60"
+                  >
+                    {detailsLoading ? <Loader2 size={16} className="animate-spin" /> : "Details"}
+                  </button>
                   <Link
                     href={item.jobSlug ? `/jobs/${item.jobSlug}` : "/jobs"}
                     className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
@@ -442,6 +482,11 @@ export default function CandidateApplicationsPage() {
                     >
                       {t("joinInterview")}
                     </a>
+                  ) : null}
+                  {item.canWithdraw ? (
+                    <button type="button" onClick={() => withdrawApplication(item)} disabled={withdrawBusy} className="inline-flex h-11 items-center justify-center rounded-xl border border-red-200 bg-white px-5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60">
+                      {withdrawBusy ? "Withdrawing..." : "Withdraw"}
+                    </button>
                   ) : null}
                 </div>
               </div>
@@ -491,6 +536,12 @@ export default function CandidateApplicationsPage() {
 
               {/* Progress */}
               <div className="mt-6 border-t border-orange-100 pt-5">
+                {["rejected", "withdrawn"].includes(item.rawStatus) ? (
+                  <div className={`flex items-start gap-3 rounded-2xl p-4 ${item.rawStatus === "rejected" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>
+                    <AlertTriangle size={19} className="mt-0.5 shrink-0" />
+                    <div><p className="text-sm font-bold">Application {item.rawStatus}</p><p className="mt-1 text-xs opacity-80">This application is closed and will no longer progress through the hiring stages.</p></div>
+                  </div>
+                ) : (
                 <div className="grid gap-3 sm:grid-cols-4">
                   {steps.map((step, index) => {
                     const active = index < item.progress;
@@ -517,23 +568,43 @@ export default function CandidateApplicationsPage() {
                     );
                   })}
                 </div>
+                )}
               </div>
             </div>
           ))}
         </div>
 
         {/* Pagination */}
-        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">{t("previous")}</button>
-          <button className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white">
-            1
-          </button>
-          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">
-            2
-          </button>
-          <button className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50">{t("next")}</button>
-        </div>
+        {pagination.totalPages > 1 ? (
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">{t("previous")}</button>
+            {Array.from({ length: pagination.totalPages }, (_, index) => index + 1).filter((pageNumber) => pageNumber === 1 || pageNumber === pagination.totalPages || Math.abs(pageNumber - page) <= 1).map((pageNumber) => (
+              <button key={pageNumber} type="button" onClick={() => setPage(pageNumber)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${pageNumber === page ? "bg-[#F97316] text-white" : "border border-orange-100 bg-white text-gray-500 hover:bg-orange-50"}`}>{pageNumber}</button>
+            ))}
+            <button type="button" disabled={page >= pagination.totalPages || loading} onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">{t("next")}</button>
+          </div>
+        ) : null}
       </section>
+
+      {selectedApplication ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-label="Application details">
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4">
+              <div><p className="text-xs font-bold uppercase tracking-wider text-orange-600">Application details</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{selectedApplication.jobTitle}</h2><p className="mt-1 text-sm text-gray-500">{selectedApplication.company} · {selectedApplication.location}</p></div>
+              <button type="button" onClick={() => setSelectedApplication(null)} className="grid h-10 w-10 place-items-center rounded-xl bg-gray-100 text-gray-600 hover:bg-gray-200" aria-label="Close application details"><X size={19} /></button>
+            </div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-400">Status</p><p className="mt-1 text-sm font-bold text-gray-800">{selectedApplication.status}</p></div>
+              <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-400">Applied</p><p className="mt-1 text-sm font-bold text-gray-800">{selectedApplication.appliedDate}</p></div>
+              <div className="rounded-2xl bg-gray-50 p-4"><p className="text-xs text-gray-400">Job type</p><p className="mt-1 text-sm font-bold text-gray-800">{selectedApplication.type}</p></div>
+            </div>
+            {selectedApplication.coverNote ? <div className="mt-5"><h3 className="text-sm font-bold text-gray-900">Cover note</h3><p className="mt-2 rounded-2xl bg-orange-50 p-4 text-sm leading-6 text-gray-600">{selectedApplication.coverNote}</p></div> : null}
+            {selectedApplication.screeningAnswers?.length ? <div className="mt-5"><h3 className="text-sm font-bold text-gray-900">Screening answers</h3><div className="mt-2 space-y-2">{selectedApplication.screeningAnswers.map((answer) => <div key={answer.questionId || answer.question} className="rounded-2xl border border-gray-100 p-4"><p className="text-xs font-semibold text-gray-500">{answer.question}</p><p className="mt-1 text-sm text-gray-800">{Array.isArray(answer.answer) ? answer.answer.join(", ") : String(answer.answer || "—")}</p></div>)}</div></div> : null}
+            {selectedApplication.timeline?.length ? <div className="mt-5"><h3 className="text-sm font-bold text-gray-900">Timeline</h3><div className="mt-3 space-y-3 border-l-2 border-orange-100 pl-4">{selectedApplication.timeline.map((entry, index) => <div key={`${entry.status}-${entry.at}-${index}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold text-gray-800">{entry.label}</p><time className="text-xs text-gray-400">{formatDateTime(entry.at)}</time></div>{entry.note ? <p className="mt-1 text-xs leading-5 text-gray-500">{entry.note}</p> : null}</div>)}</div></div> : null}
+            <div className="mt-6 flex flex-wrap justify-end gap-3"><Link href={selectedApplication.jobSlug ? `/jobs/${selectedApplication.jobSlug}` : "/jobs"} className="inline-flex h-11 items-center rounded-xl border border-orange-200 px-5 text-sm font-semibold text-orange-600">View job</Link>{selectedApplication.canWithdraw ? <button type="button" onClick={() => withdrawApplication(selectedApplication)} disabled={withdrawBusy} className="h-11 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white disabled:opacity-60">{withdrawBusy ? "Withdrawing..." : "Withdraw application"}</button> : null}</div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

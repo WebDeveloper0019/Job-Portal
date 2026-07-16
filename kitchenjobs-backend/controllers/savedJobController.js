@@ -2,7 +2,7 @@ import SavedJob from "../models/SavedJob.js";
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
-import { getSafePagination } from "../utils/querySafety.js";
+import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
 import { markJobEngagement } from "../services/jobAlerts/service.js";
 
 const jobTypeLabels = {
@@ -46,6 +46,14 @@ const formatSavedDate = (date) =>
     year: "numeric",
   }).format(new Date(date));
 
+const isJobAvailable = (job) => Boolean(
+  job &&
+  job.status === "active" &&
+  ["approved", null, undefined].includes(job.moderationStatus) &&
+  job.isFilled !== true &&
+  (!job.expiresAt || new Date(job.expiresAt) > new Date())
+);
+
 const formatSavedJob = (savedJob) => ({
   id: savedJob._id,
   savedAt: savedJob.createdAt,
@@ -62,12 +70,20 @@ const formatSavedJob = (savedJob) => ({
     type: jobTypeLabels[savedJob.job.jobType] || savedJob.job.jobType,
     salary: formatSalary(savedJob.job.salary),
     status: savedJob.job.status,
+    available: savedJob.isAvailable ?? isJobAvailable(savedJob.job),
+    unavailableReason: (savedJob.isAvailable ?? isJobAvailable(savedJob.job)) ? "" : "This job is closed, filled, expired, or no longer approved.",
   },
 });
 
 export const saveJob = asyncHandler(async (req, res) => {
-  const job = await Job.findOne({ _id: req.params.jobId, status: "active" });
-  if (!job) throw new ApiError(404, "Active job not found.");
+  const job = await Job.findOne({
+    _id: req.params.jobId,
+    status: "active",
+    moderationStatus: { $in: ["approved", null] },
+    isFilled: { $ne: true },
+    $or: [{ expiresAt: { $exists: false } }, { expiresAt: null }, { expiresAt: { $gt: new Date() } }],
+  });
+  if (!job) throw new ApiError(404, "This job is no longer available to save.");
 
   const savedJob = await SavedJob.findOneAndUpdate(
     { candidateUser: req.user._id, job: job._id },
@@ -84,10 +100,12 @@ export const saveJob = asyncHandler(async (req, res) => {
 });
 
 export const removeSavedJob = asyncHandler(async (req, res) => {
-  await SavedJob.deleteOne({
+  const result = await SavedJob.deleteOne({
     candidateUser: req.user._id,
     job: req.params.jobId,
   });
+
+  if (!result.deletedCount) throw new ApiError(404, "Saved job not found or already removed.");
 
   res.status(200).json({
     success: true,
@@ -109,26 +127,46 @@ export const getSavedJobStatus = asyncHandler(async (req, res) => {
 
 export const getMySavedJobs = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query);
-  const match = { candidateUser: req.user._id };
-
-  const [savedJobs, total] = await Promise.all([
-    SavedJob.find(match)
-      .populate({
-        path: "job",
-        match: req.query.includeInactive === "true" ? {} : { status: "active" },
-      })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit),
-    SavedJob.countDocuments(match),
-  ]);
-
-  const visibleJobs = savedJobs.filter((item) => item.job);
+  const keyword = getSafeSearchRegex(req.query.keyword);
+  const allowedTypes = ["full_time", "part_time", "contract", "internship", "temporary", "freelance"];
+  const jobType = allowedTypes.includes(req.query.jobType) ? req.query.jobType : "";
+  const sortMap = {
+    recent: { createdAt: -1 },
+    salary_high: { "job.salary.max": -1, createdAt: -1 },
+    location: { "job.location.city": 1, createdAt: -1 },
+  };
+  const sort = sortMap[req.query.sort] || sortMap.recent;
+  const now = new Date();
+  const pipeline = [
+    { $match: { candidateUser: req.user._id } },
+    { $lookup: { from: Job.collection.name, localField: "job", foreignField: "_id", as: "job" } },
+    { $unwind: "$job" },
+    { $addFields: { isAvailable: { $and: [
+      { $eq: ["$job.status", "active"] },
+      { $in: ["$job.moderationStatus", ["approved", null]] },
+      { $ne: ["$job.isFilled", true] },
+      { $or: [{ $eq: [{ $type: "$job.expiresAt" }, "missing"] }, { $eq: ["$job.expiresAt", null] }, { $gt: ["$job.expiresAt", now] }] },
+    ] } } },
+  ];
+  const filters = {};
+  if (jobType) filters["job.jobType"] = jobType;
+  if (keyword) filters.$or = [{ "job.title": keyword }, { "job.company.name": keyword }];
+  if (Object.keys(filters).length) pipeline.push({ $match: filters });
+  pipeline.push({ $facet: {
+    rows: [{ $sort: sort }, { $skip: skip }, { $limit: limit }],
+    meta: [{ $count: "total" }],
+    unavailable: [{ $match: { isAvailable: false } }, { $count: "count" }],
+  } });
+  const [result] = await SavedJob.aggregate(pipeline);
+  const savedJobs = result?.rows || [];
+  const total = result?.meta?.[0]?.total || 0;
+  const unavailableCount = result?.unavailable?.[0]?.count || 0;
 
   res.status(200).json({
     success: true,
     data: {
-      savedJobs: visibleJobs.map(formatSavedJob),
+      savedJobs: savedJobs.map(formatSavedJob),
+      unavailableCount,
       pagination: {
         page,
         limit,

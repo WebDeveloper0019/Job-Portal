@@ -14,6 +14,7 @@ import {
   Star,
   UnlockKeyhole,
   UserRound,
+  Crown,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
@@ -355,7 +356,13 @@ export default function RecruiterCandidatesPage() {
                         {candidate.verificationStatus?.phone || candidate.verificationStatus?.email ? (
                           <span className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-50 px-4 text-sm font-bold text-emerald-700">
                             <ShieldCheck className="h-4 w-4" />
-                            Verified
+                            {candidate.verificationStatus?.phone && candidate.verificationStatus?.email ? "Contact verified" : candidate.verificationStatus?.email ? "Email verified" : "Phone verified"}
+                          </span>
+                        ) : null}
+                        {candidate.premiumProfileBadge ? (
+                          <span className="inline-flex h-10 items-center gap-2 rounded-xl bg-amber-50 px-4 text-sm font-bold text-amber-700">
+                            <Crown className="h-4 w-4" />
+                            {candidate.verifiedPremiumBadge ? "Verified Premium" : "Premium member"}
                           </span>
                         ) : null}
                       </div>

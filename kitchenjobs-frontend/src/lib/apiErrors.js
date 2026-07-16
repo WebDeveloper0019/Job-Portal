@@ -10,6 +10,8 @@ const friendlyMessagesByCode = {
   ACCOUNT_UNAVAILABLE:
     "This account is no longer available. Please contact KitchenJobs support.",
   ACCOUNT_NOT_FOUND: "No active account was found with these details.",
+  GOOGLE_ACCOUNT_NOT_FOUND:
+    "No account is linked to this Google email. Create an account first.",
   ACCESS_DENIED: "You do not have access to this page.",
   ADMIN_AUTH_REQUIRED: "Please sign in to the admin panel.",
   ADMIN_ACCESS_DENIED: "This account does not have admin access.",

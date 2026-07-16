@@ -19,6 +19,7 @@ import {
   Search,
   ShieldCheck,
   Loader2,
+  Crown,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
@@ -67,6 +68,12 @@ const drawerLinks = [
     descriptionKey: "jobsToReviewLater",
     href: "/candidate/saved-jobs",
     icon: Bookmark,
+  },
+  {
+    key: "plans",
+    descriptionKey: "candidatePlansDescription",
+    href: "/candidate/plans",
+    icon: Crown,
   },
   {
     key: "settings",

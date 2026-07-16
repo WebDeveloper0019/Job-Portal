@@ -14,8 +14,12 @@ test("backend runtime uses Valkey configuration and lifecycle", async () => {
 
   assert.match(config, /process\.env\.VALKEY_URL/);
   assert.match(config, /VALKEY_KEY_PREFIX/);
+  assert.match(config, /health:write:/);
+  assert.match(config, /Valkey connected and writable/);
   assert.match(server, /connectValkey/);
   assert.match(server, /closeValkey/);
+  assert.match(server, /if \(valkeyClient\)/);
+  assert.match(server, /Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only/);
   assert.match(app, /valkeyRateLimit/);
   assert.doesNotMatch(server, /connectRedis|closeRedis/);
 });

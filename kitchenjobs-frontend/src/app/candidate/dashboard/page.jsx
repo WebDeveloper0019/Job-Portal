@@ -29,34 +29,24 @@ export default function CandidateDashboardPage() {
   const [searchKeyword, setSearchKeyword] = useState("");
   const [loadError, setLoadError] = useState("");
   const [loadingRecommendations, setLoadingRecommendations] = useState(true);
+  const [recommendationMode, setRecommendationMode] = useState("personalized");
   const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {
     let mounted = true;
-    apiFetch("/jobs?limit=12&sort=most_relevant")
+    apiFetch("/candidate/dashboard")
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || "Unable to load jobs.");
-        return result.data?.jobs || [];
+        return result.data || {};
       })
-      .then((jobs) => {
+      .then((data) => {
         if (!mounted) return;
+        const jobs = data.recommendedJobs || [];
         setLoadError("");
         setRecommendedJobs(jobs);
-        const companies = Array.from(
-          new Map(
-            jobs.map((job) => [
-              job.company,
-              {
-                name: job.company,
-                category: job.tags?.[0] || "Hospitality",
-                rating: job.rating,
-                openJobs: `${jobs.filter((item) => item.company === job.company).length} open jobs`,
-                logo: job.logo,
-              },
-            ])
-          ).values()
-        );
+        setRecommendationMode(data.recommendationMode || "personalized");
+        const companies = (data.topCompanies || []).map((company) => ({ ...company, openJobs: `${jobs.filter((item) => item.company === company.name).length} open jobs` }));
         setTopCompanies(companies);
       })
       .catch(() => {
@@ -172,7 +162,7 @@ export default function CandidateDashboardPage() {
               {t("recommendedJobs")}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              {t("recommendedJobsDescription")}
+              {recommendationMode === "personalized" ? t("recommendedJobsDescription") : "Complete your profile for personalized matches. Showing popular recent jobs for now."}
             </p>
           </div>
 
@@ -264,6 +254,13 @@ export default function CandidateDashboardPage() {
               <h3 className="mt-5 line-clamp-1 text-base font-bold text-[#1F2937]">
                 {job.title}
               </h3>
+
+              {job.matchScore !== null && job.matchScore !== undefined ? (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">{job.matchScore}% match</span>
+                  {job.matchReasons?.[0] ? <span className="line-clamp-1 text-[11px] text-gray-500">{job.matchReasons[0]}</span> : null}
+                </div>
+              ) : null}
 
               <p className="mt-1 line-clamp-1 text-sm text-gray-500">
                 {job.company}

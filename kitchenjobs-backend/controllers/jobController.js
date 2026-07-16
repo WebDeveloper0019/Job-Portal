@@ -204,7 +204,7 @@ const formatScreeningQuestions = (job) => {
     : defaultJobScreeningQuestions;
 };
 
-const formatJobCard = (job) => ({
+export const formatJobCard = (job) => ({
   id: job._id,
   publicId: job.publicId,
   slug: job.slug,

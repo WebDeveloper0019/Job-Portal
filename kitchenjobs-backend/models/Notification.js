@@ -17,6 +17,7 @@ const notificationSchema = new mongoose.Schema(
         "verification_approved",
         "verification_rejected",
         "job_alert",
+        "plan_expiry",
         "system",
       ],
       required: true,

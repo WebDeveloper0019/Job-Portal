@@ -72,6 +72,11 @@ test("BullMQ jobs include retries, backoff, rate limiting and delayed reminders"
   assert.match(queues, /backoff: \{ type: "exponential"/);
   assert.match(queues, /limiter:/);
   assert.match(queues, /delay: Math\.max\(0, delay\)/);
+  assert.match(queues, /worker\.on\("error"/);
+  assert.match(queues, /queue\.on\("error"/);
+  assert.match(queues, /lastInfrastructureError/);
+  assert.match(queues, /isValkeyReady/);
+  assert.match(queues, /stableMessage/);
 });
 
 test("notification frequency limits and cooldown are configurable", () => {

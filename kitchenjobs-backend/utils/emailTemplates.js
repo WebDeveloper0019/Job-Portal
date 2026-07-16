@@ -349,6 +349,18 @@ export const welcomeEmail = ({ name, role, dashboardUrl }) =>
       : undefined,
   });
 
+export const candidatePlanRenewalEmail = ({ name, planName, expiresAt, plansUrl }) =>
+  layout({
+    eyebrow: "Candidate plan reminder",
+    title: `Your ${planName} plan expires soon`,
+    content: `
+      ${greeting(name)}
+      ${textParagraph(`Your candidate plan is active until ${new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "long", year: "numeric" }).format(new Date(expiresAt))}. Renew before expiry to keep your application allowance and career tools.`)}
+      ${textParagraph("KitchenJobs does not renew or charge you automatically unless recurring billing is explicitly enabled in the future.")}
+    `,
+    action: plansUrl ? { label: "Review candidate plans", href: plansUrl } : undefined,
+  });
+
 export const adminAccessEmail = ({
   name,
   position,

@@ -358,7 +358,8 @@ const calculateRecruiterCompletion = (profile) => {
   if (hasValue(verification.registrationNumber || gstLookup.gstin)) score += 10;
   if (hasValue(profile.description)) score += 10;
   if (hasValue(contact.name || profile.user?.name)) score += 10;
-  if (hasValue(contact.email || profile.user?.email)) score += 10;
+  if (hasValue(contact.email || profile.user?.email)) score += 5;
+  if (profile.user?.emailOtpVerified) score += 5;
   if (hasValue(contact.phone || profile.user?.phone)) score += 10;
   if (hasValue(contact.designation || verification.designation)) score += 5;
   if (hasValue(address.line1 || verificationAddress.line1)) score += 2;
@@ -409,7 +410,7 @@ const syncGstDetailsToRecruiter = (recruiter, gstDetails) => {
 const getOrCreateRecruiter = async (user) => {
   let recruiter = await Recruiter.findOne({ user: user._id }).populate(
     "user",
-    "name email phone role avatar"
+    "name email phone role avatar isEmailVerified emailOtpVerified isPhoneVerified"
   );
 
   if (!recruiter) {
@@ -421,7 +422,7 @@ const getOrCreateRecruiter = async (user) => {
         phone: user.phone,
       },
     });
-    recruiter = await recruiter.populate("user", "name email phone role avatar");
+    recruiter = await recruiter.populate("user", "name email phone role avatar isEmailVerified emailOtpVerified isPhoneVerified");
   }
 
   const currentCompletion = calculateRecruiterCompletion(recruiter);
@@ -2182,7 +2183,7 @@ export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
   }
 
   const [applications, total, applicationCounts] = await Promise.all([
-    Application.find(filter).sort({ appliedAt: -1 }).skip(skip).limit(limit).lean(),
+    Application.find(filter).sort({ priorityApplication: -1, appliedAt: -1 }).skip(skip).limit(limit).lean(),
     Application.countDocuments(filter),
     buildApplicationCounts(job._id),
   ]);
@@ -2215,6 +2216,7 @@ export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) =
     req.params.applicationId,
     req.user._id
   );
+
   const job = (await ensureRecruiterOwnsJob(application.job, req.user._id)).toObject();
 
   if (!job) {
@@ -2588,6 +2590,10 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     req.params.applicationId,
     req.user._id
   );
+
+  if (application.status === "withdrawn") {
+    throw new ApiError(409, "This application was withdrawn by the candidate and cannot be reopened.");
+  }
 
   const shouldConsumeInterviewCredit =
     status === "interview_scheduled" &&

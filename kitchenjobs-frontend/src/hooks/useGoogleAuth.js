@@ -57,7 +57,7 @@ const loadGoogleScript = () => {
   return googleScriptPromise;
 };
 
-export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", registrationConsents } = {}) => {
+export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", mode = "login", registrationConsents } = {}) => {
   const dispatch = useAppDispatch();
   const timeoutRef = useRef(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -82,6 +82,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", reg
         body: JSON.stringify({
           accessToken,
           role,
+          googleMode: mode,
           ...(registrationConsents || {}),
         }),
       });
@@ -102,7 +103,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", reg
         }),
       });
     },
-    [dispatch, intent, redirectTo, role, registrationConsents]
+    [dispatch, intent, mode, redirectTo, role, registrationConsents]
   );
 
   const startGoogleAuth = useCallback(async () => {
@@ -153,6 +154,14 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", reg
 
             await authenticateGoogleToken(response.access_token);
           } catch (error) {
+            if (error?.code === "GOOGLE_ACCOUNT_NOT_FOUND") {
+              const registrationPath = role === "recruiter" ? "/recruiter/register" : "/register";
+              const query = new URLSearchParams({ from: "google" });
+              if (redirectTo) query.set("callbackUrl", redirectTo);
+              if (intent) query.set("intent", intent);
+              window.location.assign(`${registrationPath}?${query.toString()}`);
+              return;
+            }
             setGoogleError(
               getFriendlyErrorMessage(
                 error,
@@ -181,7 +190,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", reg
         )
       );
     }
-  }, [authenticateGoogleToken, clearGoogleTimeout, stopGoogleLoading]);
+  }, [authenticateGoogleToken, clearGoogleTimeout, intent, redirectTo, role, stopGoogleLoading]);
 
   return {
     googleError,

@@ -30,6 +30,7 @@ import { SimpleLoader } from "@/components/ui/kitchen";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout, updateAuthUser } from "@/redux/slices/authSlice";
+import EmailVerificationControl from "@/components/auth/EmailVerificationControl";
 
 const roleSuggestions = [
   "Kitchen Helper",
@@ -1234,7 +1235,7 @@ export default function CandidateProfilePage() {
 
       {activeModal ? (
         <ProfileModal title={modalTitle(activeModal)} onClose={() => setActiveModal("")} onSave={saveModal} isSaving={isSavingProfile}>
-          {activeModal === "basic" && <BasicForm formData={formData} updateField={updateField} cityOptions={cityOptions} countrySelectOptions={countrySelectOptions} updateSuggestions={updateSuggestions} />}
+          {activeModal === "basic" && <BasicForm formData={formData} updateField={updateField} cityOptions={cityOptions} countrySelectOptions={countrySelectOptions} updateSuggestions={updateSuggestions} authUser={user} />}
           {activeModal === "preferences" && <PreferencesForm formData={formData} updateField={updateField} cityOptions={cityOptions} roleOptions={roleOptions} updateSuggestions={updateSuggestions} />}
           {activeModal === "skills" && <SkillsForm formData={formData} skillInput={skillInput} setSkillInput={setSkillInput} skillOptions={skillOptions} updateSuggestions={updateSuggestions} addSkill={addSkill} removeSkill={removeSkill} />}
           {activeModal === "experience" && <ExperienceForm formData={formData} updateField={updateField} cityOptions={cityOptions} roleOptions={roleOptions} companyOptions={companyOptions} updateSuggestions={updateSuggestions} />}
@@ -1851,13 +1852,13 @@ function FormIntro({ icon: Icon, title, text }) {
     </div>
   );
 }
-function BasicForm({ formData, updateField, cityOptions, countrySelectOptions, updateSuggestions }) {
+function BasicForm({ formData, updateField, cityOptions, countrySelectOptions, updateSuggestions, authUser }) {
   return (
     <div className="space-y-5">
       <FormIntro icon={UserRound} title="Personal identity" text="These details help recruiters identify and contact the right candidate." />
       <FormGrid>
       <Field label="Full name" value={formData.name} onChange={(value) => updateField("name", value)} />
-      <Field label="Email" value={formData.email} onChange={() => {}} readOnly />
+      <div><Field label="Email" value={formData.email} onChange={() => {}} readOnly /><EmailVerificationControl email={formData.email} isVerified={Boolean(authUser?.emailOtpVerified)} /></div>
       <Field label="Mobile number" value={formData.phone} onChange={() => {}} readOnly />
       <Field label="Country" value={formData.country} options={countrySelectOptions} onChange={(value) => { updateField("country", value); updateField("city", ""); updateSuggestions("city", "", { country: value }); }} />
       <Field label="Current city" value={formData.city} suggestions={cityOptions} onChange={(value) => { updateField("city", value); updateSuggestions("city", value, { country: formData.country }); }} />
