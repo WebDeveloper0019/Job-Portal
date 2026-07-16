@@ -24,6 +24,7 @@ import {
   uploadAvatarFile,
   uploadResumeFile,
 } from "../middlewares/uploadMiddleware.js";
+import { getCandidateJobAlerts, getCandidateJobAlertPreferences, markJobAlertViewed, updateCandidateJobAlertPreferences } from "../controllers/jobAlertController.js";
 
 const router = express.Router();
 
@@ -44,6 +45,10 @@ router.post("/avatar/upload", uploadAvatarFile, uploadCandidateAvatar);
 router.get("/avatar", getCandidateAvatar);
 
 router.patch("/settings", updateCandidateSettings);
+router.get("/job-alerts", getCandidateJobAlerts);
+router.get("/job-alerts/preferences", getCandidateJobAlertPreferences);
+router.patch("/job-alerts/preferences", updateCandidateJobAlertPreferences);
+router.post("/job-alerts/:jobId/view", markJobAlertViewed);
 router.delete("/account", scheduleCandidateAccountDeletion);
 
 router.get("/jobs/:jobId/application-status", getMyJobApplicationStatus);

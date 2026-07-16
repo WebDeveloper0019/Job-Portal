@@ -35,6 +35,9 @@ const RegisterForm = () => {
     phone: "",
     password: "",
     otp: "",
+    termsAccepted: false,
+    contactConsent: false,
+    jobAlertsNewsletterConsent: false,
   });
 
   const [formErrors, setFormErrors] = useState({});
@@ -44,16 +47,21 @@ const RegisterForm = () => {
   const [showPassword, setShowPassword] = useState(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
+    registrationConsents: {
+      termsAccepted: formData.termsAccepted,
+      contactConsent: formData.contactConsent,
+      jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent,
+    },
   });
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name, value, type, checked } = e.target;
     const nextValue =
       name === "phone"
         ? value.replace(/\D/g, "").slice(0, 10)
         : name === "otp"
           ? value.replace(/\D/g, "").slice(0, 6)
-          : value;
+          : type === "checkbox" ? checked : value;
 
     setFormData({ ...formData, [name]: nextValue });
     setFormErrors({ ...formErrors, [name]: "" });
@@ -92,6 +100,8 @@ const RegisterForm = () => {
         "Use 8-72 chars with uppercase, lowercase, number and special character.";
     }
 
+    if (!formData.termsAccepted) errors.termsAccepted = "Accept the Terms and Conditions to continue.";
+
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
@@ -126,6 +136,9 @@ const RegisterForm = () => {
           phone: formData.phone,
           password: formData.password,
           role: "candidate",
+          termsAccepted: formData.termsAccepted,
+          contactConsent: formData.contactConsent,
+          jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent,
         }),
       });
 
@@ -346,6 +359,22 @@ const RegisterForm = () => {
               )}
             </div>
 
+            <div className="space-y-2.5 rounded-xl border border-orange-100 bg-orange-50/30 p-3.5">
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700">
+                <input type="checkbox" name="termsAccepted" checked={formData.termsAccepted} onChange={handleChange} className="mt-1 h-4 w-4 rounded border-gray-300 accent-orange-500" />
+                <span>I accept the <Link href="/terms-conditions" target="_blank" className="font-bold text-orange-600 hover:underline">Terms &amp; Conditions</Link> and <Link href="/privacy-policy" target="_blank" className="font-bold text-orange-600 hover:underline">Privacy Policy</Link>. <span className="font-bold text-red-500">*</span></span>
+              </label>
+              {formErrors.termsAccepted ? <p className="text-xs font-medium text-red-500">{formErrors.termsAccepted}</p> : null}
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700">
+                <input type="checkbox" name="contactConsent" checked={formData.contactConsent} onChange={handleChange} className="mt-1 h-4 w-4 rounded border-gray-300 accent-orange-500" />
+                <span>I allow KitchenJobs to use my phone number and email address to contact me.</span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700">
+                <input type="checkbox" name="jobAlertsNewsletterConsent" checked={formData.jobAlertsNewsletterConsent} onChange={handleChange} className="mt-1 h-4 w-4 rounded border-gray-300 accent-orange-500" />
+                <span>Send me job alerts and newsletters by email.</span>
+              </label>
+            </div>
+
             <button
               type="submit"
               disabled={isSubmitting}
@@ -442,7 +471,13 @@ const RegisterForm = () => {
 
         <button
           type="button"
-          onClick={startGoogleAuth}
+          onClick={() => {
+            if (!formData.termsAccepted) {
+              setFormErrors((current) => ({ ...current, termsAccepted: "Accept the Terms and Conditions to continue with Google." }));
+              return;
+            }
+            startGoogleAuth();
+          }}
           disabled={isGoogleLoading}
           className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
         >
@@ -456,9 +491,7 @@ const RegisterForm = () => {
           </p>
         )}
 
-        <p className="mt-4 text-center text-xs text-gray-500">
-          By continuing, you agree to our Terms & Privacy Policy.
-        </p>
+        <p className="mt-4 text-center text-xs text-gray-500">Consent choices are saved with your account and can be changed later in Candidate Settings.</p>
 
         <p className="mt-6 text-center text-sm text-gray-600">
           Already have an account?

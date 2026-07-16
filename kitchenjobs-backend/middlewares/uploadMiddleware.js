@@ -150,6 +150,18 @@ export const uploadBlogCoverImageFile = createUpload({
   fieldName: "coverImage",
 });
 
+export const uploadCompanyCoverImageFile = createUpload({
+  allowedMimeTypes: imageMimeTypes,
+  maxSizeBytes: 2 * 1024 * 1024,
+  fieldName: "coverImage",
+});
+
+export const uploadCompanyMediaImageFile = createUpload({
+  allowedMimeTypes: imageMimeTypes,
+  maxSizeBytes: 2 * 1024 * 1024,
+  fieldName: "media",
+});
+
 export const uploadVerificationDocumentFile = createUpload({
   allowedMimeTypes: verificationDocumentMimeTypes,
   maxSizeBytes: 1 * 1024 * 1024,

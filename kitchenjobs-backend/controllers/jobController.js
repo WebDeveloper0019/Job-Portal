@@ -26,6 +26,7 @@ const jobTypeLabels = {
   contract: "Contract",
   internship: "Internship",
   temporary: "Temporary",
+  freelance: "Freelance",
 };
 
 const periodLabels = {
@@ -258,6 +259,7 @@ const allowedJobTypes = new Set([
   "contract",
   "internship",
   "temporary",
+  "freelance",
 ]);
 
 const allowedCategories = new Set([
@@ -352,7 +354,15 @@ const parseAllowedList = (value, allowedValues) =>
   parseList(value).filter((item) => allowedValues.has(item));
 
 const buildJobFilter = (query) => {
-  const filter = { status: "active" };
+  const filter = {
+    status: "active",
+    moderationStatus: { $in: ["approved", null] },
+    $or: [
+      { expiresAt: { $gt: new Date() } },
+      { expiresAt: null },
+      { expiresAt: { $exists: false } },
+    ],
+  };
   const andConditions = [];
 
   if (query.keyword && String(query.keyword).trim()) {
@@ -746,12 +756,24 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
   const job = await Job.findOne({
     publicId,
     status: "active",
+    moderationStatus: { $in: ["approved", null] },
+    $or: [
+      { expiresAt: { $gt: new Date() } },
+      { expiresAt: null },
+      { expiresAt: { $exists: false } },
+    ],
   }).lean();
 
   if (!job) {
     const expectedType = getPublicIdType(publicId);
     const similarFilter = {
       status: "active",
+      moderationStatus: { $in: ["approved", null] },
+      $or: [
+        { expiresAt: { $gt: new Date() } },
+        { expiresAt: null },
+        { expiresAt: { $exists: false } },
+      ],
       jobType:
         expectedType === "internship"
           ? "internship"

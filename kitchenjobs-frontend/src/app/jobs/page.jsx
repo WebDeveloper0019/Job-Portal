@@ -112,7 +112,7 @@ const buildApiQuery = (filters, keyword, sort, cursor = "") => {
     limit: "20",
     sort,
     opportunityType: "jobs",
-    jobType: "full_time,part_time,contract,temporary",
+    jobType: "full_time,part_time,contract,freelance,temporary",
   });
 
   Object.entries(serialized).forEach(([key, value]) => {

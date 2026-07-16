@@ -1,6 +1,7 @@
 ﻿import Image from "next/image";
 import Link from "next/link";
 import { Mail, ShieldCheck } from "lucide-react";
+import NewsletterSignup from "./NewsletterSignup";
 
 const footerGroups = [
   {
@@ -114,9 +115,11 @@ export default function Footer() {
           ))}
         </div>
 
+        <NewsletterSignup />
+
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 py-6 md:flex-row">
           <p className="text-sm text-gray-500">
-            Â© {new Date().getFullYear()} KitchenJobs.in. All rights reserved.
+            © {new Date().getFullYear()} KitchenJobs.in. All rights reserved.
           </p>
 
           <nav

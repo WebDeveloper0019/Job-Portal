@@ -16,8 +16,9 @@ test("internship seed creates 100 database-backed internship records", () => {
   assert.match(source, /certificateProvided/);
 });
 
-test("internship seed preserves non-internship jobs", () => {
-  assert.match(source, /Job\.deleteMany\(\{ jobType: "internship" \}\)/);
-  assert.doesNotMatch(source, /Job\.deleteMany\(\{\}\)/);
+test("internship seed replaces only demo internships", () => {
+  assert.match(source, /Job\.deleteMany\(\{ seedSource: "demo_internships" \}\)/);
+  assert.match(source, /seedSource: "demo_internships"/);
+  assert.doesNotMatch(source, /deleteMany\(\{ jobType:/);
   assert.match(source, /bumpCacheVersion\("jobs"\)/);
 });

@@ -56,6 +56,7 @@ const navItems = [
       { name: "Recruiter Verification", path: "/kj-ops-console/verification/recruiters", pro: false },
       { name: "Company Documents", path: "/kj-ops-console/verification/documents", pro: false },
       { name: "Endorsements", path: "/kj-ops-console/verification/endorsements", pro: false },
+      { name: "Company Content", path: "/kj-ops-console/verification/company-content", pro: false },
     ],
   },
 ];
@@ -75,6 +76,8 @@ const othersItems = [
     icon: <ClipboardList size={20} />,
     name: "Notifications",
     subItems: [
+      { name: "Smart Job Alerts", path: "/kj-ops-console/notifications/job-alerts", pro: false },
+      { name: "Newsletter", path: "/kj-ops-console/notifications/newsletter", pro: false },
       { name: "Email Logs", path: "/kj-ops-console/notifications/email-logs", pro: false },
       { name: "SMS Logs", path: "/kj-ops-console/notifications/sms-logs", pro: false },
     ],

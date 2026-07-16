@@ -39,6 +39,22 @@ const statusStyles = {
   rejected: "bg-red-50 text-red-700",
 };
 
+const getJobStatusLabel = (job) => {
+  if (job?.moderationStatus === "rejected") {
+    return "Rejected";
+  }
+  if (job?.status === "draft" && job?.moderationStatus === "pending") {
+    return "Pending Review";
+  }
+  if (job?.status === "draft" && job?.moderationStatus === "needs_changes") {
+    return "Changes Requested";
+  }
+  if (job?.status === "draft" && job?.moderationStatus === "rejected") {
+    return "Rejected";
+  }
+  return String(job?.status || "-").replaceAll("_", " ");
+};
+
 const formatDate = (value) => {
   if (!value) return "-";
   return new Intl.DateTimeFormat("en-IN", {
@@ -437,7 +453,7 @@ export default function JobInnerDashboardPage() {
               <div className="flex justify-between">
                 <span className="text-gray-500">Status</span>
                 <span className="font-semibold capitalize text-gray-900">
-                  {job?.status || "-"}
+                  {getJobStatusLabel(job)}
                 </span>
               </div>
               <div className="flex justify-between">

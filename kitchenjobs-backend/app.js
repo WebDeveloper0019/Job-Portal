@@ -15,6 +15,9 @@ import recruiterRoutes from "./routes/recruiterRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import inquiryRoutes from "./routes/inquiryRoutes.js";
 import masterDataRoutes from "./routes/masterDataRoutes.js";
+import companyRoutes from "./routes/companyRoutes.js";
+import jobAlertRoutes from "./routes/jobAlertRoutes.js";
+import newsletterRoutes from "./routes/newsletterRoutes.js";
 import {
   getRecruiterBillingCatalog,
   handleRecruiterCcavenueReturn,
@@ -115,11 +118,18 @@ app.use(
     message: "Too many messages. Please try again later.",
   })
 );
+app.use(
+  "/api/v1/newsletter",
+  valkeyRateLimit({ windowMs: 60 * 60 * 1000, max: 10, keyPrefix: "rate-limit:newsletter", message: "Too many newsletter requests. Please try again later." })
+);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/admin-auth", adminAuthRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/candidate", candidateRoutes);
 app.use("/api/v1/jobs", jobRoutes);
+app.use("/api/v1/companies", companyRoutes);
+app.use("/api/v1/job-alerts", jobAlertRoutes);
+app.use("/api/v1/newsletter", newsletterRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/inquiries", inquiryRoutes);

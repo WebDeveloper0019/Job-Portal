@@ -9,6 +9,16 @@ const recruiterProfileSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
+    company: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Company",
+      index: true,
+    },
+    accountMode: {
+      type: String,
+      enum: ["normal", "enterprise", "agency"],
+      default: "normal",
+    },
     companyName: {
       type: String,
       trim: true,

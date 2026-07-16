@@ -25,6 +25,7 @@ export default function CompanyCard({ company }) {
                   src={company.image}
                   alt={company.name}
                   fill
+                  unoptimized
                   sizes="64px"
                   className="object-cover"
                 />

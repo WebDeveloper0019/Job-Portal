@@ -58,11 +58,17 @@ import {
   updateAdminUserContact,
   updateAdminUserStatus,
   updateRecruiterVerificationAccess,
+  getPendingCompanyContent,
+  moderateCompanyCoverImage,
+  moderateCompanyMedia,
+  moderateCompanyReview,
   uploadAdminBlogCoverImage,
 } from "../controllers/adminController.js";
 import { protectAdmin } from "../middlewares/auth.middleware.js";
 import { requireAdminAccess } from "../middlewares/adminAccess.middleware.js";
 import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
+import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
+import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
 
 const router = express.Router();
 
@@ -75,6 +81,8 @@ router.use("/users", requireAdminAccess("users"));
 router.use("/jobs", requireAdminAccess("jobs"));
 router.use("/applications", requireAdminAccess("applications"));
 router.use("/notifications", requireAdminAccess("notifications"));
+router.use("/job-alerts", requireAdminAccess("notifications"));
+router.use("/newsletter", requireAdminAccess("notifications"));
 router.use("/delivery-logs", requireAdminAccess("notifications"));
 router.use("/otp-logs", requireAdminAccess("notifications"));
 router.use("/reports", requireAdminAccess("reports"));
@@ -85,6 +93,7 @@ router.use("/complaints", requireAdminAccess("support"));
 router.use("/inquiries", requireAdminAccess("support"));
 router.use("/endorsements", requireAdminAccess("verification"));
 router.use("/recruiters", requireAdminAccess("verification"));
+router.use("/company-content", requireAdminAccess("verification"));
 router.use("/cms", requireAdminAccess("cms"));
 
 router.get("/dashboard/overview", getAdminDashboardOverview);
@@ -118,6 +127,10 @@ router.get("/applications", getAdminApplications);
 router.get("/applications/:applicationId", getAdminApplicationById);
 router.patch("/applications/:applicationId/status", updateAdminApplicationStatus);
 router.get("/notifications", getAdminNotifications);
+router.get("/job-alerts/analytics", getAdminJobAlertAnalytics);
+router.get("/job-alerts/config", getAdminJobAlertConfig);
+router.patch("/job-alerts/config", updateAdminJobAlertConfig);
+router.get("/newsletter", getAdminNewsletterSubscriptions);
 router.get("/delivery-logs", getAdminDeliveryLogs);
 router.get("/otp-logs", getAdminOtpLogs);
 router.get("/reports/users", getAdminUsersReport);
@@ -161,6 +174,10 @@ router.patch(
   updateRecruiterVerificationAccess
 );
 router.patch("/users/:userId/contact", updateAdminUserContact);
+router.get("/company-content", getPendingCompanyContent);
+router.patch("/company-content/reviews/:reviewId", moderateCompanyReview);
+router.patch("/company-content/companies/:companyId/cover", moderateCompanyCoverImage);
+router.patch("/company-content/companies/:companyId/media/:mediaId", moderateCompanyMedia);
 
 export default router;
 

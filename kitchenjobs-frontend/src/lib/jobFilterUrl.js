@@ -4,6 +4,7 @@ const jobTypeSlugs = {
   contract: "contract",
   internship: "internship",
   temporary: "temporary",
+  freelance: "freelance",
 };
 
 const categorySlugs = {

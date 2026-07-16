@@ -32,6 +32,13 @@ const statusStyles = {
   expired: "bg-red-50 text-red-700",
 };
 
+const getDisplayStatus = (job) => {
+  if (job?.moderationStatus === "pending") return { label: "Pending Review", tone: "bg-blue-50 text-blue-700" };
+  if (job?.moderationStatus === "needs_changes") return { label: "Changes Requested", tone: "bg-amber-50 text-amber-700" };
+  if (job?.moderationStatus === "rejected") return { label: "Rejected", tone: "bg-red-50 text-red-700" };
+  return { label: formatStatus(job?.status), tone: statusStyles[job?.status] || statusStyles.draft };
+};
+
 function StatCard({ title, value, icon: Icon, tone = "orange" }) {
   const toneClass =
     tone === "green"
@@ -57,6 +64,8 @@ export default function AdminJobsClient({
   eyebrow = "Jobs",
   description = "Manage live job posts, moderation status, featured listings and application performance.",
   defaultStatus = "all",
+  defaultModerationStatus = "all",
+  kind = "all",
   featuredOnly = false,
 }) {
   const [jobs, setJobs] = useState([]);
@@ -64,6 +73,7 @@ export default function AdminJobsClient({
   const [pagination, setPagination] = useState({});
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState(defaultStatus);
+  const [moderationStatus, setModerationStatus] = useState(defaultModerationStatus);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -73,9 +83,11 @@ export default function AdminJobsClient({
     setLoading(true);
     setError("");
     try {
-      const query = new URLSearchParams({ limit: "50", kind: "job" });
+      const query = new URLSearchParams({ limit: "50" });
+      if (kind !== "all") query.set("kind", kind);
       if (keyword.trim()) query.set("keyword", keyword.trim());
       if (status !== "all") query.set("status", status);
+      if (moderationStatus !== "all") query.set("moderationStatus", moderationStatus);
       if (featuredOnly) query.set("featured", "true");
       const response = await apiFetch(`/admin/jobs?${query.toString()}`);
       const result = await readApiJson(response, "Unable to load jobs.");
@@ -88,7 +100,7 @@ export default function AdminJobsClient({
     } finally {
       setLoading(false);
     }
-  }, [featuredOnly, keyword, status]);
+  }, [featuredOnly, keyword, kind, moderationStatus, status]);
 
   useEffect(() => {
     const timer = window.setTimeout(loadJobs, 250);
@@ -139,7 +151,7 @@ export default function AdminJobsClient({
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard title="Total jobs" value={formatNumber(statValues.total)} icon={BriefcaseBusiness} />
         <StatCard title="Active" value={formatNumber(statValues.active)} icon={CheckCircle2} tone="green" />
-        <StatCard title="Draft/Pending" value={formatNumber(statValues.draft)} icon={PauseCircle} tone="amber" />
+        <StatCard title="Pending review" value={formatNumber(stats?.moderation?.pending || 0)} icon={PauseCircle} tone="amber" />
         <StatCard title="Featured" value={formatNumber(statValues.featured)} icon={Star} />
         <StatCard title="Closed/Expired" value={formatNumber(statValues.closed)} icon={XCircle} tone="red" />
       </div>
@@ -176,6 +188,18 @@ export default function AdminJobsClient({
               <option value="closed">Closed</option>
               <option value="expired">Expired</option>
             </select>
+            <select
+              value={moderationStatus}
+              onChange={(event) => setModerationStatus(event.target.value)}
+              className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+            >
+              <option value="all">All moderation</option>
+              <option value="pending">Pending review</option>
+              <option value="approved">Approved</option>
+              <option value="needs_changes">Changes requested</option>
+              <option value="rejected">Rejected</option>
+              <option value="not_submitted">Not submitted</option>
+            </select>
           </div>
         </div>
 
@@ -207,14 +231,15 @@ export default function AdminJobsClient({
                   <td className="px-4 py-4 text-sm text-gray-700">{job.salaryLabel}</td>
                   <td className="px-4 py-4 text-sm font-bold text-gray-900">{formatNumber(job.applicationsCount)}</td>
                   <td className="px-4 py-4">
-                    <span className={`rounded-full px-3 py-1 text-xs font-black ${statusStyles[job.status] || statusStyles.draft}`}>
-                      {formatStatus(job.status)}
+                    <span className={`rounded-full px-3 py-1 text-xs font-black ${getDisplayStatus(job).tone}`}>
+                      {getDisplayStatus(job).label}
                     </span>
                   </td>
                   <td className="px-4 py-4">
                     <button
                       type="button"
                       onClick={() => updateJob(job, { isFeatured: !job.isFeatured })}
+                      disabled={job.status !== "active"}
                       className={`rounded-full px-3 py-1 text-xs font-black ${job.isFeatured ? "bg-orange-50 text-orange-700" : "bg-gray-100 text-gray-600"}`}
                     >
                       {job.isFeatured ? "Featured" : "Normal"}
@@ -237,11 +262,21 @@ export default function AdminJobsClient({
                       <button
                         type="button"
                         onClick={() => updateJob(job, { status: job.status === "paused" ? "active" : "paused" })}
+                        disabled={!['active', 'paused'].includes(job.status)}
                         className="rounded-lg border border-gray-200 p-2 text-amber-600 hover:bg-amber-50"
                         aria-label="Pause job"
                       >
                         <PauseCircle size={16} />
                       </button>
+                      {job.moderationStatus === "pending" ? (
+                        <button
+                          type="button"
+                          onClick={() => updateJob(job, { status: "draft" })}
+                          className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-black text-orange-700 hover:bg-orange-50"
+                        >
+                          Request changes
+                        </button>
+                      ) : null}
                       <button
                         type="button"
                         onClick={() => updateJob(job, { status: "closed" })}

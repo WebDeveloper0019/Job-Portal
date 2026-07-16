@@ -13,6 +13,7 @@ import {
   startInterviewReminderScheduler,
   stopInterviewReminderScheduler,
 } from "./utils/interviewReminders.js";
+import { startJobAlertWorkers, stopJobAlertWorkers } from "./services/jobAlerts/queues.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -22,6 +23,7 @@ await connectDB();
 await connectValkey();
 startJobViewFlusher();
 startInterviewReminderScheduler();
+await startJobAlertWorkers();
 
 const httpServer = createServer(app);
 
@@ -34,6 +36,7 @@ process.on("unhandledRejection", (error) => {
   httpServer.close(async () => {
     await stopJobViewFlusher().catch(() => {});
     stopInterviewReminderScheduler();
+    await stopJobAlertWorkers();
     await closeValkey();
     process.exit(1);
   });
@@ -51,6 +54,7 @@ const shutdown = (signal) => {
       console.error("Final job view flush failed:", error.message);
     });
     stopInterviewReminderScheduler();
+    await stopJobAlertWorkers();
     await closeValkey();
     process.exit(0);
   });

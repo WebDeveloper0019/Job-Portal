@@ -8,6 +8,7 @@ import {
   getSafeSearchRegex,
 } from "../utils/querySafety.js";
 import { createNotification } from "../utils/createNotification.js";
+import { markJobEngagement } from "../services/jobAlerts/service.js";
 import { bumpCacheVersion } from "../utils/cache.js";
 import { sendEmailSafely } from "../utils/sendEmail.js";
 import {
@@ -21,6 +22,7 @@ const jobTypeLabels = {
   contract: "Contract",
   internship: "Internship",
   temporary: "Temporary",
+  freelance: "Freelance",
 };
 
 const statusLabels = {
@@ -337,7 +339,16 @@ export const applyToJob = asyncHandler(async (req, res) => {
 
   const [candidate, job] = await Promise.all([
     getCandidateOrThrow(req.user._id),
-    Job.findOne({ _id: jobId, status: "active" }).populate(
+    Job.findOne({
+      _id: jobId,
+      status: "active",
+      moderationStatus: { $in: ["approved", null] },
+      $or: [
+        { expiresAt: { $gt: new Date() } },
+        { expiresAt: null },
+        { expiresAt: { $exists: false } },
+      ],
+    }).populate(
       "postedBy",
       "name email"
     ),
@@ -408,6 +419,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
   });
 
   await Job.updateOne({ _id: job._id }, { $inc: { applicationsCount: 1 } });
+  await markJobEngagement({ candidateUser: req.user._id, job: job._id, type: "applied" }).catch(() => null);
   await bumpCacheVersion("jobs");
 
   if (job.postedBy?._id) {

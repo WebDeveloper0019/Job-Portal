@@ -4,6 +4,13 @@ import {
   verifyPassword,
 } from "../utils/passwordSecurity.js";
 
+const consentDecisionSchema = new mongoose.Schema({
+  accepted: { type: Boolean, default: false },
+  decidedAt: { type: Date, required: true },
+  acceptedAt: Date,
+  policyVersion: { type: String, required: true, trim: true, maxlength: 40 },
+}, { _id: false });
+
 const userSchema = new mongoose.Schema(
   {
     role: {
@@ -80,6 +87,16 @@ const userSchema = new mongoose.Schema(
     isPhoneVerified: {
       type: Boolean,
       default: false,
+    },
+
+    consents: {
+      terms: { type: consentDecisionSchema },
+      contactByPhoneAndEmail: { type: consentDecisionSchema },
+      jobAlertsAndNewsletter: { type: consentDecisionSchema },
+      registrationSource: { type: String, enum: ["phone_otp", "google"], default: "phone_otp" },
+      recordedAt: Date,
+      ipAddress: { type: String, trim: true, maxlength: 80 },
+      userAgent: { type: String, trim: true, maxlength: 500 },
     },
 
     adminTwoFactorEnabled: {

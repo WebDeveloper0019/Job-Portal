@@ -47,6 +47,7 @@ const jobTypeOptions = [
   { value: "contract", label: "Contract" },
   { value: "internship", label: "Internship" },
   { value: "temporary", label: "Temporary" },
+  { value: "freelance", label: "Freelance" },
 ];
 
 const workModeOptions = [
@@ -62,6 +63,7 @@ const experienceLevelOptions = [
 ];
 
 const initialForm = {
+  outletId: "",
   title: "",
   category: "chef",
   jobType: "full_time",
@@ -243,6 +245,7 @@ export default function NewRecruiterJobPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitMode, setSubmitMode] = useState("publish");
   const [planName, setPlanName] = useState(null);
+  const [outlets, setOutlets] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -250,7 +253,15 @@ export default function NewRecruiterJobPage() {
       try {
         const response = await apiFetch("/recruiter/profile");
         const result = await readApiJson(response, "Unable to load recruiter plan.");
-        if (active) setPlanName(result.data?.recruiter?.plan?.name || "Free");
+        if (active) {
+          setPlanName(result.data?.recruiter?.plan?.name || "Free");
+          const companyId = result.data?.recruiter?.company;
+          if (companyId) {
+            const locationsResponse = await apiFetch(`/companies/${companyId}/locations`);
+            const locationsResult = await readApiJson(locationsResponse, "Unable to load company outlets.");
+            if (active) setOutlets(locationsResult.data?.locations?.filter((item) => item.status === "active") || []);
+          }
+        }
       } catch {
         if (active) setPlanName("Free");
       }
@@ -304,6 +315,7 @@ export default function NewRecruiterJobPage() {
   const buildPayload = () => {
     const payload = {
       title: form.title.trim(),
+      outletId: form.outletId || undefined,
       category: form.category,
       jobType: form.jobType,
       workMode: form.workMode,
@@ -431,12 +443,12 @@ export default function NewRecruiterJobPage() {
           <p className="text-sm font-bold uppercase tracking-[0.22em] text-orange-500">Create job post</p>
           <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">Post a new opening</h1>
           <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Publish a clean, searchable job post for KitchenJobs candidates. Your company details and plan rules are applied automatically.
+            Create a clean, searchable job post. Submitted listings go through platform quality review before candidates can see them.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-700">
           <ShieldCheck className="h-5 w-5" />
-          Plan and verification checked on publish
+          Plan and verification checked on submission
         </div>
       </div>
 
@@ -510,6 +522,25 @@ export default function NewRecruiterJobPage() {
 
           <Section title="Location" description="Tell candidates where they will work." icon={MapPin}>
             <div className="grid gap-4 md:grid-cols-2">
+              {outlets.length ? (
+                <div className="md:col-span-2">
+                  <Field label="Company outlet / workplace" hint="Enterprise teams can manage outlets from Company & Team.">
+                    <SelectInput value={form.outletId} onChange={(event) => {
+                      const nextId = event.target.value;
+                      const selected = outlets.find((item) => item._id === nextId);
+                      updateField("outletId", nextId);
+                      if (selected) {
+                        updateField("city", selected.address?.city || "");
+                        updateField("state", selected.address?.state || "");
+                        updateField("address", selected.address?.line1 || selected.name || "");
+                      }
+                    }}>
+                      <option value="">No specific outlet</option>
+                      {outlets.map((item) => <option key={item._id} value={item._id}>{item.name} — {item.address?.city}</option>)}
+                    </SelectInput>
+                  </Field>
+                </div>
+              ) : null}
               <Field label="City" error={fieldErrors.city}>
                 <TextInput
                   value={form.city}
@@ -859,7 +890,7 @@ export default function NewRecruiterJobPage() {
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )}
-                {submitting && submitMode === "publish" ? "Publishing..." : "Publish Job"}
+                {submitting && submitMode === "publish" ? "Submitting..." : "Submit for Review"}
               </button>
               <button
                 type="submit"
@@ -877,7 +908,7 @@ export default function NewRecruiterJobPage() {
               </button>
             </div>
             <p className="mt-3 text-center text-xs text-slate-500">
-              Publishing uses 1 job credit after backend validation. Drafts do not consume credits or appear publicly.
+              Submission uses 1 job credit after backend validation. Drafts do not consume credits or appear publicly.
             </p>
           </div>
         </aside>

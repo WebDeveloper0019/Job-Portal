@@ -129,6 +129,8 @@ export const generateSeedInternships = (count = 100) =>
         description: `${companyName} operates professional hotel, restaurant, bakery, kitchen, and guest-service teams across India.`,
       },
       status: "active",
+      moderationStatus: "approved",
+      seedSource: "demo_internships",
       isFeatured: index % 12 === 0,
       isUrgent: index % 9 === 0,
       applicationsCount: index % 35,
@@ -146,7 +148,7 @@ const seedInternships = async () => {
   await connectValkey();
 
   const internships = generateSeedInternships(100);
-  const deletion = await Job.deleteMany({ jobType: "internship" });
+  const deletion = await Job.deleteMany({ seedSource: "demo_internships" });
   const insertion = await Job.collection.insertMany(internships, {
     ordered: true,
   });

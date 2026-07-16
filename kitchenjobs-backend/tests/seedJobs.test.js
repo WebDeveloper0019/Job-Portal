@@ -39,11 +39,13 @@ test("100-job seed covers all active job-page filter values", () => {
   }
 });
 
-test("seed replaces only jobs and invalidates the jobs cache", () => {
+test("seed replaces only demo jobs and cannot delete recruiter jobs", () => {
   assert.match(
     source,
-    /Job\.deleteMany\(\{ jobType: \{ \$ne: "internship" \} \}\)/
+    /Job\.deleteMany\(\{ seedSource: "demo_jobs" \}\)/
   );
+  assert.match(source, /seedSource: "demo_jobs"/);
+  assert.doesNotMatch(source, /deleteMany\(\{ jobType:/);
   assert.match(source, /Job\.collection\.insertMany/);
   assert.match(source, /bumpCacheVersion\("jobs"\)/);
   assert.doesNotMatch(source, /User\.deleteMany|Application\.deleteMany/);

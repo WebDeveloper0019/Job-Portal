@@ -57,7 +57,7 @@ const loadGoogleScript = () => {
   return googleScriptPromise;
 };
 
-export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "" } = {}) => {
+export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", registrationConsents } = {}) => {
   const dispatch = useAppDispatch();
   const timeoutRef = useRef(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -82,6 +82,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "" } = 
         body: JSON.stringify({
           accessToken,
           role,
+          ...(registrationConsents || {}),
         }),
       });
 
@@ -101,7 +102,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "" } = 
         }),
       });
     },
-    [dispatch, intent, redirectTo, role]
+    [dispatch, intent, redirectTo, role, registrationConsents]
   );
 
   const startGoogleAuth = useCallback(async () => {

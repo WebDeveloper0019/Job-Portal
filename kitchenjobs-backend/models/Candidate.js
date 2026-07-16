@@ -58,6 +58,7 @@ const jobPreferencesSchema = new mongoose.Schema(
   {
     preferredRoles: [{ type: String, trim: true, maxlength: 80 }],
     preferredLocations: [{ type: String, trim: true, maxlength: 80 }],
+    preferredIndustries: [{ type: String, trim: true, maxlength: 80 }],
     expectedSalaryMin: { type: Number, min: 0, max: 12000000 },
     expectedSalaryMax: {
       type: Number,
@@ -82,7 +83,7 @@ const jobPreferencesSchema = new mongoose.Schema(
     jobTypes: [
       {
         type: String,
-        enum: ["full_time", "part_time", "internship", "contract", "temporary"],
+        enum: ["full_time", "part_time", "internship", "contract", "freelance", "temporary"],
       },
     ],
     shiftTypes: [
@@ -135,6 +136,13 @@ const candidateSettingsSchema = new mongoose.Schema(
       default: "public",
     },
     emailNotifications: { type: Boolean, default: true },
+    whatsappNotifications: { type: Boolean, default: true },
+    emailJobAlertsConsent: { type: Boolean, default: false },
+    emailJobAlertsConsentedAt: Date,
+    whatsappJobAlertsConsent: { type: Boolean, default: false },
+    whatsappJobAlertsConsentedAt: Date,
+    jobAlertReminderHours: { type: Number, min: 1, max: 720, default: 24 },
+    timezone: { type: String, trim: true, maxlength: 80, default: "Asia/Kolkata" },
     smsNotifications: { type: Boolean, default: true },
     jobAlerts: { type: Boolean, default: true },
     recruiterMessages: { type: Boolean, default: true },

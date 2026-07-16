@@ -157,7 +157,7 @@ export default function RecruiterAccountSettingsPage() {
       setError("Company website must start with https://");
       return;
     }
-    if (!/^https:\/\/(www\.)?instagram\.com\//i.test(form.socialLinks.instagram.trim())) {
+    if (form.socialLinks.instagram.trim() && !/^https:\/\/(www\.)?instagram\.com\//i.test(form.socialLinks.instagram.trim())) {
       setError("Enter a valid HTTPS company Instagram link.");
       return;
     }

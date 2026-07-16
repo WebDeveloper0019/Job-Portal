@@ -74,17 +74,47 @@ test("recruiter cannot publish without verification or job credits", () => {
   );
 });
 
-test("recruiter create job flow uses atomic credit deduction and refund guard", async () => {
+test("recruiter create job flow commits the credit and job atomically", async () => {
   const recruiter = await read("../controllers/recruiterController.js");
   const model = await read("../models/Recruiter.js");
 
   assert.match(recruiter, /assertRecruiterCanPublishJob/);
   assert.match(recruiter, /"plan\.availableJobCredits": \{ \$gt: 0 \}/);
   assert.match(recruiter, /\$inc: \{ "plan\.availableJobCredits": -1 \}/);
-  assert.match(recruiter, /\$inc: \{ "plan\.availableJobCredits": 1 \}/);
+  assert.match(recruiter, /session\.withTransaction/);
+  assert.match(recruiter, /Job\.create\(\[buildJobDocument\(\)\], \{ session \}\)/);
   assert.match(model, /candidateUnlocks/);
   assert.match(model, /aiCredits/);
   assert.match(model, /featuredJobCredits/);
+});
+
+test("a job already pending review cannot be published or charged again", async () => {
+  const recruiter = await read("../controllers/recruiterController.js");
+
+  assert.match(
+    recruiter,
+    /job\.status === "draft" && job\.moderationStatus === "pending"/
+  );
+  assert.match(recruiter, /This job is already pending review/);
+});
+
+test("approved jobs allow one description-only recruiter correction", async () => {
+  const recruiter = await read("../controllers/recruiterController.js");
+  const jobModel = await read("../models/Job.js");
+
+  assert.match(jobModel, /recruiterDescriptionEditedAt/);
+  assert.match(recruiter, /only the job description can be edited once/);
+  assert.match(recruiter, /job\.recruiterDescriptionEditedAt = new Date\(\)/);
+  assert.match(recruiter, /The job remains active/);
+});
+
+test("job credit is charged once and retained across moderation resubmission", async () => {
+  const recruiter = await read("../controllers/recruiterController.js");
+  const jobModel = await read("../models/Job.js");
+
+  assert.match(jobModel, /postingCreditChargedAt/);
+  assert.match(recruiter, /shouldChargeCredit = shouldPublish && !job\.postingCreditChargedAt/);
+  assert.match(recruiter, /job\.postingCreditChargedAt = job\.postingCreditChargedAt \|\| new Date\(\)/);
 });
 
 test("recruiter interview scheduling requires credits except unlimited plans", () => {

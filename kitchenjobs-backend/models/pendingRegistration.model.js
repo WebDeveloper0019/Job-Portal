@@ -42,6 +42,7 @@ const pendingRegistrationSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    consents: { type: mongoose.Schema.Types.Mixed, required: true },
   },
   { timestamps: true }
 );

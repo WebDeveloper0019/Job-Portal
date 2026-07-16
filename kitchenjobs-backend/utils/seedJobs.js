@@ -130,6 +130,8 @@ const buildJobs = (count = 100) =>
         description: `${companyName} operates professional hotel, restaurant, bakery, and guest-service teams across India.`,
       },
       status: "active",
+      moderationStatus: "approved",
+      seedSource: "demo_jobs",
       isFeatured: index % 10 === 0,
       isUrgent: index % 7 === 0,
       applicationsCount: index % 45,
@@ -151,7 +153,7 @@ const seedJobs = async () => {
   await connectValkey();
 
   const jobs = buildJobs(100);
-  const deletion = await Job.deleteMany({ jobType: { $ne: "internship" } });
+  const deletion = await Job.deleteMany({ seedSource: "demo_jobs" });
   const insertion = await Job.collection.insertMany(jobs, { ordered: true });
   await bumpCacheVersion("jobs");
 

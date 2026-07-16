@@ -39,6 +39,11 @@ const allowedProfileFields = [
 const allowedSettingsFields = [
   "profileVisibility",
   "emailNotifications",
+  "whatsappNotifications",
+  "emailJobAlertsConsent",
+  "whatsappJobAlertsConsent",
+  "jobAlertReminderHours",
+  "timezone",
   "smsNotifications",
   "jobAlerts",
   "recruiterMessages",
@@ -241,12 +246,14 @@ const syncCandidateProfileCompletion = async (candidate) => {
 const getOrCreateCandidate = async (userId) => {
   let candidate = await Candidate.findOne({ user: userId }).populate(
     "user",
-    "name email phone role avatar +avatarKey"
+    "name email phone role avatar consents +avatarKey"
   );
 
   if (!candidate) {
-    candidate = await Candidate.create({ user: userId });
-    candidate = await candidate.populate("user", "name email phone role avatar +avatarKey");
+    const user = await User.findById(userId).select("consents").lean();
+    const alertConsent = user?.consents?.jobAlertsAndNewsletter;
+    candidate = await Candidate.create({ user: userId, settings: { emailJobAlertsConsent: alertConsent?.accepted === true, emailJobAlertsConsentedAt: alertConsent?.acceptedAt } });
+    candidate = await candidate.populate("user", "name email phone role avatar consents +avatarKey");
   }
 
   return candidate;
@@ -744,10 +751,15 @@ export const getCandidateAvatar = asyncHandler(async (req, res) => {
 
 export const updateCandidateSettings = asyncHandler(async (req, res) => {
   const settings = pickAllowedFields(req.body, allowedSettingsFields);
+  const updates = Object.fromEntries(Object.entries(settings).map(([key, value]) => [`settings.${key}`, value]));
+  if (settings.emailJobAlertsConsent === true) updates["settings.emailJobAlertsConsentedAt"] = new Date();
+  if (settings.emailJobAlertsConsent === false) updates["settings.emailJobAlertsConsentedAt"] = null;
+  if (settings.whatsappJobAlertsConsent === true) updates["settings.whatsappJobAlertsConsentedAt"] = new Date();
+  if (settings.whatsappJobAlertsConsent === false) updates["settings.whatsappJobAlertsConsentedAt"] = null;
 
   const candidate = await Candidate.findOneAndUpdate(
     { user: req.user._id },
-    { $set: { settings } },
+    { $set: updates },
     { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
 

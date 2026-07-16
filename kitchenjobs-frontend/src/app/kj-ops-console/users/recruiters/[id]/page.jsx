@@ -53,6 +53,7 @@ const formatDate = (value) => {
 };
 
 const formatNumber = (value = 0) => new Intl.NumberFormat("en-IN").format(Number(value || 0));
+const consentRows = (consents = {}) => [["Terms and Conditions", consents.terms], ["Phone and email contact", consents.contactByPhoneAndEmail], ["Updates and newsletter", consents.jobAlertsAndNewsletter]];
 
 const verificationDocumentLabels = {
   registration: "GST / Registration proof",
@@ -407,6 +408,11 @@ export default function AdminRecruiterDetailPage() {
         <StatCard title="Applications" value={formatNumber(totalApplications)} icon={UserCheck} tone="amber" />
         <StatCard title="Revenue" value={billingStats.revenue || "₹0"} icon={IndianRupee} />
       </div>
+
+      <SectionCard title="Registration consent audit" description="Consent decisions captured during recruiter registration.">
+        <div className="grid gap-3 md:grid-cols-3">{consentRows(user?.consents).map(([label, consent]) => <div key={label} className={`rounded-xl border p-4 ${consent?.accepted ? "border-emerald-100 bg-emerald-50" : "border-gray-200 bg-gray-50"}`}><div className="flex items-center gap-2">{consent?.accepted ? <CheckCircle2 size={16} className="text-emerald-600" /> : <XCircle size={16} className="text-gray-400" />}<p className="text-sm font-black">{label}</p></div><p className="mt-2 text-xs font-bold">{consent?.accepted ? "Accepted" : "Not accepted"}</p><p className="mt-1 text-xs text-gray-500">Decided: {formatDate(consent?.decidedAt)}</p><p className="mt-1 text-xs text-gray-500">Policy: {consent?.policyVersion || "Legacy account"}</p></div>)}</div>
+        <p className="mt-4 text-xs text-gray-500">Source: <span className="font-bold">{String(user?.consents?.registrationSource || "legacy").replaceAll("_", " ")}</span> · IP: <span className="font-bold">{user?.consents?.ipAddress || "Not recorded"}</span></p>
+      </SectionCard>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <SectionCard

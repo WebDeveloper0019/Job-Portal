@@ -38,7 +38,6 @@ const adminAssignmentSchema = new mongoose.Schema(
     isOwner: {
       type: Boolean,
       default: false,
-      index: true,
     },
     modules: [
       {

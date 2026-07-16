@@ -286,6 +286,26 @@ const verifyGoogleCredential = async ({ idToken, accessToken }) => {
   throw new Error("Google token is required.");
 };
 
+const TERMS_POLICY_VERSION = process.env.TERMS_POLICY_VERSION || "2026-07-15";
+const CONTACT_CONSENT_VERSION = process.env.CONTACT_CONSENT_VERSION || "2026-07-15";
+const JOB_ALERT_CONSENT_VERSION = process.env.JOB_ALERT_CONSENT_VERSION || "2026-07-15";
+const buildRegistrationConsents = (req, source) => {
+  const now = new Date();
+  const termsAccepted = req.body?.termsAccepted === true;
+  const contactAccepted = req.body?.contactConsent === true;
+  const alertsAccepted = req.body?.jobAlertsNewsletterConsent === true;
+  const decision = (accepted, policyVersion) => ({ accepted, decidedAt: now, acceptedAt: accepted ? now : undefined, policyVersion });
+  return {
+    terms: decision(termsAccepted, TERMS_POLICY_VERSION),
+    contactByPhoneAndEmail: decision(contactAccepted, CONTACT_CONSENT_VERSION),
+    jobAlertsAndNewsletter: decision(alertsAccepted, JOB_ALERT_CONSENT_VERSION),
+    registrationSource: source,
+    recordedAt: now,
+    ipAddress: String(req.ip || "").slice(0, 80),
+    userAgent: String(req.get("user-agent") || "").slice(0, 500),
+  };
+};
+
 export const register = async (req, res) => {
   return res.status(400).json({
     success: false,
@@ -297,6 +317,11 @@ export const sendRegistrationOtp = async (req, res) => {
   const { name, email, phone, password, role } = sanitizeRegistrationInput(
     req.body
   );
+  const consents = buildRegistrationConsents(req, "phone_otp");
+
+  if (!consents.terms.accepted) {
+    return res.status(400).json({ success: false, code: "TERMS_CONSENT_REQUIRED", message: "You must accept the Terms and Conditions to create an account.", fieldErrors: { termsAccepted: "Accept the Terms and Conditions to continue." } });
+  }
 
   if (!name || !email || !phone || !password || !role) {
     return res.status(400).json({
@@ -374,6 +399,7 @@ export const sendRegistrationOtp = async (req, res) => {
     role,
     otpHash,
     otpExpiresAt,
+    consents,
   }, OTP_EXPIRY_MINUTES * 60);
 
   const hasMsg91 = isMsg91OtpConfigured("registration");
@@ -501,6 +527,7 @@ export const verifyRegistrationOtp = async (req, res) => {
     passwordAlreadyHashed: true,
     role: pendingRegistration.role,
     isPhoneVerified: true,
+    consents: pendingRegistration.consents,
   });
 
   await deletePendingRegistration({
@@ -1004,6 +1031,11 @@ export const googleAuth = async (req, res) => {
         });
       }
 
+      const consents = buildRegistrationConsents(req, "google");
+      if (!consents.terms.accepted) {
+        return res.status(400).json({ success: false, code: "TERMS_CONSENT_REQUIRED", message: "Accept the Terms and Conditions before creating an account with Google." });
+      }
+
       user = await User.create({
         name: sanitizeName(googleUser.name || normalizedEmail.split("@")[0]),
         email: normalizedEmail,
@@ -1012,6 +1044,7 @@ export const googleAuth = async (req, res) => {
         authProvider: "google",
         googleId: googleUser.sub,
         isEmailVerified: true,
+        consents,
       });
       isNewGoogleUser = true;
     }

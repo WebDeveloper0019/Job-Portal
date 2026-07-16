@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, BriefcaseBusiness, CheckCircle2, FileText, Loader2, MapPin, Plus, X } from "lucide-react";
+import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Clock3, FileText, Loader2, MapPin, Plus, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
@@ -29,6 +29,7 @@ const jobTypeOptions = [
   ["contract", "Contract"],
   ["internship", "Internship"],
   ["temporary", "Temporary"],
+  ["freelance", "Freelance"],
 ];
 
 const workModeOptions = [
@@ -290,6 +291,9 @@ export default function EditRecruiterJobPage() {
   }, [jobId]);
 
   const jobTitle = useMemo(() => form.title || job?.title || "Edit job post", [form.title, job?.title]);
+  const isApprovedListing =
+    job?.moderationStatus === "approved" && ["active", "paused"].includes(job?.status);
+  const descriptionEditUsed = Boolean(job?.recruiterDescriptionEditedAt);
   const screeningQuestionLimit = getCustomQuestionLimit(planName);
   const effectiveQuestionLimit = Math.max(screeningQuestionLimit, initialQuestionCount);
 
@@ -359,7 +363,19 @@ export default function EditRecruiterJobPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
-    if (!validate()) return;
+    if (isApprovedListing) {
+      const description = form.description.trim();
+      if (description.length < 40) {
+        setFieldErrors({ description: "Add a clear description of at least 40 characters." });
+        return;
+      }
+      if (description === String(job?.description || "").trim()) {
+        setFieldErrors({ description: "Change the description before saving." });
+        return;
+      }
+    } else if (!validate()) {
+      return;
+    }
 
     setSaving(true);
     try {
@@ -368,7 +384,11 @@ export default function EditRecruiterJobPage() {
       const shouldPublish = action === "publish";
       const response = await apiFetch(`/recruiter/jobs/${jobId}`, {
         method: "PATCH",
-        body: JSON.stringify({ ...buildPayload(form), publish: shouldPublish }),
+        body: JSON.stringify(
+          isApprovedListing
+            ? { description: form.description.trim() }
+            : { ...buildPayload(form), publish: shouldPublish }
+        ),
       });
       await readApiJson(response, "Unable to update this job post.");
       router.push(`/recruiter/dashboard/${jobId}`);
@@ -380,6 +400,9 @@ export default function EditRecruiterJobPage() {
       setSaving(false);
     }
   };
+
+  const isPendingReview =
+    job?.status === "draft" && job?.moderationStatus === "pending";
 
   if (loading) {
     return (
@@ -396,6 +419,65 @@ export default function EditRecruiterJobPage() {
         <Link href="/recruiter/dashboard" className="mt-4 inline-flex rounded-xl bg-white px-4 py-2 text-sm font-bold text-red-700">
           Back to dashboard
         </Link>
+      </div>
+    );
+  }
+
+  if (isApprovedListing) {
+    return (
+      <div className="space-y-6">
+        <div className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
+          <Link href={`/recruiter/dashboard/${jobId}`} className="inline-flex items-center gap-2 text-sm font-semibold text-orange-600">
+            <ArrowLeft className="h-4 w-4" />
+            Back to applications
+          </Link>
+          <p className="mt-4 text-sm font-bold uppercase tracking-[0.22em] text-emerald-600">Active job</p>
+          <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">{jobTitle}</h1>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Published job details are locked. You may correct the description once; the job will remain active and will not return to draft or moderation.
+          </p>
+        </div>
+
+        {error ? (
+          <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-semibold text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          <Card
+            title="One-time description correction"
+            description={descriptionEditUsed ? "The one-time edit has already been used." : "This is the only field that can be changed after activation."}
+            icon={FileText}
+          >
+            <Field label="Job description" error={fieldErrors.description}>
+              <Textarea
+                value={form.description}
+                onChange={(event) => updateField("description", event.target.value)}
+                disabled={descriptionEditUsed}
+                className={descriptionEditUsed ? "cursor-not-allowed bg-slate-50 text-slate-500" : ""}
+              />
+            </Field>
+            <p className="mt-3 text-xs font-semibold text-slate-500">
+              Job title, category, type, location, salary, experience, skills, benefits and application questions cannot be changed.
+            </p>
+          </Card>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:flex-row sm:justify-end">
+            <Link href={`/recruiter/dashboard/${jobId}`} className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 px-5 text-sm font-bold text-slate-600 hover:bg-gray-50">
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              data-mode="save"
+              disabled={saving || descriptionEditUsed}
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-6 text-sm font-black text-white shadow-lg shadow-orange-200 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+              {descriptionEditUsed ? "Description Edit Used" : saving ? "Saving..." : "Save One-Time Correction"}
+            </button>
+          </div>
+        </form>
       </div>
     );
   }
@@ -651,7 +733,16 @@ export default function EditRecruiterJobPage() {
           <Link href={`/recruiter/dashboard/${jobId}`} className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 px-5 text-sm font-bold text-slate-600 hover:bg-gray-50">
             Cancel
           </Link>
-          {job?.status !== "active" ? (
+          {isPendingReview ? (
+            <button
+              type="button"
+              disabled
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-50 px-6 text-sm font-black text-blue-700"
+            >
+              <Clock3 className="h-4 w-4" />
+              Pending Review
+            </button>
+          ) : job?.status !== "active" ? (
             <button
               type="submit"
               data-mode="publish"
@@ -664,7 +755,7 @@ export default function EditRecruiterJobPage() {
               ) : (
                 <CheckCircle2 className="h-4 w-4" />
               )}
-              {saving && submitMode === "publish" ? "Publishing..." : "Publish Draft"}
+              {saving && submitMode === "publish" ? "Submitting..." : "Submit for Review"}
             </button>
           ) : null}
           <button

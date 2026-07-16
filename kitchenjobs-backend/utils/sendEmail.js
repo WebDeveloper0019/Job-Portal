@@ -36,6 +36,8 @@ export const sendEmail = async ({
   replyTo,
   from = process.env.EMAIL_FROM,
   tags,
+  idempotencyKey,
+  headers,
 }) => {
   const recipients = normalizeRecipients(to);
 
@@ -55,9 +57,13 @@ export const sendEmail = async ({
     text,
     replyTo: replyTo?.trim() || undefined,
     tags,
+    headers,
   };
 
-  const { data, error } = await getResendClient().emails.send(payload);
+  const { data, error } = await getResendClient().emails.send(
+    payload,
+    idempotencyKey ? { idempotencyKey } : undefined
+  );
 
   if (error) {
     await Promise.allSettled(

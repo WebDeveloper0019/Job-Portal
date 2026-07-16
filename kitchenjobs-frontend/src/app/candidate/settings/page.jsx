@@ -20,6 +20,18 @@ import { useCandidateLanguage } from "@/components/candidate/CandidateLanguagePr
 
 const notificationSettings = [
   {
+    title: "Email job alerts (opt in)",
+    key: "emailJobAlertsConsent",
+    text: "I explicitly consent to personalized job-alert emails. Every email includes an unsubscribe link.",
+    enabled: false,
+  },
+  {
+    title: "WhatsApp job reminders (opt in)",
+    key: "whatsappJobAlertsConsent",
+    text: "I explicitly consent to WhatsApp reminders for matched jobs I have not opened, saved or applied to.",
+    enabled: false,
+  },
+  {
     titleKey: "jobAlerts",
     key: "jobAlerts",
     textKey: "jobAlertsText",
@@ -33,6 +45,15 @@ const notificationSettings = [
     enabled: true,
   },
  
+];
+
+const employmentTypes = [
+  ["full_time", "Full-Time"],
+  ["part_time", "Part-Time"],
+  ["internship", "Internship"],
+  ["contract", "Contract"],
+  ["freelance", "Freelance"],
+  ["temporary", "Temporary"],
 ];
 
 export default function CandidateSettingsPage() {
@@ -58,10 +79,16 @@ export default function CandidateSettingsPage() {
   const [settings, setSettings] = useState({
     profileVisibility: "public",
     emailNotifications: true,
+    whatsappNotifications: true,
+    emailJobAlertsConsent: false,
+    whatsappJobAlertsConsent: false,
+    jobAlertReminderHours: 24,
+    timezone: "Asia/Kolkata",
     smsNotifications: true,
     jobAlerts: true,
     recruiterMessages: true,
   });
+  const [preferredEmploymentTypes, setPreferredEmploymentTypes] = useState([]);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [securityMessage, setSecurityMessage] = useState("");
@@ -79,6 +106,7 @@ export default function CandidateSettingsPage() {
         if (candidate?.settings) {
           setSettings((current) => ({ ...current, ...candidate.settings }));
         }
+        setPreferredEmploymentTypes(candidate?.jobPreferences?.jobTypes || []);
       })
       .catch(() => {});
   }, []);
@@ -129,7 +157,7 @@ export default function CandidateSettingsPage() {
     setSaving(true);
     setMessage("");
     try {
-      const [profileResponse, settingsResponse] = await Promise.all([
+      const [profileResponse, settingsResponse, alertPreferencesResponse] = await Promise.all([
         apiFetch("/candidate/me", {
           method: "PATCH",
           body: JSON.stringify({ headline }),
@@ -138,11 +166,17 @@ export default function CandidateSettingsPage() {
           method: "PATCH",
           body: JSON.stringify(settings),
         }),
+        apiFetch("/candidate/job-alerts/preferences", {
+          method: "PATCH",
+          body: JSON.stringify({ jobTypes: preferredEmploymentTypes }),
+        }),
       ]);
       const profileResult = await profileResponse.json().catch(() => ({}));
       const settingsResult = await settingsResponse.json().catch(() => ({}));
+      const alertPreferencesResult = await alertPreferencesResponse.json().catch(() => ({}));
       if (!profileResponse.ok) throw new Error(profileResult.message);
       if (!settingsResponse.ok) throw new Error(settingsResult.message);
+      if (!alertPreferencesResponse.ok) throw new Error(alertPreferencesResult.message);
       setMessage(t("settingsSaved"));
     } catch (error) {
       setMessage(error.message || t("settingsSaveError"));
@@ -339,10 +373,10 @@ export default function CandidateSettingsPage() {
             >
               <div>
                 <h3 className="font-bold text-[#1F2937]">
-                  {t(item.titleKey)}
+                  {item.title || t(item.titleKey)}
                 </h3>
                 <p className="mt-1 text-sm text-gray-500">
-                  {t(item.textKey)}
+                  {item.text || t(item.textKey)}
                 </p>
               </div>
 
@@ -366,6 +400,30 @@ export default function CandidateSettingsPage() {
               </button>
             </div>
           ))}
+          <label className="block rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+            <span className="font-bold text-[#1F2937]">WhatsApp reminder timing</span>
+            <span className="mt-1 block text-sm text-gray-500">Hours after the email before an unengaged job reminder is sent.</span>
+            <select value={settings.jobAlertReminderHours || 24} onChange={(event) => setSettings((current) => ({ ...current, jobAlertReminderHours: Number(event.target.value) }))} className="mt-3 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold">
+              <option value={6}>6 hours</option><option value={12}>12 hours</option><option value={24}>24 hours</option><option value={48}>48 hours</option><option value={72}>72 hours</option>
+            </select>
+          </label>
+          <label className="block rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+            <span className="font-bold text-[#1F2937]">Notification timezone</span>
+            <span className="mt-1 block text-sm text-gray-500">Quiet hours use this timezone. Alerts are held overnight and sent during daytime.</span>
+            <select value={settings.timezone || "Asia/Kolkata"} onChange={(event) => setSettings((current) => ({ ...current, timezone: event.target.value }))} className="mt-3 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-semibold">
+              <option value="Asia/Kolkata">India (Asia/Kolkata)</option><option value="Asia/Dubai">UAE (Asia/Dubai)</option><option value="Europe/London">United Kingdom</option><option value="America/New_York">US Eastern</option><option value="America/Los_Angeles">US Pacific</option><option value="Asia/Singapore">Singapore</option>
+            </select>
+          </label>
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+            <h3 className="font-bold text-[#1F2937]">Employment types for job alerts</h3>
+            <p className="mt-1 text-sm text-gray-500">Only selected types are eligible. Leave all unselected to receive any employment type.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {employmentTypes.map(([value, label]) => {
+                const selected = preferredEmploymentTypes.includes(value);
+                return <button key={value} type="button" onClick={() => setPreferredEmploymentTypes((current) => selected ? current.filter((item) => item !== value) : [...current, value])} className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${selected ? "border-orange-500 bg-orange-50 text-orange-700" : "border-gray-200 bg-white text-gray-600"}`}>{label}</button>;
+              })}
+            </div>
+          </div>
         </div>
       </section>
 {/* {t("dangerZone")} */}

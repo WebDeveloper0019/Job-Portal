@@ -32,6 +32,7 @@ export default function JobActions({ jobId, title, compact = false }) {
     Promise.all([
       apiFetch(`/candidate/saved-jobs/${jobId}/status`).then(readJson),
       apiFetch(`/candidate/jobs/${jobId}/application-status`).then(readJson),
+      apiFetch(`/candidate/job-alerts/${jobId}/view`, { method: "POST" }).then(readJson),
     ])
       .then(([savedResult, applicationResult]) => {
         if (!active) return;

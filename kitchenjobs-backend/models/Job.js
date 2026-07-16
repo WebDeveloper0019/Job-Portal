@@ -138,7 +138,7 @@ const jobSchema = new mongoose.Schema(
     },
     jobType: {
       type: String,
-      enum: ["full_time", "part_time", "contract", "internship", "temporary"],
+      enum: ["full_time", "part_time", "contract", "internship", "freelance", "temporary"],
       required: true,
       default: "full_time",
       index: true,
@@ -183,6 +183,16 @@ const jobSchema = new mongoose.Schema(
       type: companySnapshotSchema,
       required: true,
     },
+    companyId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Company",
+      index: true,
+    },
+    outletId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "CompanyLocation",
+      index: true,
+    },
     postedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
@@ -194,6 +204,18 @@ const jobSchema = new mongoose.Schema(
       default: "active",
       index: true,
     },
+    moderationStatus: {
+      type: String,
+      enum: ["not_submitted", "pending", "approved", "needs_changes", "rejected", "flagged", "suspended"],
+      default: "approved",
+      index: true,
+    },
+    moderationNote: { type: String, trim: true, maxlength: 1000 },
+    isFilled: { type: Boolean, default: false, index: true },
+    recruiterDescriptionEditedAt: { type: Date },
+    postingCreditChargedAt: { type: Date },
+    postingDurationDays: { type: Number, min: 1, max: 365 },
+    seedSource: { type: String, trim: true, index: true },
     isFeatured: { type: Boolean, default: false, index: true },
     isUrgent: { type: Boolean, default: false },
     views: { type: Number, min: 0, default: 0 },
@@ -212,6 +234,7 @@ jobSchema.index({
   description: "text",
 });
 jobSchema.index({ status: 1, publishedAt: -1, _id: -1 });
+jobSchema.index({ companyId: 1, status: 1, moderationStatus: 1, publishedAt: -1 });
 jobSchema.index({
   status: 1,
   category: 1,

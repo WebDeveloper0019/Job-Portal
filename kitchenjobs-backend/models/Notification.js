@@ -16,6 +16,7 @@ const notificationSchema = new mongoose.Schema(
         "interview_reminder",
         "verification_approved",
         "verification_rejected",
+        "job_alert",
         "system",
       ],
       required: true,
@@ -35,7 +36,7 @@ const notificationSchema = new mongoose.Schema(
     },
     entityType: {
       type: String,
-      enum: ["application", "job", "recruiter", "candidate", "verification", "system"],
+      enum: ["application", "job", "recruiter", "candidate", "verification", "company_review", "system"],
       default: "system",
     },
     entityId: {

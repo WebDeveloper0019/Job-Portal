@@ -3,6 +3,7 @@ import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { getSafePagination } from "../utils/querySafety.js";
+import { markJobEngagement } from "../services/jobAlerts/service.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -10,6 +11,7 @@ const jobTypeLabels = {
   contract: "Contract",
   internship: "Internship",
   temporary: "Temporary",
+  freelance: "Freelance",
 };
 
 const periodLabels = {
@@ -72,6 +74,7 @@ export const saveJob = asyncHandler(async (req, res) => {
     { $setOnInsert: { candidateUser: req.user._id, job: job._id } },
     { new: true, upsert: true }
   ).populate("job");
+  await markJobEngagement({ candidateUser: req.user._id, job: job._id, type: "saved" }).catch(() => null);
 
   res.status(201).json({
     success: true,

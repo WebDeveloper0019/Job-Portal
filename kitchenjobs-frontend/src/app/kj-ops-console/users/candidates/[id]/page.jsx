@@ -33,6 +33,12 @@ const formatDate = (value) =>
       }).format(new Date(value))
     : "-";
 
+const consentRows = (consents = {}) => [
+  ["Terms and Conditions", consents.terms],
+  ["Phone and email contact", consents.contactByPhoneAndEmail],
+  ["Job alerts and newsletter", consents.jobAlertsAndNewsletter],
+];
+
 const getDeletionInfo = (user = {}) => {
   if (!user.deletionScheduledAt) return null;
   const scheduledAt = new Date(user.deletionScheduledAt);
@@ -102,6 +108,7 @@ export default function AdminCandidateDetailPage() {
   const isBlocked = candidate?.user?.status === "blocked";
   const isDeleted = candidate?.user?.status === "deleted";
   const deletionInfo = getDeletionInfo(candidate?.user);
+  const consents = candidate?.user?.consents || {};
 
 
   const reviewCandidateAvatar = async (decision) => {
@@ -245,6 +252,17 @@ export default function AdminCandidateDetailPage() {
           </div>
         </SectionCard>
       ) : null}
+      <SectionCard title="Registration consent audit" description="Immutable registration decisions with the policy version and decision date recorded by the backend.">
+        <div className="grid gap-3 md:grid-cols-3">
+          {consentRows(consents).map(([label, consent]) => <div key={label} className={`rounded-2xl border p-4 ${consent?.accepted ? "border-emerald-100 bg-emerald-50" : "border-gray-200 bg-gray-50"}`}>
+            <div className="flex items-center gap-2">{consent?.accepted ? <CheckCircle2 size={17} className="text-emerald-600" /> : <XCircle size={17} className="text-gray-400" />}<p className="text-sm font-black text-gray-900">{label}</p></div>
+            <p className={`mt-2 text-xs font-bold ${consent?.accepted ? "text-emerald-700" : "text-gray-500"}`}>{consent?.accepted ? "Accepted" : "Not accepted"}</p>
+            <p className="mt-1 text-xs text-gray-500">Decided: {formatDate(consent?.decidedAt)}</p>
+            <p className="mt-1 text-xs text-gray-500">Policy: {consent?.policyVersion || "Legacy account"}</p>
+          </div>)}
+        </div>
+        <div className="mt-4 rounded-xl border border-gray-100 bg-white p-4 text-xs text-gray-600"><p>Source: <span className="font-bold">{String(consents.registrationSource || "legacy").replaceAll("_", " ")}</span></p><p className="mt-1">Recorded: <span className="font-bold">{formatDate(consents.recordedAt)}</span></p><p className="mt-1 break-all">Registration IP: <span className="font-bold">{consents.ipAddress || "Not recorded"}</span></p></div>
+      </SectionCard>
       <SectionCard title="Profile photo review" description="New candidate profile photos appear only after admin approval.">
         {candidate.avatarReview?.status === "pending" ? (
           <div className="flex flex-col gap-5 md:flex-row md:items-center">

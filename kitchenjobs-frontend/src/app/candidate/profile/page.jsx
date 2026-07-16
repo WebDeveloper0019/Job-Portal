@@ -358,7 +358,7 @@ const formatDateInput = (value) => (value ? String(value).slice(0, 10) : "");
 
 const normalizeJobType = (jobType = "") => {
   const normalized = String(jobType).toLowerCase().replace(/[\s-]+/g, "_");
-  return ["full_time", "part_time", "internship", "contract", "temporary"].includes(normalized)
+  return ["full_time", "part_time", "internship", "contract", "freelance", "temporary"].includes(normalized)
     ? normalized
     : "full_time";
 };
@@ -1875,7 +1875,7 @@ function PreferencesForm({ formData, updateField, cityOptions, roleOptions, upda
       <FormGrid>
       <Field label="Preferred role" value={formData.preferredRole} suggestions={roleOptions} onChange={(value) => { updateField("preferredRole", value); updateSuggestions("job_role", value); }} />
       <Field label="Preferred location" value={formData.preferredLocation} suggestions={cityOptions} onChange={(value) => { updateField("preferredLocation", value); updateSuggestions("city", value, { country: formData.country }); }} />
-      <Field label="Job type" value={formData.jobType} options={[{ label: "Full Time", value: "full_time" }, { label: "Part Time", value: "part_time" }, { label: "Internship", value: "internship" }, { label: "Contract", value: "contract" }]} onChange={(value) => updateField("jobType", value)} />
+      <Field label="Job type" value={formData.jobType} options={[{ label: "Full Time", value: "full_time" }, { label: "Part Time", value: "part_time" }, { label: "Internship", value: "internship" }, { label: "Contract", value: "contract" }, { label: "Freelance", value: "freelance" }, { label: "Temporary", value: "temporary" }]} onChange={(value) => updateField("jobType", value)} />
       <SalaryRangeField label="Expected salary" minValue={formData.expectedSalaryMin} maxValue={formData.expectedSalaryMax} period={formData.salaryPeriod} onMinChange={(value) => updateField("expectedSalaryMin", value)} onMaxChange={(value) => updateField("expectedSalaryMax", value)} onPeriodChange={(value) => { updateField("salaryPeriod", value); updateField("expectedSalaryMin", ""); updateField("expectedSalaryMax", ""); }} />
       <Field label="Availability" value={formData.availabilityStatus} options={[{ label: "Actively looking", value: "actively_looking" }, { label: "Open to offers", value: "open_to_offers" }, { label: "Not looking", value: "not_looking" }]} onChange={(value) => updateField("availabilityStatus", value)} />
       <Field label="Notice period" value={formData.noticePeriod} suggestions={["Immediate", "7 days", "15 days", "30 days", "45 days", "60 days"]} onChange={(value) => updateField("noticePeriod", value)} />
@@ -2078,7 +2078,7 @@ function SummaryForm({ formData, updateField }) {
 }
 
 function labelJobType(value) {
-  return { full_time: "Full Time", part_time: "Part Time", internship: "Internship", contract: "Contract", temporary: "Temporary" }[value] || value || "Not added";
+  return { full_time: "Full Time", part_time: "Part Time", internship: "Internship", contract: "Contract", freelance: "Freelance", temporary: "Temporary" }[value] || value || "Not added";
 }
 
 function labelAvailability(value) {

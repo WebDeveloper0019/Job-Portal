@@ -63,6 +63,9 @@ const initialForm = {
   phone: "",
   password: "",
   otp: "",
+  termsAccepted: false,
+  contactConsent: false,
+  jobAlertsNewsletterConsent: false,
 };
 
 const persistAuth = ({ user }) => {
@@ -82,16 +85,17 @@ export default function RecruiterRegisterPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "recruiter",
+    registrationConsents: { termsAccepted: formData.termsAccepted, contactConsent: formData.contactConsent, jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent },
   });
 
   const handleChange = (event) => {
-    const { name, value } = event.target;
+    const { name, value, type, checked } = event.target;
     const nextValue =
       name === "phone"
         ? value.replace(/\D/g, "").slice(0, 10)
         : name === "otp"
         ? value.replace(/\D/g, "").slice(0, 8)
-        : value;
+        : type === "checkbox" ? checked : value;
 
     setFormData((current) => ({
       ...current,
@@ -137,6 +141,7 @@ export default function RecruiterRegisterPage() {
       errors.password =
         "Use 8-72 chars with uppercase, lowercase, number and special character.";
     }
+    if (!formData.termsAccepted) errors.termsAccepted = "Accept the Terms and Conditions to continue.";
 
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -172,6 +177,9 @@ export default function RecruiterRegisterPage() {
           phone: formData.phone,
           password: formData.password,
           role: "recruiter",
+          termsAccepted: formData.termsAccepted,
+          contactConsent: formData.contactConsent,
+          jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent,
         }),
       });
 
@@ -271,7 +279,10 @@ export default function RecruiterRegisterPage() {
 
             <button
               type="button"
-              onClick={startGoogleAuth}
+              onClick={() => {
+                if (!formData.termsAccepted) { setFieldErrors((current) => ({ ...current, termsAccepted: "Accept the Terms and Conditions to continue with Google." })); return; }
+                startGoogleAuth();
+              }}
               disabled={isGoogleLoading}
               className="mt-7 inline-flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-[#FFFCFA] text-sm font-semibold text-gray-700 shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:bg-white hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
             >
@@ -427,6 +438,13 @@ export default function RecruiterRegisterPage() {
                   </p>
                 )}
               </div>
+
+              {!otpSent ? <div className="space-y-2.5 rounded-xl border border-orange-100 bg-orange-50/30 p-3.5">
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700"><input type="checkbox" name="termsAccepted" checked={formData.termsAccepted} onChange={handleChange} className="mt-1 h-4 w-4 accent-orange-500" /><span>I accept the <Link href="/terms-conditions" target="_blank" className="font-bold text-orange-600 hover:underline">Terms &amp; Conditions</Link> and <Link href="/privacy-policy" target="_blank" className="font-bold text-orange-600 hover:underline">Privacy Policy</Link>. <span className="font-bold text-red-500">*</span></span></label>
+                {fieldErrors.termsAccepted ? <p className="text-xs font-medium text-red-500">{fieldErrors.termsAccepted}</p> : null}
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700"><input type="checkbox" name="contactConsent" checked={formData.contactConsent} onChange={handleChange} className="mt-1 h-4 w-4 accent-orange-500" /><span>I allow KitchenJobs to use my phone number and email address to contact me.</span></label>
+                <label className="flex cursor-pointer items-start gap-2.5 text-sm leading-5 text-gray-700"><input type="checkbox" name="jobAlertsNewsletterConsent" checked={formData.jobAlertsNewsletterConsent} onChange={handleChange} className="mt-1 h-4 w-4 accent-orange-500" /><span>Send me updates and newsletters by email.</span></label>
+              </div> : null}
 
               {otpSent && (
                 <div>

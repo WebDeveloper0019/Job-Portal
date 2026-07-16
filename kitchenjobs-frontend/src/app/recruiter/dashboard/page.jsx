@@ -17,9 +17,34 @@ const statusLabels = {
 const statusStyles = {
   active: "bg-green-50 text-green-700",
   draft: "bg-yellow-50 text-yellow-700",
+  pending_review: "bg-blue-50 text-blue-700",
+  needs_changes: "bg-orange-50 text-orange-700",
+  rejected: "bg-red-50 text-red-600",
   paused: "bg-orange-50 text-orange-700",
   closed: "bg-gray-100 text-gray-600",
   expired: "bg-red-50 text-red-600",
+};
+
+const getJobDisplayStatus = (job) => {
+  if (job?.moderationStatus === "rejected") {
+    return { key: "rejected", label: "Rejected" };
+  }
+  if (job?.status === "draft") {
+    if (job.moderationStatus === "pending") {
+      return { key: "pending_review", label: "Pending Review" };
+    }
+    if (job.moderationStatus === "needs_changes") {
+      return { key: "needs_changes", label: "Changes Requested" };
+    }
+    if (job.moderationStatus === "rejected") {
+      return { key: "rejected", label: "Rejected" };
+    }
+  }
+
+  return {
+    key: job?.status || "draft",
+    label: statusLabels[job?.status] || job?.status || "Draft",
+  };
 };
 
 const jobTypeLabels = {
@@ -28,6 +53,7 @@ const jobTypeLabels = {
   contract: "Contract",
   internship: "Internship",
   temporary: "Temporary",
+  freelance: "Freelance",
 };
 
 const emptyStats = {};
@@ -424,10 +450,10 @@ export default function RecruiterDashboardPage() {
                   </div>
                   <span
                     className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${
-                      statusStyles[job.status] || "bg-gray-100 text-gray-600"
+                      statusStyles[getJobDisplayStatus(job).key] || "bg-gray-100 text-gray-600"
                     }`}
                   >
-                    {statusLabels[job.status] || job.status}
+                    {getJobDisplayStatus(job).label}
                   </span>
                 </div>
 
@@ -465,12 +491,14 @@ export default function RecruiterDashboardPage() {
                   >
                     View applications
                   </Link>
-                  <Link
-                    href={`/recruiter/jobs/${job._id}/edit`}
-                    className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-                  >
-                    Edit job
-                  </Link>
+                  {!(["closed", "expired"].includes(job.status) && job.moderationStatus === "approved") ? (
+                    <Link
+                      href={`/recruiter/jobs/${job._id}/edit`}
+                      className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+                    >
+                      Edit job
+                    </Link>
+                  ) : null}
                   {job.status === "active" && (
                     <button
                       type="button"
@@ -554,10 +582,10 @@ export default function RecruiterDashboardPage() {
                     <td className="px-6 py-5">
                       <span
                         className={`rounded-full px-4 py-1 text-xs font-semibold ${
-                          statusStyles[job.status] || "bg-gray-100 text-gray-600"
+                          statusStyles[getJobDisplayStatus(job).key] || "bg-gray-100 text-gray-600"
                         }`}
                       >
-                        {statusLabels[job.status] || job.status}
+                        {getJobDisplayStatus(job).label}
                       </span>
                     </td>
 
@@ -588,12 +616,14 @@ export default function RecruiterDashboardPage() {
                         >
                           View applications
                         </Link>
-                        <Link
-                          href={`/recruiter/jobs/${job._id}/edit`}
-                          className="rounded-xl border border-orange-200 px-4 py-2 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-                        >
-                          Edit
-                        </Link>
+                        {!(["closed", "expired"].includes(job.status) && job.moderationStatus === "approved") ? (
+                          <Link
+                            href={`/recruiter/jobs/${job._id}/edit`}
+                            className="rounded-xl border border-orange-200 px-4 py-2 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+                          >
+                            Edit
+                          </Link>
+                        ) : null}
                         {job.status === "active" && (
                           <button
                             type="button"

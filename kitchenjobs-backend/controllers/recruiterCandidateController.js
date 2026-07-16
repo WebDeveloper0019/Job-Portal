@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Candidate from "../models/Candidate.js";
 import Recruiter from "../models/Recruiter.js";
 import RecruiterCandidate from "../models/RecruiterCandidate.js";
+import Company from "../models/Company.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import {
@@ -29,6 +30,13 @@ const getRecruiterOrThrow = async (userId) => {
     throw new ApiError(404, "Complete your recruiter profile first.");
   }
   return recruiter;
+};
+
+const getEntitlementRecruiter = async (recruiter) => {
+  if (!recruiter.company) return recruiter;
+  const company = await Company.findById(recruiter.company).select("accountMode legacyRecruiter").lean();
+  if (!company || company.accountMode === "normal" || !company.legacyRecruiter || String(company.legacyRecruiter) === String(recruiter._id)) return recruiter;
+  return (await Recruiter.findById(company.legacyRecruiter)) || recruiter;
 };
 
 const buildCandidateFilter = (query) => {
@@ -198,8 +206,9 @@ const getCandidateOrThrow = async (candidateId) => {
 
 export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
+  const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
   const creditedRecruiter = await Recruiter.findOneAndUpdate(
-    { _id: recruiter._id, "plan.resumeSearchCredits": { $gt: 0 } },
+    { _id: entitlementRecruiter._id, "plan.resumeSearchCredits": { $gt: 0 } },
     { $inc: { "plan.resumeSearchCredits": -1 } },
     { new: true }
   );
@@ -345,6 +354,7 @@ export const markRecruiterCandidateViewed = asyncHandler(async (req, res) => {
 
 export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
+  const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
   const candidate = await getCandidateOrThrow(req.params.candidateId);
 
   const existingRelation = await RecruiterCandidate.findOne({
@@ -362,7 +372,7 @@ export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
 
   const updatedRecruiter = await Recruiter.findOneAndUpdate(
     {
-      _id: recruiter._id,
+      _id: entitlementRecruiter._id,
       user: req.user._id,
       "plan.candidateUnlocks": { $gt: 0 },
     },

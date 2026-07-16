@@ -6,6 +6,9 @@ import User from "../models/user.model.js";
 import Job from "../models/Job.js";
 import Application from "../models/Application.js";
 import RecruiterTransaction from "../models/RecruiterTransaction.js";
+import Company from "../models/Company.js";
+import CompanyReview from "../models/CompanyReview.js";
+import { refreshCompanyActiveJobs, syncCompanyFromRecruiter } from "../utils/companyWorkspace.js";
 import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
 import Inquiry from "../models/Inquiry.js";
 import Candidate from "../models/Candidate.js";
@@ -32,6 +35,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
+import { enqueueJobMatching } from "../services/jobAlerts/queues.js";
 import {
   buildR2Key,
   deleteFromR2,
@@ -129,6 +133,7 @@ const formatUserSummary = (user) => ({
   status: user?.status || "",
   isEmailVerified: Boolean(user?.isEmailVerified),
   isPhoneVerified: Boolean(user?.isPhoneVerified),
+  consents: user?.consents || {},
   createdAt: user?.createdAt,
   deletionRequestedAt: user?.deletionRequestedAt,
   deletionScheduledAt: user?.deletionScheduledAt,
@@ -280,6 +285,8 @@ const formatAdminJob = (job) => ({
   company: job.company,
   postedBy: formatUserSummary(job.postedBy),
   status: job.status,
+  moderationStatus: job.moderationStatus || "not_submitted",
+  moderationNote: job.moderationNote || "",
   isFeatured: Boolean(job.isFeatured),
   isUrgent: Boolean(job.isUrgent),
   views: job.views || 0,
@@ -409,7 +416,7 @@ export const getRecruiterVerifications = asyncHandler(async (req, res) => {
 
   const [recruiters, total, stats] = await Promise.all([
     Recruiter.find(filter)
-      .populate("user", "name email phone role status isEmailVerified isPhoneVerified createdAt")
+      .populate("user", "name email phone role status isEmailVerified isPhoneVerified consents createdAt")
       .sort({ "verification.submittedAt": -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -435,7 +442,7 @@ export const getRecruiterVerifications = asyncHandler(async (req, res) => {
 
 export const getRecruiterVerificationById = asyncHandler(async (req, res) => {
   const recruiter = await Recruiter.findById(req.params.recruiterId)
-    .populate("user", "name email phone role status isEmailVerified isPhoneVerified createdAt")
+    .populate("user", "name email phone role status isEmailVerified isPhoneVerified consents createdAt")
     .lean();
 
   if (!recruiter) {
@@ -575,6 +582,7 @@ export const approveRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.verification.verifiedAt = new Date();
   recruiter.verification.rejectionReason = undefined;
   await recruiter.save();
+  await syncCompanyFromRecruiter(recruiter, recruiter.user);
 
   await writeAdminAuditLog(req, {
     action: "recruiter_verified",
@@ -739,6 +747,7 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.verification.verifiedAt = undefined;
   recruiter.verification.rejectionReason = reason;
   await recruiter.save();
+  await syncCompanyFromRecruiter(recruiter, recruiter.user);
 
   await writeAdminAuditLog(req, {
     action: "recruiter_rejected",
@@ -1036,7 +1045,7 @@ export const getAdminCandidates = asyncHandler(async (req, res) => {
   const [candidates, total, stats] = await Promise.all([
     Candidate.find(filter)
       .select("+avatarReview.pendingKey")
-      .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt deletionRequestedAt deletionScheduledAt deletionCancelledAt deletionReason")
+      .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified consents createdAt deletionRequestedAt deletionScheduledAt deletionCancelledAt deletionReason")
       .sort({ updatedAt: -1, createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -1063,7 +1072,7 @@ export const getAdminCandidates = asyncHandler(async (req, res) => {
 export const getAdminCandidateById = asyncHandler(async (req, res) => {
   const candidate = await Candidate.findById(req.params.candidateId)
     .select("+avatarReview.pendingKey")
-    .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified createdAt deletionRequestedAt deletionScheduledAt deletionCancelledAt deletionReason")
+    .populate("user", "name email phone role status avatar isEmailVerified isPhoneVerified consents createdAt deletionRequestedAt deletionScheduledAt deletionCancelledAt deletionReason")
     .populate("avatarReview.reviewedBy", "name email phone role status")
     .lean();
 
@@ -1295,8 +1304,9 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
 });
 
 const buildJobStats = async () => {
-  const [statusRows, featured, urgent, internshipTotal, jobTotal] = await Promise.all([
+  const [statusRows, moderationRows, featured, urgent, internshipTotal, jobTotal] = await Promise.all([
     Job.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Job.aggregate([{ $group: { _id: "$moderationStatus", count: { $sum: 1 } } }]),
     Job.countDocuments({ isFeatured: true }),
     Job.countDocuments({ isUrgent: true }),
     Job.countDocuments({ jobType: "internship" }),
@@ -1312,7 +1322,12 @@ const buildJobStats = async () => {
     { total: 0, active: 0, draft: 0, paused: 0, closed: 0, expired: 0 }
   );
 
-  return { ...byStatus, featured, urgent, internships: internshipTotal, jobs: jobTotal };
+  const byModeration = moderationRows.reduce((acc, row) => {
+    acc[row._id || "not_submitted"] = row.count;
+    return acc;
+  }, { pending: 0, approved: 0, needs_changes: 0, rejected: 0, not_submitted: 0 });
+
+  return { ...byStatus, moderation: byModeration, featured, urgent, internships: internshipTotal, jobs: jobTotal };
 };
 
 export const getAdminJobs = asyncHandler(async (req, res) => {
@@ -1324,6 +1339,9 @@ export const getAdminJobs = asyncHandler(async (req, res) => {
   const filter = {};
   if (req.query.status && req.query.status !== "all") {
     filter.status = req.query.status;
+  }
+  if (req.query.moderationStatus && req.query.moderationStatus !== "all") {
+    filter.moderationStatus = req.query.moderationStatus;
   }
   if (req.query.featured === "true") {
     filter.isFeatured = true;
@@ -1412,6 +1430,10 @@ export const getAdminJobById = asyncHandler(async (req, res) => {
 });
 
 export const updateAdminJob = asyncHandler(async (req, res) => {
+  const previousJob = await Job.findById(req.params.jobId)
+    .select("status moderationStatus postingDurationDays")
+    .lean();
+  if (!previousJob) throw new ApiError(404, "Job not found.");
   const allowedStatuses = new Set(["draft", "active", "paused", "closed", "expired"]);
   const updates = {};
 
@@ -1421,7 +1443,21 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
       throw new ApiError(400, "Select a valid job status.");
     }
     updates.status = status;
-    if (status === "active") updates.publishedAt = new Date();
+    if (status === "active") {
+      updates.publishedAt = new Date();
+      updates.moderationStatus = "approved";
+      updates.moderationNote = "";
+      if (previousJob.postingDurationDays) {
+        updates.expiresAt = new Date(
+          Date.now() + previousJob.postingDurationDays * 24 * 60 * 60 * 1000
+        );
+      }
+    } else if (status === "draft") {
+      updates.moderationStatus = "needs_changes";
+    } else if (["closed", "expired"].includes(status)) {
+      updates.moderationStatus =
+        previousJob.status === "draft" ? "rejected" : previousJob.moderationStatus;
+    }
   }
 
   if (req.body.isFeatured !== undefined) {
@@ -1429,6 +1465,13 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
   }
   if (req.body.isUrgent !== undefined) {
     updates.isUrgent = Boolean(req.body.isUrgent);
+  }
+  if (req.body.moderationNote !== undefined && updates.status !== "active") {
+    updates.moderationNote = String(req.body.moderationNote || "").trim().slice(0, 1000);
+  }
+
+  if (updates.isFeatured === true && (updates.status || previousJob.status) !== "active") {
+    throw new ApiError(400, "Only active jobs can be featured.");
   }
 
   if (Object.keys(updates).length === 0) {
@@ -1443,13 +1486,23 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
   if (!job) {
     throw new ApiError(404, "Job not found.");
   }
+  if (job.companyId) await refreshCompanyActiveJobs(job.companyId);
+  if (updates.status === "active" && previousJob.status !== "active") {
+    await enqueueJobMatching(job._id).catch((error) => console.error("[job-alert] Unable to queue matching:", error.message));
+  }
 
   if (updates.status && job.postedBy?._id) {
+    const moderationMessage =
+      job.moderationStatus === "needs_changes"
+        ? `${job.title} needs changes before it can be approved.`
+        : job.moderationStatus === "rejected"
+          ? `${job.title} was not approved. You can review and resubmit it.`
+          : `${job.title} is now ${formatStatus(job.status)}.`;
     await createNotification({
       recipient: job.postedBy._id,
       type: "system",
-      title: "Job status updated",
-      message: `${job.title} is now ${formatStatus(job.status)}.`,
+      title: job.moderationStatus === "approved" ? "Job status updated" : "Job review updated",
+      message: moderationMessage,
       entityType: "job",
       entityId: job._id,
       actionUrl: `/recruiter/dashboard/${job._id}`,
@@ -1469,6 +1522,66 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
     message: "Job updated successfully.",
     data: { job: formatAdminJob(job.toObject()) },
   });
+});
+
+export const getPendingCompanyContent = asyncHandler(async (req, res) => {
+  const [reviews, companies] = await Promise.all([
+    CompanyReview.find({ moderationStatus: "pending" })
+      .populate("company", "name slug logo")
+      .populate("candidateUser", "name email")
+      .populate("job", "title")
+      .sort({ createdAt: -1 }).limit(100).lean(),
+    Company.find({ $or: [{ "coverImageReview.status": "pending" }, { media: { $elemMatch: { moderationStatus: "pending" } } }] })
+      .select("name slug logo coverImage coverImageReview media").sort({ updatedAt: -1 }).limit(100).lean(),
+  ]);
+  res.json({ success: true, data: { reviews, companies } });
+});
+
+export const moderateCompanyReview = asyncHandler(async (req, res) => {
+  const action = req.body.action === "approve" ? "approved" : "rejected";
+  const review = await CompanyReview.findById(req.params.reviewId);
+  if (!review) throw new ApiError(404, "Company review not found.");
+  review.moderationStatus = action;
+  review.moderationNote = String(req.body.note || "").trim().slice(0, 1000);
+  review.reviewedBy = req.user._id;
+  review.reviewedAt = new Date();
+  await review.save();
+  await writeAdminAuditLog(req, { action: `company_review_${action}`, entityType: "CompanyReview", entityId: review._id, message: `Company review ${action}.` });
+  await createNotification({ recipient: review.candidateUser, type: "system", title: `Company review ${action}`, message: action === "approved" ? "Your verified company review is now public." : "Your company review was not approved. Check the moderation guidance before resubmitting.", entityType: "company_review", entityId: review._id, actionUrl: "/candidate/applications" });
+  res.json({ success: true, message: `Company review ${action}.`, data: { review } });
+});
+
+export const moderateCompanyCoverImage = asyncHandler(async (req, res) => {
+  const company = await Company.findById(req.params.companyId);
+  if (!company || company.coverImageReview?.status !== "pending") throw new ApiError(404, "Pending company cover image not found.");
+  const approve = req.body.action === "approve";
+  if (approve) {
+    if (company.coverImage?.key) await deleteFromR2(company.coverImage.key, { isPublic: true });
+    company.coverImage = { url: company.coverImageReview.pendingUrl, key: company.coverImageReview.pendingKey };
+    company.coverImageReview.status = "approved";
+  } else {
+    if (company.coverImageReview.pendingKey) await deleteFromR2(company.coverImageReview.pendingKey, { isPublic: true });
+    company.coverImageReview.status = "rejected";
+  }
+  company.coverImageReview.moderationNote = String(req.body.note || "").trim().slice(0, 500);
+  company.coverImageReview.pendingUrl = undefined;
+  company.coverImageReview.pendingKey = undefined;
+  await company.save();
+  await writeAdminAuditLog(req, { action: `company_cover_${approve ? "approved" : "rejected"}`, entityType: "Company", entityId: company._id, message: `Company cover image ${approve ? "approved" : "rejected"}.` });
+  res.json({ success: true, message: `Company cover image ${approve ? "approved" : "rejected"}.` });
+});
+
+export const moderateCompanyMedia = asyncHandler(async (req, res) => {
+  const company = await Company.findById(req.params.companyId);
+  const media = company?.media?.id(req.params.mediaId);
+  if (!media || media.moderationStatus !== "pending") throw new ApiError(404, "Pending company media not found.");
+  const approve = req.body.action === "approve";
+  media.moderationStatus = approve ? "approved" : "rejected";
+  media.moderationNote = String(req.body.note || "").trim().slice(0, 500);
+  if (!approve && media.key) await deleteFromR2(media.key, { isPublic: true });
+  await company.save();
+  await writeAdminAuditLog(req, { action: `company_media_${approve ? "approved" : "rejected"}`, entityType: "Company", entityId: company._id, message: `Company media ${approve ? "approved" : "rejected"}.`, metadata: { mediaId: media._id } });
+  res.json({ success: true, message: `Company media ${approve ? "approved" : "rejected"}.` });
 });
 
 const buildApplicationStats = async () => {

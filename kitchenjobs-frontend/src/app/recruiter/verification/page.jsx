@@ -288,7 +288,6 @@ export default function RecruiterVerificationPage() {
         form.registrationNumber.trim() &&
         form.designation.trim() &&
         form.website.trim() &&
-        form.socialLinks.instagram.trim() &&
         form.address.city.trim() &&
         form.address.state.trim() &&
         form.address.country.trim() &&
@@ -381,9 +380,6 @@ export default function RecruiterVerificationPage() {
     if (!form.website.trim()) return "Enter company website.";
     if (!/^https:\/\//i.test(form.website.trim())) {
       return "Company website must start with https://";
-    }
-    if (!form.socialLinks.instagram.trim()) {
-      return "Enter company Instagram link.";
     }
     const socialHostRules = {
       linkedin: /^(https:\/\/)(www\.)?linkedin\.com\//i,
@@ -786,14 +782,14 @@ export default function RecruiterVerificationPage() {
 
             <div className="mt-6 border-t border-gray-100 pt-6">
               <h3 className="text-base font-black text-[#111827]">
-                Company social media <span className="text-[#F97316]">*</span>
+                Company social media <span className="font-medium text-gray-400">(optional)</span>
               </h3>
               <p className="mt-1 text-xs leading-5 text-gray-500">
-                Instagram is required. Other official profiles are optional. These links appear on job and internship details.
+                Add official profiles when available. These links appear on job and internship details.
               </p>
               <div className="mt-4 grid gap-5 md:grid-cols-2">
                 <InputField label="LinkedIn" type="url" value={form.socialLinks.linkedin} onChange={(value) => updateSocialLink("linkedin", value)} placeholder="https://linkedin.com/company/your-company" disabled={!canEditVerification} />
-                <InputField label="Instagram" required type="url" value={form.socialLinks.instagram} onChange={(value) => updateSocialLink("instagram", value)} placeholder="https://instagram.com/your-company" disabled={!canEditVerification} />
+                <InputField label="Instagram" type="url" value={form.socialLinks.instagram} onChange={(value) => updateSocialLink("instagram", value)} placeholder="https://instagram.com/your-company" disabled={!canEditVerification} />
                 <InputField label="Facebook" type="url" value={form.socialLinks.facebook} onChange={(value) => updateSocialLink("facebook", value)} placeholder="https://facebook.com/your-company" disabled={!canEditVerification} />
                 <InputField label="X / Twitter" type="url" value={form.socialLinks.twitter} onChange={(value) => updateSocialLink("twitter", value)} placeholder="https://x.com/your-company" disabled={!canEditVerification} />
               </div>

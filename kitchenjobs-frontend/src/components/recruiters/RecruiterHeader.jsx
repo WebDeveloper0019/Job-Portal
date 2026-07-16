@@ -41,6 +41,7 @@ const profileLinks = [
   { name: "Analytics & Reports", href: "/recruiter/analytics", icon: BarChart3 },
   { name: "Candidate Database", href: "/recruiter/candidates", icon: Users, entitlement: "database" },
   { name: "Endorsements", href: "/recruiter/endorsements", icon: ShieldCheck, entitlement: "endorsements" },
+  { name: "Company & Team", href: "/recruiter/company", icon: UserCog },
   { name: "Edit Profile", href: "/recruiter/profile/edit", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },
