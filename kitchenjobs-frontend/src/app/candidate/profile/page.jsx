@@ -763,9 +763,8 @@ export default function CandidateProfilePage() {
           profileCompletion: nextData.profileCompletion,
         };
         dispatch(updateAuthUser(nextUser));
-        localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
       } catch (error) {
-        if (active) setProfileError(hasCachedUser ? "Could not refresh profile. Showing saved profile data from this device." : getUserSafeErrorMessage(error));
+        if (active) setProfileError(hasCachedUser ? "Could not refresh profile. Showing the last in-memory profile state." : getUserSafeErrorMessage(error));
       } finally {
         if (active) setIsLoadingProfile(false);
       }
@@ -888,7 +887,6 @@ export default function CandidateProfilePage() {
         profileCompletion: savedData.profileCompletion,
       };
       dispatch(updateAuthUser(nextUser));
-      localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
       setProfileMessage("Profile updated successfully.");
       return savedData;
     } finally {
@@ -962,7 +960,6 @@ export default function CandidateProfilePage() {
       const nextUser = { ...(user || {}), avatar: approvedAvatar };
       setFormData((current) => ({ ...current, avatar: approvedAvatar, avatarReview }));
       dispatch(updateAuthUser(nextUser));
-      localStorage.setItem("kitchenjobs_user", JSON.stringify(nextUser));
       setAvatarMessage(result.message || "Profile photo uploaded for admin review. Your current photo will stay visible until approval.");
     } catch (error) {
       setFormData((current) => ({ ...current, avatar: normalizeAvatarUrl(user?.avatar || "") }));
@@ -1193,7 +1190,7 @@ export default function CandidateProfilePage() {
               <div>
                 <h3 className="font-black text-slate-950">{formData.currentRole || t("roleNotAdded")}</h3>
                 <p className="mt-1 text-sm font-semibold text-slate-600">
-                  {formData.currentCompany || t("companyNotAdded")}{formData.experienceCity ? ` â€¢ ${formData.experienceCity}` : ""}
+                  {formData.currentCompany || t("companyNotAdded")}{formData.experienceCity ? ` • ${formData.experienceCity}` : ""}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">{formData.experience}</p>
                 {formData.experienceDescription ? <p className="mt-3 text-sm leading-6 text-slate-500">{formData.experienceDescription}</p> : null}

@@ -33,12 +33,20 @@ import {
   assertRecruiterCanPublishJob,
   assertRecruiterCanScheduleInterview,
   assertRecruiterScreeningQuestionLimit,
+  getActiveRecruiterCreditFilter,
+  getActiveRecruiterPlan,
 } from "../utils/recruiterPlans.js";
 import {
   normalizeGstin,
   verifyGstinLive,
 } from "../utils/gstVerifyClient.js";
-import { membershipCan, refreshCompanyActiveJobs, syncCompanyFromRecruiter } from "../utils/companyWorkspace.js";
+import {
+  buildCompanyJobAccessFilter,
+  membershipCan,
+  membershipCanAccessJob,
+  refreshCompanyActiveJobs,
+  syncCompanyFromRecruiter,
+} from "../utils/companyWorkspace.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -467,6 +475,24 @@ const getEntitlementRecruiter = async (recruiter) => {
   return (await Recruiter.findById(company.legacyRecruiter)) || recruiter;
 };
 
+const requireActiveCompanyPermission = async (recruiter, userId, permission) => {
+  if (!recruiter?.company) {
+    throw new ApiError(403, "An active company workspace is required.");
+  }
+  const membership = await CompanyMembership.findOne({
+    company: recruiter.company,
+    user: userId,
+    status: "active",
+  });
+  if (!membershipCan(membership, permission)) {
+    throw new ApiError(
+      403,
+      "Your active company role does not allow updating the company profile."
+    );
+  }
+  return membership;
+};
+
 const normalizeJobData = (data) => {
   const jobData = { ...data };
 
@@ -499,40 +525,67 @@ const normalizeJobData = (data) => {
   return jobData;
 };
 
-const ensureRecruiterOwnsJob = async (jobId, recruiterId) => {
+const ensureRecruiterOwnsJob = async (
+  jobId,
+  recruiterId,
+  requiredPermissions = "job:manage"
+) => {
   const job = await Job.findById(jobId);
 
   if (!job) {
     throw new ApiError(404, "Job not found.");
   }
 
-  if (String(job.postedBy) !== String(recruiterId)) {
-    const membership = job.companyId
-      ? await CompanyMembership.findOne({ company: job.companyId, user: recruiterId, status: "active" })
-      : null;
-    if (!membershipCan(membership, "job:manage")) throw new ApiError(404, "Job not found.");
+  if (job.companyId) {
+    const membership = await CompanyMembership.findOne({
+      company: job.companyId,
+      user: recruiterId,
+      status: "active",
+    });
+    if (!membershipCanAccessJob(membership, job, requiredPermissions)) {
+      throw new ApiError(404, "Job not found.");
+    }
+  } else if (String(job.postedBy) !== String(recruiterId)) {
+    throw new ApiError(404, "Job not found.");
   }
 
   return job;
 };
 
-const getRecruiterApplicationOrThrow = async (applicationId, recruiterId) => {
+const getRecruiterApplicationOrThrow = async (
+  applicationId,
+  recruiterId,
+  requiredPermissions = "application:view"
+) => {
   const application = await Application.findById(applicationId).populate("candidate");
 
   if (!application) {
     throw new ApiError(404, "Application not found.");
   }
 
-  if (String(application.recruiter) !== String(recruiterId)) {
-    const job = await Job.findById(application.job).select("companyId").lean();
-    const membership = job?.companyId
-      ? await CompanyMembership.findOne({ company: job.companyId, user: recruiterId, status: "active" })
-      : null;
-    if (!membershipCan(membership, "application:view")) throw new ApiError(404, "Application not found.");
+  const job = await Job.findById(application.job)
+    .select("companyId outletId postedBy")
+    .lean();
+  if (job?.companyId) {
+    const membership = await CompanyMembership.findOne({
+      company: job.companyId,
+      user: recruiterId,
+      status: "active",
+    });
+    if (!membershipCanAccessJob(membership, job, requiredPermissions)) {
+      throw new ApiError(404, "Application not found.");
+    }
+  } else if (String(application.recruiter) !== String(recruiterId)) {
+    throw new ApiError(404, "Application not found.");
   }
 
   return application;
 };
+
+const buildLegacyRecruiterJobFilter = (userId) => ({
+  postedBy: userId,
+  $or: [{ companyId: null }, { companyId: { $exists: false } }],
+});
 
 const buildApplicationCounts = async (jobId) => {
   const counts = await Application.aggregate([
@@ -678,7 +731,7 @@ const debitRecruiterPlanCredit = async ({
   const updatedRecruiter = await Recruiter.findOneAndUpdate(
     {
       _id: recruiterId,
-      [`plan.${field}`]: { $gt: 0 },
+      ...getActiveRecruiterCreditFilter(field),
     },
     { $inc: { [`plan.${field}`]: -1 } },
     { new: true }
@@ -799,7 +852,8 @@ const debitInterviewCreditIfNeeded = async ({ application, recruiterUser }) => {
   if (!shouldConsumeInterviewCredit) return null;
 
   const recruiterForInterview = await getOrCreateRecruiter(recruiterUser);
-  const { entitlements } = assertRecruiterCanScheduleInterview(recruiterForInterview);
+  const entitlementRecruiter = await getEntitlementRecruiter(recruiterForInterview);
+  const { entitlements } = assertRecruiterCanScheduleInterview(entitlementRecruiter);
 
   if (entitlements.interviewCredits === Number.POSITIVE_INFINITY) {
     return null;
@@ -807,8 +861,8 @@ const debitInterviewCreditIfNeeded = async ({ application, recruiterUser }) => {
 
   const creditUpdate = await Recruiter.findOneAndUpdate(
     {
-      _id: recruiterForInterview._id,
-      "plan.interviewCredits": { $gt: 0 },
+      _id: entitlementRecruiter._id,
+      ...getActiveRecruiterCreditFilter("interviewCredits"),
     },
     { $inc: { "plan.interviewCredits": -1 } },
     { new: true }
@@ -821,14 +875,16 @@ const debitInterviewCreditIfNeeded = async ({ application, recruiterUser }) => {
     );
   }
 
-  return recruiterForInterview;
+  return entitlementRecruiter;
 };
 
 export const getMyRecruiterProfile = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
   const recruiterData = recruiter.toObject();
-  recruiterData.plan = entitlementRecruiter.plan?.toObject?.() || entitlementRecruiter.plan;
+  recruiterData.plan = getActiveRecruiterPlan(
+    entitlementRecruiter.plan?.toObject?.() || entitlementRecruiter.plan
+  );
 
   res.status(200).json({
     success: true,
@@ -837,12 +893,17 @@ export const getMyRecruiterProfile = asyncHandler(async (req, res) => {
 });
 
 export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
+  const currentRecruiter = await getOrCreateRecruiter(req.user);
+  await requireActiveCompanyPermission(
+    currentRecruiter,
+    req.user._id,
+    "company:update"
+  );
   const updateData = normalizeCompanyLinks(
     pickAllowedFields(req.body, allowedProfileFields)
   );
 
   if (updateData.contactPerson) {
-    const currentRecruiter = await getOrCreateRecruiter(req.user);
     updateData.contactPerson = {
       ...(currentRecruiter.contactPerson?.toObject?.() || currentRecruiter.contactPerson || {}),
       ...updateData.contactPerson,
@@ -895,6 +956,7 @@ export const uploadRecruiterCompanyLogo = asyncHandler(async (req, res) => {
   }
 
   const recruiter = await getOrCreateRecruiter(req.user);
+  await requireActiveCompanyPermission(recruiter, req.user._id, "company:update");
   const oldLogoKey = recruiter.companyLogo?.key;
 
   const key = buildR2Key({
@@ -952,6 +1014,7 @@ export const uploadRecruiterCompanyLogo = asyncHandler(async (req, res) => {
 
 export const deleteRecruiterCompanyLogo = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
+  await requireActiveCompanyPermission(recruiter, req.user._id, "company:update");
 
   if (recruiter.companyLogo?.key) {
     await deleteFromR2(recruiter.companyLogo.key, { isPublic: true });
@@ -1351,9 +1414,15 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
     ? await CompanyMembership.findOne({ company: recruiter.company, user: req.user._id, status: "active" })
     : null;
   const companyWide = membershipCan(membership, "application:view");
-  const jobFilter = companyWide ? { companyId: recruiter.company } : { postedBy: req.user._id };
-  const accessibleJobIds = companyWide ? await Job.find(jobFilter).distinct("_id") : [];
-  const applicationFilter = companyWide ? { job: { $in: accessibleJobIds } } : { recruiter: req.user._id };
+  const jobFilter = companyWide
+    ? buildCompanyJobAccessFilter(
+        membership,
+        recruiter.company,
+        "application:view"
+      )
+    : buildLegacyRecruiterJobFilter(req.user._id);
+  const accessibleJobIds = await Job.find(jobFilter).distinct("_id");
+  const applicationFilter = { job: { $in: accessibleJobIds } };
 
   const [jobStats, applicationStats, recentJobs, recentApplications] =
     await Promise.all([
@@ -1411,7 +1480,9 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
         companyLogo: recruiter.companyLogo,
         profileCompletion: recruiter.profileCompletion,
         verificationStatus: recruiter.verification.status,
-        plan: entitlementRecruiter.plan,
+        plan: getActiveRecruiterPlan(
+          entitlementRecruiter.plan?.toObject?.() || entitlementRecruiter.plan
+        ),
       },
       stats: {
         totalJobPosts,
@@ -1436,6 +1507,37 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
 
 export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
+  const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
+  const membership = recruiter.company
+    ? await CompanyMembership.findOne({
+        company: recruiter.company,
+        user: req.user._id,
+        status: "active",
+      })
+    : null;
+  if (recruiter.company && !membershipCan(membership, "application:view")) {
+    throw new ApiError(403, "Your active company role does not allow viewing analytics.");
+  }
+  const activePlan = getActiveRecruiterPlan(
+    entitlementRecruiter.plan?.toObject?.() || entitlementRecruiter.plan
+  );
+  if (!["advanced", "enterprise"].includes(activePlan.analyticsLevel)) {
+    throw new ApiError(
+      402,
+      "Advanced recruiter analytics are not included in your current plan.",
+      { code: "ADVANCED_ANALYTICS_REQUIRED" }
+    );
+  }
+  const jobFilter = membershipCan(membership, "application:view")
+    ? buildCompanyJobAccessFilter(
+        membership,
+        recruiter.company,
+        "application:view"
+      )
+    : buildLegacyRecruiterJobFilter(req.user._id);
+  const accessibleJobIds = await Job.find(jobFilter).distinct("_id");
+  const applicationFilter = { job: { $in: accessibleJobIds } };
+  const entitlementUser = entitlementRecruiter.user || req.user._id;
   const range = getAnalyticsRange(req.query.range);
   const baseBuckets = buildDateBuckets(range);
   const dateFormat = range.interval === "month" ? "%Y-%m" : "%Y-%m-%d";
@@ -1457,7 +1559,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
     billingRows,
   ] = await Promise.all([
     Job.aggregate([
-      { $match: { postedBy: req.user._id } },
+      { $match: jobFilter },
       {
         $group: {
           _id: "$status",
@@ -1469,15 +1571,15 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
       },
     ]),
     Job.countDocuments({
-      postedBy: req.user._id,
+      ...jobFilter,
       createdAt: rangeMatch,
     }),
     Application.aggregate([
-      { $match: { recruiter: req.user._id, appliedAt: rangeMatch } },
+      { $match: { ...applicationFilter, appliedAt: rangeMatch } },
       { $group: { _id: "$status", count: { $sum: 1 } } },
     ]),
     Application.aggregate([
-      { $match: { recruiter: req.user._id, appliedAt: rangeMatch } },
+      { $match: { ...applicationFilter, appliedAt: rangeMatch } },
       {
         $group: {
           _id: { $dateToString: { format: dateFormat, date: "$appliedAt" } },
@@ -1487,7 +1589,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
       { $sort: { _id: 1 } },
     ]),
     Job.aggregate([
-      { $match: { postedBy: req.user._id, createdAt: rangeMatch } },
+      { $match: { ...jobFilter, createdAt: rangeMatch } },
       {
         $group: {
           _id: { $dateToString: { format: dateFormat, date: "$createdAt" } },
@@ -1499,7 +1601,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
     RecruiterTransaction.aggregate([
       {
         $match: {
-          user: req.user._id,
+          user: entitlementUser,
           status: "paid",
           paidAt: rangeMatch,
         },
@@ -1513,7 +1615,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
       { $sort: { _id: 1 } },
     ]),
     Application.aggregate([
-      { $match: { recruiter: req.user._id, appliedAt: rangeMatch } },
+      { $match: { ...applicationFilter, appliedAt: rangeMatch } },
       {
         $group: {
           _id: "$job",
@@ -1541,32 +1643,32 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
       { $sort: { applications: -1, hired: -1 } },
       { $limit: 8 },
     ]),
-    Job.find({ postedBy: req.user._id })
+    Job.find(jobFilter)
       .select("_id title status views applicationsCount openings jobType category location createdAt")
       .sort({ applicationsCount: -1, views: -1, createdAt: -1 })
       .limit(8)
       .lean(),
     Job.aggregate([
-      { $match: { postedBy: req.user._id } },
+      { $match: jobFilter },
       { $group: { _id: "$jobType", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]),
     Job.aggregate([
-      { $match: { postedBy: req.user._id } },
+      { $match: jobFilter },
       { $group: { _id: "$category", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]),
     Application.aggregate([
       {
         $match: {
-          recruiter: req.user._id,
+          ...applicationFilter,
           "interview.scheduledAt": rangeMatch,
         },
       },
       { $group: { _id: "$interview.status", count: { $sum: 1 } } },
     ]),
     RecruiterCandidate.aggregate([
-      { $match: { recruiterUser: req.user._id } },
+      { $match: { recruiterUser: entitlementUser } },
       {
         $facet: {
           viewed: [
@@ -1586,7 +1688,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
       },
     ]),
     RecruiterTransaction.aggregate([
-      { $match: { user: req.user._id, createdAt: rangeMatch } },
+      { $match: { user: entitlementUser, createdAt: rangeMatch } },
       {
         $group: {
           _id: "$status",
@@ -1686,7 +1788,9 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
         companyName: recruiter.companyName,
         verificationStatus: recruiter.verification.status,
         profileCompletion: recruiter.profileCompletion,
-        plan: recruiter.plan,
+        plan: getActiveRecruiterPlan(
+          entitlementRecruiter.plan?.toObject?.() || entitlementRecruiter.plan
+        ),
       },
       summary: {
         totalJobs,
@@ -1773,8 +1877,8 @@ export const getMyRecruiterJobs = asyncHandler(async (req, res) => {
     ? await CompanyMembership.findOne({ company: recruiter.company, user: req.user._id, status: "active" })
     : null;
   const filter = membershipCan(membership, "job:view")
-    ? { companyId: recruiter.company }
-    : { postedBy: req.user._id };
+    ? buildCompanyJobAccessFilter(membership, recruiter.company, "job:view")
+    : buildLegacyRecruiterJobFilter(req.user._id);
 
   if (req.query.status && req.query.status !== "all") {
     filter.status = req.query.status;
@@ -1806,6 +1910,14 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const company = await syncCompanyFromRecruiter(recruiter, req.user);
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
+  const membership = await CompanyMembership.findOne({
+    company: company._id,
+    user: req.user._id,
+    status: "active",
+  });
+  if (!membershipCan(membership, "job:manage")) {
+    throw new ApiError(403, "Your company role does not allow creating jobs.");
+  }
   const jobData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
   const shouldPublish = req.body?.publish !== false;
 
@@ -1814,6 +1926,18 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
     const outlet = await CompanyLocation.findOne({ _id: req.body.outletId, company: company._id, status: "active" });
     if (!outlet) throw new ApiError(400, "Choose a valid active company outlet.");
     outletId = outlet._id;
+  }
+  if (
+    !membershipCanAccessJob(
+      membership,
+      { companyId: company._id, outletId },
+      "job:manage"
+    )
+  ) {
+    throw new ApiError(
+      403,
+      "Choose an outlet included in your company membership scope."
+    );
   }
 
   if (!jobData.title || !jobData.description || !jobData.location?.city) {
@@ -1872,7 +1996,7 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
         creditUpdate = await Recruiter.findOneAndUpdate(
           {
             _id: entitlementRecruiter._id,
-            "plan.availableJobCredits": { $gt: 0 },
+            ...getActiveRecruiterCreditFilter("availableJobCredits"),
           },
           { $inc: { "plan.availableJobCredits": -1 } },
           { new: true, session }
@@ -1917,7 +2041,11 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
 });
 
 export const getMyRecruiterJobById = asyncHandler(async (req, res) => {
-  const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  const job = await ensureRecruiterOwnsJob(
+    req.params.jobId,
+    req.user._id,
+    "job:view"
+  );
   const applicationCounts = await buildApplicationCounts(job._id);
 
   res.status(200).json({
@@ -1999,11 +2127,38 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   }
 
   if (req.body?.outletId !== undefined) {
+    const companyId = job.companyId || recruiter.company;
+    const membership = companyId
+      ? await CompanyMembership.findOne({
+          company: companyId,
+          user: req.user._id,
+          status: "active",
+        })
+      : null;
     if (!req.body.outletId) {
+      if (
+        companyId &&
+        !membershipCanAccessJob(
+          membership,
+          { companyId, outletId: null },
+          "job:manage"
+        )
+      ) {
+        throw new ApiError(403, "An outlet-scoped member cannot remove the job outlet.");
+      }
       job.outletId = undefined;
     } else {
-      const outlet = await CompanyLocation.findOne({ _id: req.body.outletId, company: job.companyId || recruiter.company, status: "active" });
+      const outlet = await CompanyLocation.findOne({ _id: req.body.outletId, company: companyId, status: "active" });
       if (!outlet) throw new ApiError(400, "Choose a valid active company outlet.");
+      if (
+        !membershipCanAccessJob(
+          membership,
+          { companyId, outletId: outlet._id },
+          "job:manage"
+        )
+      ) {
+        throw new ApiError(403, "Choose an outlet included in your company membership scope.");
+      }
       job.outletId = outlet._id;
     }
   }
@@ -2039,7 +2194,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
       creditUpdate = await Recruiter.findOneAndUpdate(
         {
           _id: entitlementRecruiter._id,
-          "plan.availableJobCredits": { $gt: 0 },
+          ...getActiveRecruiterCreditFilter("availableJobCredits"),
         },
         { $inc: { "plan.availableJobCredits": -1 } },
         { new: true }
@@ -2110,7 +2265,7 @@ export const closeRecruiterJob = asyncHandler(async (req, res) => {
 export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
-  const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  let job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
   const shouldFeature = req.body?.featured !== false;
 
   if (job.status !== "active") {
@@ -2118,8 +2273,11 @@ export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) =>
   }
 
   if (!shouldFeature) {
-    job.isFeatured = false;
-    await job.save();
+    job = await Job.findOneAndUpdate(
+      { _id: job._id, status: "active" },
+      { $set: { isFeatured: false } },
+      { new: true }
+    );
     await bumpCacheVersion("jobs");
 
     return res.status(200).json({
@@ -2129,25 +2287,48 @@ export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) =>
     });
   }
 
-  if (!job.isFeatured) {
-    const updatedRecruiter = await debitRecruiterPlanCredit({
-      recruiterId: entitlementRecruiter._id,
-      field: "featuredJobCredits",
-      emptyMessage:
-        "You do not have featured job credits left. Upgrade your plan to feature this job.",
+  let updatedRecruiter;
+  let alreadyFeatured = false;
+  const session = await mongoose.startSession();
+  try {
+    await session.withTransaction(async () => {
+      const claimedJob = await Job.findOneAndUpdate(
+        { _id: job._id, status: "active", isFeatured: { $ne: true } },
+        { $set: { isFeatured: true } },
+        { new: true, session }
+      );
+      if (!claimedJob) {
+        alreadyFeatured = true;
+        job = await Job.findById(job._id).session(session);
+        return;
+      }
+
+      updatedRecruiter = await Recruiter.findOneAndUpdate(
+        {
+          _id: entitlementRecruiter._id,
+          ...getActiveRecruiterCreditFilter("featuredJobCredits"),
+        },
+        { $inc: { "plan.featuredJobCredits": -1 } },
+        { new: true, session }
+      );
+      if (!updatedRecruiter) {
+        throw new ApiError(
+          402,
+          "You do not have featured job credits left. Upgrade your plan to feature this job."
+        );
+      }
+      job = claimedJob;
     });
+  } finally {
+    await session.endSession();
+  }
 
-    job.isFeatured = true;
-    await job.save();
+  if (!alreadyFeatured) {
     await bumpCacheVersion("jobs");
-
     return res.status(200).json({
       success: true,
       message: "Job featured successfully.",
-      data: {
-        job,
-        creditsRemaining: updatedRecruiter.plan.featuredJobCredits,
-      },
+      data: { job, creditsRemaining: updatedRecruiter.plan.featuredJobCredits },
     });
   }
 
@@ -2156,13 +2337,17 @@ export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) =>
     message: "Job is already featured.",
     data: {
       job,
-      creditsRemaining: recruiter.plan.featuredJobCredits,
+      creditsRemaining: entitlementRecruiter.plan.featuredJobCredits,
     },
   });
 });
 
 export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
-  const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  const job = await ensureRecruiterOwnsJob(
+    req.params.jobId,
+    req.user._id,
+    "application:view"
+  );
 
   const { page, limit, skip } = getSafePagination(req.query);
 
@@ -2214,10 +2399,17 @@ export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) =
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
   const application = await getRecruiterApplicationOrThrow(
     req.params.applicationId,
-    req.user._id
+    req.user._id,
+    "application:manage"
   );
 
-  const job = (await ensureRecruiterOwnsJob(application.job, req.user._id)).toObject();
+  const job = (
+    await ensureRecruiterOwnsJob(
+      application.job,
+      req.user._id,
+      "application:manage"
+    )
+  ).toObject();
 
   if (!job) {
     throw new ApiError(404, "Job not found for this application.");
@@ -2226,17 +2418,18 @@ export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) =
   const updatedRecruiter = await debitRecruiterPlanCredit({
     recruiterId: entitlementRecruiter._id,
     field: "aiCredits",
-    emptyMessage: "You do not have AI credits left. Upgrade your plan to use AI screening.",
+    emptyMessage: "You do not have automated match credits left. Upgrade your plan to generate another rules-based match insight.",
   });
 
   const insight = buildCandidateMatchInsight({ job, application });
 
   res.status(200).json({
     success: true,
-    message: "AI screening insight generated successfully.",
+    message: "Rules-based candidate match insight generated successfully.",
     data: {
       insight,
       creditsRemaining: updatedRecruiter.plan.aiCredits,
+      scoringMethod: "deterministic_rules_v1",
     },
   });
 });
@@ -2244,7 +2437,11 @@ export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) =
 export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
-  const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  const job = await ensureRecruiterOwnsJob(
+    req.params.jobId,
+    req.user._id,
+    "application:manage"
+  );
   const applications = await Application.find({
     job: job._id,
     status: { $ne: "withdrawn" },
@@ -2257,7 +2454,7 @@ export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
   const updatedRecruiter = await debitRecruiterPlanCredit({
     recruiterId: entitlementRecruiter._id,
     field: "aiCredits",
-    emptyMessage: "You do not have AI credits left. Upgrade your plan to rank candidates.",
+    emptyMessage: "You do not have automated match credits left. Upgrade your plan to rank candidates with the rules-based matcher.",
   });
 
   const rankedApplications = applications
@@ -2269,7 +2466,7 @@ export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    message: "AI candidate ranking generated successfully.",
+    message: "Rules-based candidate ranking generated successfully.",
     data: {
       job: {
         id: job._id,
@@ -2278,6 +2475,7 @@ export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
       },
       rankedApplications,
       creditsRemaining: updatedRecruiter.plan.aiCredits,
+      scoringMethod: "deterministic_rules_v1",
     },
   });
 });
@@ -2377,17 +2575,23 @@ export const getRecruiterAtsPipeline = asyncHandler(async (req, res) => {
     ? await CompanyMembership.findOne({ company: recruiter.company, user: req.user._id, status: "active" })
     : null;
   const companyJobFilter = membershipCan(membership, "application:view")
-    ? { companyId: recruiter.company }
-    : { postedBy: req.user._id };
+    ? buildCompanyJobAccessFilter(
+        membership,
+        recruiter.company,
+        "application:view"
+      )
+    : buildLegacyRecruiterJobFilter(req.user._id);
   const accessibleJobs = await Job.find(companyJobFilter)
     .select("_id title status applicationsCount createdAt")
     .sort({ createdAt: -1 }).limit(200).lean();
-  const filter = membershipCan(membership, "application:view")
-    ? { job: { $in: accessibleJobs.map((job) => job._id) } }
-    : { recruiter: req.user._id };
+  const filter = { job: { $in: accessibleJobs.map((job) => job._id) } };
 
   if (req.query.jobId && req.query.jobId !== "all") {
-    const job = await ensureRecruiterOwnsJob(req.query.jobId, req.user._id);
+    const job = await ensureRecruiterOwnsJob(
+      req.query.jobId,
+      req.user._id,
+      "application:view"
+    );
     filter.job = job._id;
   }
 
@@ -2460,7 +2664,8 @@ export const getRecruiterAtsPipeline = asyncHandler(async (req, res) => {
 export const getRecruiterApplicationById = asyncHandler(async (req, res) => {
   const application = await getRecruiterApplicationOrThrow(
     req.params.applicationId,
-    req.user._id
+    req.user._id,
+    "application:view"
   );
 
   res.status(200).json({
@@ -2483,9 +2688,15 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
     ? await CompanyMembership.findOne({ company: recruiter.company, user: req.user._id, status: "active" })
     : null;
   const accessibleJobIds = membershipCan(membership, "application:view")
-    ? await Job.find({ companyId: recruiter.company }).distinct("_id")
-    : [];
-  const ownershipFilter = accessibleJobIds.length ? { job: { $in: accessibleJobIds } } : { recruiter: req.user._id };
+    ? await Job.find(
+        buildCompanyJobAccessFilter(
+          membership,
+          recruiter.company,
+          "application:view"
+        )
+      ).distinct("_id")
+    : await Job.find(buildLegacyRecruiterJobFilter(req.user._id)).distinct("_id");
+  const ownershipFilter = { job: { $in: accessibleJobIds } };
   const filter = {
     ...ownershipFilter,
     status: "interview_scheduled",
@@ -2588,7 +2799,8 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
   const application = await getRecruiterApplicationOrThrow(
     req.params.applicationId,
-    req.user._id
+    req.user._id,
+    "application:manage"
   );
 
   if (application.status === "withdrawn") {
@@ -2604,7 +2816,8 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   let interviewCreditDebited = false;
 
   if (shouldConsumeInterviewCredit) {
-    recruiterForInterview = await getOrCreateRecruiter(req.user);
+    const currentRecruiter = await getOrCreateRecruiter(req.user);
+    recruiterForInterview = await getEntitlementRecruiter(currentRecruiter);
     const { entitlements } =
       assertRecruiterCanScheduleInterview(recruiterForInterview);
 
@@ -2612,7 +2825,7 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
       const creditUpdate = await Recruiter.findOneAndUpdate(
         {
           _id: recruiterForInterview._id,
-          "plan.interviewCredits": { $gt: 0 },
+          ...getActiveRecruiterCreditFilter("interviewCredits"),
         },
         { $inc: { "plan.interviewCredits": -1 } },
         { new: true }
@@ -2737,14 +2950,17 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
 export const manageRecruiterApplicationInterview = asyncHandler(async (req, res) => {
   const action = String(req.body?.action || "").trim().toLowerCase();
-  const application = await getRecruiterApplicationOrThrow(
-    req.params.applicationId,
-    req.user._id
-  );
-
   if (!["reschedule", "cancel", "feedback"].includes(action)) {
     throw new ApiError(400, "Choose a valid interview action.");
   }
+
+  const application = await getRecruiterApplicationOrThrow(
+    req.params.applicationId,
+    req.user._id,
+    action === "feedback"
+      ? ["interview:feedback", "application:manage"]
+      : "application:manage"
+  );
 
   let debitedRecruiter = null;
   let notifyCandidate = false;

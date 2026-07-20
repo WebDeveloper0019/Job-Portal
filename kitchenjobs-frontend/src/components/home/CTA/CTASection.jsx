@@ -48,8 +48,8 @@ export default function CTASection() {
             </div>
 
             <p className="mt-8 text-sm text-orange-100">
-              Trusted by hospitality professionals, restaurants, hotels, cafes
-              and bakery brands across India.
+              Built for hospitality professionals, restaurants, hotels, cafes
+              and bakery businesses across India.
             </p>
           </div>
         </div>

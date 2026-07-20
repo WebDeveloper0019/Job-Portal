@@ -57,8 +57,12 @@ test("candidate renewal email escapes account and plan content", () => {
 });
 
 test("candidate plan operations include reminders and payment reconciliation", async () => {
-  const operations = await read("../utils/candidatePlanOperations.js");
+  const [operations, reconciliation] = await Promise.all([
+    read("../utils/candidatePlanOperations.js"),
+    read("../utils/paymentReconciliation.js"),
+  ]);
   assert.match(operations, /renewalReminderSentAt/);
-  assert.match(operations, /getCcavenueOrderStatus/);
-  assert.match(operations, /activateCandidatePlanFromTransaction/);
+  assert.match(reconciliation, /getCcavenueOrderStatus/);
+  assert.match(reconciliation, /activateCandidatePlanFromTransaction/);
+  assert.match(reconciliation, /activateRecruiterPlanFromTransaction/);
 });

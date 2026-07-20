@@ -1,14 +1,51 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import JobCard from "./JobCard";
-import { FEATURED_JOBS } from "@/constants/jobs";
 import { SectionHeader } from "@/components/ui/kitchen";
+import { apiFetch } from "@/lib/apiClient";
 
 export default function FeaturedJobs() {
   const sliderRef = useRef(null);
+  const [jobs, setJobs] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams({
+      limit: "9",
+      sort: "latest",
+      opportunityType: "jobs",
+      jobType: "full_time,part_time,contract,freelance,temporary",
+    });
+
+    apiFetch(`/jobs?${query.toString()}`)
+      .then(async (response) => {
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Unable to load jobs.");
+        return result.data?.jobs || [];
+      })
+      .then((items) => {
+        if (active) {
+          setJobs(items.map((job) => ({
+            ...job,
+            featured: Boolean(job.isFeatured),
+          })));
+        }
+      })
+      .catch(() => {
+        if (active) setJobs([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const scrollLeft = () => {
     sliderRef.current?.scrollBy({ left: -380, behavior: "smooth" });
@@ -26,10 +63,10 @@ export default function FeaturedJobs() {
       <div className="kj-container relative">
         <div className="mb-12">
           <SectionHeader
-            eyebrow="Featured Jobs"
-            title="Handpicked hospitality"
-            accent="jobs for you"
-            description="Explore premium chef, restaurant, hotel and cloud kitchen jobs from verified hospitality employers."
+            eyebrow="Latest Jobs"
+            title="Current hospitality"
+            accent="opportunities"
+            description="Explore active chef, restaurant, hotel and cloud-kitchen roles published by employers on KitchenJobs."
             action={
               <div className="flex items-center gap-3">
                 <SliderButton label="Previous featured jobs" onClick={scrollLeft}>
@@ -52,7 +89,7 @@ export default function FeaturedJobs() {
           ref={sliderRef}
           className="-mx-4 flex snap-x gap-5 overflow-x-auto scroll-smooth px-4 py-6 scrollbar-hide"
         >
-          {FEATURED_JOBS.map((job) => (
+          {jobs.map((job) => (
             <div
               key={job.id}
               className="min-w-[300px] snap-start sm:min-w-[320px] lg:min-w-[calc(33.333%-14px)]"
@@ -60,6 +97,16 @@ export default function FeaturedJobs() {
               <JobCard job={job} />
             </div>
           ))}
+          {!loading && jobs.length === 0 ? (
+            <div className="w-full rounded-2xl border border-dashed border-orange-200 bg-white p-8 text-center text-sm font-semibold text-gray-500">
+              New hospitality jobs will appear here after employers publish them.
+            </div>
+          ) : null}
+          {loading ? (
+            <div className="w-full rounded-2xl border border-orange-100 bg-white p-8 text-center text-sm font-semibold text-gray-500">
+              Loading current jobs...
+            </div>
+          ) : null}
         </div>
       </div>
     </section>

@@ -363,7 +363,7 @@ export default function ContactSalesPage() {
           <ShieldCheck className="mx-auto" size={40} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Trusted by hospitality businesses
+            Designed for hospitality businesses
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
@@ -373,7 +373,7 @@ export default function ContactSalesPage() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
-              href="/recruiters"
+              href="/recruiter"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
               Start Hiring

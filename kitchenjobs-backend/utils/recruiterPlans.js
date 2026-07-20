@@ -113,6 +113,41 @@ const storedCreditValue = (value, fallback = 0) => {
   return safeNumber(value, fallback);
 };
 
+export const isRecruiterPlanExpired = (plan = {}, now = new Date()) => {
+  if (!plan?.expiresAt) return false;
+  const expiresAt = new Date(plan.expiresAt);
+  return Number.isFinite(expiresAt.getTime()) && expiresAt.getTime() <= now.getTime();
+};
+
+export const getActiveRecruiterPlan = (plan = {}, now = new Date()) => {
+  if (!isRecruiterPlanExpired(plan, now)) return plan || {};
+  return {
+    name: RECRUITER_PLAN_CATALOG.free.name,
+    billingCycle: "free",
+    availableJobCredits: 0,
+    ...RECRUITER_PLAN_CATALOG.free,
+    expiresAt: plan.expiresAt,
+    expiredPlanName: plan.name || RECRUITER_PLAN_CATALOG.free.name,
+  };
+};
+
+/**
+ * Mongo filter used by every atomic credit debit. A missing expiry is retained
+ * for legacy/free plans, while a known past expiry can never consume paid
+ * credits.
+ */
+export const getActiveRecruiterCreditFilter = (
+  field,
+  now = new Date()
+) => ({
+  [`plan.${field}`]: { $gt: 0 },
+  $or: [
+    { "plan.expiresAt": { $gt: now } },
+    { "plan.expiresAt": null },
+    { "plan.expiresAt": { $exists: false } },
+  ],
+});
+
 export const buildRecruiterPlanSnapshot = (planKey) => {
   const normalizedKey = normalizePlanKey(planKey);
   const catalogPlan = RECRUITER_PLAN_CATALOG[normalizedKey];
@@ -148,36 +183,38 @@ export const buildRecruiterPlanSnapshot = (planKey) => {
 };
 
 export const getRecruiterPlanEntitlements = (plan = {}) => {
+  const activePlan = getActiveRecruiterPlan(plan);
   const catalogPlan =
-    RECRUITER_PLAN_CATALOG[normalizePlanKey(plan.name)] ||
+    RECRUITER_PLAN_CATALOG[normalizePlanKey(activePlan.name)] ||
     RECRUITER_PLAN_CATALOG.free;
 
   return {
     ...catalogPlan,
-    name: plan.name || catalogPlan.name,
-    activeJobLimit: safeNumber(plan.activeJobLimit, catalogPlan.activeJobLimit),
+    name: activePlan.name || catalogPlan.name,
+    expired: isRecruiterPlanExpired(plan),
+    activeJobLimit: safeNumber(activePlan.activeJobLimit, catalogPlan.activeJobLimit),
     featuredJobCredits: safeNumber(
-      plan.featuredJobCredits,
+      activePlan.featuredJobCredits,
       catalogPlan.featuredJobCredits
     ),
-    jobDurationDays: safeNumber(plan.jobDurationDays, catalogPlan.jobDurationDays),
+    jobDurationDays: safeNumber(activePlan.jobDurationDays, catalogPlan.jobDurationDays),
     interviewCredits:
       catalogPlan.interviewCredits === Number.POSITIVE_INFINITY
         ? Number.POSITIVE_INFINITY
-        : safeNumber(plan.interviewCredits, catalogPlan.interviewCredits),
-    candidateUnlocks: safeNumber(plan.candidateUnlocks, catalogPlan.candidateUnlocks),
+        : safeNumber(activePlan.interviewCredits, catalogPlan.interviewCredits),
+    candidateUnlocks: safeNumber(activePlan.candidateUnlocks, catalogPlan.candidateUnlocks),
     resumeSearchCredits: safeNumber(
-      plan.resumeSearchCredits,
+      activePlan.resumeSearchCredits,
       catalogPlan.resumeSearchCredits
     ),
-    aiCredits: safeNumber(plan.aiCredits, catalogPlan.aiCredits),
+    aiCredits: safeNumber(activePlan.aiCredits, catalogPlan.aiCredits),
     endorsementCredits: safeNumber(
-      plan.endorsementCredits,
+      activePlan.endorsementCredits,
       catalogPlan.endorsementCredits
     ),
-    analyticsLevel: plan.analyticsLevel || catalogPlan.analyticsLevel,
+    analyticsLevel: activePlan.analyticsLevel || catalogPlan.analyticsLevel,
     customScreeningQuestionsPerJob: safeNumber(
-      plan.customScreeningQuestionsPerJob,
+      activePlan.customScreeningQuestionsPerJob,
       catalogPlan.customScreeningQuestionsPerJob
     ),
   };
@@ -191,7 +228,7 @@ export const assertRecruiterCanPublishJob = ({
     throw new ApiError(403, "Complete company verification before publishing jobs.");
   }
 
-  const plan = recruiter.plan || {};
+  const plan = getActiveRecruiterPlan(recruiter.plan || {});
   const entitlements = getRecruiterPlanEntitlements(plan);
   const availableJobCredits = safeNumber(plan.availableJobCredits, 0);
 
@@ -216,7 +253,7 @@ export const assertRecruiterCanPublishJob = ({
 };
 
 export const assertRecruiterCanScheduleInterview = (recruiter) => {
-  const plan = recruiter?.plan || {};
+  const plan = getActiveRecruiterPlan(recruiter?.plan || {});
   const entitlements = getRecruiterPlanEntitlements(plan);
 
   if (entitlements.interviewCredits === Number.POSITIVE_INFINITY) {

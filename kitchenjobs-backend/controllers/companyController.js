@@ -54,6 +54,35 @@ const requireMembership = async (userId, companyId, permission) => {
   return membership;
 };
 
+const OWNER_ONLY_COMPANY_ROLES = new Set(["owner", "admin", "hr_admin", "billing"]);
+const DELEGATED_ASSIGNABLE_ROLES = new Set([
+  "recruiter",
+  "hiring_manager",
+  "interviewer",
+  "viewer",
+]);
+
+export const assertCompanyRoleAssignment = (actor, role) => {
+  if (!COMPANY_ROLES.includes(role)) {
+    throw new ApiError(400, "Choose a valid company role.");
+  }
+  if (actor?.role === "owner") return;
+  if (!DELEGATED_ASSIGNABLE_ROLES.has(role)) {
+    throw new ApiError(403, "Only the company owner can assign privileged company roles.");
+  }
+};
+
+const assertCompanyMemberManagement = (actor, membership, nextRole) => {
+  if (actor.role === "owner") return;
+  if (String(actor._id) === String(membership._id)) {
+    throw new ApiError(403, "You cannot change your own company membership.");
+  }
+  if (OWNER_ONLY_COMPANY_ROLES.has(membership.role)) {
+    throw new ApiError(403, "Only the company owner can change this membership.");
+  }
+  if (nextRole !== undefined) assertCompanyRoleAssignment(actor, nextRole);
+};
+
 const sanitizeText = (value, maxLength = 1000) => String(value || "")
   .replace(/<[^>]*>/g, " ")
   .replace(/https?:\/\/\S+/gi, "")
@@ -330,7 +359,8 @@ export const updateCompany = asyncHandler(async (req, res) => {
   const company = await Company.findById(req.params.companyId);
   if (!company) throw new ApiError(404, "Company not found.");
   const previousName = company.name;
-  const allowed = ["name", "headline", "description", "industry", "businessType", "accountMode", "companySize", "foundedYear", "website", "socialLinks", "benefits", "culture"];
+  // accountMode controls shared billing and authorization and is admin-managed.
+  const allowed = ["name", "headline", "description", "industry", "businessType", "companySize", "foundedYear", "website", "socialLinks", "benefits", "culture"];
   for (const key of allowed) if (req.body[key] !== undefined) company[key] = req.body[key];
   if (req.body.name && req.body.name !== previousName) company.slug = slugify(req.body.name, { lower: true, strict: true, trim: true });
   await company.save();
@@ -339,20 +369,24 @@ export const updateCompany = asyncHandler(async (req, res) => {
 });
 
 export const listCompanyMembers = asyncHandler(async (req, res) => {
-  await requireMembership(req.user._id, req.params.companyId, "job:view");
+  await requireMembership(req.user._id, req.params.companyId, "member:manage");
   const members = await CompanyMembership.find({ company: req.params.companyId, status: { $ne: "removed" } })
     .populate("user", "name email phone avatar status").sort({ createdAt: 1 }).lean();
   res.json({ success: true, data: { members } });
 });
 
 export const inviteCompanyMember = asyncHandler(async (req, res) => {
-  await requireMembership(req.user._id, req.params.companyId, "member:manage");
+  const actor = await requireMembership(req.user._id, req.params.companyId, "member:manage");
   const email = String(req.body.email || "").trim().toLowerCase();
   const role = String(req.body.role || "recruiter");
   if (!email) throw new ApiError(400, "Recruiter email is required.");
   if (!COMPANY_ROLES.includes(role) || role === "owner") throw new ApiError(400, "Choose a valid non-owner role.");
+  assertCompanyRoleAssignment(actor, role);
   const user = await User.findOne({ email, role: "recruiter", status: "active" });
   if (!user) throw new ApiError(404, "Ask this recruiter to create a KitchenJobs recruiter account first.");
+  if (String(user._id) === String(req.user._id)) {
+    throw new ApiError(400, "You cannot invite your own account.");
+  }
   const existing = await CompanyMembership.findOne({ company: req.params.companyId, user: user._id });
   if (existing?.status === "active") throw new ApiError(409, "This recruiter is already an active company member.");
   const membership = await CompanyMembership.findOneAndUpdate(
@@ -364,12 +398,43 @@ export const inviteCompanyMember = asyncHandler(async (req, res) => {
 });
 
 export const acceptCompanyInvitation = asyncHandler(async (req, res) => {
-  const membership = await CompanyMembership.findOne({ _id: req.params.membershipId, user: req.user._id, status: "invited" });
-  if (!membership) throw new ApiError(404, "Company invitation not found.");
-  membership.status = "active";
-  membership.joinedAt = new Date();
-  await membership.save();
-  await Recruiter.updateOne({ user: req.user._id }, { $set: { company: membership.company, accountMode: "enterprise" } });
+  const session = await mongoose.startSession();
+  let membership;
+  try {
+    await session.withTransaction(async () => {
+      membership = await CompanyMembership.findOne({
+        _id: req.params.membershipId,
+        user: req.user._id,
+        status: "invited",
+      }).session(session);
+      if (!membership) throw new ApiError(404, "Company invitation not found.");
+
+      const company = await Company.findOne({
+          _id: membership.company,
+          moderationStatus: { $ne: "suspended" },
+        }).session(session);
+      const inviter = await CompanyMembership.findOne({
+          company: membership.company,
+          user: membership.invitedBy,
+          status: "active",
+        }).session(session);
+      if (!company || !inviter || !membershipCan(inviter, "member:manage")) {
+        throw new ApiError(409, "This company invitation is no longer valid.");
+      }
+      assertCompanyRoleAssignment(inviter, membership.role);
+
+      membership.status = "active";
+      membership.joinedAt = new Date();
+      await membership.save({ session });
+      await Recruiter.updateOne(
+        { user: req.user._id },
+        { $set: { company: membership.company, accountMode: "enterprise" } },
+        { session }
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
   res.json({ success: true, message: "Company invitation accepted.", data: { membership } });
 });
 
@@ -383,16 +448,89 @@ export const updateCompanyMember = asyncHandler(async (req, res) => {
   const actor = await requireMembership(req.user._id, req.params.companyId, "member:manage");
   const membership = await CompanyMembership.findOne({ _id: req.params.membershipId, company: req.params.companyId });
   if (!membership) throw new ApiError(404, "Company member not found.");
+  assertCompanyMemberManagement(actor, membership, req.body.role);
   if (membership.role === "owner" && actor.role !== "owner") throw new ApiError(403, "Only the company owner can change an owner membership.");
+
+  if (req.body.role === "owner" && membership.role !== "owner") {
+    if (actor.role !== "owner") {
+      throw new ApiError(403, "Only the current company owner can transfer ownership.");
+    }
+    if (String(actor._id) === String(membership._id)) {
+      throw new ApiError(400, "Choose another active company member for ownership transfer.");
+    }
+    if (membership.status !== "active" || (req.body.status && req.body.status !== "active")) {
+      throw new ApiError(400, "Ownership can only be transferred to an active company member.");
+    }
+
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => {
+        const currentOwner = await CompanyMembership.findOne({
+          _id: actor._id,
+          company: req.params.companyId,
+          role: "owner",
+          status: "active",
+        }).session(session);
+        const nextOwner = await CompanyMembership.findOne({
+          _id: membership._id,
+          company: req.params.companyId,
+          status: "active",
+        }).session(session);
+        if (!currentOwner || !nextOwner) {
+          throw new ApiError(409, "Company ownership changed. Refresh and try again.");
+        }
+
+        currentOwner.role = "admin";
+        nextOwner.role = "owner";
+        await currentOwner.save({ session });
+        await nextOwner.save({ session });
+      });
+    } finally {
+      await session.endSession();
+    }
+
+    const nextOwner = await CompanyMembership.findById(membership._id);
+    return res.json({
+      success: true,
+      message: "Company ownership transferred successfully.",
+      data: { membership: nextOwner },
+    });
+  }
+
+  if (
+    membership.role === "owner" &&
+    ((req.body.role !== undefined && req.body.role !== "owner") ||
+      (req.body.status !== undefined && req.body.status !== "active"))
+  ) {
+    throw new ApiError(
+      409,
+      "Transfer ownership to another active member before changing or removing the current owner."
+    );
+  }
+
   if (req.body.role !== undefined) {
-    if (!COMPANY_ROLES.includes(req.body.role) || req.body.role === "owner") throw new ApiError(400, "Choose a valid non-owner role.");
+    if (!COMPANY_ROLES.includes(req.body.role)) throw new ApiError(400, "Choose a valid company role.");
     membership.role = req.body.role;
   }
   if (req.body.status !== undefined) {
     if (!["active", "suspended", "removed"].includes(req.body.status)) throw new ApiError(400, "Choose a valid membership status.");
     membership.status = req.body.status;
   }
-  await membership.save();
+  const membershipUpdateSession = await mongoose.startSession();
+  try {
+    await membershipUpdateSession.withTransaction(async () => {
+      await membership.save({ session: membershipUpdateSession });
+      if (["suspended", "removed"].includes(membership.status)) {
+        await Recruiter.updateOne(
+          { user: membership.user, company: membership.company },
+          { $unset: { company: "" }, $set: { accountMode: "normal" } },
+          { session: membershipUpdateSession }
+        );
+      }
+    });
+  } finally {
+    await membershipUpdateSession.endSession();
+  }
   res.json({ success: true, message: "Company member updated.", data: { membership } });
 });
 

@@ -14,7 +14,6 @@ import {
 import SectionHeading from "@/components/recruiters/SectionHeading";
 import FeatureCard from "@/components/recruiters/FeatureCard";
 import FaqItem from "@/components/recruiters/FaqItem";
-import TestimonialSlider from "@/components/recruiters/TestimonialSlider";
 import RecruiterHeroAuthCard from "@/components/recruiters/RecruiterHeroAuthCard";
 const solutions = [
   {
@@ -23,7 +22,7 @@ const solutions = [
     icon: BriefcaseBusiness,
   },
   {
-    title: "Verified Candidates",
+    title: "Candidate Search",
     text: "Find hospitality candidates with profile, resume and skills.",
     icon: ShieldCheck,
   },
@@ -67,98 +66,6 @@ const categories = [
   "Catering",
   "Resorts",
   "Cruise Hospitality",
-];
-
-const testimonials = [
-  {
-    quote:
-      "Before KitchenJobs, we relied heavily on recruitment agencies and referrals to fill kitchen positions. Within just two weeks of posting our openings, we hired 12 qualified chefs across multiple properties. The quality of candidates and speed of hiring exceeded our expectations.",
-    name: "Anita Mehra",
-    role: "HR Manager",
-    company: "Premium Hotels",
-    image: "/images/user/user-01.jpg",
-  },
-
-  {
-    quote:
-      "Finding experienced chefs was always a challenge for our restaurant group. KitchenJobs gave us direct access to hospitality professionals who were actively looking for opportunities. We reduced our hiring costs significantly while improving candidate quality.",
-    name: "Rohit Kapoor",
-    role: "Restaurant Owner",
-    company: "Spice Route",
-    image: "/images/user/user-02.jpg",
-  },
-
-  {
-    quote:
-      "As a growing cloud kitchen brand, we needed kitchen staff across multiple cities. KitchenJobs helped us build a pipeline of qualified candidates and shorten our hiring cycle by almost 40%. We now use it as our primary hiring platform.",
-    name: "Mehul Arora",
-    role: "Cloud Kitchen Founder",
-    company: "CloudEats",
-    image: "/images/user/user-03.jpg",
-  },
-
-  {
-    quote:
-      "We were able to hire eight trained chefs and three kitchen supervisors within a month. The platform is easy to use, the candidate profiles are detailed, and the applicants are highly relevant to the hospitality industry.",
-    name: "Priya Malhotra",
-    role: "Talent Acquisition Lead",
-    company: "Taj Hotels",
-    image: "/images/user/user-04.jpg",
-  },
-
-  {
-    quote:
-      "KitchenJobs has become an important part of our recruitment strategy. We spend less time screening irrelevant applications and more time engaging with qualified hospitality professionals. The return on investment has been excellent.",
-    name: "Vikas Sharma",
-    role: "Operations Director",
-    company: "Urban Dine Group",
-    image: "/images/user/user-05.jpg",
-  },
-
-  {
-    quote:
-      "Hiring pastry chefs and bakery specialists used to be one of our biggest challenges. Through KitchenJobs we connected with experienced candidates who matched our exact requirements. It has completely changed how we recruit talent.",
-    name: "Neha Verma",
-    role: "Bakery Owner",
-    company: "Sweet Crumbs",
-    image: "/images/user/user-06.jpg",
-  },
-
-  {
-    quote:
-      "After switching to KitchenJobs, our recruitment team saw immediate results. The platform helped us attract better hospitality talent, streamline communication with applicants, and reduce overall hiring time by nearly 40 percent.",
-    name: "Arjun Khanna",
-    role: "Recruitment Manager",
-    company: "Oberoi Group",
-    image: "/images/user/user-07.jpg",
-  },
-
-  {
-    quote:
-      "We receive a consistent flow of qualified candidates every week. Whether we are hiring restaurant managers, chefs, or front-office staff, KitchenJobs delivers applicants who are genuinely interested in hospitality careers.",
-    name: "Sanjay Bhatia",
-    role: "HR Head",
-    company: "Royal Hospitality",
-    image: "/images/user/user-08.jpg",
-  },
-
-  {
-    quote:
-      "The platform is intuitive, focused, and designed specifically for hospitality hiring. Unlike generic job portals, KitchenJobs connects us with professionals who understand the industry's demands and culture.",
-    name: "Karan Gupta",
-    role: "Founder",
-    company: "Brew House Cafes",
-    image: "/images/user/user-09.jpg",
-  },
-
-  {
-    quote:
-      "From kitchen helpers to executive chefs, we have successfully hired talent across every level of our organization. The ability to reach hospitality professionals from different cities has made expansion much easier for us.",
-    name: "Simran Kaur",
-    role: "Talent Partner",
-    company: "FoodWorks Hospitality",
-    image: "/images/user/user-10.jpg",
-  },
 ];
 
 const faqs = [
@@ -216,9 +123,9 @@ export default function RecruitersLandingPage() {
 
             <div className="mt-10 grid max-w-xl grid-cols-1 gap-4 sm:grid-cols-3">
               {[
-                ["50K+", "Candidates"],
-                ["5K+", "Companies"],
-                ["25K+", "Jobs Posted"],
+                ["Post jobs", "Publish roles"],
+                ["Search", "Find candidates"],
+                ["ATS", "Track applicants"],
               ].map(([value, label]) => (
                 <div
                   key={label}
@@ -267,7 +174,7 @@ export default function RecruitersLandingPage() {
   <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
     <div className="text-center mb-14">
       <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#F97316]">
-        Trusted By Hospitality Businesses
+        Designed For Hospitality Businesses
       </p>
 
       <h2 className="mt-4 text-4xl font-bold text-[#1F2937]">
@@ -293,11 +200,11 @@ export default function RecruitersLandingPage() {
         </p>
 
         <div className="mt-8 text-5xl font-bold">
-          5,000+
+          Multi-site
         </div>
 
         <p className="mt-2 text-orange-100">
-          hospitality roles filled
+          hiring workflows supported
         </p>
       </div>
 
@@ -530,24 +437,24 @@ export default function RecruitersLandingPage() {
       <div className="grid gap-5 sm:grid-cols-2">
         {[
           {
-            value: "50K+",
-            label: "Hospitality Professionals",
-            text: "Candidates across chef, hotel, restaurant and kitchen roles.",
+            value: "Search",
+            label: "Candidate discovery",
+            text: "Filter candidate profiles by role, skill and location.",
           },
           {
-            value: "5K+",
-            label: "Hiring Companies",
-            text: "Hotels, restaurants, cafés, bakeries and cloud kitchens.",
+            value: "Track",
+            label: "Application pipeline",
+            text: "Review and move applicants through ATS stages.",
           },
           {
-            value: "25K+",
-            label: "Jobs Posted",
-            text: "Hospitality roles published across multiple Indian cities.",
+            value: "Schedule",
+            label: "Interviews",
+            text: "Coordinate candidate interviews from the recruiter workspace.",
           },
           {
-            value: "15K+",
-            label: "Successful Hires",
-            text: "Candidates connected with verified hospitality employers.",
+            value: "Manage",
+            label: "Company workspace",
+            text: "Keep job, candidate and team activity in one place.",
           },
         ].map((item) => (
           <div
@@ -571,8 +478,6 @@ export default function RecruitersLandingPage() {
     </div>
   </div>
 </section>
-
-    <TestimonialSlider testimonials={testimonials} />
 
       {/* FAQ */}
       <section id="faq" className="bg-[#F6FBFF] py-16">

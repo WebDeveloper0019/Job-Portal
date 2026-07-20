@@ -152,6 +152,7 @@ const recruiterProfileSchema = new mongoose.Schema(
     },
     plan: {
       name: { type: String, default: "Free" },
+      billingCycle: { type: String, enum: ["free", "monthly", "annual"], default: "free" },
       availableJobCredits: { type: Number, default: 1, min: 0 },
       activeJobLimit: { type: Number, default: 1, min: 0 },
       featuredJobCredits: { type: Number, default: 0, min: 0 },
@@ -179,13 +180,18 @@ const recruiterProfileSchema = new mongoose.Schema(
       cancellation: {
         status: {
           type: String,
-          enum: ["none", "requested", "approved", "rejected"],
+          enum: ["none", "requested", "approved", "rejected", "cancelled"],
           default: "none",
         },
         reason: { type: String, trim: true, maxlength: 500 },
         requestedAt: Date,
         resolvedAt: Date,
         resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+        effectiveAt: Date,
+        resolution: {
+          type: String,
+          enum: ["one_time_plan_expires"],
+        },
       },
     },
     rating: { type: Number, default: 0, min: 0, max: 5 },

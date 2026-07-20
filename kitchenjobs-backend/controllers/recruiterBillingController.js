@@ -13,12 +13,25 @@ import {
 import {
   loadRecruiterBillingCatalog,
   quoteRecruiterCart,
+  getRecruiterCatalogForDisplay,
 } from "../utils/billingCatalogAdmin.js";
 import {
   buildRecruiterPlanSnapshot,
   getRecruiterBillingPlan,
   normalizeRecruiterPlanKey,
 } from "../utils/recruiterPlans.js";
+import { buildTaxInvoice, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
+import { queueInvoiceDelivery } from "../utils/invoiceDelivery.js";
+import { generateInvoicePdf } from "../utils/invoicePdf.js";
+import { evaluateOfferEligibility } from "../utils/offerEligibility.js";
+import { calculateExtendedExpiry, isPaidPlanDowngrade } from "../utils/billingLifecycle.js";
+import { applySession, runMongoTransaction, sessionOptions } from "../utils/mongoTransaction.js";
+import {
+  redeemOfferReservation,
+  offerRequiresReservation,
+  releaseOfferReservation,
+  reserveOfferRedemption,
+} from "../utils/offerReservations.js";
 
 const getClientUrl = () =>
   String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -132,43 +145,6 @@ const isRefundWindowOpen = (transaction) => {
   return Date.now() - paidAt <= sevenDaysMs;
 };
 
-const buildInvoicePayload = ({ transaction, recruiter, user }) => {
-  const invoiceNumber = transaction.invoice?.number || buildInvoiceNumber(transaction);
-  const paidAt = transaction.paidAt || transaction.createdAt;
-
-  return {
-    invoiceNumber,
-    transactionId: transaction._id,
-    orderId: transaction.providerSessionId,
-    paymentReference: transaction.providerPaymentIntentId || "",
-    issueDate: paidAt,
-    dueDate: paidAt,
-    paymentStatus: transaction.status,
-    provider: transaction.provider,
-    plan: {
-      key: transaction.planKey,
-      name: transaction.planName,
-    },
-    amount: transaction.amount,
-    currency: transaction.currency,
-    billTo: {
-      name: recruiter?.companyName || user?.name || "Recruiter",
-      email: user?.email || recruiter?.contactPerson?.email || "",
-      phone: user?.phone || recruiter?.contactPerson?.phone || "",
-      address: recruiter?.address || {},
-      gst: recruiter?.verification?.registrationNumber || "",
-    },
-    billFrom: {
-      name: "BRAND COEUS c/o Rajeev Goyal",
-      address: "199-A East Azad Nagar, Street No-10, Delhi 110051, India",
-      gst: "07AKJPG8100A3ZQ",
-      email: "support@kitchenjobs.in",
-    },
-    notes:
-      "This is a system-generated invoice for KitchenJobs.in recruiter services.",
-  };
-};
-
 const formatBillingTransaction = (transaction) => ({
   id: transaction._id,
   planKey: transaction.planKey,
@@ -192,21 +168,86 @@ const formatBillingTransaction = (transaction) => ({
 });
 
 export const getRecruiterBillingCatalog = asyncHandler(async (_req, res) => {
-  res.status(200).json({ success: true, data: await loadRecruiterBillingCatalog() });
+  res.status(200).json({ success: true, data: getRecruiterCatalogForDisplay(await loadRecruiterBillingCatalog()) });
 });
 
-const activateRecruiterPlanFromTransaction = async (transaction, metadata = {}) => {
-  const items = transaction.items?.length
-    ? transaction.items
-    : [{ type: "job_plan", planKey: normalizeRecruiterPlanKey(transaction.planKey), billingCycle: "monthly" }];
-  const planItem = items.find((item) => item.type === "job_plan");
-  const userId = transaction.user;
-  const recruiterId = transaction.recruiter;
-
-  if (!userId || !recruiterId) {
-    throw new ApiError(400, "Payment transaction metadata is invalid.");
+const activateRecruiterPayment = async (transactionId, metadata = {}, session) => {
+  const processingAt = new Date();
+  const locked = await RecruiterTransaction.findOneAndUpdate(
+    { _id: transactionId, $or: [{ status: { $in: ["created", "failed"] } }, { status: "processing", processingAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] },
+    { $set: { status: "processing", processingAt } },
+    sessionOptions(session, { new: true })
+  );
+  if (!locked) {
+    return applySession(RecruiterTransaction.findById(transactionId), session);
   }
 
+  const lockedItems = locked.items?.length
+    ? locked.items
+    : [{ type: "job_plan", planKey: normalizeRecruiterPlanKey(locked.planKey), billingCycle: "monthly" }];
+  const userId = locked.user;
+  const recruiterId = locked.recruiter;
+  if (!userId || !recruiterId) throw new ApiError(400, "Payment transaction metadata is invalid.");
+
+  const recruiterBefore = await applySession(
+    Recruiter.findOne({ _id: recruiterId, user: userId }),
+    session
+  );
+  if (!recruiterBefore) throw new ApiError(404, "Recruiter profile no longer exists.");
+  const capturedPlan =
+    locked.metadata?.purchase?.previousPlan ||
+    recruiterBefore.plan?.toObject?.() ||
+    recruiterBefore.plan ||
+    {};
+  const capturedPaidAt =
+    locked.metadata?.activation?.paidAt || locked.paidAt || processingAt;
+
+  // Capture the exact restoration snapshot before granting credits. On
+  // standalone MongoDB this state machine is the compensation-safe fallback;
+  // on replica sets the same writes are committed atomically in a transaction.
+  let activation = await RecruiterTransaction.findOneAndUpdate(
+    {
+      _id: locked._id,
+      status: "processing",
+      "metadata.purchase.previousPlan": { $exists: false },
+    },
+    {
+      $set: {
+        "metadata.purchase.previousPlan": capturedPlan,
+        "metadata.purchase.grantedItems": lockedItems,
+        "metadata.activation.paidAt": capturedPaidAt,
+      },
+    },
+    sessionOptions(session, { new: true })
+  );
+  if (!activation) {
+    activation = await applySession(
+      RecruiterTransaction.findOne({ _id: locked._id, status: "processing" }),
+      session
+    );
+  }
+  if (!activation) {
+    return applySession(RecruiterTransaction.findById(locked._id), session);
+  }
+
+  const previousPlan =
+    activation.metadata?.purchase?.previousPlan || capturedPlan;
+  const items =
+    activation.metadata?.purchase?.grantedItems || lockedItems;
+  const planItem = items.find((item) => item.type === "job_plan");
+  const paidAt = new Date(
+    activation.metadata?.activation?.paidAt || capturedPaidAt
+  );
+  if (activation.metadata?.pricing?.offerReservationRequired) {
+    await redeemOfferReservation({
+      accountType: "recruiter",
+      campaignKey: activation.metadata.pricing.offerKey,
+      reservationId: activation.metadata.pricing.offerReservationId,
+      providerSessionId: activation.providerSessionId,
+      session,
+      now: paidAt,
+    });
+  }
   const additions = items.reduce((acc, item) => {
     if (item.type === "custom_job") {
       acc.availableJobCredits += Number(item.entitlements?.jobCredits || 0);
@@ -227,39 +268,51 @@ const activateRecruiterPlanFromTransaction = async (transaction, metadata = {}) 
     const planKey = normalizeRecruiterPlanKey(planItem.planKey);
     if (!getRecruiterBillingPlan(planKey)) throw new ApiError(400, "Payment plan is invalid.");
     const planSnapshot = buildRecruiterPlanSnapshot(planKey);
-    const paidEntitlements = planItem.entitlements || {};
-    planSnapshot.availableJobCredits = Number(paidEntitlements.jobCredits ?? planSnapshot.availableJobCredits);
-    planSnapshot.activeJobLimit = Number(paidEntitlements.activeJobLimit ?? planSnapshot.activeJobLimit);
-    planSnapshot.featuredJobCredits = Number(paidEntitlements.featuredCredits ?? planSnapshot.featuredJobCredits);
-    planSnapshot.resumeSearchCredits = Number(paidEntitlements.resumeSearches ?? planSnapshot.resumeSearchCredits);
-    planSnapshot.candidateUnlocks = Number(paidEntitlements.candidateUnlocks ?? planSnapshot.candidateUnlocks);
-    planSnapshot.interviewCredits = Number(paidEntitlements.interviewCredits ?? planSnapshot.interviewCredits);
-    planSnapshot.aiCredits = Number(paidEntitlements.aiCredits ?? planSnapshot.aiCredits);
-    planSnapshot.endorsementCredits = Number(paidEntitlements.endorsementCredits ?? planSnapshot.endorsementCredits);
-    planSnapshot.jobDurationDays = Number(paidEntitlements.durationDays ?? planSnapshot.jobDurationDays);
-    planSnapshot.customScreeningQuestionsPerJob = Number(paidEntitlements.customQuestions ?? planSnapshot.customScreeningQuestionsPerJob);
-    planSnapshot.analyticsLevel = paidEntitlements.analyticsLevel || planSnapshot.analyticsLevel;
-    planSnapshot.availableJobCredits += additions.availableJobCredits;
-    planSnapshot.featuredJobCredits += additions.featuredJobCredits;
-    planSnapshot.resumeSearchCredits += additions.resumeSearchCredits;
-    planSnapshot.candidateUnlocks += additions.candidateUnlocks;
-    planSnapshot.aiCredits += additions.aiCredits;
-    planSnapshot.activeJobLimit = Math.max(planSnapshot.activeJobLimit, additions.activeJobLimit);
-    planSnapshot.jobDurationDays = Math.max(planSnapshot.jobDurationDays, additions.jobDurationDays);
-    planSnapshot.customScreeningQuestionsPerJob = Math.max(
-      Number(planSnapshot.customScreeningQuestionsPerJob || 0),
-      additions.customQuestions
+    const paid = planItem.entitlements || {};
+    planSnapshot.availableJobCredits = Number(previousPlan.availableJobCredits || 0) + Number(paid.jobCredits ?? planSnapshot.availableJobCredits) + additions.availableJobCredits;
+    planSnapshot.activeJobLimit = Math.max(Number(previousPlan.activeJobLimit || 0), Number(paid.activeJobLimit ?? planSnapshot.activeJobLimit), additions.activeJobLimit);
+    planSnapshot.featuredJobCredits = Number(previousPlan.featuredJobCredits || 0) + Number(paid.featuredCredits ?? planSnapshot.featuredJobCredits) + additions.featuredJobCredits;
+    planSnapshot.resumeSearchCredits = Number(previousPlan.resumeSearchCredits || 0) + Number(paid.resumeSearches ?? planSnapshot.resumeSearchCredits) + additions.resumeSearchCredits;
+    planSnapshot.candidateUnlocks = Number(previousPlan.candidateUnlocks || 0) + Number(paid.candidateUnlocks ?? planSnapshot.candidateUnlocks) + additions.candidateUnlocks;
+    planSnapshot.interviewCredits = Number(previousPlan.interviewCredits || 0) + Number(paid.interviewCredits ?? planSnapshot.interviewCredits);
+    planSnapshot.aiCredits = Number(previousPlan.aiCredits || 0) + Number(paid.aiCredits ?? planSnapshot.aiCredits) + additions.aiCredits;
+    planSnapshot.endorsementCredits = Number(previousPlan.endorsementCredits || 0) + Number(paid.endorsementCredits ?? planSnapshot.endorsementCredits);
+    planSnapshot.jobDurationDays = Math.max(Number(previousPlan.jobDurationDays || 0), Number(paid.durationDays ?? planSnapshot.jobDurationDays), additions.jobDurationDays);
+    planSnapshot.customScreeningQuestionsPerJob = Math.max(Number(previousPlan.customScreeningQuestionsPerJob || 0), Number(paid.customQuestions ?? planSnapshot.customScreeningQuestionsPerJob), additions.customQuestions);
+    planSnapshot.analyticsLevel = paid.analyticsLevel || planSnapshot.analyticsLevel;
+    planSnapshot.billingCycle = planItem.billingCycle;
+    const now = new Date();
+    planSnapshot.expiresAt = calculateExtendedExpiry(previousPlan.expiresAt, planItem.billingCycle === "annual" ? 365 : 30, now);
+    planSnapshot.sourceTransactionId = activation._id;
+    planSnapshot.appliedTransactionIds = [
+      ...(previousPlan.appliedTransactionIds || []),
+      activation._id,
+    ];
+    planSnapshot.cancellation = { status: "none" };
+    const planUpdate = await Recruiter.updateOne(
+      { _id: recruiterId, user: userId, "plan.appliedTransactionIds": { $ne: activation._id } },
+      { $set: { plan: planSnapshot } },
+      sessionOptions(session)
     );
-    planSnapshot.expiresAt = new Date(Date.now() + (planItem.billingCycle === "annual" ? 365 : 30) * 86400000);
-    planSnapshot.sourceTransactionId = transaction._id;
-    planSnapshot.appliedTransactionIds = [transaction._id];
-    await Recruiter.updateOne(
-      { _id: recruiterId, user: userId, "plan.appliedTransactionIds": { $ne: transaction._id } },
-      { $set: { plan: planSnapshot } }
-    );
+    if (!planUpdate.modifiedCount) {
+      const currentRecruiter = await applySession(
+        Recruiter.findById(recruiterId).select("plan.appliedTransactionIds"),
+        session
+      );
+      if (
+        !(currentRecruiter?.plan?.appliedTransactionIds || []).some(
+          (id) => String(id) === String(activation._id)
+        )
+      ) {
+        throw new ApiError(
+          409,
+          "Recruiter plan changed while payment activation was running. No payment entitlements were applied."
+        );
+      }
+    }
   } else {
-    await Recruiter.updateOne(
-      { _id: recruiterId, user: userId, "plan.appliedTransactionIds": { $ne: transaction._id } },
+    const addonUpdate = await Recruiter.updateOne(
+      { _id: recruiterId, user: userId, "plan.appliedTransactionIds": { $ne: activation._id } },
       {
         $inc: {
           "plan.availableJobCredits": additions.availableJobCredits,
@@ -273,45 +326,106 @@ const activateRecruiterPlanFromTransaction = async (transaction, metadata = {}) 
           "plan.jobDurationDays": additions.jobDurationDays,
           "plan.customScreeningQuestionsPerJob": additions.customQuestions,
         },
-        $addToSet: { "plan.appliedTransactionIds": transaction._id },
-      }
+        $addToSet: { "plan.appliedTransactionIds": activation._id },
+      },
+      sessionOptions(session)
     );
+    if (!addonUpdate.modifiedCount) {
+      const currentRecruiter = await applySession(
+        Recruiter.findById(recruiterId).select("plan.appliedTransactionIds"),
+        session
+      );
+      if (
+        !(currentRecruiter?.plan?.appliedTransactionIds || []).some(
+          (id) => String(id) === String(activation._id)
+        )
+      ) {
+        throw new ApiError(
+          409,
+          "Recruiter credits changed while payment activation was running. No duplicate credits were applied."
+        );
+      }
+    }
   }
 
-  const updatedTransaction = await RecruiterTransaction.findOneAndUpdate(
-    {
-      _id: transaction._id,
+  const recruiter = await applySession(
+    Recruiter.findById(recruiterId)
+      .populate("user", "name email phone"),
+    session
+  );
+  const paymentReference = String(
+    metadata.tracking_id || metadata.bank_ref_no || metadata.order_id || ""
+  ).trim().slice(0, 120);
+  const transactionForInvoice = {
+    ...activation.toObject(),
+    status: "paid",
+    paidAt,
+    providerPaymentIntentId: paymentReference,
+  };
+  const number = buildInvoiceNumber(transactionForInvoice);
+  const invoice = buildTaxInvoice({
+    invoiceNumber: number,
+    transaction: transactionForInvoice,
+    accountType: "recruiter",
+    billingSnapshot: activation.metadata?.billingSnapshot,
+    billTo: {
+      name: recruiter?.companyName || recruiter?.user?.name,
+      email: recruiter?.user?.email || recruiter?.contactPerson?.email,
+      phone: recruiter?.user?.phone || recruiter?.contactPerson?.phone,
+      address: recruiter?.address,
+      gstin: recruiter?.verification?.gstLookup?.gstin,
     },
+    description: activation.planName,
+  });
+  const updatedTransaction = await RecruiterTransaction.findOneAndUpdate(
+    { _id: activation._id, status: "processing" },
     {
       $set: {
-        providerPaymentIntentId:
-          metadata.tracking_id || metadata.bank_ref_no || metadata.order_id,
+        providerPaymentIntentId: paymentReference,
         status: "paid",
-        paidAt: transaction.paidAt || new Date(),
-        invoice: {
-          number: transaction.invoice?.number || buildInvoiceNumber(transaction),
-          generatedAt: transaction.invoice?.generatedAt || new Date(),
-        },
-        metadata: {
-          ...(transaction.metadata || {}),
-          ccavenueResponse: getSafeCcavenueMetadata(metadata),
-        },
+        processingAt: null,
+        paidAt,
+        "metadata.purchase.previousPlan": previousPlan,
+        "metadata.purchase.grantedItems": items,
+        "metadata.ccavenueResponse": getSafeCcavenueMetadata(metadata),
+        invoice: { number, generatedAt: paidAt, details: invoice },
       },
     },
-    { new: true }
+    sessionOptions(session, { new: true })
   );
+  if (updatedTransaction) return updatedTransaction;
 
-  return updatedTransaction;
+  const current = await applySession(
+    RecruiterTransaction.findById(activation._id),
+    session
+  );
+  if (current?.status === "paid") return current;
+  throw new ApiError(409, "Recruiter payment activation could not be finalized.");
+};
+
+export const activateRecruiterPlanFromTransaction = async (transaction, metadata = {}) => {
+  const work = (session) =>
+    activateRecruiterPayment(transaction._id, metadata, session);
+  const updated = await runMongoTransaction(work, {
+    fallbackWork: () => work(null),
+  });
+  if (updated?.status === "paid" && updated.invoice?.details) {
+    await queueInvoiceDelivery({
+      accountType: "recruiter",
+      transactionId: updated._id,
+      recipient: updated.invoice.details.customer?.email,
+      invoice: updated.invoice.details,
+    });
+  }
+  return updated;
 };
 
 export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
   const requestedItems = Array.isArray(req.body?.items)
     ? req.body.items
     : [{ type: "job_plan", planKey: req.body?.planKey, billingCycle: req.body?.billingCycle || "monthly" }];
-  const quote = quoteRecruiterCart(
-    requestedItems,
-    await loadRecruiterBillingCatalog()
-  );
+  const billingCatalog = await loadRecruiterBillingCatalog();
+  let quote = quoteRecruiterCart(requestedItems, billingCatalog);
   const primaryPlan = quote.items.find((item) => item.type === "job_plan");
   const planKey = primaryPlan?.planKey || `cart_${quote.items.map((item) => item.type).join("_")}`;
   const planName = quote.items.length === 1 ? quote.items[0].name : "KitchenJobs recruiter cart";
@@ -322,6 +436,27 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
       400,
       "Complete your recruiter company profile before buying a plan."
     );
+  }
+  if (primaryPlan) {
+    const configuredPlan = billingCatalog.products.jobPlans.find(
+      (plan) => plan.key === primaryPlan.planKey
+    );
+    const eligible = await evaluateOfferEligibility({
+      offer: configuredPlan?.offer,
+      userId: req.user._id,
+      accountType: "recruiter",
+      planKey: primaryPlan.planKey,
+      baseAmount: primaryPlan.originalAmount,
+    });
+    quote = quoteRecruiterCart(requestedItems, billingCatalog, {
+      offerEligibilityByPlan: { [primaryPlan.planKey]: eligible },
+    });
+  }
+  const currentPlanKey = normalizeRecruiterPlanKey(recruiter.plan?.name);
+  const requestedPlanKey = primaryPlan?.planKey;
+  const rank = { free: 0, starter: 1, growth: 2, professional: 3, enterprise: 4 };
+  if (requestedPlanKey && isPaidPlanDowngrade({ currentKey: currentPlanKey, requestedKey: requestedPlanKey, expiresAt: recruiter.plan?.expiresAt, ranks: rank })) {
+    throw new ApiError(409, "Downgrades are scheduled after the current recruiter plan expires. Contact support to schedule this change.");
   }
 
   const ccavenue = getCcavenueConfig();
@@ -352,13 +487,37 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
     merchant_param4: String(recruiter._id),
   });
 
-  await RecruiterTransaction.findOneAndUpdate(
-    {
-      provider: "ccavenue",
+  const configuredPlan = primaryPlan
+    ? billingCatalog.products.jobPlans.find(
+        (plan) => plan.key === primaryPlan.planKey
+      )
+    : null;
+  const appliedPlanOffer = quote.items.find(
+    (item) => item.type === "job_plan" && item.offerApplied
+  );
+  let offerReservation = null;
+  if (
+    appliedPlanOffer?.offerKey &&
+    offerRequiresReservation(configuredPlan?.offer)
+  ) {
+    offerReservation = await reserveOfferRedemption({
+      accountType: "recruiter",
+      campaignKey: appliedPlanOffer.offerKey,
+      userId: req.user._id,
       providerSessionId: orderId,
-    },
-    {
-      $setOnInsert: {
+      planKey: appliedPlanOffer.planKey,
+      conditions: configuredPlan?.offer?.conditions,
+    });
+  }
+
+  try {
+    await RecruiterTransaction.findOneAndUpdate(
+      {
+        provider: "ccavenue",
+        providerSessionId: orderId,
+      },
+      {
+        $setOnInsert: {
         user: req.user._id,
         recruiter: recruiter._id,
         planKey,
@@ -371,6 +530,26 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
         providerSessionId: orderId,
         status: "created",
         metadata: {
+          billingSnapshot: {
+            name: recruiter.companyName || req.user.name,
+            email: req.user.email || recruiter.contactPerson?.email,
+            phone: req.user.phone || recruiter.contactPerson?.phone,
+            address: recruiter.address?.toObject?.() || recruiter.address || {},
+            city: recruiter.address?.city,
+            state: recruiter.address?.state,
+            postalCode: recruiter.address?.pincode,
+            country: recruiter.address?.country || "India",
+            gstin: recruiter.verification?.gstLookup?.gstin || "",
+          },
+          pricing: {
+            originalAmount: quote.items.reduce((sum, item) => sum + Number(item.originalAmount ?? item.amount), 0),
+            discountAmount: quote.items.reduce((sum, item) => sum + Math.max(0, Number(item.originalAmount ?? item.amount) - Number(item.amount)), 0),
+            offerApplied: quote.items.some((item) => item.offerApplied),
+            offerLabel: quote.items.find((item) => item.offerApplied)?.offerLabel || "",
+            offerKey: appliedPlanOffer?.offerKey || quote.items.find((item) => item.offerApplied)?.offerKey || "",
+            offerReservationRequired: Boolean(offerReservation),
+            offerReservationId: offerReservation?.campaignId || "",
+          },
           request: {
             orderId,
             amount: requestPayload.amount,
@@ -383,10 +562,21 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
             gatewayHost: new URL(ccavenue.paymentUrl).hostname,
           },
         },
+        },
       },
-    },
-    { upsert: true }
-  );
+      { upsert: true }
+    );
+  } catch (error) {
+    if (offerReservation) {
+      await releaseOfferReservation({
+        accountType: "recruiter",
+        campaignKey: appliedPlanOffer.offerKey,
+        reservationId: offerReservation.campaignId,
+        providerSessionId: orderId,
+      }).catch(() => {});
+    }
+    throw error;
+  }
 
   const encRequest = encryptCcavenueRequest(
     requestPayload,
@@ -436,9 +626,10 @@ export const confirmRecruiterCheckoutSession = asyncHandler(async (req, res) => 
       gatewayAmount === transaction.amount &&
       gatewayCurrency === transaction.currency
     ) {
-      await activateRecruiterPlanFromTransaction(transaction, gateway);
-      transaction.status = "paid";
-      transaction.paidAt = new Date();
+      const activated = await activateRecruiterPlanFromTransaction(transaction, gateway);
+      if (activated?.status !== "paid") throw new ApiError(409, "Payment activation is already in progress. Please refresh shortly.");
+      transaction.status = activated.status;
+      transaction.paidAt = activated.paidAt;
     } else {
       throw new ApiError(409, "Payment is not confirmed yet. Please wait a few seconds and refresh.");
     }
@@ -496,18 +687,38 @@ export const getRecruiterBillingInvoice = asyncHandler(async (req, res) => {
     recruiter: recruiter._id,
   }).lean();
 
-  if (!transaction) {
+  if (!transaction || !isInvoiceEligibleStatus(transaction.status)) {
     throw new ApiError(404, "Invoice not found.");
+  }
+  let invoice = transaction.invoice?.details;
+  if (!invoice) {
+    invoice = buildTaxInvoice({
+      invoiceNumber: transaction.invoice?.number || buildInvoiceNumber(transaction),
+      transaction,
+      accountType: "recruiter",
+      billingSnapshot: transaction.metadata?.billingSnapshot,
+      billTo: {
+        name: recruiter.companyName || recruiter.user?.name,
+        email: recruiter.user?.email || recruiter.contactPerson?.email,
+        phone: recruiter.user?.phone || recruiter.contactPerson?.phone,
+        address: recruiter.address,
+        gstin: recruiter.verification?.gstLookup?.gstin,
+      },
+      description: transaction.planName,
+    });
+    await RecruiterTransaction.updateOne({ _id: transaction._id, "invoice.details": { $exists: false } }, { $set: { "invoice.details": invoice } });
+  }
+  if (req.query.format === "pdf") {
+    const pdf = await generateInvoicePdf(invoice);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${invoice.invoiceNumber}.pdf"`);
+    return res.send(pdf);
   }
 
   res.status(200).json({
     success: true,
     data: {
-      invoice: buildInvoicePayload({
-        transaction,
-        recruiter,
-        user: recruiter.user,
-      }),
+      invoice,
     },
   });
 });
@@ -558,16 +769,31 @@ export const requestRecruiterPlanCancellation = asyncHandler(async (req, res) =>
     throw new ApiError(400, "Complete your recruiter company profile first.");
   }
 
+  const now = new Date();
+  const expiry = recruiter.plan?.expiresAt
+    ? new Date(recruiter.plan.expiresAt)
+    : null;
+  if (
+    normalizeRecruiterPlanKey(recruiter.plan?.name) === "free" ||
+    !expiry ||
+    !Number.isFinite(expiry.getTime()) ||
+    expiry <= now
+  ) {
+    throw new ApiError(400, "There is no active paid recruiter plan to cancel.");
+  }
   recruiter.plan.cancellation = {
-    status: "requested",
-    reason: sanitizeText(req.body?.reason || "Cancellation requested by recruiter.", 500),
-    requestedAt: new Date(),
+    status: "cancelled",
+    reason: sanitizeText(req.body?.reason || "Recruiter confirmed plan end at expiry.", 500),
+    requestedAt: now,
+    resolvedAt: now,
+    effectiveAt: expiry,
+    resolution: "one_time_plan_expires",
   };
   await recruiter.save();
 
   res.status(200).json({
     success: true,
-    message: "Cancellation request submitted successfully.",
+    message: "This is a one-time plan and does not auto-renew. Your paid access remains active until its expiry date, and no future payment will be taken automatically.",
     data: {
       cancellation: recruiter.plan.cancellation,
     },
@@ -644,7 +870,7 @@ export const handleRecruiterCcavenueReturn = asyncHandler(async (req, res) => {
   const status = orderStatus.toLowerCase() === "aborted" ? "cancelled" : "failed";
 
   await RecruiterTransaction.updateOne(
-    { _id: transaction._id, status: { $ne: "paid" } },
+    { _id: transaction._id, status: { $in: ["created", "failed", "cancelled"] } },
     {
       $set: {
         status,

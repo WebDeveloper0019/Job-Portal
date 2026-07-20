@@ -5,8 +5,6 @@ import User from "../models/user.model.js";
 import Job from "../models/Job.js";
 import JobAlertConfig from "../models/JobAlertConfig.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import { sendEmailSafely } from "../utils/sendEmail.js";
-import { accountDeletionScheduledEmail } from "../utils/emailTemplates.js";
 import ApiError from "../utils/ApiError.js";
 import { evaluateJobMatch } from "../services/jobAlerts/matchingEngine.js";
 import { formatJobCard } from "./jobController.js";
@@ -16,7 +14,16 @@ import {
   getCandidateResumePrintAllowance,
   isCandidateResumeTemplateAllowed,
 } from "../utils/candidatePlans.js";
-import axios from "axios";
+import {
+  buildCandidateAiConsentUpdates,
+  claimCandidateAiUsage,
+  getCandidateAiConsentState,
+} from "../utils/candidateAiUsage.js";
+import {
+  CANDIDATE_AI_SCHEMAS,
+  generateCandidateAiJson,
+  redactCandidateAiData,
+} from "../utils/candidateAiProvider.js";
 import { Readable } from "stream";
 import {
   buildR2Key,
@@ -57,6 +64,7 @@ const allowedSettingsFields = [
   "smsNotifications",
   "jobAlerts",
   "recruiterMessages",
+  "aiProcessingConsent",
 ];
 
 const sanitizeStringArray = (items, maxItems = 30) => {
@@ -79,6 +87,29 @@ const sanitizeText = (value, maxLength = 1000) =>
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLength);
+
+const assertUsableAiResult = (condition) => {
+  if (!condition) {
+    throw new ApiError(502, "AI returned an incomplete response. Please try again.", {
+      code: "CANDIDATE_AI_INVALID_RESPONSE",
+    });
+  }
+};
+
+const releaseCandidateAiUsageSafely = async (usage) => {
+  try {
+    await usage.release();
+  } catch (error) {
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "candidate_ai_usage_release_failed",
+        reservationId: usage.reservationId,
+        errorClass: error?.name || "Error",
+      })
+    );
+  }
+};
 
 const parseSalaryAmount = (value, label = "salary") => {
   if (value === undefined || value === null || value === "") return undefined;
@@ -193,23 +224,6 @@ const sanitizeResumeDraft = (draft = {}) => ({
   certifications: sanitizeStringArray(draft.certifications, 10),
 });
 
-const extractGeminiJson = (text = "") => {
-  const clean = String(text)
-    .replace(/```json/gi, "")
-    .replace(/```/g, "")
-    .trim();
-  const start = clean.indexOf("{");
-  const end = clean.lastIndexOf("}");
-
-  if (start === -1 || end === -1 || end <= start) {
-    throw new ApiError(502, "AI could not create a valid resume draft.", {
-      code: "AI_RESPONSE_INVALID",
-    });
-  }
-
-  return JSON.parse(clean.slice(start, end + 1));
-};
-
 const PROFILE_COMPLETION_RULES = [
   { weight: 5, isDone: (candidate) => Boolean(candidate.user?.name) },
   { weight: 5, isDone: (candidate) => Boolean(candidate.user?.emailOtpVerified) },
@@ -254,19 +268,7 @@ const syncCandidateProfileCompletion = async (candidate) => {
   return candidate;
 };
 
-const generateCandidateAiJson = async ({ prompt, maxOutputTokens = 1600 }) => {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) throw new ApiError(503, "Candidate AI tools are not configured yet.", { code: "CANDIDATE_AI_NOT_CONFIGURED" });
-  const model = process.env.GEMINI_RESUME_MODEL || "gemini-1.5-flash";
-  const response = await axios.post(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, maxOutputTokens, responseMimeType: "application/json" } },
-    { timeout: 20000 }
-  );
-  return extractGeminiJson(response.data?.candidates?.[0]?.content?.parts?.[0]?.text || "");
-};
-
-const candidateCareerContext = (candidate) => ({
+const candidateCareerContext = (candidate) => redactCandidateAiData({
   headline: sanitizeText(candidate.headline, 140),
   city: sanitizeText(candidate.currentCity, 80),
   experienceMonths: Number(candidate.totalExperienceMonths || 0),
@@ -343,6 +345,7 @@ const buildCandidatePayload = (candidate) => {
   const payload = candidate.toObject();
   payload.activePlan = getActiveCandidatePlan(payload.plan);
   payload.resumePrintAllowance = getCandidateResumePrintAllowance(payload);
+  payload.aiProcessing = getCandidateAiConsentState(payload);
 
   if (payload.user?.avatarKey) {
     payload.user.avatar = payload.user.avatar || "/api/v1/candidate/avatar";
@@ -376,15 +379,6 @@ export const getMyCandidateProfile = asyncHandler(async (req, res) => {
 export const generateAiResumeDraft = asyncHandler(async (req, res) => {
   const candidate = await getOrCreateCandidate(req.user._id);
   assertCandidateFeature(candidate, "aiResumeBuilder", "AI Resume Builder is available on Pro and Premium candidate plans.");
-  const apiKey = process.env.GEMINI_API_KEY;
-
-  if (!apiKey) {
-    throw new ApiError(
-      503,
-      "AI Resume Pro is not configured yet. Add GEMINI_API_KEY on the backend.",
-      { code: "AI_RESUME_NOT_CONFIGURED" }
-    );
-  }
 
   const existingDraft = sanitizeResumeDraft(req.body?.resumeData || {});
   const targetRole = sanitizeText(
@@ -395,13 +389,8 @@ export const generateAiResumeDraft = asyncHandler(async (req, res) => {
     120
   );
   const tone = sanitizeText(req.body?.tone || "professional", 40);
-  const model = process.env.GEMINI_RESUME_MODEL || "gemini-1.5-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-  const profileContext = sanitizeResumeDraft({
-    name: candidate.user?.name,
-    email: candidate.user?.email,
-    phone: candidate.user?.phone,
+  const profileContext = redactCandidateAiData(sanitizeResumeDraft({
     headline: candidate.headline,
     city: candidate.currentCity,
     summary: candidate.bio,
@@ -420,7 +409,13 @@ export const generateAiResumeDraft = asyncHandler(async (req, res) => {
       city: item.city,
       year: item.endYear || item.startYear,
     })),
-  });
+  }));
+  const providerResumeDraft = redactCandidateAiData(sanitizeResumeDraft({
+    ...existingDraft,
+    name: "",
+    email: "",
+    phone: "",
+  }));
 
   const prompt = `
 You are an expert resume writer for Indian hospitality jobs.
@@ -437,11 +432,8 @@ Rules:
 
 JSON shape:
 {
-  "name": "",
   "headline": "",
   "city": "",
-  "phone": "",
-  "email": "",
   "summary": "",
   "skills": [],
   "languages": [],
@@ -469,30 +461,47 @@ Candidate profile data:
 ${JSON.stringify(profileContext)}
 
 Current resume form data:
-${JSON.stringify(existingDraft)}
+${JSON.stringify(providerResumeDraft)}
 `;
 
-  const response = await axios.post(
-    `${endpoint}?key=${encodeURIComponent(apiKey)}`,
-    {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.35,
-        maxOutputTokens: 1800,
-        responseMimeType: "application/json",
+  const usage = await claimCandidateAiUsage(candidate, "resumeDraft");
+  try {
+    const generatedDraft = sanitizeResumeDraft(
+      await generateCandidateAiJson({
+        prompt,
+        responseSchema: CANDIDATE_AI_SCHEMAS.resumeDraft,
+        maxOutputTokens: 1_800,
+      })
+    );
+    assertUsableAiResult(
+      generatedDraft.summary ||
+        generatedDraft.experience.some((item) => item.description)
+    );
+    const draft = sanitizeResumeDraft({
+      ...generatedDraft,
+      name: existingDraft.name || candidate.user?.name,
+      email: existingDraft.email || candidate.user?.email,
+      phone: existingDraft.phone || candidate.user?.phone,
+    });
+    await usage.commit();
+
+    res.status(200).json({
+      success: true,
+      message: "AI resume draft generated successfully.",
+      data: {
+        resumeDraft: draft,
+        usage: {
+          limit: usage.limit,
+          used: usage.used,
+          remaining: usage.remaining,
+          periodStart: usage.periodStart,
+        },
       },
-    },
-    { timeout: 20000 }
-  );
-
-  const text = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-  const draft = sanitizeResumeDraft(extractGeminiJson(text));
-
-  res.status(200).json({
-    success: true,
-    message: "AI resume draft generated successfully.",
-    data: { resumeDraft: draft },
-  });
+    });
+  } catch (error) {
+    await releaseCandidateAiUsageSafely(usage);
+    throw error;
+  }
 });
 
 export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
@@ -858,6 +867,15 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
   if (settings.emailJobAlertsConsent === false) updates["settings.emailJobAlertsConsentedAt"] = null;
   if (settings.whatsappJobAlertsConsent === true) updates["settings.whatsappJobAlertsConsentedAt"] = new Date();
   if (settings.whatsappJobAlertsConsent === false) updates["settings.whatsappJobAlertsConsentedAt"] = null;
+  if (settings.aiProcessingConsent !== undefined) {
+    Object.assign(
+      updates,
+      buildCandidateAiConsentUpdates({
+        consent: settings.aiProcessingConsent,
+        policyVersion: req.body.aiProcessingPolicyVersion,
+      })
+    );
+  }
 
   const candidate = await Candidate.findOneAndUpdate(
     { user: req.user._id },
@@ -868,7 +886,12 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Candidate settings updated successfully.",
-    data: { settings: candidate.settings, headline: candidate.headline, jobTypes: candidate.jobPreferences?.jobTypes || [] },
+    data: {
+      settings: candidate.settings,
+      headline: candidate.headline,
+      jobTypes: candidate.jobPreferences?.jobTypes || [],
+      aiProcessing: getCandidateAiConsentState(candidate),
+    },
   });
 });
 
@@ -968,8 +991,19 @@ export const generateCandidateCoverLetter = asyncHandler(async (req, res) => {
   const company = sanitizeText(req.body?.company, 160);
   const jobDescription = sanitizeText(req.body?.jobDescription, 3000);
   if (!jobTitle || !company) throw new ApiError(400, "Enter the job title and company name.");
-  const result = await generateCandidateAiJson({ prompt: `Return only JSON with {"subject":"","letter":""}. Write a concise, truthful cover letter for an Indian hospitality candidate. Never invent experience, qualifications or achievements. Candidate: ${JSON.stringify(candidateCareerContext(candidate))}. Job title: ${jobTitle}. Company: ${company}. Job description: ${jobDescription}.` });
-  res.json({ success: true, data: { subject: sanitizeText(result.subject, 180), letter: sanitizeText(result.letter, 4000) } });
+  const usage = await claimCandidateAiUsage(candidate, "coverLetter");
+  try {
+    const result = await generateCandidateAiJson({
+      prompt: `Write a concise, truthful cover letter for an Indian hospitality candidate. Never invent experience, qualifications or achievements. Candidate: ${JSON.stringify(candidateCareerContext(candidate))}. Job title: ${jobTitle}. Company: ${company}. Job description: ${jobDescription}.`,
+      responseSchema: CANDIDATE_AI_SCHEMAS.coverLetter,
+    });
+    assertUsableAiResult(sanitizeText(result.letter, 4000).length >= 50);
+    await usage.commit();
+    res.json({ success: true, data: { subject: sanitizeText(result.subject, 180), letter: sanitizeText(result.letter, 4000), usage: { limit: usage.limit, used: usage.used, remaining: usage.remaining, periodStart: usage.periodStart } } });
+  } catch (error) {
+    await releaseCandidateAiUsageSafely(usage);
+    throw error;
+  }
 });
 
 export const generateCandidateInterviewPrep = asyncHandler(async (req, res) => {
@@ -977,83 +1011,46 @@ export const generateCandidateInterviewPrep = asyncHandler(async (req, res) => {
   assertCandidateFeature(candidate, "interviewPrepAi", "Interview Prep AI is available on the Premium candidate plan.");
   const role = sanitizeText(req.body?.role || candidate.headline || candidate.jobPreferences?.preferredRoles?.[0], 120);
   if (!role) throw new ApiError(400, "Enter the role you are interviewing for.");
-  const result = await generateCandidateAiJson({ prompt: `Return only JSON with {"role":"","questions":[{"question":"","answerGuidance":"","whyAsked":""}],"preparationChecklist":[]}. Create 8 realistic hospitality interview questions and safe answer guidance. Do not invent the candidate's achievements. Candidate: ${JSON.stringify(candidateCareerContext(candidate))}. Interview role: ${role}.`, maxOutputTokens: 2200 });
-  res.json({ success: true, data: { role, questions: (result.questions || []).slice(0, 10).map((item) => ({ question: sanitizeText(item.question, 400), answerGuidance: sanitizeText(item.answerGuidance, 1200), whyAsked: sanitizeText(item.whyAsked, 500) })), preparationChecklist: sanitizeStringArray(result.preparationChecklist, 12) } });
+  const usage = await claimCandidateAiUsage(candidate, "interviewPrep");
+  try {
+    const result = await generateCandidateAiJson({
+      prompt: `Create 8 realistic hospitality interview questions and safe answer guidance. Do not invent the candidate's achievements. Candidate: ${JSON.stringify(candidateCareerContext(candidate))}. Interview role: ${role}.`,
+      responseSchema: CANDIDATE_AI_SCHEMAS.interviewPrep,
+      maxOutputTokens: 2_200,
+    });
+    assertUsableAiResult(
+      Array.isArray(result.questions) &&
+        result.questions.some((item) => sanitizeText(item?.question, 400))
+    );
+    await usage.commit();
+    res.json({ success: true, data: { role, questions: (result.questions || []).slice(0, 10).map((item) => ({ question: sanitizeText(item.question, 400), answerGuidance: sanitizeText(item.answerGuidance, 1200), whyAsked: sanitizeText(item.whyAsked, 500) })), preparationChecklist: sanitizeStringArray(result.preparationChecklist, 12), usage: { limit: usage.limit, used: usage.used, remaining: usage.remaining, periodStart: usage.periodStart } } });
+  } catch (error) {
+    await releaseCandidateAiUsageSafely(usage);
+    throw error;
+  }
 });
 
 export const generateCandidateCareerGuidance = asyncHandler(async (req, res) => {
   const candidate = await getOrCreateCandidate(req.user._id);
   assertCandidateFeature(candidate, "careerGuidanceAi", "Career Guidance AI is available on the Premium candidate plan.");
   const goal = sanitizeText(req.body?.goal, 500);
-  const result = await generateCandidateAiJson({ prompt: `Return only JSON with {"summary":"","nextRoles":[],"skillGaps":[],"actionPlan":[{"step":"","timeframe":""}]}. Give practical hospitality career guidance grounded only in this candidate data: ${JSON.stringify(candidateCareerContext(candidate))}. Candidate goal: ${goal || "progress in hospitality"}. Avoid guarantees, salary promises and invented credentials.`, maxOutputTokens: 1800 });
-  res.json({ success: true, data: { summary: sanitizeText(result.summary, 1800), nextRoles: sanitizeStringArray(result.nextRoles, 8), skillGaps: sanitizeStringArray(result.skillGaps, 12), actionPlan: (result.actionPlan || []).slice(0, 10).map((item) => ({ step: sanitizeText(item.step, 600), timeframe: sanitizeText(item.timeframe, 120) })) } });
-});
-
-
-
-
-
-
-
-
-export const scheduleCandidateAccountDeletion = asyncHandler(async (req, res) => {
-  const user = await User.findById(req.user._id).select("+tokenVersion");
-
-  if (!user || user.role !== "candidate") {
-    throw new ApiError(404, "Candidate account not found.");
+  const usage = await claimCandidateAiUsage(candidate, "careerGuidance");
+  try {
+    const result = await generateCandidateAiJson({
+      prompt: `Give practical hospitality career guidance grounded only in this candidate data: ${JSON.stringify(candidateCareerContext(candidate))}. Candidate goal: ${goal || "progress in hospitality"}. Avoid guarantees, salary promises and invented credentials.`,
+      responseSchema: CANDIDATE_AI_SCHEMAS.careerGuidance,
+      maxOutputTokens: 1_800,
+    });
+    assertUsableAiResult(
+      sanitizeText(result.summary, 1800) &&
+        Array.isArray(result.actionPlan) &&
+        result.actionPlan.length
+    );
+    await usage.commit();
+    res.json({ success: true, data: { summary: sanitizeText(result.summary, 1800), nextRoles: sanitizeStringArray(result.nextRoles, 8), skillGaps: sanitizeStringArray(result.skillGaps, 12), actionPlan: (result.actionPlan || []).slice(0, 10).map((item) => ({ step: sanitizeText(item.step, 600), timeframe: sanitizeText(item.timeframe, 120) })), usage: { limit: usage.limit, used: usage.used, remaining: usage.remaining, periodStart: usage.periodStart } } });
+  } catch (error) {
+    await releaseCandidateAiUsageSafely(usage);
+    throw error;
   }
-
-  const now = new Date();
-  const deletionScheduledAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-  const reason = sanitizeText(req.body?.reason, 300);
-
-  user.deletionRequestedAt = now;
-  user.deletionScheduledAt = deletionScheduledAt;
-  user.deletionCancelledAt = undefined;
-  user.deletionReason = reason || undefined;
-  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
-  await user.save();
-
-  await Candidate.findOneAndUpdate(
-    { user: user._id },
-    {
-      $set: {
-        openToWork: false,
-        "settings.profileVisibility": "private",
-      },
-    },
-    { new: true }
-  );
-
-  const deletionDate = deletionScheduledAt.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-  const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
-
-  await sendEmailSafely(
-    {
-      to: user.email,
-      subject: "KitchenJobs account deletion scheduled",
-      html: accountDeletionScheduledEmail({
-        name: user.name,
-        deletionDate,
-        loginUrl: clientUrl ? `${clientUrl}/login` : undefined,
-      }),
-      tags: [{ name: "category", value: "account_deletion_scheduled" }],
-    },
-    "candidate account deletion email"
-  );
-
-  res.status(202).json({
-    success: true,
-    message:
-      "Your account deletion request is scheduled. Sign in within 30 days to cancel it.",
-    data: {
-      deletionScheduledAt,
-      recoveryAvailableUntil: deletionScheduledAt,
-    },
-  });
 });
 

@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   BriefcaseBusiness,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { SimpleLoader } from "@/components/ui/kitchen";
+import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
 
 const notificationMeta = {
   interview_reminder: {
@@ -74,9 +75,9 @@ export default function DashboardNotificationButton({
   const dropdownPosition =
     align === "left" ? "left-0" : "right-0";
 
-  const loadNotifications = async () => {
-    setLoading(true);
-    setError("");
+  const loadNotifications = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError("");
     try {
       const response = await apiFetch("/notifications?limit=10");
       const result = await response.json().catch(() => ({}));
@@ -84,16 +85,13 @@ export default function DashboardNotificationButton({
       setNotifications(result.data?.notifications || []);
       setUnreadCount(Number(result.data?.unreadCount || 0));
     } catch (requestError) {
-      setError(requestError.message || "Unable to load notifications.");
+      if (!silent) setError(requestError.message || "Unable to load notifications.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    const timer = window.setTimeout(loadNotifications, 0);
-    return () => window.clearTimeout(timer);
   }, []);
+
+  useVisibilityPolling(() => loadNotifications({ silent: true }));
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -231,7 +229,7 @@ export default function DashboardNotificationButton({
                         {notification.message}
                       </span>
                       <span className="mt-2 block text-[11px] font-bold text-slate-400">
-                        {meta.label} Â· {formatTimeAgo(notification.createdAt)}
+                        {meta.label} · {formatTimeAgo(notification.createdAt)}
                       </span>
                     </span>
                   </div>

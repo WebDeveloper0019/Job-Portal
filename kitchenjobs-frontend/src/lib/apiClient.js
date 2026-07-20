@@ -27,6 +27,8 @@ let refreshSessionPromise = null;
 
 export const clearClientSession = (detail = {}) => {
   if (typeof window === "undefined") return;
+  // Remove legacy client-side auth caches. User profile data now lives only in
+  // memory and is rehydrated from the authenticated server session.
   localStorage.removeItem("kitchenjobs_user");
   localStorage.removeItem("kitchenjobs_access_token");
   refreshSessionPromise = null;
@@ -103,7 +105,11 @@ export const apiFetch = async (path, options = {}) => {
     }
   }
 
-  if (mutatingMethods.has(method) && response.status === 403) {
+  if (
+    mutatingMethods.has(method) &&
+    response.status === 403 &&
+    (await hasResponseCode(response, "SECURITY_TOKEN_INVALID"))
+  ) {
     csrfTokenPromise = null;
     headers.set("X-CSRF-Token", await getCsrfToken());
     const retryResponse = await fetchWithTimeout(apiPath(path), requestOptions);
@@ -123,6 +129,14 @@ const shouldRefreshSession = async (path, response) => {
   return refreshableSessionCodes.has(payload.code);
 };
 
+const hasResponseCode = async (response, expectedCode) => {
+  const payload = await response.clone().json().catch(() => ({}));
+  return payload.code === expectedCode;
+};
+
+const wait = (durationMs) =>
+  new Promise((resolve) => window.setTimeout(resolve, durationMs));
+
 const refreshSession = async () => {
   if (!refreshSessionPromise) {
     refreshSessionPromise = (async () => {
@@ -132,14 +146,29 @@ const refreshSession = async () => {
           "X-CSRF-Token": await getCsrfToken(),
         });
 
-        const response = await fetchWithTimeout(apiPath("/auth/refresh"), {
-          method: "POST",
-          headers,
-          credentials: "include",
-          cache: "no-store",
-        });
+        const makeRefreshRequest = () =>
+          fetchWithTimeout(apiPath("/auth/refresh"), {
+            method: "POST",
+            headers,
+            credentials: "include",
+            cache: "no-store",
+          });
 
-        const result = await response.clone().json().catch(() => ({}));
+        let response = await makeRefreshRequest();
+        let result = await response.clone().json().catch(() => ({}));
+
+        if (response.status === 409 && result.code === "REFRESH_IN_PROGRESS") {
+          // Another tab owns refresh-token rotation. Give it time to publish the
+          // new HttpOnly cookies, then retry once instead of ending this session.
+          await wait(400);
+          response = await makeRefreshRequest();
+          result = await response.clone().json().catch(() => ({}));
+
+          if (response.status === 409 && result.code === "REFRESH_IN_PROGRESS") {
+            await wait(400);
+            return true;
+          }
+        }
 
         if (!response.ok || !result.success) {
           await clearInvalidClientSession(response);
@@ -147,7 +176,6 @@ const refreshSession = async () => {
         }
 
         if (result.data?.user) {
-          localStorage.setItem("kitchenjobs_user", JSON.stringify(result.data.user));
           window.dispatchEvent(
             new CustomEvent("kitchenjobs:session-refreshed", {
               detail: { user: result.data.user },

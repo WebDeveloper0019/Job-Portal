@@ -32,7 +32,7 @@ export default function HeroSection() {
               leading hospitality brands across India.
             </p>
 
-            <div className="kj-card mt-8 bg-white/80 p-4 shadow-xl backdrop-blur-xl">
+            <form action="/jobs" className="kj-card mt-8 bg-white/80 p-4 shadow-xl backdrop-blur-xl">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <label className="relative">
                   <span className="sr-only">Job title or skill</span>
@@ -42,6 +42,7 @@ export default function HeroSection() {
                   />
                   <input
                     type="text"
+                    name="keyword"
                     placeholder="Job title or skill"
                     className="kj-input pl-11"
                   />
@@ -55,22 +56,17 @@ export default function HeroSection() {
                   />
                   <input
                     type="text"
+                    name="location"
                     placeholder="Location"
                     className="kj-input pl-11"
                   />
                 </label>
 
-                <button type="button" className="kj-button-primary h-14">
+                <button type="submit" className="kj-button-primary h-14">
                   Search Jobs
                 </button>
               </div>
-            </div>
-
-            <div className="mt-8 flex flex-wrap gap-8">
-              <Stat value="50K+" label="Jobs Listed" />
-              <Stat value="2K+" label="Employers" />
-              <Stat value="100+" label="Cities" />
-            </div>
+            </form>
 
             <div className="mt-8">
               <p className="body-font mb-3 text-sm text-gray-500">
@@ -79,12 +75,13 @@ export default function HeroSection() {
 
               <div className="flex flex-wrap gap-3">
                 {popularTags.map((tag) => (
-                  <span
+                  <Link
                     key={tag}
+                    href={`/jobs?keyword=${encodeURIComponent(tag)}`}
                     className="body-font rounded-full border bg-white px-4 py-2 text-sm transition hover:border-orange-300"
                   >
                     {tag}
-                  </span>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -116,14 +113,5 @@ export default function HeroSection() {
         </div>
       </div>
     </section>
-  );
-}
-
-function Stat({ value, label }) {
-  return (
-    <div>
-      <p className="kj-heading text-2xl">{value}</p>
-      <p className="body-font text-gray-500">{label}</p>
-    </div>
   );
 }

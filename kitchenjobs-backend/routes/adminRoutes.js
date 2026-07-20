@@ -98,7 +98,11 @@ router.use("/recruiters", requireAdminAccess("verification"));
 router.use("/company-content", requireAdminAccess("verification"));
 router.use("/cms", requireAdminAccess("cms"));
 
-router.get("/dashboard/overview", getAdminDashboardOverview);
+router.get(
+  "/dashboard/overview",
+  requireAdminAccess("reports"),
+  getAdminDashboardOverview
+);
 router.get("/activity-logs", getAdminActivityLogs);
 router.get("/settings", getAdminSettings);
 router.get("/settings/roles", getAdminRoles);

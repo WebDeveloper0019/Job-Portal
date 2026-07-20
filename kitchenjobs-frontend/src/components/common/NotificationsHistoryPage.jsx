@@ -257,7 +257,7 @@ export default function NotificationsHistoryPage({
                       {notification.message}
                     </p>
                     <p className="mt-3 text-xs font-bold text-slate-400">
-                      {meta.label} Â· {formatDateTime(notification.createdAt)}
+                      {meta.label} · {formatDateTime(notification.createdAt)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 sm:justify-end">

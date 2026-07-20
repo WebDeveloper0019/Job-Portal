@@ -3,6 +3,7 @@
 
 
 import Logo from "../common/Navbar/Logo";
+import MobileNav from "../common/Navbar/MobileNav";
 import RecruiterHeader from "./RecruiterHeader";
 
 export default function RecruiterNavbar() {
@@ -34,9 +35,7 @@ export default function RecruiterNavbar() {
 
           <RecruiterHeader />
 
-          {/* Mobile */}
-
-          {/* <MobileNav /> */}
+          <MobileNav />
         </div>
       </div>
     </header>

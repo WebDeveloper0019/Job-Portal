@@ -24,6 +24,24 @@ const friendlyMessagesByCode = {
     "A verified admin mobile number is required before signing in.",
   SECURITY_TOKEN_INVALID:
     "Your security session has expired. Refresh the page and try again.",
+  CANDIDATE_AI_CONSENT_REQUIRED:
+    "Review and accept the current AI processing notice in Candidate Settings.",
+  CANDIDATE_AI_POLICY_VERSION_MISMATCH:
+    "The AI processing notice changed. Reload Candidate Settings and review it again.",
+  CANDIDATE_AI_MONTHLY_LIMIT_REACHED:
+    "You have used all AI requests included in this billing period.",
+  CANDIDATE_AI_BUSY:
+    "AI is busy right now. Please wait briefly and try again.",
+  CANDIDATE_AI_TIMEOUT:
+    "AI took too long to respond. Please try again.",
+  CANDIDATE_AI_CONTENT_BLOCKED:
+    "AI could not safely process that content. Remove sensitive or unsafe details and try again.",
+  CANDIDATE_AI_BILLING_UNAVAILABLE:
+    "AI tools are temporarily unavailable. KitchenJobs has been notified.",
+  CANDIDATE_AI_CONFIGURATION_ERROR:
+    "AI tools are temporarily unavailable. KitchenJobs has been notified.",
+  CANDIDATE_AI_PROVIDER_UNAVAILABLE:
+    "AI tools are temporarily unavailable. Please try again shortly.",
   VALIDATION_FAILED: "Please review the highlighted fields and try again.",
   DUPLICATE_VALUE: "This information is already in use.",
   INVALID_REFERENCE:

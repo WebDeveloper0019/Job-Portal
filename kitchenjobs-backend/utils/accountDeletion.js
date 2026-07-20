@@ -1,0 +1,552 @@
+import crypto from "crypto";
+import mongoose from "mongoose";
+import Application from "../models/Application.js";
+import AuthOtp from "../models/authOtp.model.js";
+import Candidate from "../models/Candidate.js";
+import Company from "../models/Company.js";
+import CompanyFollow from "../models/CompanyFollow.js";
+import CompanyLocation from "../models/CompanyLocation.js";
+import CompanyMembership from "../models/CompanyMembership.js";
+import Complaint from "../models/Complaint.js";
+import DeliveryLog from "../models/DeliveryLog.js";
+import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
+import Job from "../models/Job.js";
+import JobAlert from "../models/JobAlert.js";
+import JobAlertQuota from "../models/JobAlertQuota.js";
+import NewsletterSubscription from "../models/NewsletterSubscription.js";
+import Notification from "../models/Notification.js";
+import PendingRegistration from "../models/pendingRegistration.model.js";
+import Recruiter from "../models/Recruiter.js";
+import RecruiterCandidate from "../models/RecruiterCandidate.js";
+import RefreshSession from "../models/RefreshSession.js";
+import SavedJob from "../models/SavedJob.js";
+import User from "../models/user.model.js";
+import ApiError from "./ApiError.js";
+import { hashPassword } from "./passwordSecurity.js";
+import { deleteFromR2 } from "./r2Storage.js";
+import { revokeUserRefreshSessions } from "./refreshSessions.js";
+
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const PROCESSING_STALE_MS = 30 * 60 * 1000;
+
+const cleanReason = (value) =>
+  String(value || "")
+    .replace(/[<>\r\n\t]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+
+const deleteStorageObjects = async (items) => {
+  const unique = [
+    ...new Map(
+      items
+        .filter((item) => item?.key)
+        .map((item) => [`${item.access || "private"}:${item.key}`, item])
+    ).values(),
+  ];
+  const results = await Promise.allSettled(
+    unique.map(({ key, access }) => deleteFromR2(key, { access }))
+  );
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure) throw failure.reason;
+};
+
+const assertRecruiterCanDelete = async (userId) => {
+  const ownerMemberships = await CompanyMembership.find({
+    user: userId,
+    role: "owner",
+    status: "active",
+  })
+    .select("company")
+    .lean();
+  if (!ownerMemberships.length) return [];
+
+  const companyIds = [
+    ...new Set(ownerMemberships.map(({ company }) => String(company))),
+  ];
+  const memberCounts = await CompanyMembership.aggregate([
+    {
+      $match: {
+        company: {
+          $in: companyIds.map((companyId) => new mongoose.Types.ObjectId(companyId)),
+        },
+        status: "active",
+      },
+    },
+    { $group: { _id: "$company", count: { $sum: 1 } } },
+  ]);
+  const blockedCompanyIds = memberCounts
+    .filter(({ count }) => count > 1)
+    .map(({ _id }) => String(_id));
+  if (blockedCompanyIds.length) {
+    throw new ApiError(
+      409,
+      "Transfer ownership of every company with active team members before deleting this recruiter account.",
+      {
+        code: "COMPANY_OWNERSHIP_TRANSFER_REQUIRED",
+        details: { companyIds: blockedCompanyIds },
+      }
+    );
+  }
+  return Company.find({ _id: { $in: companyIds } });
+};
+
+export const scheduleAccountDeletion = async ({
+  userId,
+  expectedRole,
+  reason,
+  now = new Date(),
+}) => {
+  const user = await User.findById(userId).select(
+    "+tokenVersion +deletionFailure"
+  );
+  if (!user || user.role !== expectedRole || user.status !== "active") {
+    throw new ApiError(404, "Account not found.");
+  }
+  if (expectedRole === "recruiter") await assertRecruiterCanDelete(user._id);
+
+  let candidate;
+  if (expectedRole === "candidate") {
+    candidate = await Candidate.findOne({ user: user._id }).select(
+      "openToWork settings.profileVisibility"
+    );
+  }
+
+  const deletionScheduledAt = new Date(now.getTime() + THIRTY_DAYS_MS);
+  user.deletionRequestedAt = now;
+  user.deletionScheduledAt = deletionScheduledAt;
+  user.deletionCancelledAt = undefined;
+  user.deletionProcessingAt = undefined;
+  user.deletionCompletedAt = undefined;
+  user.deletionFailure = undefined;
+  user.deletionReason = cleanReason(reason) || undefined;
+  user.deletionPreviousState = candidate
+    ? {
+        profileVisibility: candidate.settings?.profileVisibility || "public",
+        openToWork: candidate.openToWork !== false,
+      }
+    : undefined;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+
+  if (candidate) {
+    await Candidate.updateOne(
+      { _id: candidate._id },
+      {
+        $set: {
+          openToWork: false,
+          "settings.profileVisibility": "private",
+        },
+      }
+    );
+  }
+  await revokeUserRefreshSessions(user._id);
+  return { user, deletionScheduledAt };
+};
+
+export const cancelScheduledAccountDeletion = async (user) => {
+  if (
+    !user ||
+    user.status !== "active" ||
+    !user.deletionScheduledAt ||
+    new Date(user.deletionScheduledAt) <= new Date()
+  ) {
+    return false;
+  }
+
+  if (user.role === "candidate") {
+    const previous = user.deletionPreviousState || {};
+    await Candidate.updateOne(
+      { user: user._id },
+      {
+        $set: {
+          openToWork: previous.openToWork !== false,
+          "settings.profileVisibility":
+            previous.profileVisibility || "public",
+        },
+      }
+    );
+  }
+
+  user.deletionCancelledAt = new Date();
+  user.deletionRequestedAt = undefined;
+  user.deletionScheduledAt = undefined;
+  user.deletionProcessingAt = undefined;
+  user.deletionFailure = undefined;
+  user.deletionReason = undefined;
+  user.deletionPreviousState = undefined;
+  await user.save();
+  return true;
+};
+
+const anonymizeApplications = async (userId, now) =>
+  Application.updateMany(
+    { candidateUser: userId },
+    {
+      $set: {
+        candidateSnapshot: {
+          name: "Deleted candidate",
+          email: "",
+          phone: "",
+          headline: "",
+          currentCity: "",
+          totalExperienceMonths: 0,
+          skills: [],
+        },
+        resumeSnapshot: {},
+        coverNote: "",
+        screeningAnswers: [],
+        timeline: [],
+        "interview.notes": "",
+        "interview.feedback.notes": "",
+        "interview.feedback.strengths": "",
+        "interview.feedback.concerns": "",
+        privacyAnonymizedAt: now,
+      },
+    }
+  );
+
+const eraseCandidateData = async (user, now) => {
+  const candidate = await Candidate.findOne({ user: user._id }).select(
+    "+avatarReview.pendingKey"
+  );
+
+  await deleteStorageObjects([
+    { key: candidate?.resume?.publicId, access: "private" },
+    { key: candidate?.avatarReview?.pendingKey, access: "private" },
+    { key: user.avatarKey, access: "public" },
+  ]);
+
+  await Promise.all([
+    anonymizeApplications(user._id, now),
+    SavedJob.deleteMany({ candidateUser: user._id }),
+    CompanyFollow.deleteMany({ user: user._id }),
+    JobAlert.deleteMany({ candidateUser: user._id }),
+    JobAlertQuota.deleteMany({ candidateUser: user._id }),
+    ...(candidate
+      ? [RecruiterCandidate.deleteMany({ candidate: candidate._id })]
+      : []),
+    EmploymentEndorsement.deleteMany({ candidateUser: user._id }),
+    Notification.deleteMany({ recipient: user._id }),
+  ]);
+
+  if (candidate) {
+    await Candidate.updateOne(
+      { _id: candidate._id },
+      {
+        $set: {
+          headline: "",
+          currentCity: "",
+          country: "",
+          totalExperienceMonths: 0,
+          skills: [],
+          languages: [],
+          hospitalityDepartments: [],
+          cuisineSpecializations: [],
+          certificates: [],
+          englishLevel: "",
+          bio: "",
+          openToWork: false,
+          profileCompletion: 0,
+          jobPreferences: {},
+          education: [],
+          experience: [],
+          resume: {},
+          avatarReview: { status: "none" },
+          settings: {
+            profileVisibility: "private",
+            emailNotifications: false,
+            whatsappNotifications: false,
+            emailJobAlertsConsent: false,
+            whatsappJobAlertsConsent: false,
+            smsNotifications: false,
+            jobAlerts: false,
+            recruiterMessages: false,
+            aiProcessingConsent: false,
+          },
+          plan: { name: "free", billingCycle: "free" },
+          resumePrintUsage: { count: 0 },
+          aiUsage: { total: 0 },
+        },
+        $unset: {
+          gender: 1,
+          dateOfBirth: 1,
+        },
+      },
+    );
+  }
+};
+
+const eraseRecruiterData = async (user) => {
+  const ownedCompanies = await assertRecruiterCanDelete(user._id);
+  const recruiter = await Recruiter.findOne({ user: user._id }).select(
+    "+verification.documents.key"
+  );
+
+  await deleteStorageObjects([
+    { key: recruiter?.companyLogo?.key, access: "public" },
+    ...(recruiter?.verification?.documents || []).map((document) => ({
+      key: document.key,
+      access: "private",
+    })),
+    { key: user.avatarKey, access: "public" },
+    ...ownedCompanies.flatMap((company) => [
+      { key: company.logo?.key, access: "public" },
+      { key: company.coverImage?.key, access: "public" },
+      {
+        key: company.coverImageReview?.pendingKey,
+        access: "public",
+      },
+      ...(company.media || []).map((item) => ({
+        key: item.key,
+        access: "public",
+      })),
+    ]),
+  ]);
+
+  await Promise.all([
+    RecruiterCandidate.deleteMany({ recruiterUser: user._id }),
+    CompanyMembership.updateMany(
+      { user: user._id, role: { $ne: "owner" } },
+      { $set: { status: "removed" } }
+    ),
+    Job.updateMany(
+      {
+        postedBy: user._id,
+        $or: [{ companyId: { $exists: false } }, { companyId: null }],
+      },
+      { $set: { status: "closed", isFeatured: false, isUrgent: false } }
+    ),
+    Notification.deleteMany({ recipient: user._id }),
+    ...ownedCompanies.flatMap((ownedCompany) => [
+          Job.updateMany(
+            { companyId: ownedCompany._id },
+            { $set: { status: "closed", isFeatured: false, isUrgent: false } }
+          ),
+          CompanyFollow.deleteMany({ company: ownedCompany._id }),
+          CompanyMembership.updateMany(
+            { company: ownedCompany._id },
+            { $set: { status: "removed" } }
+          ),
+          CompanyLocation.updateMany(
+            { company: ownedCompany._id },
+            {
+              $set: {
+                name: "Deleted location",
+                status: "closed",
+                address: { city: "Deleted", country: "India" },
+                contact: {},
+                cuisines: [],
+                facilities: [],
+              },
+            }
+          ),
+          Company.updateOne(
+            { _id: ownedCompany._id },
+            {
+              $set: {
+                name: "Deleted company",
+                slug: `deleted-company-${ownedCompany._id}`,
+                legalName: "",
+                headline: "",
+                description: "",
+                industry: "",
+                businessType: "other",
+                companySize: "",
+                logo: {},
+                coverImage: {},
+                website: "",
+                socialLinks: {},
+                benefits: [],
+                culture: [],
+                media: [],
+                coverImageReview: { status: "none" },
+                headquarters: {},
+                verification: {
+                  status: "not_started",
+                  method: "manual",
+                },
+                visibility: "hidden",
+                moderationStatus: "suspended",
+                profileCompletion: 0,
+                metrics: {},
+              },
+              $unset: { foundedYear: 1 },
+            }
+          ),
+        ]),
+  ]);
+
+  if (recruiter) {
+    await Recruiter.updateOne(
+      { _id: recruiter._id },
+      {
+        $set: {
+          companyName: "Deleted recruiter",
+          companySlug: `deleted-${recruiter._id}`,
+          companyLogo: {},
+          industry: "",
+          businessType: "other",
+          website: "",
+          socialLinks: {},
+          description: "",
+          contactPerson: {},
+          address: {},
+          verification: {
+            verificationMethod: "manual",
+            status: "not_started",
+            documents: [],
+          },
+          plan: {
+            name: "Free",
+            billingCycle: "free",
+            availableJobCredits: 0,
+            activeJobLimit: 0,
+            featuredJobCredits: 0,
+            candidateUnlocks: 0,
+            resumeSearchCredits: 0,
+            aiCredits: 0,
+            endorsementCredits: 0,
+            interviewCredits: 0,
+            jobDurationDays: 15,
+            customScreeningQuestionsPerJob: 0,
+            analyticsLevel: "basic",
+          },
+          profileCompletion: 0,
+        },
+        $unset: { company: 1 },
+      },
+    );
+  }
+};
+
+export const finalizeAccountDeletion = async (userOrId, { now = new Date() } = {}) => {
+  const userId = userOrId?._id || userOrId;
+  const user = await User.findById(userId).select(
+    "+password +tokenVersion +googleId +avatarKey +deletionFailure"
+  );
+  if (!user || user.status === "deleted") return false;
+  if (
+    user.status !== "active" ||
+    !user.deletionScheduledAt ||
+    new Date(user.deletionScheduledAt) > now
+  ) {
+    return false;
+  }
+
+  try {
+    if (user.role === "candidate") await eraseCandidateData(user, now);
+    if (user.role === "recruiter") await eraseRecruiterData(user);
+
+    const oldEmail = user.email;
+    const oldPhone = user.phone;
+    await Promise.all([
+      AuthOtp.deleteMany({ user: user._id }),
+      PendingRegistration.deleteMany({
+        $or: [{ email: oldEmail }, ...(oldPhone ? [{ phone: oldPhone }] : [])],
+      }),
+      NewsletterSubscription.deleteMany({
+        $or: [{ user: user._id }, { email: oldEmail }],
+      }),
+      RefreshSession.deleteMany({ user: user._id }),
+      Complaint.updateMany(
+        { complainant: user._id },
+        {
+          $set: {
+            complainantName: "Deleted user",
+            complainantEmail: "",
+            complainantPhone: "",
+          },
+        }
+      ),
+      DeliveryLog.updateMany(
+        { recipientUser: user._id },
+        {
+          $set: {
+            recipient: "deleted",
+            metadata: {},
+          },
+        }
+      ),
+    ]);
+
+    const anonymizedId = String(user._id);
+    const erasedPassword = await hashPassword(
+      crypto.randomBytes(48).toString("base64url")
+    );
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          status: "deleted",
+          name: "Deleted user",
+          email: `deleted+${anonymizedId}@privacy.invalid`,
+          authProvider: "local",
+          password: erasedPassword,
+          isEmailVerified: false,
+          emailOtpVerified: false,
+          isPhoneVerified: false,
+          deletionCompletedAt: now,
+          tokenVersion: Number(user.tokenVersion || 0) + 1,
+        },
+        $unset: {
+          phone: 1,
+          googleId: 1,
+          avatar: 1,
+          avatarKey: 1,
+          deletionReason: 1,
+          deletionPreviousState: 1,
+          deletionProcessingAt: 1,
+          deletionFailure: 1,
+          "consents.ipAddress": 1,
+          "consents.userAgent": 1,
+        },
+      }
+    );
+    return true;
+  } catch (error) {
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $unset: { deletionProcessingAt: 1 },
+        $set: {
+          deletionFailure: String(error?.message || error).slice(0, 500),
+        },
+      }
+    ).catch(() => {});
+    throw error;
+  }
+};
+
+export const claimExpiredAccountDeletion = async ({ now = new Date() } = {}) =>
+  User.findOneAndUpdate(
+    {
+      status: "active",
+      role: { $in: ["candidate", "recruiter"] },
+      deletionScheduledAt: { $lte: now },
+      $or: [
+        { deletionProcessingAt: { $exists: false } },
+        { deletionProcessingAt: null },
+        {
+          deletionProcessingAt: {
+            $lte: new Date(now.getTime() - PROCESSING_STALE_MS),
+          },
+        },
+      ],
+    },
+    {
+      $set: { deletionProcessingAt: now },
+      $unset: { deletionFailure: 1 },
+    },
+    { new: true, sort: { deletionScheduledAt: 1 } }
+  ).select("+avatarKey +deletionFailure");
+
+export const resolveDeletionOnAuthentication = async (user) => {
+  if (!user?.deletionScheduledAt) return "none";
+  if (new Date(user.deletionScheduledAt) <= new Date()) {
+    await finalizeAccountDeletion(user);
+    return "deleted";
+  }
+  await cancelScheduledAccountDeletion(user);
+  return "cancelled";
+};

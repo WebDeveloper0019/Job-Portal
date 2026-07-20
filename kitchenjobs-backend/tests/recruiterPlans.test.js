@@ -79,7 +79,10 @@ test("recruiter create job flow commits the credit and job atomically", async ()
   const model = await read("../models/Recruiter.js");
 
   assert.match(recruiter, /assertRecruiterCanPublishJob/);
-  assert.match(recruiter, /"plan\.availableJobCredits": \{ \$gt: 0 \}/);
+  assert.match(
+    recruiter,
+    /getActiveRecruiterCreditFilter\("availableJobCredits"\)/
+  );
   assert.match(recruiter, /\$inc: \{ "plan\.availableJobCredits": -1 \}/);
   assert.match(recruiter, /session\.withTransaction/);
   assert.match(recruiter, /Job\.create\(\[buildJobDocument\(\)\], \{ session \}\)/);
@@ -146,7 +149,7 @@ test("recruiter interview flow uses atomic credit deduction and interview email"
   const templates = await read("../utils/emailTemplates.js");
 
   assert.match(recruiter, /assertRecruiterCanScheduleInterview/);
-  assert.match(recruiter, /"plan\.interviewCredits": \{ \$gt: 0 \}/);
+  assert.match(recruiter, /getActiveRecruiterCreditFilter\("interviewCredits"\)/);
   assert.match(recruiter, /\$inc: \{ "plan\.interviewCredits": -1 \}/);
   assert.match(recruiter, /\$inc: \{ "plan\.interviewCredits": 1 \}/);
   assert.match(recruiter, /interviewScheduledEmail/);

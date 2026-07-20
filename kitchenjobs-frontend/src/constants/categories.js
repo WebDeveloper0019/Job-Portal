@@ -15,64 +15,64 @@ export const CATEGORIES = [
   {
     title: "Chef Jobs",
     icon: ChefHat,
-    jobs: "2,450 Jobs",
-    href: "/jobs/chef",
+    jobs: "Browse open roles",
+    href: "/jobs/chef-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Cook Jobs",
     icon: UtensilsCrossed,
-    jobs: "1,850 Jobs",
-    href: "/jobs/cook",
+    jobs: "Browse open roles",
+    href: "/jobs/cook-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Bakery Jobs",
     icon: Croissant,
-    jobs: "950 Jobs",
-    href: "/jobs/bakery",
+    jobs: "Browse open roles",
+    href: "/jobs/bakery-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Hotel Jobs",
     icon: Hotel,
-    jobs: "3,100 Jobs",
-    href: "/jobs/hotel",
+    jobs: "Browse open roles",
+    href: "/jobs/hotel-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Cafe Jobs",
     icon: Coffee,
-    jobs: "1,250 Jobs",
-    href: "/jobs/cafe",
+    jobs: "Browse open roles",
+    href: "/jobs/cafe-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Restaurant Jobs",
     icon: Store,
-    jobs: "2,800 Jobs",
-    href: "/jobs/restaurant",
+    jobs: "Browse open roles",
+    href: "/jobs/restaurant-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Bartender Jobs",
     icon: Wine,
-    jobs: "620 Jobs",
-    href: "/jobs/bartender",
+    jobs: "Browse open roles",
+    href: "/jobs/bartender-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 
   {
     title: "Kitchen Helper",
     icon: Users,
-    jobs: "1,100 Jobs",
-    href: "/jobs/kitchen-helper",
+    jobs: "Browse open roles",
+    href: "/jobs/kitchen-helper-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 ];

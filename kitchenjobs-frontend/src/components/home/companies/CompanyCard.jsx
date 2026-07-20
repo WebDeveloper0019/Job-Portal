@@ -49,14 +49,14 @@ export default function CompanyCard({ company }) {
           </div>
         </div>
 
-        <div className="mb-5 flex flex-wrap gap-2">
-          <Badge icon={ShieldCheck} tone="success">
-            Verified
-          </Badge>
-          <Badge icon={Star}>
-            {company.rating || "4.2"}
-          </Badge>
-        </div>
+        {company.verified || company.rating ? (
+          <div className="mb-5 flex flex-wrap gap-2">
+            {company.verified ? (
+              <Badge icon={ShieldCheck} tone="success">Verified</Badge>
+            ) : null}
+            {company.rating ? <Badge icon={Star}>{company.rating}</Badge> : null}
+          </div>
+        ) : null}
 
         <div className="grid gap-3 rounded-2xl border border-orange-100 bg-orange-50/30 p-4">
           <Metric icon={BriefcaseBusiness} label="Open Jobs" value={company.jobs} />
@@ -65,7 +65,7 @@ export default function CompanyCard({ company }) {
 
         <div className="mt-6 flex items-center justify-between">
           <p className="body-font text-sm font-medium text-gray-400">
-            Actively hiring
+            {company.activelyHiring ? "Actively hiring" : "Company profile"}
           </p>
           <span className="kj-heading inline-flex items-center gap-1 text-sm text-orange-500">
             View Jobs

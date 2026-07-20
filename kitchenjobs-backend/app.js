@@ -1,4 +1,5 @@
 import express from "express";
+import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
@@ -27,6 +28,10 @@ import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
 import { csrfMiddleware } from "./middlewares/csrfMiddleware.js";
+import { verifiedProxyIp } from "./middlewares/verifiedProxyIp.js";
+import { requestContext } from "./middlewares/requestContext.js";
+import { isValkeyReady } from "./config/valkey.js";
+import { isMongoTransactionReady } from "./config/mongoTransactionCapability.js";
 
 const app = express();
 
@@ -38,6 +43,8 @@ app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops > 0
 app.use(helmet());
 app.use(compression());
 app.use(cookieParser());
+app.use(verifiedProxyIp);
+app.use(requestContext);
 
 app.use(
   cors({
@@ -45,6 +52,25 @@ app.use(
     credentials: true,
   })
 );
+
+app.get("/health/live", (_req, res) => {
+  res.status(200).json({ success: true, status: "live" });
+});
+app.get("/health/ready", (_req, res) => {
+  const databaseReady = mongoose.connection.readyState === 1;
+  const valkeyRequired =
+    process.env.NODE_ENV === "production" ||
+    Boolean(process.env.VALKEY_URL?.trim());
+  const valkeyReady = !valkeyRequired || isValkeyReady();
+  const transactionsRequired = process.env.NODE_ENV === "production";
+  const transactionsReady = !transactionsRequired || isMongoTransactionReady();
+  const ready = databaseReady && valkeyReady && transactionsReady;
+  res.status(ready ? 200 : 503).json({
+    success: ready,
+    status: ready ? "ready" : "not_ready",
+    checks: { database: databaseReady, transactions: transactionsReady, valkey: valkeyReady },
+  });
+});
 
 app.post(
   "/api/v1/recruiter/billing/ccavenue/return",
@@ -112,6 +138,7 @@ app.use(
     windowMs: 15 * 60 * 1000,
     max: 20,
     keyPrefix: "rate-limit:auth",
+    requireDistributed: true,
     message: "Too many authentication attempts. Please try again later.",
   })
 );
@@ -121,12 +148,13 @@ app.use(
     windowMs: 60 * 60 * 1000,
     max: 10,
     keyPrefix: "rate-limit:inquiries",
+    requireDistributed: true,
     message: "Too many messages. Please try again later.",
   })
 );
 app.use(
   "/api/v1/newsletter",
-  valkeyRateLimit({ windowMs: 60 * 60 * 1000, max: 10, keyPrefix: "rate-limit:newsletter", message: "Too many newsletter requests. Please try again later." })
+  valkeyRateLimit({ windowMs: 60 * 60 * 1000, max: 10, keyPrefix: "rate-limit:newsletter", requireDistributed: true, message: "Too many newsletter requests. Please try again later." })
 );
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/admin-auth", adminAuthRoutes);

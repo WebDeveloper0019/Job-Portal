@@ -314,8 +314,8 @@ export default function ContactUsPage() {
             </h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-600">
-              Fill out the form and our team will contact you shortly. This is
-              dummy text and can be replaced later with your real support copy.
+              Send the form with your account email and a clear description of
+              the issue. The support team will review the request and reply by email.
             </p>
 
             <div className="mt-8 flex items-center gap-4 rounded-3xl bg-white p-5 shadow-sm">

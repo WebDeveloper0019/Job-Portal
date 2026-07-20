@@ -32,6 +32,10 @@ const CCAVENUE_AES256_TEST_URL =
   "https://test.ccavenue.com/gTransaction.do?command=initiateTransaction";
 const CCAVENUE_AES256_LIVE_URL =
   "https://secure.ccavenue.com/gTransaction.do?command=initiateTransaction";
+const CCAVENUE_API_TEST_URL =
+  "https://apitest.ccavenue.com/apis/servlet/DoWebTrans";
+const CCAVENUE_API_LIVE_URL =
+  "https://api.ccavenue.com/apis/servlet/DoWebTrans";
 
 export const getCcavenueConfig = () => {
   const merchantId = process.env.CCAVENUE_MERCHANT_ID;
@@ -271,17 +275,25 @@ const decryptCcavenueText = (encryptedResponse, workingKey, encryptionVersion = 
   }
 };
 
-const getCcavenueApiUrl = (config) => {
+export const getCcavenueApiUrl = (config) => {
   const configured = process.env.CCAVENUE_API_URL;
-  const value = configured || `${new URL(config.paymentUrl).origin}/transaction/transaction.do`;
+  const value = configured || (config.mode === "live" ? CCAVENUE_API_LIVE_URL : CCAVENUE_API_TEST_URL);
   let url;
   try {
     url = new URL(value);
   } catch {
     throw new ApiError(503, "CCAvenue API has an invalid configuration.");
   }
-  const expectedHost = config.mode === "live" ? "secure.ccavenue.com" : "test.ccavenue.com";
-  if (url.protocol !== "https:" || url.hostname !== expectedHost) {
+  const expectedHost = config.mode === "live" ? "api.ccavenue.com" : "apitest.ccavenue.com";
+  if (
+    url.protocol !== "https:" ||
+    url.hostname !== expectedHost ||
+    url.pathname !== "/apis/servlet/DoWebTrans" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  ) {
     throw new ApiError(503, "CCAvenue API has an invalid configuration.");
   }
   return url.toString();
@@ -325,7 +337,22 @@ export const getCcavenueOrderStatus = async ({ orderId, referenceNumber }) => {
   }
 
   if (!response.ok) throw new ApiError(502, "Payment status could not be checked right now.");
-  const outer = qs.parse(await response.text());
+  const responseText = await response.text();
+  if (
+    !responseText ||
+    responseText.length > 1_000_000 ||
+    /^\s*</.test(responseText)
+  ) {
+    throw new ApiError(502, "CCAvenue returned an unreadable payment status.");
+  }
+  const outer = qs.parse(responseText);
+  if (
+    !["0", "1"].includes(String(outer.status)) ||
+    typeof outer.enc_response !== "string" ||
+    !outer.enc_response.trim()
+  ) {
+    throw new ApiError(502, "CCAvenue returned an unreadable payment status.");
+  }
   if (String(outer.status) === "1") {
     throw new ApiError(502, sanitizeCcavenueApiError(outer.enc_response));
   }

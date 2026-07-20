@@ -8,6 +8,15 @@ import { readApiJson } from "@/lib/apiErrors";
 
 const emptyOutlet = { name: "", code: "", type: "restaurant", city: "", state: "", pincode: "" };
 const emptyCompanyForm = { headline: "", description: "", companySize: "", foundedYear: "", benefits: "", culture: "" };
+const inviteRoles = [
+  { value: "recruiter", label: "Recruiter" },
+  { value: "admin", label: "Admin", ownerOnly: true },
+  { value: "hr_admin", label: "HR admin", ownerOnly: true },
+  { value: "hiring_manager", label: "Hiring manager" },
+  { value: "interviewer", label: "Interviewer" },
+  { value: "billing", label: "Billing", ownerOnly: true },
+  { value: "viewer", label: "Viewer" },
+];
 
 export default function RecruiterCompanyPage() {
   const [workspace, setWorkspace] = useState(null);
@@ -138,6 +147,11 @@ export default function RecruiterCompanyPage() {
 
   const inviteMember = async () => {
     if (!workspace || !invite.email.trim() || working) return;
+    const selectedRole = inviteRoles.find((item) => item.value === invite.role);
+    if (!selectedRole || (selectedRole.ownerOnly && workspace.role !== "owner")) {
+      setError("Only the company owner can invite members to a privileged role.");
+      return;
+    }
     setWorking("invite");
     try {
       const response = await apiFetch(`/companies/${workspace.company.id}/members`, { method: "POST", body: JSON.stringify(invite) });
@@ -204,7 +218,7 @@ export default function RecruiterCompanyPage() {
         <section className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">
           <div className="flex items-center gap-3"><Users className="text-orange-500" /><div><h2 className="text-lg font-black">Hiring team</h2><p className="text-sm text-gray-500">{members.length} member(s) · Your role: {workspace.role}</p></div></div>
           <div className="mt-5 space-y-2">{members.map((member) => <div key={member._id} className="flex items-center justify-between rounded-xl bg-gray-50 p-3"><div><p className="text-sm font-bold">{member.user?.name || "Recruiter"}</p><p className="text-xs text-gray-500">{member.user?.email}</p></div><span className="rounded-full bg-white px-3 py-1 text-xs font-bold capitalize">{member.role?.replaceAll("_", " ")} · {member.status}</span></div>)}</div>
-          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_150px_auto]"><input value={invite.email} onChange={(event) => setInvite((current) => ({ ...current, email: event.target.value }))} placeholder="Recruiter account email" className="h-11 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-orange-400" /><select value={invite.role} onChange={(event) => setInvite((current) => ({ ...current, role: event.target.value }))} className="h-11 rounded-xl border border-gray-200 px-3 text-sm"><option value="recruiter">Recruiter</option><option value="admin">Admin</option><option value="hr_admin">HR admin</option><option value="hiring_manager">Hiring manager</option><option value="interviewer">Interviewer</option><option value="billing">Billing</option><option value="viewer">Viewer</option></select><button onClick={inviteMember} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 text-sm font-bold text-white"><UserPlus size={16} /> Invite</button></div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_150px_auto]"><input value={invite.email} onChange={(event) => setInvite((current) => ({ ...current, email: event.target.value }))} placeholder="Recruiter account email" className="h-11 rounded-xl border border-gray-200 px-3 text-sm outline-none focus:border-orange-400" /><select value={invite.role} onChange={(event) => setInvite((current) => ({ ...current, role: event.target.value }))} className="h-11 rounded-xl border border-gray-200 px-3 text-sm">{inviteRoles.filter((item) => !item.ownerOnly || workspace.role === "owner").map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><button onClick={inviteMember} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 text-sm font-bold text-white"><UserPlus size={16} /> Invite</button></div>
         </section>
 
         <section className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">

@@ -23,6 +23,7 @@ const recruiterCandidateSchema = new mongoose.Schema(
     saved: { type: Boolean, default: false },
     unlocked: { type: Boolean, default: false },
     viewedAt: Date,
+    viewCountedAt: Date,
     unlockedAt: Date,
     downloadedAt: Date,
     notes: { type: String, trim: true, maxlength: 1500 },

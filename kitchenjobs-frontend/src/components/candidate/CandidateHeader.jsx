@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -34,18 +34,17 @@ import DashboardNotificationButton from "../common/DashboardNotificationButton";
 import { CandidateLanguageSwitcher, useCandidateLanguage } from "./CandidateLanguageProvider";
 
 const companyLinks = [
-  { name: "Top Hotels", href: "/companies/hotels" },
-  { name: "Restaurants", href: "/companies/restaurants" },
-  { name: "Cloud Kitchens", href: "/companies/cloud-kitchens" },
-  { name: "Cafes & Bakeries", href: "/companies/cafes" },
-  { name: "Hiring Companies", href: "/companies/hiring" },
+  { name: "Top Hotels", href: "/companies?businessType=hotel" },
+  { name: "Restaurants", href: "/companies?businessType=restaurant" },
+  { name: "Cloud Kitchens", href: "/companies?businessType=cloud_kitchen" },
+  { name: "Cafes & Bakeries", href: "/companies?businessType=cafe_bakery" },
+  { name: "Hiring Companies", href: "/companies" },
 ];
 
 const resourceLinks = [
   { name: "Career Guide", href: "/career-guide" },
   { name: "Resume Tips", href: "/resume-tips" },
   { name: "Interview Tips", href: "/interview-tips" },
-  { name: "Success Stories", href: "/success-stories" },
   { name: "Blog", href: "/blog" },
   { name: "Contact Us", href: "/contact" },
 ];
@@ -83,6 +82,8 @@ const drawerLinks = [
   },
 ];
 
+const subscribeToClientRuntime = () => () => {};
+
 
 
 export default function CandidateHeader() {
@@ -93,7 +94,12 @@ export default function CandidateHeader() {
   const [dashboardStats, setDashboardStats] = useState({ totalApplications: 0, shortlisted: 0, savedJobs: 0, profileCompletion: 0 });
   const { t } = useCandidateLanguage();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
-  const isAuthReady = hasHydrated;
+  const isClient = useSyncExternalStore(
+    subscribeToClientRuntime,
+    () => true,
+    () => false
+  );
+  const isAuthReady = isClient && hasHydrated;
   const candidateName =
     isAuthReady
       ? user?.name ||
@@ -186,9 +192,9 @@ export default function CandidateHeader() {
         src="/images/logo/kitchenjobs.svg"
         alt="KitchenJobs.in"
         width={110}
-        height={80}
+        height={110}
         priority
-        className="  object-contain transition duration-300 group-hover:scale-[1.02] "
+        className="h-[110px] w-[110px] object-contain transition duration-300 group-hover:scale-[1.02]"
       />
             </Link>
 

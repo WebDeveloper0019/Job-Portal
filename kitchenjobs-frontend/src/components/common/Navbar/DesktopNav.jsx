@@ -13,7 +13,6 @@ const resourceLinks = [
   { name: "Career Guide", href: "/career-guide" },
   { name: "Resume Tips", href: "/resume-tips" },
   { name: "Interview Tips", href: "/interview-tips" },
-  { name: "Success Stories", href: "/success-stories" },
   { name: "Blog", href: "/blog" },
   { name: "Contact Us", href: "/contact" },
 ];

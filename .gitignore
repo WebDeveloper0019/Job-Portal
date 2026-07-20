@@ -16,9 +16,11 @@ kitchenjobs-backend/.env.local
 
 # Node modules
 node_modules/
+.npm-cache/
 
 # Build files
 .next/
+.next-dev/
 dist/
 build/
 

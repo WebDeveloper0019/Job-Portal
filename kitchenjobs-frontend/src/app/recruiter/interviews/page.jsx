@@ -215,7 +215,7 @@ export default function RecruiterInterviewsPage() {
                               {candidate.name || "Candidate"}
                             </h3>
                             <p className="mt-1 truncate text-sm text-slate-500">
-                              {item.job?.title || "Job"} Â· {candidate.currentCity || "City not added"}
+                              {item.job?.title || "Job"} · {candidate.currentCity || "City not added"}
                             </p>
                           </div>
                           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-purple-50 px-3 py-1 text-xs font-bold text-purple-700">

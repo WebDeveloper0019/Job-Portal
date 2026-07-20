@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { buildInternshipFilterPath } from "@/lib/internshipFilterUrl";
 
 export default function MegaMenu({
   title,
@@ -127,7 +128,9 @@ export default function MegaMenu({
               {menuData[activeCategory][rightKey].map((item) => {
                 const isString = typeof item === "string";
                 const label = isString ? item : item.label;
-                const href = isString ? "#" : item.href;
+                const href = isString
+                  ? buildInternshipFilterPath({ keyword: item })
+                  : item.href;
                 const Icon = isString ? null : item.icon;
 
                 return (

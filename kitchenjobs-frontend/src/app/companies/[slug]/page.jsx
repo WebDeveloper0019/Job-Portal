@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { BadgeCheck, Bell, BriefcaseBusiness, Building2, Clock3, ExternalLink, Heart, Loader2, MapPin, MessageSquareText, Star, Users } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { useAppSelector } from "@/redux/hooks";
 
 const formatAmount = (amount) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount || 0);
 const tabs = ["overview", "locations", "reviews", "salaries"];
@@ -14,13 +15,14 @@ const tabs = ["overview", "locations", "reviews", "salaries"];
 export default function CompanyDetailPage({ params }) {
   const { slug } = use(params);
   const router = useRouter();
+  const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const [data, setData] = useState(null);
   const [reviews, setReviews] = useState([]);
   const [salaries, setSalaries] = useState([]);
   const [similar, setSimilar] = useState([]);
   const [activeTab, setActiveTab] = useState("overview");
   const [following, setFollowing] = useState(false);
-  const [candidateUser, setCandidateUser] = useState(false);
+  const candidateUser = hasHydrated && user?.role === "candidate";
   const [applications, setApplications] = useState([]);
   const [reviewForm, setReviewForm] = useState({ applicationId: "", type: "interview", title: "", review: "", pros: "", cons: "", overall: "5", difficulty: "medium", rounds: "1" });
   const [working, setWorking] = useState("");
@@ -51,13 +53,6 @@ export default function CompanyDetailPage({ params }) {
     const timer = window.setTimeout(async () => {
       try {
         await loadPublicData();
-        const storedUser = JSON.parse(localStorage.getItem("kitchenjobs_user") || "null");
-        if (!active || storedUser?.role !== "candidate") return;
-        setCandidateUser(true);
-        const followResponse = await apiFetch(`/companies/public/${encodeURIComponent(slug)}/follow`);
-        if (!active) return;
-        const followResult = await readApiJson(followResponse, "Unable to load follow status.");
-        setFollowing(Boolean(followResult.data?.following));
       } catch (requestError) {
         if (active) setError(requestError.message || "Unable to load this company.");
       }
@@ -65,6 +60,24 @@ export default function CompanyDetailPage({ params }) {
     return () => { active = false; window.clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slug]);
+
+  useEffect(() => {
+    if (!candidateUser) return undefined;
+
+    let active = true;
+    apiFetch(`/companies/public/${encodeURIComponent(slug)}/follow`)
+      .then((response) => readApiJson(response, "Unable to load follow status."))
+      .then((result) => {
+        if (active) setFollowing(Boolean(result.data?.following));
+      })
+      .catch(() => {
+        // Following is an optional enhancement; public company data stays usable.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [candidateUser, slug]);
 
   // The initial effect cannot directly share the resolved company payload with the application request.
   useEffect(() => {

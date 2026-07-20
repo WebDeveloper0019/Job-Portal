@@ -26,7 +26,7 @@ export const connectValkey = async () => {
   });
 
   valkeyClient.on("ready", () => {
-    valkeyReady = false;
+    valkeyReady = true;
   });
 
   valkeyClient.on("error", (error) => {

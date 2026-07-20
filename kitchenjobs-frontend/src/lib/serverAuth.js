@@ -99,6 +99,7 @@ const mergeCandidateProfile = (user, candidate) => {
     openToWork: candidate.openToWork,
     profileCompletion: candidate.profileCompletion,
     resume: candidate.resume,
+    aiProcessingConsent: Boolean(candidate.aiProcessing?.consentCurrent),
   };
 };
 

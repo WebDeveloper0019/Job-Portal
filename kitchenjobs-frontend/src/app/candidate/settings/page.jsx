@@ -14,10 +14,11 @@ import {
   UserRound,
   Loader2,
   Globe2,
+  Sparkles,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
-import { logout } from "@/redux/slices/authSlice";
+import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 import { StateMessage } from "@/components/ui/kitchen";
 
@@ -68,6 +69,7 @@ export default function CandidateSettingsPage() {
     : "";
   const [headline, setHeadline] = useState(candidateRole);
   const [settings, setSettings] = useState({});
+  const [aiProcessingPolicyVersion, setAiProcessingPolicyVersion] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [securityMessage, setSecurityMessage] = useState("");
@@ -92,7 +94,14 @@ export default function CandidateSettingsPage() {
         const candidate = result.data?.candidate;
         if (candidate?.headline) setHeadline(candidate.headline);
         if (candidate?.settings) {
-          setSettings((current) => ({ ...current, ...candidate.settings }));
+          setSettings((current) => ({
+            ...current,
+            ...candidate.settings,
+            aiProcessingConsent: Boolean(candidate.aiProcessing?.consentCurrent),
+          }));
+          setAiProcessingPolicyVersion(
+            candidate.aiProcessing?.policyVersion || ""
+          );
         }
       })
       .catch((error) => { if (active) setLoadError(error.message || "Unable to load candidate settings."); })
@@ -180,23 +189,47 @@ export default function CandidateSettingsPage() {
     setMessageType("");
     setMessageSection(section);
     try {
-      const editableSettings = {
-        headline,
-        profileVisibility: settings.profileVisibility,
-        emailNotifications: settings.emailNotifications,
-        whatsappNotifications: settings.whatsappNotifications,
-        emailJobAlertsConsent: settings.emailJobAlertsConsent,
-        whatsappJobAlertsConsent: settings.whatsappJobAlertsConsent,
-        smsNotifications: settings.smsNotifications,
-        jobAlerts: settings.jobAlerts,
-      };
+      const editableSettings =
+        section === "ai"
+          ? {
+              aiProcessingConsent: Boolean(settings.aiProcessingConsent),
+              aiProcessingPolicyVersion,
+            }
+          : {
+              headline,
+              profileVisibility: settings.profileVisibility,
+              emailNotifications: settings.emailNotifications,
+              whatsappNotifications: settings.whatsappNotifications,
+              emailJobAlertsConsent: settings.emailJobAlertsConsent,
+              whatsappJobAlertsConsent: settings.whatsappJobAlertsConsent,
+              smsNotifications: settings.smsNotifications,
+              jobAlerts: settings.jobAlerts,
+            };
       const response = await apiFetch("/candidate/settings", {
         method: "PATCH",
         body: JSON.stringify(editableSettings),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || t("settingsSaveError"));
-      if (result.data?.settings) setSettings((current) => ({ ...current, ...result.data.settings }));
+      if (result.data?.settings) {
+        const aiProcessing = result.data.aiProcessing;
+        setSettings((current) => ({
+          ...current,
+          ...result.data.settings,
+          ...(aiProcessing
+            ? { aiProcessingConsent: Boolean(aiProcessing.consentCurrent) }
+            : {}),
+        }));
+        if (aiProcessing?.policyVersion) {
+          setAiProcessingPolicyVersion(aiProcessing.policyVersion);
+        }
+        dispatch(updateAuthUser({
+          aiProcessingConsent: Boolean(
+            aiProcessing?.consentCurrent ??
+              result.data.settings.aiProcessingConsent
+          ),
+        }));
+      }
       setMessage(t("settingsSaved"));
       setMessageType("success");
     } catch (error) {
@@ -400,6 +433,84 @@ export default function CandidateSettingsPage() {
             {message}
           </p>
         )}
+      </section>
+
+      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
+            <Sparkles size={22} />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-[#1F2937]">Google Gemini AI processing</h2>
+            <p className="mt-1 text-sm leading-6 text-gray-500">
+              Optional AI tools send Google Gemini only the data needed for the tool: your submitted role, goal or job details and relevant headline, city, skills, languages, experience, education or resume text. KitchenJobs removes direct contact fields and redacts common contact and identity-number patterns before sending. Do not add sensitive information to free-text fields.
+            </p>
+            <p className="mt-2 text-xs leading-5 text-gray-500">
+              KitchenJobs requires a paid Gemini API service. Google states that paid-service prompts and responses are not used to improve its products. Requests set <code>store: false</code>, which disables optional Gemini request logging for that call. Google may still retain prompts, context and outputs for up to 55 days for abuse monitoring under its terms. Review the{" "}
+              <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="font-bold text-violet-700 underline">Gemini API terms</a>
+              {" "}and{" "}
+              <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="font-bold text-violet-700 underline">Google Privacy Policy</a>.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-5 flex items-center justify-between gap-5 rounded-2xl border border-violet-100 bg-violet-50/50 p-5">
+          <div>
+            <h3 className="font-bold text-slate-900">Allow AI processing</h3>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              This consent is off by default and is used only to generate the AI draft or guidance you request. You can withdraw it here at any time; withdrawal blocks future AI requests but cannot undo processing already completed.
+              {aiProcessingPolicyVersion ? ` Notice version ${aiProcessingPolicyVersion}.` : ""}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={Boolean(settings.aiProcessingConsent)}
+            aria-label="Allow third-party AI processing"
+            onClick={() => {
+              const enabling = !settings.aiProcessingConsent;
+              if (
+                enabling &&
+                !window.confirm(
+                  `Allow KitchenJobs to send the listed profile, resume, job and goal data to Google Gemini to generate requested AI drafts under notice ${aiProcessingPolicyVersion}?`
+                )
+              ) {
+                return;
+              }
+              setSettings((current) => ({
+                ...current,
+                aiProcessingConsent: enabling,
+              }));
+            }}
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+              settings.aiProcessingConsent ? "bg-violet-600" : "bg-gray-300"
+            }`}
+          >
+            <span
+              className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
+                settings.aiProcessingConsent ? "left-6" : "left-1"
+              }`}
+            />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => saveSettings("ai")}
+          disabled={saving || loading || !aiProcessingPolicyVersion}
+          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {saving && messageSection === "ai" ? <Loader2 size={16} className="animate-spin" /> : null}
+          {saving && messageSection === "ai" ? "Saving..." : "Save AI preference"}
+        </button>
+        {messageSection === "ai" && message ? (
+          <p
+            role={messageType === "error" ? "alert" : "status"}
+            className={`mt-3 text-sm font-medium ${messageType === "error" ? "text-red-600" : "text-green-700"}`}
+          >
+            {message}
+          </p>
+        ) : null}
       </section>
 
       {/* {t("security")} */}

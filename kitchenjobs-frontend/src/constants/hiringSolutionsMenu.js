@@ -53,23 +53,23 @@ export const HIRING_SOLUTIONS_MENU = {
     featured: [
       {
         label: "Hotels",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Restaurants",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Cloud Kitchens",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Cafes & Bakeries",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Catering Companies",
-        href: "/recruiters",
+        href: "/recruiter",
       },
     ],
   },

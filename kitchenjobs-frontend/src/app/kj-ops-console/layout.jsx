@@ -9,5 +9,5 @@ export default async function AdminLayout({ children }) {
     redirect("/kj-ops-access");
   }
 
-  return <AdminShell>{children}</AdminShell>;
+  return <AdminShell admin={admin}>{children}</AdminShell>;
 }

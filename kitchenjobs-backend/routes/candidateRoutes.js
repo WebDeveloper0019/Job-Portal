@@ -12,11 +12,11 @@ import {
   getMyCandidateProfile,
   uploadCandidateAvatar,
   uploadCandidateResume,
-  scheduleCandidateAccountDeletion,
   updateCandidateSettings,
   updateMyCandidateProfile,
   scoreCandidateResume,
 } from "../controllers/candidateController.js";
+import { scheduleCandidateAccountDeletion } from "../controllers/accountDeletionController.js";
 import { getMyJobApplicationStatus } from "../controllers/applicationController.js";
 import {
   getMySavedJobs,
@@ -31,11 +31,28 @@ import {
 } from "../middlewares/uploadMiddleware.js";
 import { getCandidateJobAlerts, getCandidateJobAlertPreferences, markJobAlertViewed, updateCandidateJobAlertPreferences } from "../controllers/jobAlertController.js";
 import { createCandidateCheckout, getCandidateBillingTransactions, getCandidateInvoice, getCandidatePlans, reconcileCandidatePayment, requestCandidateCancellation, requestCandidateRefund } from "../controllers/candidateBillingController.js";
+import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 
 const router = express.Router();
 
 router.use(protect);
 router.use(allowRoles("candidate"));
+const candidateAiRateLimit = valkeyRateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  keyPrefix: "candidate-ai",
+  requireDistributed: true,
+  message: "Too many AI requests. Please wait a minute before trying again.",
+  keyGenerator: (req) => String(req.user?._id || req.ip || "unknown"),
+});
+router.use("/billing", valkeyRateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  keyPrefix: "candidate-billing",
+  requireDistributed: true,
+  message: "Too many billing requests. Please wait before trying again.",
+  keyGenerator: (req) => String(req.user?._id || req.ip || "unknown"),
+}));
 
 router.get("/dashboard", getCandidateDashboard);
 router.get("/plans", getCandidatePlans);
@@ -50,14 +67,14 @@ router.get("/me", getMyCandidateProfile);
 router.patch("/me", updateMyCandidateProfile);
 
 router.get("/resume", getCandidateResume);
-router.post("/resume/ai", generateAiResumeDraft);
+router.post("/resume/ai", candidateAiRateLimit, generateAiResumeDraft);
 router.post("/resume/ats-score", scoreCandidateResume);
 router.post("/resume/print-authorize", authorizeCandidateResumePrint);
 router.post("/resume/upload", uploadResumeFile, uploadCandidateResume);
 router.delete("/resume", deleteCandidateResume);
-router.post("/career-tools/cover-letter", generateCandidateCoverLetter);
-router.post("/career-tools/interview-prep", generateCandidateInterviewPrep);
-router.post("/career-tools/guidance", generateCandidateCareerGuidance);
+router.post("/career-tools/cover-letter", candidateAiRateLimit, generateCandidateCoverLetter);
+router.post("/career-tools/interview-prep", candidateAiRateLimit, generateCandidateInterviewPrep);
+router.post("/career-tools/guidance", candidateAiRateLimit, generateCandidateCareerGuidance);
 
 router.post("/avatar/upload", uploadAvatarFile, uploadCandidateAvatar);
 router.get("/avatar", getCandidateAvatar);

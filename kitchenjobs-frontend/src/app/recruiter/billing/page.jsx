@@ -120,9 +120,9 @@ const resumeDatabasePlans = [
   },
 ];
 
-const aiPlans = [
+const matchingPlans = [
   {
-    name: "AI Basic",
+    name: "Match Basic",
     price: "₹1,500",
     atsScoring: "100/mo",
     resumeSummary: "No",
@@ -131,7 +131,7 @@ const aiPlans = [
     insights: "No",
   },
   {
-    name: "AI Pro",
+    name: "Match Pro",
     price: "₹2,999",
     atsScoring: "1,000/mo",
     resumeSummary: "Yes",
@@ -141,7 +141,7 @@ const aiPlans = [
     popular: true,
   },
   {
-    name: "Enterprise AI",
+    name: "Enterprise Match",
     price: "Custom",
     atsScoring: "Unlimited",
     resumeSummary: "Yes",
@@ -172,7 +172,7 @@ const usageCards = [
   { key: "candidateUnlocks", label: "Candidate unlocks", icon: UsersRound },
   { key: "resumeSearchCredits", label: "Resume searches", icon: Database },
   { key: "interviewCredits", label: "Interview credits", icon: BadgeCheck },
-  { key: "aiCredits", label: "AI credits", icon: Sparkles },
+  { key: "aiCredits", label: "Match credits", icon: Sparkles },
   { key: "endorsementCredits", label: "Endorsements", icon: ShieldCheck },
 ];
 
@@ -198,62 +198,6 @@ function Pill({ children }) {
 const formatRupees = (amount) =>
   `₹${Math.round(Number(amount || 0) / 100).toLocaleString("en-IN")}`;
 
-const buildInvoiceHtml = (invoice) => `
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>${invoice.invoiceNumber}</title>
-    <style>
-      body { font-family: Arial, sans-serif; color: #111827; padding: 32px; }
-      .card { max-width: 820px; margin: 0 auto; border: 1px solid #fed7aa; border-radius: 24px; overflow: hidden; }
-      .top { border-top: 8px solid #f97316; padding: 28px; }
-      h1 { margin: 0; font-size: 28px; }
-      .muted { color: #6b7280; font-size: 13px; line-height: 1.7; }
-      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 24px; }
-      .box { background: #fff7ed; border-radius: 16px; padding: 18px; }
-      table { width: 100%; border-collapse: collapse; margin-top: 24px; }
-      th, td { border-bottom: 1px solid #ffedd5; padding: 14px; text-align: left; }
-      th { background: #fff7ed; font-size: 12px; text-transform: uppercase; color: #6b7280; }
-      .total { text-align: right; font-size: 22px; font-weight: 800; padding: 24px; }
-      @media print { body { padding: 0; } .card { border: 0; } }
-    </style>
-  </head>
-  <body>
-    <div class="card">
-      <div class="top">
-        <h1>KitchenJobs.in Invoice</h1>
-        <p class="muted">Invoice No: ${invoice.invoiceNumber}<br/>Order ID: ${invoice.orderId || "-"}</p>
-        <div class="grid">
-          <div class="box">
-            <strong>Bill From</strong>
-            <p class="muted">${invoice.billFrom.name}<br/>${invoice.billFrom.address}<br/>GST: ${invoice.billFrom.gst}<br/>${invoice.billFrom.email}</p>
-          </div>
-          <div class="box">
-            <strong>Bill To</strong>
-            <p class="muted">${invoice.billTo.name}<br/>${invoice.billTo.email || "-"}<br/>${invoice.billTo.phone || "-"}</p>
-          </div>
-        </div>
-        <table>
-          <thead>
-            <tr><th>Service</th><th>Provider</th><th>Status</th><th>Amount</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>${invoice.plan.name}</td>
-              <td>${invoice.provider}</td>
-              <td>${invoice.paymentStatus}</td>
-              <td>${formatRupees(invoice.amount)}</td>
-            </tr>
-          </tbody>
-        </table>
-        <div class="total">Total: ${formatRupees(invoice.amount)}</div>
-        <p class="muted">${invoice.notes}</p>
-      </div>
-    </div>
-  </body>
-</html>`;
-
 export default function RecruiterBillingPage() {
   const [dashboard, setDashboard] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -261,7 +205,6 @@ export default function RecruiterBillingPage() {
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [transactionActionId, setTransactionActionId] = useState("");
-  const [cancellingPlan, setCancellingPlan] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -400,17 +343,16 @@ export default function RecruiterBillingPage() {
     setError("");
 
     try {
-      const response = await apiFetch(`/recruiter/billing/invoices/${transaction.id}`);
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to download invoice.");
-
-      const invoice = result.data?.invoice;
-      const html = buildInvoiceHtml(invoice);
-      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const response = await apiFetch(`/recruiter/billing/invoices/${transaction.id}?format=pdf`);
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.message || "Unable to download invoice.");
+      }
+      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${invoice.invoiceNumber}.html`;
+      link.download = `${transaction.invoice?.number || "KitchenJobs-invoice"}.pdf`;
       link.click();
       window.URL.revokeObjectURL(url);
     } catch (requestError) {
@@ -450,44 +392,6 @@ export default function RecruiterBillingPage() {
     }
   };
 
-  const requestCancellation = async () => {
-    const reason = window.prompt("Reason for cancellation request?");
-    if (reason === null) return;
-
-    setCancellingPlan(true);
-    setError("");
-    setSuccessMessage("");
-
-    try {
-      const response = await apiFetch("/recruiter/billing/cancellation-request", {
-        method: "POST",
-        body: JSON.stringify({ reason }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to request cancellation.");
-
-      setSuccessMessage(result.message || "Cancellation request submitted.");
-      setDashboard((current) =>
-        current
-          ? {
-              ...current,
-              recruiter: {
-                ...current.recruiter,
-                plan: {
-                  ...current.recruiter?.plan,
-                  cancellation: result.data?.cancellation,
-                },
-              },
-            }
-          : current
-      );
-    } catch (requestError) {
-      setError(requestError.message || "Unable to request cancellation.");
-    } finally {
-      setCancellingPlan(false);
-    }
-  };
-
   return (
     <div className="space-y-8">
       <section className="overflow-hidden rounded-[28px] border border-orange-100 bg-white shadow-sm">
@@ -508,7 +412,7 @@ export default function RecruiterBillingPage() {
             </div>
 
             <p className="mt-4 max-w-3xl text-sm leading-6 text-gray-600">
-              Choose separate plans for job posting, resume database access, and AI hiring tools.
+              Choose separate plans for job posting, resume database access, and rules-based automated matching.
               This keeps KitchenJobs scalable and lets recruiters buy only what they need.
             </p>
 
@@ -556,26 +460,22 @@ export default function RecruiterBillingPage() {
                 Plan governance
               </p>
               <p className="mt-2 text-sm leading-6 text-gray-600">
-                Job credits, featured jobs, candidate unlocks, AI usage,
+                 Job credits, featured jobs, candidate unlocks, automated matching,
                 interview credits, and endorsement credits are now enforced from
                 your active plan.
               </p>
-              {recruiter.plan?.cancellation?.status === "requested" && (
+              {recruiter.plan?.cancellation?.status === "cancelled" && (
                 <p className="mt-3 rounded-xl bg-orange-50 px-3 py-2 text-xs font-semibold text-[#F97316]">
-                  Cancellation request is under admin review.
+                  Plan end confirmed. Access remains active until the displayed expiry date.
                 </p>
               )}
+              <p className="mt-3 text-xs leading-5 text-gray-500">
+                Recruiter plans are prepaid one-time purchases and do not renew automatically.
+                No future payment is taken unless you make another purchase.
+              </p>
             </div>
 
             <div className="mt-5 grid gap-3">
-              <button
-                type="button"
-                onClick={requestCancellation}
-                disabled={cancellingPlan || recruiter.plan?.cancellation?.status === "requested"}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-orange-200 px-5 py-3 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {cancellingPlan ? "Submitting..." : "Request cancellation"}
-              </button>
               <Link
                 href="/contact-sales"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
@@ -695,25 +595,25 @@ export default function RecruiterBillingPage() {
             ["Candidate Unlocks", "unlocks"],
             ["Contact Access", "contactAccess"],
             ["ATS Score", "atsScore"],
-            ["AI Candidate Match", "aiMatch"],
+            ["Automated Candidate Match", "aiMatch"],
           ]}
         />
 
         <PlanTable
           icon={Sparkles}
-          eyebrow="AI Hiring Add-ons"
-          title="Automate screening and ranking"
-          plans={aiPlans}
+          eyebrow="Automated Matching Add-ons"
+          title="Rules-based screening and ranking"
+          plans={matchingPlans}
           rows={[
             ["ATS Scoring", "atsScoring"],
-            ["AI Resume Summary", "resumeSummary"],
-            ["AI Candidate Ranking", "ranking"],
+            ["Resume Match Summary", "resumeSummary"],
+            ["Rules-based Candidate Ranking", "ranking"],
             ["Skill Gap Analysis", "skillGap"],
             ["Hiring Insights", "insights"],
           ]}
         />
       </section>
-      </> : <PricingCatalog authenticated currentPlan={currentPlanName} />}
+      </> : <PricingCatalog authenticated currentPlan={currentPlanName} currentPlanCycle={recruiter.plan?.billingCycle || ""} />}
 
       <section className="overflow-hidden rounded-[28px] border border-gray-900 bg-gray-950 text-white shadow-xl">
         <div className="grid min-w-0 gap-8 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,420px)]">
@@ -770,8 +670,8 @@ export default function RecruiterBillingPage() {
             {[
               ["1", "Featured jobs", "Feature active jobs only when featured credits are available."],
               ["2", "Candidate unlocks", "Unlock contact/resume access only when unlock credits are available."],
-              ["3", "AI hiring", "AI ranking and screening consume AI credits."],
-              ["4", "Billing controls", "Invoices, refund requests and cancellation requests are tracked."],
+              ["3", "Automated matching", "Deterministic ranking and screening consume match credits."],
+              ["4", "Billing controls", "Invoices and eligible refund requests are tracked."],
             ].map(([step, title, desc]) => (
               <div key={step} className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-[#F97316] text-sm font-bold text-white">

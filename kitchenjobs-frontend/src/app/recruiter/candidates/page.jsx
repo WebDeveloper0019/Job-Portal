@@ -33,9 +33,9 @@ const formatSalary = (salary) => {
   const period = salary?.period === "yearly" ? "year" : "month";
   if (!min && !max) return "Not added";
   if (min && max) {
-    return `â‚¹${min.toLocaleString("en-IN")} - â‚¹${max.toLocaleString("en-IN")}/${period}`;
+    return `₹${min.toLocaleString("en-IN")} - ₹${max.toLocaleString("en-IN")}/${period}`;
   }
-  return `â‚¹${(min || max).toLocaleString("en-IN")}/${period}`;
+  return `₹${(min || max).toLocaleString("en-IN")}/${period}`;
 };
 
 function CandidateLoadingCard() {
@@ -53,14 +53,17 @@ export default function RecruiterCandidatesPage() {
     skill: "",
     sort: "recent",
   });
+  const [submittedSearch, setSubmittedSearch] = useState(null);
   const [page, setPage] = useState(1);
   const [candidates, setCandidates] = useState([]);
   const [pagination, setPagination] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [actionId, setActionId] = useState("");
 
   const fetchCandidates = useCallback(async () => {
+    if (!submittedSearch) return;
+
     setLoading(true);
     setError("");
 
@@ -68,12 +71,12 @@ export default function RecruiterCandidatesPage() {
       const query = new URLSearchParams({
         page: String(page),
         limit: "12",
-        sort: filters.sort,
+        sort: submittedSearch.filters.sort,
       });
 
-      if (filters.keyword.trim()) query.set("keyword", filters.keyword.trim());
-      if (filters.location.trim()) query.set("location", filters.location.trim());
-      if (filters.skill.trim()) query.set("skill", filters.skill.trim());
+      if (submittedSearch.filters.keyword.trim()) query.set("keyword", submittedSearch.filters.keyword.trim());
+      if (submittedSearch.filters.location.trim()) query.set("location", submittedSearch.filters.location.trim());
+      if (submittedSearch.filters.skill.trim()) query.set("skill", submittedSearch.filters.skill.trim());
 
       const response = await apiFetch(`/recruiter/candidates?${query.toString()}`);
       const result = await readApiJson(response, "Unable to load candidates.");
@@ -86,22 +89,31 @@ export default function RecruiterCandidatesPage() {
     } finally {
       setLoading(false);
     }
-  }, [filters, page]);
+  }, [page, submittedSearch]);
 
   useEffect(() => {
-    const timer = window.setTimeout(fetchCandidates, 250);
+    const timer = window.setTimeout(fetchCandidates, 0);
     return () => window.clearTimeout(timer);
   }, [fetchCandidates]);
 
   const resultLabel = useMemo(() => {
+    if (!submittedSearch) return "Enter filters and select Search candidates to begin.";
     if (loading) return "Loading candidates...";
     const total = pagination.total ?? candidates.length;
     return `${Number(total || 0).toLocaleString("en-IN")} candidate${total === 1 ? "" : "s"} found`;
-  }, [candidates.length, loading, pagination.total]);
+  }, [candidates.length, loading, pagination.total, submittedSearch]);
 
   const updateFilter = (key, value) => {
     setFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const submitSearch = (event) => {
+    event.preventDefault();
     setPage(1);
+    setSubmittedSearch({
+      filters: { ...filters },
+      requestedAt: Date.now(),
+    });
   };
 
   const replaceCandidate = (candidate) => {
@@ -183,8 +195,8 @@ export default function RecruiterCandidatesPage() {
         </div>
       </div>
 
-      <div className="rounded-[28px] border border-orange-100 bg-white p-4 shadow-sm">
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(160px,0.7fr)_minmax(160px,0.7fr)_220px]">
+      <form onSubmit={submitSearch} className="rounded-[28px] border border-orange-100 bg-white p-4 shadow-sm">
+        <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(150px,0.7fr)_minmax(150px,0.7fr)_190px_auto]">
           <label className="flex h-11 min-w-0 items-center gap-3 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4">
             <Search className="h-4 w-4 shrink-0 text-slate-400" />
             <input
@@ -226,8 +238,19 @@ export default function RecruiterCandidatesPage() {
               ))}
             </select>
           </label>
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-5 text-sm font-black text-white transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-60"
+          >
+            <Search className="h-4 w-4" />
+            {loading ? "Searching..." : "Search candidates"}
+          </button>
         </div>
-      </div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">
+          Every submitted search uses one resume-search credit. Moving to another results page submits another charged search; editing filters alone does not.
+        </p>
+      </form>
 
       <div className="rounded-[28px] border border-orange-100 bg-white shadow-sm">
         <div className="border-b border-orange-100 px-5 py-4 sm:px-6">
@@ -372,7 +395,21 @@ export default function RecruiterCandidatesPage() {
               ))}
         </div>
 
-        {!loading && !error && candidates.length === 0 ? (
+        {!submittedSearch ? (
+          <div className="p-8 text-center">
+            <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-orange-50 text-orange-600">
+              <Search className="h-6 w-6" />
+            </div>
+            <h3 className="mt-4 text-lg font-black text-slate-950">
+              Search when you are ready
+            </h3>
+            <p className="mt-2 text-sm text-slate-500">
+              Add a role, skill or location, then run one intentional search.
+            </p>
+          </div>
+        ) : null}
+
+        {submittedSearch && !loading && !error && candidates.length === 0 ? (
           <div className="p-8 text-center">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-orange-50 text-orange-600">
               <UserRound className="h-6 w-6" />
@@ -386,7 +423,7 @@ export default function RecruiterCandidatesPage() {
           </div>
         ) : null}
 
-        {pagination.totalPages > 1 ? (
+        {submittedSearch && pagination.totalPages > 1 ? (
           <div className="flex flex-col gap-3 border-t border-orange-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500">
               Page {pagination.page || page} of {pagination.totalPages}

@@ -1,11 +1,8 @@
 import cron from "node-cron";
 import Candidate from "../models/Candidate.js";
-import CandidateTransaction from "../models/CandidateTransaction.js";
 import { createNotification } from "./createNotification.js";
 import { sendEmailSafely } from "./sendEmail.js";
 import { candidatePlanRenewalEmail } from "./emailTemplates.js";
-import { getCcavenueOrderStatus } from "./ccavenue.js";
-import { activateCandidatePlanFromTransaction } from "../controllers/candidateBillingController.js";
 
 let task = null;
 let running = false;
@@ -27,16 +24,6 @@ export const runCandidatePlanOperations = async ({ now = new Date(), limit = 100
       reminders += 1;
     }
 
-    if (process.env.CANDIDATE_PAYMENT_RECONCILIATION_ENABLED !== "false") {
-      const pending = await CandidateTransaction.find({ status: "created", createdAt: { $gte: new Date(now.getTime() - 3 * 86400000), $lte: new Date(now.getTime() - 15 * 60000) } }).sort({ createdAt: 1 }).limit(Math.min(limit, 50));
-      for (const transaction of pending) {
-        try {
-          const gateway = await getCcavenueOrderStatus({ orderId: transaction.providerSessionId });
-          const paid = String(gateway.order_status || "").toLowerCase() === "successful" && String(gateway.order_no || "") === transaction.providerSessionId && Math.round(Number(gateway.order_amt || 0) * 100) === transaction.amount;
-          if (paid) { await activateCandidatePlanFromTransaction(transaction, { order_status: "Success", tracking_id: gateway.reference_no || gateway.tracking_id, bank_ref_no: gateway.bank_ref_no }); reconciled += 1; }
-        } catch { /* Retry during the next sweep while the transaction remains pending. */ }
-      }
-    }
     return { skipped: false, reminders, reconciled };
   } finally { running = false; }
 };

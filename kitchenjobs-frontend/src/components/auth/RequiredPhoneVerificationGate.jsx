@@ -3,11 +3,11 @@
 import { useMemo, useState } from "react";
 import Image from "next/image";
 import { ShieldCheck } from "lucide-react";
-import { apiFetch } from "@/lib/apiClient";
+import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import OtpBoxInput from "@/components/auth/OtpBoxInput";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
-import { updateAuthUser } from "@/redux/slices/authSlice";
+import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 
 const phonePattern = /^[6-9]\d{9}$/;
 
@@ -20,6 +20,7 @@ export default function RequiredPhoneVerificationGate() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
 
   const shouldBlock = useMemo(
     () => Boolean(user && (!user.phone || !user.isPhoneVerified)),
@@ -92,14 +93,6 @@ export default function RequiredPhoneVerificationGate() {
         isPhoneVerified: true,
       };
       dispatch(updateAuthUser(nextUser));
-
-      const storedUser = JSON.parse(
-        localStorage.getItem("kitchenjobs_user") || "{}"
-      );
-      localStorage.setItem(
-        "kitchenjobs_user",
-        JSON.stringify({ ...storedUser, ...nextUser })
-      );
     } catch (requestError) {
       setError(
         getFriendlyErrorMessage(
@@ -109,6 +102,19 @@ export default function RequiredPhoneVerificationGate() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setIsSigningOut(true);
+    try {
+      await apiFetch("/auth/logout", { method: "POST" });
+    } catch {
+      // Local cleanup must still run when the logout request cannot reach the API.
+    } finally {
+      clearClientSession({ code: "USER_LOGOUT" });
+      dispatch(logout());
+      window.location.replace(user?.role === "recruiter" ? "/recruiter" : "/login");
     }
   };
 
@@ -246,6 +252,15 @@ export default function RequiredPhoneVerificationGate() {
             </button>
           )}
         </form>
+
+        <button
+          type="button"
+          onClick={handleSignOut}
+          disabled={isSubmitting || isSigningOut}
+          className="mt-4 w-full rounded-xl px-4 py-2 text-xs font-bold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {isSigningOut ? "Signing out..." : "Sign out and use another account"}
+        </button>
       </div>
     </div>
   );

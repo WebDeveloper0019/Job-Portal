@@ -5,6 +5,7 @@ import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { isValidEmail } from "../utils/sanitizeAuthInput.js";
 import { getSafePagination } from "../utils/querySafety.js";
+import { getVerifiedRequestIp } from "../middlewares/verifiedProxyIp.js";
 
 const secret = () => {
   const value = process.env.NEWSLETTER_TOKEN_SECRET || process.env.JWT_ACCESS_SECRET;
@@ -32,7 +33,7 @@ export const subscribeNewsletter = asyncHandler(async (req, res) => {
   const user = await User.findOne({ email }).select("_id").lean();
   const subscription = await NewsletterSubscription.findOneAndUpdate(
     { email },
-    { $set: { user: user?._id, status: "subscribed", consent: { accepted: true, acceptedAt: now, policyVersion: process.env.NEWSLETTER_CONSENT_VERSION || "2026-07-15", source: "footer", ipAddress: String(req.ip || "").slice(0, 80), userAgent: String(req.get("user-agent") || "").slice(0, 500) } }, $unset: { unsubscribedAt: 1 } },
+    { $set: { user: user?._id, status: "subscribed", consent: { accepted: true, acceptedAt: now, policyVersion: process.env.NEWSLETTER_CONSENT_VERSION || "2026-07-15", source: "footer", ipAddress: getVerifiedRequestIp(req), userAgent: String(req.get("user-agent") || "").slice(0, 500) } }, $unset: { unsubscribedAt: 1 } },
     { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
   res.status(201).json({ success: true, message: "You are subscribed to the KitchenJobs newsletter.", data: { subscription: { email: subscription.email, status: subscription.status } } });

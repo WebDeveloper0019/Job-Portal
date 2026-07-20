@@ -22,6 +22,16 @@ export default function PrivacyPolicy() {
       title: "Cookies",
       text: "We may use cookies to improve browsing experience, remember preferences, analyze traffic and make our platform more useful for users.",
     },
+    {
+      icon: UserCheck,
+      title: "AI-assisted tools",
+      text: "AI resume and career tools are optional and use Google Gemini only after a separate, versioned opt-in. Depending on the requested tool, we send submitted role, goal or job details and relevant headline, city, skills, languages, experience, education or resume text. Direct contact fields and common contact or identity-number patterns are removed before sending.",
+    },
+    {
+      icon: Lock,
+      title: "Retention and deletion",
+      text: "Account deletion has a 30-day recovery period. After that period, profile data and stored files are erased or anonymized. Terminal application snapshots are anonymized after the configured retention period, while invoices and tax records are retained where applicable law requires it.",
+    },
   ];
 
   return (
@@ -50,6 +60,9 @@ export default function PrivacyPolicy() {
             This Privacy Policy explains how KitchenJobs.in collects, uses,
             stores and protects your information when you access our website,
             create an account, apply for jobs or use employer services.
+          </p>
+          <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Last updated: 17 July 2026
           </p>
 
          
@@ -112,11 +125,23 @@ export default function PrivacyPolicy() {
               ],
               [
                 "Sharing of Information",
-                "Candidate information may be shared with employers when applying for jobs or when profile visibility is enabled. We do not sell personal information to third parties.",
+                "Candidate information may be shared with employers when applying for jobs or when profile visibility is enabled. Service providers may process limited data for hosting, payments, communications, fraud prevention and optional AI tools under our instructions. We do not sell personal information.",
               ],
               [
-                "User Control",
-                "Users may update, correct or request removal of their information by contacting us. Certain information may be retained where required for legal, security or operational reasons.",
+                "AI Processing Choice",
+                "Candidate AI tools send the minimum relevant data to Google Gemini solely to generate the draft or guidance requested by the candidate. KitchenJobs requires a paid Gemini API service, and Google states that paid-service prompts and responses are not used to improve its products. Requests explicitly set store: false to disable optional Gemini request logging for that call. Google may separately retain prompts, context and outputs for up to 55 days for abuse monitoring. You may decline or withdraw consent in candidate settings; withdrawal blocks future AI calls but cannot undo processing already completed. AI usage is limited by plan, and failed provider calls do not consume the monthly allowance.",
+              ],
+              [
+                "Retention Schedule",
+                "Notifications and completed job-alert activity are normally removed after 180 days. Personal details in rejected or withdrawn applications are anonymized after 365 days. Account profile data is erased or anonymized after the 30-day deletion recovery period. Tax invoices, payment records, dispute records and fraud-prevention evidence may be retained longer where law requires; GST records can require retention for 72 months from the relevant annual-return due date.",
+              ],
+              [
+                "User Rights and Control",
+                "Users may access and correct profile information, change communication and AI consent, make profiles private, download invoices, and schedule account deletion in their dashboard. Privacy requests and grievances may also be sent to support. A recruiter who owns a workspace with other active members must transfer ownership before deleting the recruiter account.",
+              ],
+              [
+                "Security and Incident Response",
+                "We use signed session cookies, CSRF protection, rate limiting, access controls, audit records and encrypted transport. If a personal-data incident requires user notification under applicable law, affected users will be contacted using the registered details.",
               ],
               [
                 "Policy Updates",
@@ -135,6 +160,15 @@ export default function PrivacyPolicy() {
             ))}
           </div>
 
+          <div className="mt-8 rounded-3xl border border-violet-100 bg-violet-50 p-6 text-sm leading-7 text-violet-950">
+            Google processes Gemini API requests under the{" "}
+            <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="font-bold underline">Gemini API Additional Terms</a>
+            , its{" "}
+            <a href="https://ai.google.dev/gemini-api/docs/usage-policies" target="_blank" rel="noreferrer" className="font-bold underline">abuse-monitoring policy</a>
+            {" "}and the{" "}
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="font-bold underline">Google Privacy Policy</a>.
+          </div>
+
           <div className="mt-10 rounded-[2rem] bg-[#111827] p-8 text-white">
             <Mail className="text-[#F97316]" size={32} />
 
@@ -145,6 +179,10 @@ export default function PrivacyPolicy() {
             <p className="mt-3 text-sm leading-7 text-gray-300">
               For privacy related questions, data correction or removal
               requests, please contact the KitchenJobs.in support team.
+            </p>
+
+            <p className="mt-3 text-xs leading-6 text-gray-400">
+              Our privacy program follows the applicable rollout of India&apos;s Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025. Tax-record retention is governed separately by applicable GST and accounting requirements.
             </p>
 
             <a

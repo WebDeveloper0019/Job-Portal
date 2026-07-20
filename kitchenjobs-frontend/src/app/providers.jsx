@@ -12,15 +12,6 @@ import { apiFetch } from "@/lib/apiClient";
 import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
 import { ConnectionStatus } from "@/components/ui/kitchen";
 
-const readCachedUser = () => {
-  try {
-    const raw = localStorage.getItem("kitchenjobs_user");
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-};
-
 const formatExperience = (months) => {
   const value = Number(months || 0);
 
@@ -56,6 +47,7 @@ const mergeCandidateProfile = (user, candidate) => {
     experience: formatExperience(candidate.totalExperienceMonths),
     profileCompletion: candidate.profileCompletion,
     resume: candidate.resume,
+    aiProcessingConsent: Boolean(candidate.settings?.aiProcessingConsent),
   };
 };
 
@@ -92,7 +84,6 @@ function AuthHydrator({ children }) {
 
       if (user) {
         store.dispatch(setCredentials({ user }));
-        localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
       } else {
         store.dispatch(logout());
       }
@@ -102,11 +93,8 @@ function AuthHydrator({ children }) {
       }
     };
 
-    const existingUser = store.getState().auth.user;
-    const cachedUser = existingUser ? null : readCachedUser();
-    if (cachedUser) {
-      store.dispatch(setCredentials({ user: cachedUser }));
-    }
+    localStorage.removeItem("kitchenjobs_user");
+    localStorage.removeItem("kitchenjobs_access_token");
     if (!store.getState().auth.hasHydrated) {
       store.dispatch(setAuthHydrated());
     }
@@ -115,7 +103,7 @@ function AuthHydrator({ children }) {
       try {
         applyUser(await fetchCurrentUser());
       } catch {
-        if (!cachedUser) applyUser(null);
+        applyUser(null);
       }
     };
 

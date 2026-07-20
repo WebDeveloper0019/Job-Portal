@@ -100,7 +100,11 @@ export default function CategoryMegaMenu({
             <div className="grid grid-cols-2 gap-2">
               {menuData[activeCategory][rightKey].map((item) => {
                 const label = item.label;
-                const href = item.href;
+                const href =
+                  /^\/jobs\/[^/]+$/.test(item.href || "") &&
+                  !item.href.endsWith("-jobs")
+                    ? `${item.href}-jobs`
+                    : item.href;
                 const RoleIcon = item.icon;
 
                 return (

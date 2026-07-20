@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CookiePreferenceButton from "@/components/privacy/CookiePreferenceButton";
 import {
   ArrowRight,
   BarChart3,
@@ -34,6 +35,11 @@ export default function CookiesPage() {
       icon: UserCheck,
       title: "Personalization Cookies",
       desc: "Support better job recommendations, relevant content and improved user experience.",
+    },
+    {
+      icon: Cookie,
+      title: "Advertising Cookies",
+      desc: "Google AdSense may use cookies or similar technologies to deliver, measure and protect advertising.",
     },
   ];
 
@@ -84,7 +90,7 @@ export default function CookiesPage() {
           </p>
 
           <p className="mt-4 text-sm font-semibold text-[#F97316]">
-            Last Reviewed Date: 15/11/2025
+            Last Reviewed Date: 17/07/2026
           </p>
         </div>
       </section>
@@ -94,10 +100,10 @@ export default function CookiesPage() {
         <div className="rounded-[2rem] border border-orange-100 bg-white p-6 shadow-[0_25px_70px_rgba(249,115,22,0.08)] md:p-10">
           <div className="space-y-6 text-sm leading-8 text-gray-600 md:text-base">
             <p>
-              KitchenJobs.in uses cookies to provide a safer, faster and more
-              personalized experience for candidates, recruiters and visitors.
-              By continuing to use our website, you agree to the use of cookies
-              as described in this policy.
+              KitchenJobs.in uses essential cookies to provide a safe and
+              reliable service. Optional advertising technology is disabled
+              unless you explicitly accept it through the cookie preference
+              control.
             </p>
 
             <p>
@@ -147,6 +153,34 @@ export default function CookiesPage() {
                 </p>
               </div>
             ))}
+            <div className="rounded-3xl border border-orange-100 bg-[#FFFBF7] p-6">
+              <h3 className="heading-font text-xl font-bold text-[#111827]">
+                Google AdSense
+              </h3>
+              <p className="mt-3 text-sm leading-7 text-gray-600">
+                KitchenJobs loads Google AdSense only after you accept
+                advertising cookies. Google may then process device and browsing
+                information under its own policies. Learn more in{" "}
+                <a
+                  href="https://policies.google.com/technologies/ads"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-orange-600 underline underline-offset-4"
+                >
+                  Google&apos;s advertising information
+                </a>{" "}
+                and{" "}
+                <a
+                  href="https://policies.google.com/privacy"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-orange-600 underline underline-offset-4"
+                >
+                  Google&apos;s Privacy Policy
+                </a>
+                .
+              </p>
+            </div>
           </div>
 
           <div className="mt-10 rounded-3xl border border-orange-200 bg-orange-50 p-6">
@@ -159,11 +193,11 @@ export default function CookiesPage() {
                 </h3>
 
                 <p className="mt-2 text-sm leading-7 text-gray-600">
-                  You can control cookies through your browser settings. Some
-                  features such as account login, saved jobs and recruiter
-                  dashboard access may not work properly if essential cookies
-                  are disabled.
+                  Essential cookies keep account and security features working.
+                  Advertising cookies are optional and can be accepted or
+                  withdrawn at any time.
                 </p>
+                <CookiePreferenceButton className="mt-4 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white hover:bg-orange-600" />
               </div>
             </div>
           </div>

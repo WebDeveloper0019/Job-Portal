@@ -62,10 +62,10 @@ test("shared error middleware converts database validation errors", async () => 
   assert.match(errorMiddleware, /Please review the highlighted fields/);
 });
 
-test("rate limiting ignores raw X-Forwarded-For", async () => {
+test("rate limiting uses only verified proxy or socket addresses", async () => {
   const limiter = await read("../middlewares/valkeyRateLimit.js");
   assert.doesNotMatch(limiter, /x-forwarded-for/i);
-  assert.match(limiter, /req\.ip/);
+  assert.match(limiter, /getVerifiedRequestIp\(req\)/);
 });
 
 test("recruiters cannot self-assign premium job fields", async () => {

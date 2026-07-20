@@ -3,6 +3,7 @@ import Candidate from "../models/Candidate.js";
 import Recruiter from "../models/Recruiter.js";
 import RecruiterCandidate from "../models/RecruiterCandidate.js";
 import Company from "../models/Company.js";
+import CompanyMembership from "../models/CompanyMembership.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import {
@@ -11,6 +12,10 @@ import {
 } from "../utils/querySafety.js";
 import { getR2SignedUrl } from "../utils/r2Storage.js";
 import { getActiveCandidatePlan } from "../utils/candidatePlans.js";
+import {
+  getActiveRecruiterCreditFilter,
+} from "../utils/recruiterPlans.js";
+import { membershipCan } from "../utils/companyWorkspace.js";
 
 const sanitizeStringArray = (items, maxItems = 20) => {
   if (!Array.isArray(items)) return [];
@@ -33,11 +38,34 @@ const getRecruiterOrThrow = async (userId) => {
   return recruiter;
 };
 
-const getEntitlementRecruiter = async (recruiter) => {
+const getEntitlementRecruiter = async (recruiter, permission) => {
   if (!recruiter.company) return recruiter;
+  const recruiterUserId = recruiter.user?._id || recruiter.user;
+  const activeMembership = await CompanyMembership.findOne({
+    company: recruiter.company,
+    user: recruiterUserId,
+    status: "active",
+  })
+    .select("role status company")
+    .lean();
+  if (!activeMembership || (permission && !membershipCan(activeMembership, permission))) {
+    throw new ApiError(
+      403,
+      "Your active company role does not allow access to the candidate database."
+    );
+  }
   const company = await Company.findById(recruiter.company).select("accountMode legacyRecruiter").lean();
   if (!company || company.accountMode === "normal" || !company.legacyRecruiter || String(company.legacyRecruiter) === String(recruiter._id)) return recruiter;
   return (await Recruiter.findById(company.legacyRecruiter)) || recruiter;
+};
+
+const getRecruiterCandidateScope = async (recruiter, permission = "candidate:search") => {
+  const entitlementRecruiter = await getEntitlementRecruiter(recruiter, permission);
+  return {
+    entitlementRecruiter,
+    relationUser: entitlementRecruiter.user || recruiter.user,
+    relationRecruiter: entitlementRecruiter._id || recruiter._id,
+  };
 };
 
 const buildCandidateFilter = (query) => {
@@ -210,9 +238,13 @@ const getCandidateOrThrow = async (candidateId) => {
 
 export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
-  const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
+  const { entitlementRecruiter, relationUser } =
+    await getRecruiterCandidateScope(recruiter);
   const creditedRecruiter = await Recruiter.findOneAndUpdate(
-    { _id: entitlementRecruiter._id, "plan.resumeSearchCredits": { $gt: 0 } },
+    {
+      _id: entitlementRecruiter._id,
+      ...getActiveRecruiterCreditFilter("resumeSearchCredits"),
+    },
     { $inc: { "plan.resumeSearchCredits": -1 } },
     { new: true }
   );
@@ -248,7 +280,7 @@ export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
     (candidate) => candidate.user?.status !== "blocked" && candidate.user?.status !== "deleted"
   );
   const relationMap = await getRelationMap(
-    req.user._id,
+    relationUser,
     activeCandidates.map((candidate) => candidate._id)
   );
 
@@ -271,18 +303,20 @@ export const searchRecruiterCandidates = asyncHandler(async (req, res) => {
 
 export const saveRecruiterCandidate = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
+  const { relationUser, relationRecruiter } =
+    await getRecruiterCandidateScope(recruiter, "candidate:manage");
   const candidate = await getCandidateOrThrow(req.params.candidateId);
 
   const saved = req.body?.saved !== false;
 
   const relation = await RecruiterCandidate.findOneAndUpdate(
-    { recruiterUser: req.user._id, candidate: candidate._id },
+    { recruiterUser: relationUser, candidate: candidate._id },
     {
       $setOnInsert: {
-        recruiterProfile: recruiter._id,
+        recruiterProfile: relationRecruiter,
       },
       $set: {
-        recruiterProfile: recruiter._id,
+        recruiterProfile: relationRecruiter,
         saved,
       },
     },
@@ -298,6 +332,8 @@ export const saveRecruiterCandidate = asyncHandler(async (req, res) => {
 
 export const updateRecruiterCandidateMeta = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
+  const { relationUser, relationRecruiter } =
+    await getRecruiterCandidateScope(recruiter, "candidate:manage");
   const candidate = await getCandidateOrThrow(req.params.candidateId);
 
   const payload = {};
@@ -312,13 +348,13 @@ export const updateRecruiterCandidateMeta = asyncHandler(async (req, res) => {
   }
 
   const relation = await RecruiterCandidate.findOneAndUpdate(
-    { recruiterUser: req.user._id, candidate: candidate._id },
+    { recruiterUser: relationUser, candidate: candidate._id },
     {
       $setOnInsert: {
-        recruiterProfile: recruiter._id,
+        recruiterProfile: relationRecruiter,
       },
       $set: {
-        recruiterProfile: recruiter._id,
+        recruiterProfile: relationRecruiter,
         ...payload,
       },
     },
@@ -334,21 +370,46 @@ export const updateRecruiterCandidateMeta = asyncHandler(async (req, res) => {
 
 export const markRecruiterCandidateViewed = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
+  const { relationUser, relationRecruiter } =
+    await getRecruiterCandidateScope(recruiter, "candidate:manage");
   const candidate = await getCandidateOrThrow(req.params.candidateId);
-
-  const relation = await RecruiterCandidate.findOneAndUpdate(
-    { recruiterUser: req.user._id, candidate: candidate._id },
-    {
-      $setOnInsert: {
-        recruiterProfile: recruiter._id,
-      },
-      $set: {
-        recruiterProfile: recruiter._id,
-        viewedAt: new Date(),
-      },
-    },
-    { new: true, upsert: true }
-  ).lean();
+  const session = await mongoose.startSession();
+  let relation;
+  try {
+    await session.withTransaction(async () => {
+      const relationFilter = {
+        recruiterUser: relationUser,
+        candidate: candidate._id,
+      };
+      const existing = await RecruiterCandidate.findOne(relationFilter)
+        .session(session)
+        .lean();
+      const now = new Date();
+      relation = await RecruiterCandidate.findOneAndUpdate(
+        relationFilter,
+        {
+          $setOnInsert: {
+            recruiterProfile: relationRecruiter,
+          },
+          $set: {
+            recruiterProfile: relationRecruiter,
+            viewedAt: now,
+            ...(existing?.viewCountedAt ? {} : { viewCountedAt: now }),
+          },
+        },
+        { new: true, upsert: true, session }
+      ).lean();
+      if (!existing?.viewCountedAt) {
+        await Candidate.updateOne(
+          { _id: candidate._id },
+          { $inc: { "resume.views": 1 } },
+          { session }
+        );
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
 
   res.status(200).json({
     success: true,
@@ -358,54 +419,99 @@ export const markRecruiterCandidateViewed = asyncHandler(async (req, res) => {
 
 export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
-  const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
+  const {
+    entitlementRecruiter,
+    relationUser,
+    relationRecruiter,
+  } = await getRecruiterCandidateScope(recruiter, "candidate:manage");
   const candidate = await getCandidateOrThrow(req.params.candidateId);
+  const session = await mongoose.startSession();
+  let relation;
+  let updatedRecruiter;
+  let alreadyUnlocked = false;
+  try {
+    await session.withTransaction(async () => {
+      const relationFilter = {
+        recruiterUser: relationUser,
+        candidate: candidate._id,
+      };
+      const existingRelation = await RecruiterCandidate.findOne(relationFilter)
+        .session(session)
+        .lean();
+      const now = new Date();
 
-  const existingRelation = await RecruiterCandidate.findOne({
-    recruiterUser: req.user._id,
-    candidate: candidate._id,
-  }).lean();
+      if (existingRelation?.unlocked) {
+        alreadyUnlocked = true;
+        relation = existingRelation;
+        updatedRecruiter = await Recruiter.findById(entitlementRecruiter._id)
+          .session(session);
+        if (!existingRelation.viewCountedAt) {
+          relation = await RecruiterCandidate.findOneAndUpdate(
+            relationFilter,
+            { $set: { viewedAt: now, viewCountedAt: now } },
+            { new: true, session }
+          ).lean();
+          await Candidate.updateOne(
+            { _id: candidate._id },
+            { $inc: { "resume.views": 1 } },
+            { session }
+          );
+        }
+        return;
+      }
 
-  if (existingRelation?.unlocked) {
+      updatedRecruiter = await Recruiter.findOneAndUpdate(
+        {
+          _id: entitlementRecruiter._id,
+          ...getActiveRecruiterCreditFilter("candidateUnlocks"),
+        },
+        { $inc: { "plan.candidateUnlocks": -1 } },
+        { new: true, session }
+      );
+
+      if (!updatedRecruiter) {
+        throw new ApiError(
+          402,
+          "You do not have candidate unlock credits left. Upgrade your plan to unlock more candidates."
+        );
+      }
+
+      relation = await RecruiterCandidate.findOneAndUpdate(
+        relationFilter,
+        {
+          $setOnInsert: {
+            recruiterProfile: relationRecruiter,
+          },
+          $set: {
+            recruiterProfile: relationRecruiter,
+            unlocked: true,
+            unlockedAt: now,
+            viewedAt: now,
+            ...(existingRelation?.viewCountedAt ? {} : { viewCountedAt: now }),
+          },
+        },
+        { new: true, upsert: true, session }
+      ).lean();
+
+      if (!existingRelation?.viewCountedAt) {
+        await Candidate.updateOne(
+          { _id: candidate._id },
+          { $inc: { "resume.views": 1 } },
+          { session }
+        );
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  if (alreadyUnlocked) {
     return res.status(200).json({
       success: true,
       message: "Candidate already unlocked.",
-      data: { candidate: formatCandidate(candidate, existingRelation) },
+      data: { candidate: formatCandidate(candidate, relation) },
     });
   }
-
-  const updatedRecruiter = await Recruiter.findOneAndUpdate(
-    {
-      _id: entitlementRecruiter._id,
-      user: req.user._id,
-      "plan.candidateUnlocks": { $gt: 0 },
-    },
-    { $inc: { "plan.candidateUnlocks": -1 } },
-    { new: true }
-  );
-
-  if (!updatedRecruiter) {
-    throw new ApiError(
-      402,
-      "You do not have candidate unlock credits left. Upgrade your plan to unlock more candidates."
-    );
-  }
-
-  const relation = await RecruiterCandidate.findOneAndUpdate(
-    { recruiterUser: req.user._id, candidate: candidate._id },
-    {
-      $setOnInsert: {
-        recruiterProfile: recruiter._id,
-      },
-      $set: {
-        recruiterProfile: recruiter._id,
-        unlocked: true,
-        unlockedAt: new Date(),
-        viewedAt: new Date(),
-      },
-    },
-    { new: true, upsert: true }
-  ).lean();
 
   res.status(200).json({
     success: true,
@@ -419,10 +525,12 @@ export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
 
 export const downloadRecruiterCandidateResume = asyncHandler(async (req, res) => {
   const recruiter = await getRecruiterOrThrow(req.user._id);
+  const { relationUser, relationRecruiter } =
+    await getRecruiterCandidateScope(recruiter, "candidate:manage");
   const candidate = await getCandidateOrThrow(req.params.candidateId);
 
   const relation = await RecruiterCandidate.findOne({
-    recruiterUser: req.user._id,
+    recruiterUser: relationUser,
     candidate: candidate._id,
     unlocked: true,
   }).lean();
@@ -438,10 +546,10 @@ export const downloadRecruiterCandidateResume = asyncHandler(async (req, res) =>
   const [resumeUrl] = await Promise.all([
     getR2SignedUrl(candidate.resume.publicId),
     RecruiterCandidate.updateOne(
-      { recruiterUser: req.user._id, candidate: candidate._id },
+      { recruiterUser: relationUser, candidate: candidate._id },
       {
         $set: {
-          recruiterProfile: recruiter._id,
+          recruiterProfile: relationRecruiter,
           downloadedAt: new Date(),
         },
       }

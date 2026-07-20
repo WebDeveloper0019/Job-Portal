@@ -27,6 +27,17 @@ export default function CompaniesPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    const requestedType = new URLSearchParams(window.location.search).get("businessType");
+    if (requestedType && Object.hasOwn(businessLabels, requestedType)) {
+      const frame = window.requestAnimationFrame(() => {
+        setBusinessType(requestedType);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, []);
+
+  useEffect(() => {
     const timer = setTimeout(async () => {
       setLoading(true);
       setError("");

@@ -46,6 +46,7 @@ import {
 } from "../controllers/recruiterController.js";
 import { allowRoles, protect } from "../middlewares/auth.middleware.js";
 import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
+import { scheduleRecruiterAccountDeletion } from "../controllers/accountDeletionController.js";
 import {
   uploadAvatarFile,
   uploadVerificationDocumentFile,
@@ -56,12 +57,22 @@ const gstVerificationLimiter = valkeyRateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
   keyPrefix: "recruiter-gst-verification",
+  requireDistributed: true,
   message: "Too many GST verification attempts. Try again in 15 minutes.",
   keyGenerator: (req) => String(req.user?._id || req.ip || "unknown"),
 });
 
 router.use(protect);
 router.use(allowRoles("recruiter"));
+router.delete("/account", scheduleRecruiterAccountDeletion);
+router.use("/billing", valkeyRateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  keyPrefix: "recruiter-billing",
+  requireDistributed: true,
+  message: "Too many billing requests. Please wait before trying again.",
+  keyGenerator: (req) => String(req.user?._id || req.ip || "unknown"),
+}));
 
 router.get("/dashboard", getRecruiterDashboard);
 router.get("/analytics", getRecruiterAnalytics);

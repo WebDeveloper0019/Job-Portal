@@ -29,6 +29,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse,
 } from "@simplewebauthn/server";
+import { getAdminAccessAssignment } from "../middlewares/adminAccess.middleware.js";
 
 const ADMIN_OTP_EXPIRY_MINUTES = Number(
   process.env.ADMIN_LOGIN_OTP_EXPIRY_MINUTES || 5
@@ -176,6 +177,31 @@ const buildAdminPayload = (user) => {
     adminTwoFactorMethods: methods,
     hasAuthenticatorApp: Boolean(user.adminTotpSecret),
     hasPasskey: Boolean(user.hasPasskey),
+  };
+};
+
+const buildAdminPayloadWithAccess = async (user) => {
+  const assignment = await getAdminAccessAssignment(user);
+  const access = assignment
+    ? {
+        isOwner: Boolean(assignment.isOwner),
+        accessLevel: assignment.accessLevel || "team_member",
+        modules: assignment.modules || [],
+        status: assignment.status || "active",
+      }
+    : {
+        isOwner: false,
+        accessLevel: "team_member",
+        modules: [],
+        status: "unassigned",
+      };
+
+  return {
+    ...buildAdminPayload(user),
+    isOwner: access.isOwner,
+    accessLevel: access.accessLevel,
+    modules: access.modules,
+    access,
   };
 };
 
@@ -436,7 +462,7 @@ export const resetAdminPasswordWithOtp = asyncHandler(async (req, res) => {
 export const adminLogin = asyncHandler(async (req, res) => {
   const email = sanitizeEmail(req.body?.email);
   const password = typeof req.body?.password === "string" ? req.body.password : "";
-  const requestedMethod = ["sms", "authenticator"].includes(req.body?.twoFactorMethod)
+  const requestedMethod = ADMIN_2FA_METHODS.includes(req.body?.twoFactorMethod)
     ? req.body.twoFactorMethod
     : "";
 
@@ -477,32 +503,21 @@ export const adminLogin = asyncHandler(async (req, res) => {
     await user.save();
   }
 
-  if (!user.adminTwoFactorEnabled) {
-    issueAdminSession(res, user);
-
-    return res.status(200).json({
-      success: true,
-      message: "Admin login successful.",
-      data: {
-        requiresOtp: false,
-        admin: buildAdminPayload(user),
-      },
-    });
-  }
-
-  const enabledMethods = getAdminEnabledTwoFactorMethods(user);
+  let enabledMethods = getAdminEnabledTwoFactorMethods(user);
 
   if (!enabledMethods.length) {
-    issueAdminSession(res, user);
-
-    return res.status(200).json({
-      success: true,
-      message: "Admin login successful.",
-      data: {
-        requiresOtp: false,
-        admin: buildAdminPayload(user),
-      },
-    });
+    if (!isValidIndianPhone(user.phone)) {
+      throw new ApiError(
+        403,
+        "A valid admin mobile number is required to complete mandatory 2FA setup.",
+        { code: "ADMIN_2FA_SETUP_REQUIRED" }
+      );
+    }
+    user.adminTwoFactorEnabled = true;
+    user.adminTwoFactorMethod = "sms";
+    user.adminTwoFactorMethods = ["sms"];
+    await user.save();
+    enabledMethods = ["sms"];
   }
 
   if (enabledMethods.length > 1 && !requestedMethod) {
@@ -546,7 +561,7 @@ export const adminLogin = asyncHandler(async (req, res) => {
         id: passkey.credentialId,
         transports: passkey.transports || [],
       })),
-      userVerification: "preferred",
+      userVerification: "required",
     });
 
     await AdminPasskeyChallenge.findOneAndUpdate(
@@ -688,7 +703,7 @@ export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
       success: true,
       message: "Admin login successful.",
       data: {
-        admin: buildAdminPayload(user),
+        admin: await buildAdminPayloadWithAccess(user),
       },
     });
   }
@@ -744,7 +759,7 @@ export const verifyAdminLoginOtp = asyncHandler(async (req, res) => {
     success: true,
     message: "Admin login successful.",
     data: {
-      admin: buildAdminPayload(user),
+      admin: await buildAdminPayloadWithAccess(user),
     },
   });
 });
@@ -759,7 +774,7 @@ export const getAdminMe = asyncHandler(async (req, res) => {
       .select("+adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret")
       .lean()) || req.user;
 
-  const payload = buildAdminPayload(admin);
+  const payload = await buildAdminPayloadWithAccess(admin);
   payload.hasPasskey = Boolean(
     await AdminPasskey.exists({ user: admin._id || req.user._id, status: "active" })
   );
@@ -856,15 +871,11 @@ export const updateAdminTwoFactorPreference = asyncHandler(async (req, res) => {
   }
 
   if (!enabled) {
-    user.adminTwoFactorEnabled = false;
-    user.adminTwoFactorMethods = [];
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Admin 2FA disabled.",
-      data: { admin: buildAdminPayload(user) },
-    });
+    throw new ApiError(
+      400,
+      "Admin 2FA is mandatory. Keep at least one verification method enabled.",
+      { code: "ADMIN_2FA_REQUIRED" }
+    );
   }
 
   if (!requestedMethods.length) {
@@ -929,7 +940,7 @@ export const startAdminPasskeyRegistration = asyncHandler(async (req, res) => {
     })),
     authenticatorSelection: {
       residentKey: "preferred",
-      userVerification: "preferred",
+      userVerification: "required",
     },
   });
 
@@ -980,7 +991,7 @@ export const verifyAdminPasskeyRegistration = asyncHandler(async (req, res) => {
     expectedChallenge: challengeRecord.challenge,
     expectedOrigin: getPasskeyExpectedOrigin(),
     expectedRPID: getPasskeyRpId(),
-    requireUserVerification: false,
+    requireUserVerification: true,
   });
 
   if (!verification.verified || !verification.registrationInfo?.credential) {
@@ -1077,7 +1088,7 @@ export const verifyAdminLoginPasskey = asyncHandler(async (req, res) => {
       counter: passkey.counter || 0,
       transports: passkey.transports || [],
     },
-    requireUserVerification: false,
+    requireUserVerification: true,
   });
 
   if (!verification.verified) {
@@ -1094,7 +1105,7 @@ export const verifyAdminLoginPasskey = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: "Admin login successful.",
-    data: { admin: buildAdminPayload(user) },
+    data: { admin: await buildAdminPayloadWithAccess(user) },
   });
 });
 

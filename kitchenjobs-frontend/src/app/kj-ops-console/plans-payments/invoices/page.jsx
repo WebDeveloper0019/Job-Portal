@@ -20,6 +20,7 @@ const statusOptions = [
   ["failed", "Failed"],
   ["cancelled", "Cancelled"],
   ["refunded", "Refunded"],
+  ["refund_pending", "Refund Pending Settlement"],
 ];
 
 const statusStyles = {
@@ -28,6 +29,7 @@ const statusStyles = {
   failed: "bg-red-50 text-red-700",
   cancelled: "bg-gray-100 text-gray-700",
   refunded: "bg-purple-50 text-purple-700",
+  refund_pending: "bg-orange-50 text-orange-700",
 };
 
 const formatDate = (value) => {
@@ -116,7 +118,7 @@ export default function AdminInvoicesPage() {
           <p className="text-xs font-medium text-orange-600">Plans & Payments</p>
           <h1 className="mt-1 text-xl font-bold text-gray-900">Invoices</h1>
           <p className="mt-1.5 max-w-xl text-xs text-gray-500">
-            Live recruiter invoices generated from CCAvenue payment transactions.
+            Unified candidate and recruiter tax invoices from successful CCAvenue payments.
           </p>
         </div>
         <button
@@ -183,7 +185,7 @@ export default function AdminInvoicesPage() {
             <thead>
               <tr className="border-b border-gray-100 bg-gray-50 text-[11px] uppercase tracking-wide text-gray-500">
                 <th className="px-3 py-3 font-semibold">Invoice</th>
-                <th className="px-3 py-3 font-semibold">Recruiter</th>
+                <th className="px-3 py-3 font-semibold">Customer</th>
                 <th className="px-3 py-3 font-semibold">Plan</th>
                 <th className="px-3 py-3 font-semibold">Amount</th>
                 <th className="px-3 py-3 font-semibold">Issue Date</th>
@@ -214,9 +216,10 @@ export default function AdminInvoicesPage() {
                     </td>
                     <td className="px-3 py-3">
                       <p className="text-xs font-semibold text-gray-900">
-                        {item.recruiter?.companyName || item.user?.name || "Recruiter"}
+                        {item.recruiter?.companyName || item.user?.name || (item.accountType === "candidate" ? "Candidate" : "Recruiter")}
                       </p>
                       <p className="text-[11px] text-gray-500">{item.user?.email || "-"}</p>
+                      <p className="text-[10px] font-bold uppercase text-orange-600">{item.accountType}</p>
                     </td>
                     <td className="px-3 py-3 text-xs font-semibold text-gray-800">
                       {item.planName}

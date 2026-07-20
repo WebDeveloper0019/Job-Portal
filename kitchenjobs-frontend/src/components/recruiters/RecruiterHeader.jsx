@@ -28,9 +28,9 @@ import DashboardNotificationButton from "@/components/common/DashboardNotificati
 const resourceLinks = [
   { name: "Hiring Guide", href: "/employer-guide" },
   { name: "Recruitment Tips", href: "/blog" },
-  { name: "Salary Guide", href: "/salary-guide" },
-  { name: "Success Stories", href: "/success-stories" },
-  { name: "FAQs", href: "/recruiters#faq" },
+  { name: "Salary Guide", href: "/employer-guide" },
+  { name: "How It Works", href: "/recruiter#how-it-works" },
+  { name: "FAQs", href: "/recruiter-faqs" },
   { name: "Contact Sales", href: "/contact" },
 ];
 
@@ -42,7 +42,7 @@ const profileLinks = [
   { name: "Candidate Database", href: "/recruiter/candidates", icon: Users, entitlement: "database" },
   { name: "Endorsements", href: "/recruiter/endorsements", icon: ShieldCheck, entitlement: "endorsements" },
   { name: "Company & Team", href: "/recruiter/company", icon: UserCog },
-  { name: "Edit Profile", href: "/recruiter/profile/edit", icon: UserCog },
+  { name: "Edit Profile", href: "/recruiter/settings", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },
 ];
@@ -156,7 +156,7 @@ export default function RecruiterHeader() {
               View Plans
             </Link>
             <Link
-              href="/recruiter/solutions"
+              href="/hiring-solutions"
               className="rounded-xl border border-orange-200 bg-white px-5 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
             >
               Explore Solutions

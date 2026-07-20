@@ -16,17 +16,24 @@ export default function TopHiringCompanies() {
       try {
         const response = await apiFetch("/companies?activelyHiring=true&limit=6");
         const result = await readApiJson(response, "Unable to load hiring companies.");
-        if (active) setCompanies((result.data?.companies || []).map((company) => ({
-          id: company.id,
-          name: company.name,
-          slug: company.slug,
-          industry: company.industry,
-          jobs: company.metrics?.activeJobsCount || 0,
-          location: company.headquarters?.city || "India",
-          rating: company.metrics?.reviewsCount ? Number(company.metrics.rating || 0).toFixed(1) : "New",
-          image: company.logo || "",
-          logo: company.name?.charAt(0) || "C",
-        })));
+        if (active) setCompanies((result.data?.companies || []).map((company) => {
+          const activeJobs = Number(company.metrics?.activeJobsCount || 0);
+          return {
+            id: company.id,
+            name: company.name,
+            slug: company.slug,
+            industry: company.industry,
+            jobs: activeJobs,
+            location: company.headquarters?.city || "India",
+            rating: company.metrics?.reviewsCount
+              ? Number(company.metrics.rating || 0).toFixed(1)
+              : null,
+            verified: company.verified === true,
+            activelyHiring: activeJobs > 0,
+            image: company.logo || "",
+            logo: company.name?.charAt(0) || "C",
+          };
+        }));
       } catch {
         if (active) setCompanies([]);
       }

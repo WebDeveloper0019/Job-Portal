@@ -230,10 +230,12 @@ export default function RecruiterAnalyticsPage() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [upgradeRequired, setUpgradeRequired] = useState(false);
 
   const fetchAnalytics = useCallback(async () => {
     setLoading(true);
     setError("");
+    setUpgradeRequired(false);
 
     try {
       const response = await apiFetch(`/recruiter/analytics?range=${range}`);
@@ -241,7 +243,12 @@ export default function RecruiterAnalyticsPage() {
       setAnalytics(result.data || null);
     } catch (requestError) {
       setAnalytics(null);
-      setError(requestError.message || "Unable to load analytics.");
+      if (requestError.code === "ADVANCED_ANALYTICS_REQUIRED") {
+        setUpgradeRequired(true);
+        setError("");
+      } else {
+        setError(requestError.message || "Unable to load analytics.");
+      }
     } finally {
       setLoading(false);
     }
@@ -339,6 +346,43 @@ export default function RecruiterAnalyticsPage() {
     link.click();
     window.URL.revokeObjectURL(url);
   };
+
+  if (!loading && upgradeRequired) {
+    return (
+      <div className="min-w-0 space-y-6 overflow-x-hidden">
+        <section className="rounded-3xl border border-orange-100 bg-white p-8 shadow-sm">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-orange-50 text-orange-600">
+            <BarChart3 size={26} />
+          </span>
+          <p className="mt-6 text-sm font-black uppercase tracking-[0.2em] text-orange-600">
+            Advanced analytics
+          </p>
+          <h1 className="mt-3 text-3xl font-black text-slate-950">
+            Upgrade to open detailed hiring reports
+          </h1>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">
+            Trends, ATS funnel breakdowns, billing reports and CSV exports are
+            included with Growth, Professional and Enterprise plans. Your
+            current dashboard summary remains available without this upgrade.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link
+              href="/recruiter-pricing"
+              className="inline-flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-black text-white hover:bg-orange-700"
+            >
+              Compare recruiter plans <ArrowRight size={16} />
+            </Link>
+            <Link
+              href="/recruiter/dashboard"
+              className="inline-flex items-center gap-2 rounded-xl border border-orange-200 px-5 py-3 text-sm font-black text-orange-700 hover:bg-orange-50"
+            >
+              Return to dashboard
+            </Link>
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">

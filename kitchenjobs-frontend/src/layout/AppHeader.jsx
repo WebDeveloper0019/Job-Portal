@@ -2,6 +2,7 @@
 
 import ThemeToggleButton from "@/components/common/ThemeToggleButton";
 import NotificationDropdown from "@/components/header/NotificationDropdown";
+import { getAdminHomePath } from "@/lib/adminAccess";
 import UserDropdown from "@/components/header/UserDropdown";
 import { useSidebar } from "@/context/SidebarContext";
 import Image from "next/image";
@@ -9,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import React, { useState, useEffect, useRef } from "react";
 
-const AppHeader = () => {
+const AppHeader = ({ admin }) => {
   const [isApplicationMenuOpen, setApplicationMenuOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const inputRef = useRef(null);
@@ -93,7 +94,7 @@ const AppHeader = () => {
             )}
           </button>
 
-          <Link href="/kj-ops-console/dashboard" className="flex min-w-0 justify-center lg:hidden" aria-label="Admin dashboard">
+          <Link href={getAdminHomePath(admin)} className="flex min-w-0 justify-center lg:hidden" aria-label="Admin workspace">
             <Image
               width={118}
               height={44}

@@ -20,6 +20,7 @@ const statusOptions = [
   ["failed", "Failed"],
   ["cancelled", "Cancelled"],
   ["refund_requested", "Refund Requested"],
+  ["refund_pending", "Refund Pending Settlement"],
   ["refunded", "Refunded"],
   ["refund_rejected", "Refund Rejected"],
 ];
@@ -30,6 +31,7 @@ const statusStyles = {
   failed: "bg-red-50 text-red-700",
   cancelled: "bg-gray-100 text-gray-700",
   refund_requested: "bg-yellow-50 text-yellow-700",
+  refund_pending: "bg-orange-50 text-orange-700",
   refunded: "bg-purple-50 text-purple-700",
   refund_rejected: "bg-red-50 text-red-700",
 };
@@ -116,12 +118,10 @@ export default function AdminTransactionsPage() {
   );
 
   const reviewRefund = async (transaction, action) => {
-    const adminNote = window.prompt(
-      action === "approve"
-        ? "Admin note / gateway refund reference?"
-        : "Reason for rejecting this refund?"
-    );
+    const adminNote = window.prompt(action === "approve" ? "Admin note for this settled refund:" : "Reason for rejecting this refund?");
     if (adminNote === null) return;
+    const gatewayReference = action === "approve" ? window.prompt("Enter the confirmed CCAvenue refund reference:", "") : "";
+    if (action === "approve" && !gatewayReference) return;
 
     setActionId(`${action}-${transaction.id}`);
     setError("");
@@ -134,7 +134,7 @@ export default function AdminTransactionsPage() {
           body: JSON.stringify({
             action,
             adminNote,
-            gatewayReference: action === "approve" ? adminNote : "",
+            gatewayReference,
           }),
         }
       );

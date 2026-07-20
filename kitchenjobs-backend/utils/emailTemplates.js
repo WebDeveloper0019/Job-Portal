@@ -165,12 +165,12 @@ export const inquiryConfirmationEmail = ({ name, type }) =>
   });
 
 
-export const accountDeletionScheduledEmail = ({ name, deletionDate, loginUrl }) =>
+export const accountDeletionScheduledEmail = ({ name, deletionDate, loginUrl, role }) =>
   layout({
     eyebrow: "Account deletion scheduled",
     title: "Your KitchenJobs account is scheduled for deletion",
     content: `
-      ${greeting(name || "Candidate")}
+      ${greeting(name || "there")}
       ${textParagraph(
         `We received your request to delete your KitchenJobs account. Your account is scheduled for deletion on <strong style="color:#111827">${escapeHtml(
           deletionDate || "after 30 days"
@@ -180,7 +180,9 @@ export const accountDeletionScheduledEmail = ({ name, deletionDate, loginUrl }) 
         "If this was a mistake, sign in again before the deletion date and your deletion request will be cancelled automatically."
       )}
       ${textParagraph(
-        "After the deletion date, your candidate profile, saved jobs, resume access and account data may no longer be recoverable."
+        role === "recruiter"
+          ? "After the deletion date, your recruiter profile and account data may no longer be recoverable. If the company workspace has other active members, ownership must be transferred before deletion."
+          : "After the deletion date, your candidate profile, saved jobs, resume access and account data may no longer be recoverable."
       )}
     `,
     action: loginUrl ? { label: "Keep my account", href: loginUrl } : undefined,

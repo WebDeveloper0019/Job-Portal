@@ -20,11 +20,6 @@ const passwordPattern =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
 const otpPattern = /^\d{6}$/;
 
-const persistAuth = ({ user }) => {
-  localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
-  localStorage.removeItem("kitchenjobs_access_token");
-};
-
 const RegisterForm = () => {
   const router = useRouter();
   const dispatch = useAppDispatch();
@@ -194,7 +189,6 @@ const RegisterForm = () => {
       );
 
       dispatch(setCredentials(result.data));
-      persistAuth(result.data);
       router.push("/candidate/dashboard");
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {

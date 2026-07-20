@@ -38,6 +38,7 @@ export const sendEmail = async ({
   tags,
   idempotencyKey,
   headers,
+  attachments,
 }) => {
   const recipients = normalizeRecipients(to);
 
@@ -58,6 +59,7 @@ export const sendEmail = async ({
     replyTo: replyTo?.trim() || undefined,
     tags,
     headers,
+    attachments,
   };
 
   const { data, error } = await getResendClient().emails.send(

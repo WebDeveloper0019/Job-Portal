@@ -40,7 +40,7 @@ const footerGroups = [
     title: "KitchenJobs",
     links: [
       { label: "About Us", href: "/about" },
-      { label: "Success Stories", href: "/success-stories" },
+      { label: "Platform Guide", href: "/success-stories" },
       { label: "Contact Us", href: "/contact" },
       { label: "Support", href: "mailto:support@kitchenjobs.in", external: true },
       { label: "Sales", href: "mailto:sales@kitchenjobs.in", external: true },
@@ -66,8 +66,8 @@ export default function Footer() {
                 src="/images/logo/kitchenjobs.svg"
                 alt="KitchenJobs.in"
                 width={80}
-                height={60}
-                className=" rounded-xl bg-white/95 object-contain px-3 py-2"
+                height={80}
+                className="h-20 w-20 rounded-xl bg-white/95 object-contain px-3 py-2"
               />
             </Link>
 

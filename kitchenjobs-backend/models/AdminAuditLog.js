@@ -2,6 +2,13 @@ import mongoose from "mongoose";
 
 const adminAuditLogSchema = new mongoose.Schema(
   {
+    eventId: {
+      type: String,
+      trim: true,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
     actor: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

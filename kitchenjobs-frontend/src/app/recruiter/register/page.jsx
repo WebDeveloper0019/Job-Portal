@@ -68,11 +68,6 @@ const initialForm = {
   jobAlertsNewsletterConsent: false,
 };
 
-const persistAuth = ({ user }) => {
-  localStorage.setItem("kitchenjobs_user", JSON.stringify(user));
-  localStorage.removeItem("kitchenjobs_access_token");
-};
-
 export default function RecruiterRegisterPage() {
   const [fromGoogleLogin, setFromGoogleLogin] = useState(false);
   useEffect(() => { setFromGoogleLogin(new URLSearchParams(window.location.search).get("from") === "google"); }, []);
@@ -234,7 +229,6 @@ export default function RecruiterRegisterPage() {
       );
 
       dispatch(setCredentials(result.data));
-      persistAuth(result.data);
       router.push("/recruiter/dashboard");
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {

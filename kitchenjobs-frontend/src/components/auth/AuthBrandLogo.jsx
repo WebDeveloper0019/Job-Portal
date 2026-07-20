@@ -14,7 +14,7 @@ export default function AuthBrandLogo() {
         src="/images/logo/kitchenjobs.svg"
         alt="KitchenJobs.in"
         width={210}
-        height={58}
+        height={210}
         priority
         className="h-14 w-auto object-contain transition duration-300 group-hover:scale-[1.02]"
       />

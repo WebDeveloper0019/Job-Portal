@@ -160,7 +160,7 @@ export default function JobInnerDashboardPage() {
       const response = await apiFetch(`/recruiter/jobs/${jobId}/ai-ranking`);
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(result.message || "Unable to generate AI ranking.");
+        throw new Error(result.message || "Unable to generate the rules-based ranking.");
       }
 
       const rankingMap = (result.data?.rankedApplications || []).reduce(
@@ -176,9 +176,9 @@ export default function JobInnerDashboardPage() {
       );
 
       setAiRankings(rankingMap);
-      setMessage(result.message || "AI candidate ranking generated.");
+      setMessage(result.message || "Rules-based candidate ranking generated.");
     } catch (requestError) {
-      setError(requestError.message || "Unable to generate AI ranking.");
+      setError(requestError.message || "Unable to generate the rules-based ranking.");
     } finally {
       setRankingLoading(false);
     }
@@ -300,7 +300,7 @@ export default function JobInnerDashboardPage() {
                   className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60"
                 >
                   <Sparkles size={15} />
-                  {rankingLoading ? "Ranking..." : "AI Rank"}
+                  {rankingLoading ? "Ranking..." : "Rules-based rank"}
                 </button>
                 <select
                   value={status}
@@ -361,7 +361,7 @@ export default function JobInnerDashboardPage() {
                     </span>
                     {aiRankings[application.id] && (
                       <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
-                        AI #{aiRankings[application.id].rank} · {aiRankings[application.id].matchScore}% match
+                        Rules #{aiRankings[application.id].rank} · {aiRankings[application.id].matchScore}% match
                       </span>
                     )}
                   </div>

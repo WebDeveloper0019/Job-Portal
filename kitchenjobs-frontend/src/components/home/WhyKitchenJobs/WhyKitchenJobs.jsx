@@ -21,7 +21,7 @@ const FEATURES = [
 
 const BENEFITS = [
   "Create a professional hospitality profile",
-  "Apply to verified jobs faster",
+  "Apply to reviewed job listings",
   "Easy applications without repeated forms",
   "Get discovered by hotels and restaurants",
 ];

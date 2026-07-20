@@ -34,6 +34,10 @@ import {
   loadRecruiterBillingCatalog,
   saveRecruiterBillingCatalog,
 } from "../utils/billingCatalogAdmin.js";
+import {
+  loadCandidateBillingCatalog,
+  saveCandidateBillingCatalog,
+} from "../utils/candidateBillingCatalog.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
@@ -57,6 +61,13 @@ import {
   getSafePagination,
   getSafeSearchRegex,
 } from "../utils/querySafety.js";
+import { getVerifiedRequestIp } from "../middlewares/verifiedProxyIp.js";
+import {
+  isMongoTransactionUnsupported,
+  runMongoTransaction,
+} from "../utils/mongoTransaction.js";
+import { recordAdminAuditEvent } from "../utils/adminAudit.js";
+import { finalizeAccountDeletion } from "../utils/accountDeletion.js";
 
 const formatRecruiterVerification = async (recruiter) => {
   const verification = recruiter.verification || {};
@@ -235,20 +246,16 @@ const formatStatus = (value = "") =>
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
 const writeAdminAuditLog = async (req, { action, entityType, entityId, message, metadata = {} }) => {
-  try {
-    await AdminAuditLog.create({
-      actor: req.user?._id,
-      action,
-      entityType,
-      entityId,
-      message,
-      metadata,
-      ipAddress: req.ip,
-      userAgent: req.get?.("user-agent") || "",
-    });
-  } catch (error) {
-    console.error("Admin audit log write failed", error);
-  }
+  await recordAdminAuditEvent({
+    actor: req.user?._id,
+    action,
+    entityType,
+    entityId,
+    message,
+    metadata,
+    ipAddress: getVerifiedRequestIp(req),
+    userAgent: req.get?.("user-agent") || "",
+  });
 };
 
 const formatSalary = (salary = {}) => {
@@ -632,6 +639,15 @@ export const updateAdminUserContact = asyncHandler(async (req, res) => {
     throw new ApiError(404, "User not found.");
   }
 
+  // Delegated users-module access must never allow an administrator to take
+  // over another administrator's recovery email or phone number.
+  if (user.role === "admin" && !(await isOwnerAdminUser(req.user))) {
+    throw new ApiError(
+      403,
+      "Only the main Administrative admin can update another admin account."
+    );
+  }
+
   const duplicate = await User.findOne({
     _id: { $ne: user._id },
     $or: [{ email }, { phone }],
@@ -819,10 +835,14 @@ const formatAdminTransaction = (transaction) => ({
     number: transaction.invoice?.number || buildAdminInvoiceNumber(transaction),
     generatedAt: transaction.invoice?.generatedAt || transaction.paidAt,
     sentAt: transaction.invoice?.sentAt,
+    details: transaction.invoice?.details,
+    creditNote: transaction.invoice?.creditNote,
   },
   refund: transaction.refund || {},
   recruiter: transaction.recruiter,
   user: transaction.user,
+  accountType: transaction.accountType || (transaction.recruiter ? "recruiter" : "candidate"),
+  candidate: transaction.candidate,
 });
 
 const transactionStatsPipeline = (match = {}) => [
@@ -1929,15 +1949,31 @@ export const getAdminJobsReport = asyncHandler(async (req, res) => {
 });
 
 export const getAdminRevenueReport = asyncHandler(async (req, res) => {
-  const [statsRows, recentTransactions] = await Promise.all([
+  const [recruiterStats, candidateStats, recruiterRecent, candidateRecent] = await Promise.all([
     RecruiterTransaction.aggregate(transactionStatsPipeline({})),
+    CandidateTransaction.aggregate(transactionStatsPipeline({})),
     RecruiterTransaction.find({})
       .populate("user", "name email phone role status")
       .populate("recruiter", "companyName")
       .sort({ createdAt: -1 })
       .limit(10)
       .lean(),
+    CandidateTransaction.find({})
+      .populate("user", "name email phone role status")
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean(),
   ]);
+  const statsRows = [...recruiterStats, ...candidateStats].reduce((rows, row) => {
+    const existing = rows.find((item) => item._id === row._id);
+    if (existing) { existing.count += row.count; existing.amount += row.amount; }
+    else rows.push({ ...row });
+    return rows;
+  }, []);
+  const recentTransactions = [
+    ...recruiterRecent.map((item) => ({ ...item, accountType: "recruiter" })),
+    ...candidateRecent.map((item) => ({ ...item, accountType: "candidate" })),
+  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 10);
 
   const stats = statsRows.reduce(
     (acc, row) => {
@@ -1966,11 +2002,12 @@ const jsonSafePlanValue = (value) =>
   value === Number.POSITIVE_INFINITY ? "unlimited" : value;
 
 export const getAdminPlanCatalog = asyncHandler(async (req, res) => {
-  const [transactionRows, billingCatalog] = await Promise.all([
+  const [transactionRows, billingCatalog, candidateBillingCatalog] = await Promise.all([
     RecruiterTransaction.aggregate([
       { $group: { _id: "$planKey", transactions: { $sum: 1 }, revenue: { $sum: "$amount" } } },
     ]),
     loadRecruiterBillingCatalog(),
+    loadCandidateBillingCatalog(),
   ]);
   const transactionStats = transactionRows.reduce((acc, row) => {
     acc[row._id || "unknown"] = { transactions: row.transactions, revenue: row.revenue };
@@ -1994,28 +2031,70 @@ export const getAdminPlanCatalog = asyncHandler(async (req, res) => {
 
   res.status(200).json({
     success: true,
-    data: { plans, billingCatalog },
+    data: { plans, billingCatalog, candidateBillingCatalog },
   });
 });
 
 export const updateAdminPlanCatalog = asyncHandler(async (req, res) => {
-  const billingCatalog = await saveRecruiterBillingCatalog(
-    req.body?.billingCatalog,
-    req.user?._id
-  );
+  let billingCatalog;
+  let candidateBillingCatalog;
+  try {
+    await runMongoTransaction(async (session) => {
+      const previousRecruiterCatalog = await loadRecruiterBillingCatalog({ session });
+      const previousCandidateCatalog = await loadCandidateBillingCatalog({ session });
 
-  await AdminAuditLog.create({
-    actor: req.user?._id,
-    action: "recruiter_billing_catalog_updated",
-    entityType: "RecruiterBillingConfig",
-    message: "Recruiter plans and pricing were updated.",
-    metadata: { sections: Object.keys(billingCatalog.availability || {}) },
-  });
+      // Mongoose does not support parallel operations within one transaction.
+      billingCatalog = await saveRecruiterBillingCatalog(
+        req.body?.billingCatalog,
+        req.user?._id,
+        { session }
+      );
+      candidateBillingCatalog = await saveCandidateBillingCatalog(
+        req.body?.candidateBillingCatalog,
+        req.user?._id,
+        { session }
+      );
+
+      await AdminAuditLog.create(
+        [{
+          actor: req.user?._id,
+          action: "billing_catalogs_updated",
+          entityType: "BillingCatalog",
+          message: "Recruiter and candidate plans, pricing, and offers were updated atomically.",
+          ipAddress: getVerifiedRequestIp(req),
+          userAgent: req.get?.("user-agent") || "",
+          metadata: {
+            previous: {
+              recruiterRevision: previousRecruiterCatalog.revision,
+              recruiterPlans: previousRecruiterCatalog.products?.jobPlans?.map(({ key, monthlyAmount, annualAmount, offer }) => ({ key, monthlyAmount, annualAmount, offer })),
+              candidateRevision: previousCandidateCatalog.revision,
+              candidatePlans: previousCandidateCatalog.plans?.map(({ key, monthlyAmount, yearlyAmount, offer }) => ({ key, monthlyAmount, yearlyAmount, offer })),
+            },
+            next: {
+              recruiterRevision: billingCatalog.revision,
+              recruiterPlans: billingCatalog.products?.jobPlans?.map(({ key, monthlyAmount, annualAmount, offer }) => ({ key, monthlyAmount, annualAmount, offer })),
+              candidateRevision: candidateBillingCatalog.revision,
+              candidatePlans: candidateBillingCatalog.plans?.map(({ key, monthlyAmount, yearlyAmount, offer }) => ({ key, monthlyAmount, yearlyAmount, offer })),
+            },
+          },
+        }],
+        { session }
+      );
+    });
+  } catch (error) {
+    if (isMongoTransactionUnsupported(error)) {
+      throw new ApiError(
+        503,
+        "Atomic pricing updates require MongoDB replica-set transaction support."
+      );
+    }
+    throw error;
+  }
 
   res.status(200).json({
     success: true,
-    message: "Recruiter plans and pricing updated successfully.",
-    data: { billingCatalog },
+    message: "Plans, pricing, and offers updated successfully.",
+    data: { billingCatalog, candidateBillingCatalog },
   });
 });
 
@@ -2024,6 +2103,7 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
     defaultLimit: 20,
     maxLimit: 100,
   });
+  const subscriptionNow = new Date();
 
   if (req.query.accountType === "candidate") {
     const candidateFilter = {};
@@ -2058,7 +2138,7 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
     ];
   }
 
-  const [subscriptions, total, planRows] = await Promise.all([
+  const [subscriptions, total, planRows, expiredCount] = await Promise.all([
     Recruiter.find(filter)
       .populate("user", "name email phone role status")
       .populate("plan.sourceTransactionId")
@@ -2070,6 +2150,10 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
     Recruiter.aggregate([
       { $group: { _id: "$plan.name", count: { $sum: 1 } } },
     ]),
+    Recruiter.countDocuments({
+      "plan.name": { $not: /^free$/i },
+      "plan.expiresAt": { $lte: subscriptionNow },
+    }),
   ]);
 
   const stats = planRows.reduce(
@@ -2078,8 +2162,9 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
       acc.byPlan[row._id || "Free"] = row.count;
       return acc;
     },
-    { total: 0, byPlan: {} }
+    { total: 0, active: 0, expired: expiredCount, byPlan: {} }
   );
+  stats.active = Math.max(stats.total - stats.expired, 0);
 
   res.status(200).json({
     success: true,
@@ -2090,6 +2175,13 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
         user: formatUserSummary(recruiter.user),
         verificationStatus: recruiter.verification?.status || "not_started",
         plan: recruiter.plan || {},
+        subscriptionStatus:
+          recruiter.plan?.name &&
+          !/^free$/i.test(recruiter.plan.name) &&
+          recruiter.plan?.expiresAt &&
+          new Date(recruiter.plan.expiresAt) <= subscriptionNow
+            ? "expired"
+            : "active",
         createdAt: recruiter.createdAt,
         updatedAt: recruiter.updatedAt,
       })),
@@ -2121,15 +2213,100 @@ export const updateAdminCandidateSubscription = asyncHandler(async (req, res) =>
 });
 
 export const updateAdminCandidateRefund = asyncHandler(async (req, res) => {
-  const transaction = await CandidateTransaction.findById(req.params.transactionId);
-  if (!transaction || transaction.status !== "refund_requested") throw new ApiError(400, "Candidate refund request is not available for review.");
   const decision = String(req.body?.decision || "").toLowerCase();
-  if (!["approve", "reject"].includes(decision)) throw new ApiError(400, "Select approve or reject.");
-  transaction.status = decision === "approve" ? "refunded" : "refund_rejected";
-  transaction.refund = { ...(transaction.refund?.toObject?.() || transaction.refund || {}), reviewedAt: new Date(), reviewedBy: req.user._id, adminNote: String(req.body?.adminNote || "").trim().slice(0, 500) };
-  await transaction.save();
-  if (decision === "approve") await Candidate.updateOne({ _id: transaction.candidate, "plan.sourceTransactionId": transaction._id }, { $set: { plan: { name: "free", billingCycle: "free" } } });
-  res.json({ success: true, message: `Candidate refund ${decision === "approve" ? "approved" : "rejected"}.` });
+  if (!["approve", "reject", "settle"].includes(decision)) throw new ApiError(400, "Select approve, reject, or settle.");
+  const gatewayReference = String(req.body?.gatewayReference || "").trim().slice(0, 120);
+  const adminNote = String(req.body?.adminNote || "").trim().slice(0, 500);
+  if (decision === "settle" && !gatewayReference) {
+    throw new ApiError(400, "Enter the confirmed CCAvenue refund reference before settling this refund.");
+  }
+
+  let transaction = await CandidateTransaction.findById(req.params.transactionId);
+  if (!transaction) throw new ApiError(404, "Candidate transaction not found.");
+
+  if (decision === "approve") {
+    if (transaction.status === "refund_pending") {
+      return res.json({ success: true, message: "Candidate refund is already approved and awaiting gateway settlement." });
+    }
+    transaction = await CandidateTransaction.findOneAndUpdate(
+      { _id: transaction._id, status: "refund_requested" },
+      {
+        $set: {
+          status: "refund_pending",
+          "refund.reviewedAt": new Date(),
+          "refund.reviewedBy": req.user._id,
+          "refund.adminNote": adminNote,
+        },
+      },
+      { new: true }
+    );
+    if (!transaction) throw new ApiError(409, "Candidate refund state changed. Refresh and try again.");
+  } else if (decision === "reject") {
+    transaction = await CandidateTransaction.findOneAndUpdate(
+      { _id: transaction._id, status: "refund_requested" },
+      {
+        $set: {
+          status: "refund_rejected",
+          "refund.reviewedAt": new Date(),
+          "refund.reviewedBy": req.user._id,
+          "refund.adminNote": adminNote,
+        },
+      },
+      { new: true }
+    );
+    if (!transaction) throw new ApiError(409, "Candidate refund state changed. Refresh and try again.");
+  } else if (transaction.status !== "refunded") {
+    try {
+      await runMongoTransaction(async (session) => {
+        transaction = await CandidateTransaction.findOne({
+          _id: req.params.transactionId,
+          status: "refund_pending",
+        }).session(session);
+        if (!transaction) throw new ApiError(409, "Only a gateway-pending refund can be settled.");
+
+        const previousPlan = transaction.metadata?.purchase?.previousPlan || {
+          name: "free",
+          billingCycle: "free",
+        };
+        const reversal = await Candidate.updateOne(
+          { _id: transaction.candidate, "plan.sourceTransactionId": transaction._id },
+          { $set: { plan: previousPlan } },
+          { session }
+        );
+        if (!reversal.modifiedCount) {
+          throw new ApiError(409, "Candidate entitlements changed after this purchase. Resolve them before settling the refund.");
+        }
+
+        transaction.status = "refunded";
+        transaction.refund = {
+          ...(transaction.refund?.toObject?.() || transaction.refund || {}),
+          reviewedAt: transaction.refund?.reviewedAt || new Date(),
+          reviewedBy: transaction.refund?.reviewedBy || req.user._id,
+          adminNote,
+          gatewayReference,
+          settledAt: new Date(),
+        };
+        if (transaction.invoice?.details) {
+          transaction.invoice.creditNote = { number: `CN-${transaction.invoice.number}`, issuedAt: new Date(), refundAmount: transaction.amount, gatewayReference };
+        }
+        await transaction.save({ session });
+      });
+    } catch (error) {
+      if (isMongoTransactionUnsupported(error)) {
+        throw new ApiError(503, "Refund settlement requires MongoDB transaction support.");
+      }
+      throw error;
+    }
+  }
+
+  const action = decision === "approve" ? "candidate_refund_pending" : decision === "settle" ? "candidate_refund_settled" : "candidate_refund_rejected";
+  await writeAdminAuditLog(req, { action, entityType: "CandidateTransaction", entityId: transaction._id, message: `Candidate refund ${decision}.`, metadata: { gatewayReference } });
+  const message = decision === "approve"
+    ? "Candidate refund approved and marked pending. Settle it only after CCAvenue confirms the refund."
+    : decision === "settle"
+      ? "Candidate refund settlement recorded and entitlements reversed."
+      : "Candidate refund rejected.";
+  res.json({ success: true, message });
 });
 
 export const getAdminInvoiceById = asyncHandler(async (req, res) => {
@@ -2144,10 +2321,21 @@ export const getAdminInvoiceById = asyncHandler(async (req, res) => {
         ],
       };
 
-  const transaction = await RecruiterTransaction.findOne(filter)
-    .populate("user", "name email phone role status")
-    .populate("recruiter", "companyName contactPerson address verification plan")
-    .lean();
+  const [recruiterTransaction, candidateTransaction] = await Promise.all([
+    RecruiterTransaction.findOne(filter)
+      .populate("user", "name email phone role status")
+      .populate("recruiter", "companyName contactPerson address verification plan")
+      .lean(),
+    CandidateTransaction.findOne(filter)
+      .populate("user", "name email phone role status")
+      .populate("candidate", "headline currentCity plan")
+      .lean(),
+  ]);
+  const transaction = recruiterTransaction
+    ? { ...recruiterTransaction, accountType: "recruiter" }
+    : candidateTransaction
+      ? { ...candidateTransaction, accountType: "candidate" }
+      : null;
 
   if (!transaction) {
     throw new ApiError(404, "Invoice not found.");
@@ -3306,33 +3494,46 @@ export const getAdminPaymentTransactions = asyncHandler(async (req, res) => {
     ];
   }
 
-  const [transactions, total, statsRows] = await Promise.all([
+  const [recruiterTransactions, candidateTransactions, recruiterTotal, candidateTotal, recruiterStats, candidateStats] = await Promise.all([
     RecruiterTransaction.find(filter)
       .populate("user", "name email phone role status")
       .populate("recruiter", "companyName contactPerson plan")
       .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
+      .limit(skip + limit)
+      .lean(),
+    CandidateTransaction.find(filter)
+      .populate("user", "name email phone role status")
+      .sort({ createdAt: -1 })
+      .limit(skip + limit)
       .lean(),
     RecruiterTransaction.countDocuments(filter),
+    CandidateTransaction.countDocuments(filter),
     RecruiterTransaction.aggregate(transactionStatsPipeline(filter)),
+    CandidateTransaction.aggregate(transactionStatsPipeline(filter)),
   ]);
+  const transactions = [
+    ...recruiterTransactions.map((item) => ({ ...item, accountType: "recruiter" })),
+    ...candidateTransactions.map((item) => ({ ...item, accountType: "candidate" })),
+  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(skip, skip + limit);
+  const total = recruiterTotal + candidateTotal;
+  const statsRows = [...recruiterStats, ...candidateStats];
 
   const stats = statsRows.reduce(
     (acc, row) => {
-      acc.byStatus[row._id || "unknown"] = {
-        count: row.count,
-        amount: row.amount,
+      const status = row._id || "unknown";
+      const current = acc.byStatus[status] || { count: 0, amount: 0 };
+      acc.byStatus[status] = {
+        count: current.count + row.count,
+        amount: current.amount + row.amount,
       };
       acc.total += row.count;
       if (row._id === "paid") acc.successful += row.count;
       if (row._id === "failed") acc.failed += row.count;
-      if (["paid", "refunded", "refund_requested"].includes(row._id)) {
-        acc.revenue += row.amount;
-      }
+      if (row._id === "paid") acc.revenue += row.amount;
+      if (row._id === "refunded") acc.refunded += row.amount;
       return acc;
     },
-    { total: 0, successful: 0, failed: 0, revenue: 0, byStatus: {} }
+    { total: 0, successful: 0, failed: 0, revenue: 0, refunded: 0, byStatus: {} }
   );
 
   res.status(200).json({
@@ -3370,17 +3571,30 @@ export const getAdminInvoices = asyncHandler(async (req, res) => {
     ];
   }
 
-  const [transactions, total, statsRows] = await Promise.all([
+  filter.status = filter.status || { $in: ["paid", "refund_requested", "refund_pending", "refunded", "refund_rejected"] };
+  const [recruiterTransactions, candidateTransactions, recruiterTotal, candidateTotal, recruiterStats, candidateStats] = await Promise.all([
     RecruiterTransaction.find(filter)
       .populate("user", "name email phone role status")
       .populate("recruiter", "companyName contactPerson address verification")
       .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
+      .limit(skip + limit)
+      .lean(),
+    CandidateTransaction.find(filter)
+      .populate("user", "name email phone role status")
+      .sort({ createdAt: -1 })
+      .limit(skip + limit)
       .lean(),
     RecruiterTransaction.countDocuments(filter),
+    CandidateTransaction.countDocuments(filter),
     RecruiterTransaction.aggregate(transactionStatsPipeline(filter)),
+    CandidateTransaction.aggregate(transactionStatsPipeline(filter)),
   ]);
+  const transactions = [
+    ...recruiterTransactions.map((item) => ({ ...item, accountType: "recruiter" })),
+    ...candidateTransactions.map((item) => ({ ...item, accountType: "candidate" })),
+  ].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(skip, skip + limit);
+  const total = recruiterTotal + candidateTotal;
+  const statsRows = [...recruiterStats, ...candidateStats];
 
   const stats = statsRows.reduce(
     (acc, row) => {
@@ -3423,39 +3637,128 @@ export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
   const adminNote = String(req.body?.adminNote || "").trim().slice(0, 500);
   const gatewayReference = String(req.body?.gatewayReference || "").trim().slice(0, 120);
 
-  if (!["approve", "reject"].includes(action)) {
-    throw new ApiError(400, "Choose approve or reject for refund action.");
+  if (!["approve", "reject", "settle"].includes(action)) {
+    throw new ApiError(400, "Choose approve, reject, or settle for refund action.");
+  }
+  if (action === "settle" && !gatewayReference) {
+    throw new ApiError(400, "Enter the confirmed CCAvenue refund reference before settling this refund.");
   }
 
-  const transaction = await RecruiterTransaction.findById(req.params.transactionId);
+  let transaction = await RecruiterTransaction.findById(req.params.transactionId);
 
   if (!transaction) {
     throw new ApiError(404, "Transaction not found.");
   }
 
-  if (!["paid", "refund_requested"].includes(transaction.status)) {
-    throw new ApiError(400, "Only paid or refund-requested transactions can be reviewed.");
+  if (action === "approve") {
+    if (transaction.status === "refund_pending") {
+      return res.status(200).json({ success: true, message: "Refund is already approved and awaiting gateway settlement.", data: { transaction: formatAdminTransaction(transaction.toObject()) } });
+    }
+    transaction = await RecruiterTransaction.findOneAndUpdate(
+      { _id: transaction._id, status: { $in: ["paid", "refund_requested"] } },
+      {
+        $set: {
+          status: "refund_pending",
+          "refund.reviewedAt": new Date(),
+          "refund.reviewedBy": req.user._id,
+          "refund.adminNote": adminNote,
+        },
+      },
+      { new: true }
+    );
+    if (!transaction) throw new ApiError(409, "Refund state changed. Refresh and try again.");
+  } else if (action === "reject") {
+    transaction = await RecruiterTransaction.findOneAndUpdate(
+      { _id: transaction._id, status: "refund_requested" },
+      {
+        $set: {
+          status: "refund_rejected",
+          "refund.reviewedAt": new Date(),
+          "refund.reviewedBy": req.user._id,
+          "refund.adminNote": adminNote,
+        },
+      },
+      { new: true }
+    );
+    if (!transaction) throw new ApiError(409, "Only a requested refund can be rejected.");
+  } else if (transaction.status !== "refunded") {
+    try {
+      await runMongoTransaction(async (session) => {
+        transaction = await RecruiterTransaction.findOne({
+          _id: req.params.transactionId,
+          status: "refund_pending",
+        }).session(session);
+        if (!transaction) throw new ApiError(409, "Only a gateway-pending refund can be settled.");
+
+        const recruiter = await Recruiter.findById(transaction.recruiter).session(session);
+        const grantedItems = transaction.metadata?.purchase?.grantedItems || transaction.items || [];
+        const planItem = grantedItems.find((item) => item.type === "job_plan");
+        if (recruiter && planItem) {
+          const appliedIds = (recruiter.plan?.appliedTransactionIds || []).map(String);
+          const appliedIndex = appliedIds.indexOf(String(transaction._id));
+          const hasLaterActivity = appliedIndex < 0 || appliedIds.slice(appliedIndex + 1).length > 0;
+          if (String(recruiter.plan?.sourceTransactionId || "") !== String(transaction._id) || hasLaterActivity) {
+            throw new ApiError(409, "This plan has later entitlement activity. Reverse it before settling the refund.");
+          }
+          recruiter.plan = transaction.metadata?.purchase?.previousPlan || recruiter.plan;
+          await recruiter.save({ session });
+        } else if (recruiter) {
+          const appliedIds = (recruiter.plan?.appliedTransactionIds || []).map(String);
+          if (!appliedIds.includes(String(transaction._id))) {
+            throw new ApiError(409, "The purchased entitlements are no longer attached to this account.");
+          }
+          const decrement = grantedItems.reduce((acc, item) => {
+            if (item.type === "custom_job") {
+              acc.availableJobCredits += Number(item.entitlements?.jobCredits || 0);
+              acc.featuredJobCredits += Number(item.entitlements?.featuredCredits || 0);
+            } else if (item.type === "resume_addon") {
+              acc.resumeSearchCredits += Number(item.entitlements?.searches || 0);
+              acc.candidateUnlocks += Number(item.entitlements?.unlocks || 0);
+            } else if (item.type === "ai_addon") acc.aiCredits += Number(item.entitlements?.credits || 0);
+            return acc;
+          }, { availableJobCredits: 0, featuredJobCredits: 0, resumeSearchCredits: 0, candidateUnlocks: 0, aiCredits: 0 });
+          for (const [field, value] of Object.entries(decrement)) {
+            if (Number(recruiter.plan?.[field] || 0) < value) {
+              throw new ApiError(409, "Some purchased credits have already been consumed. Resolve the entitlement balance before settling the refund.");
+            }
+            recruiter.plan[field] = Number(recruiter.plan[field] || 0) - value;
+          }
+          recruiter.plan.appliedTransactionIds = (recruiter.plan.appliedTransactionIds || []).filter((id) => String(id) !== String(transaction._id));
+          await recruiter.save({ session });
+        }
+
+        transaction.status = "refunded";
+        transaction.refund = {
+          ...(transaction.refund?.toObject?.() || transaction.refund || {}),
+          reviewedAt: transaction.refund?.reviewedAt || new Date(),
+          reviewedBy: transaction.refund?.reviewedBy || req.user._id,
+          adminNote,
+          gatewayReference,
+          settledAt: new Date(),
+        };
+        if (transaction.invoice?.details) {
+          transaction.invoice.creditNote = { number: `CN-${transaction.invoice.number}`, issuedAt: new Date(), refundAmount: transaction.amount, gatewayReference };
+        }
+        await transaction.save({ session });
+      });
+    } catch (error) {
+      if (isMongoTransactionUnsupported(error)) {
+        throw new ApiError(503, "Refund settlement requires MongoDB transaction support.");
+      }
+      throw error;
+    }
   }
 
-  transaction.status = action === "approve" ? "refunded" : "refund_rejected";
-  transaction.refund = {
-    ...(transaction.refund?.toObject?.() || transaction.refund || {}),
-    reviewedAt: new Date(),
-    reviewedBy: req.user._id,
-    adminNote,
-    gatewayReference,
-  };
-
-  await transaction.save();
-
   await writeAdminAuditLog(req, {
-    action: action === "approve" ? "refund_approved" : "refund_rejected",
+    action: action === "approve" ? "refund_pending" : action === "settle" ? "refund_settled" : "refund_rejected",
     entityType: "transaction",
     entityId: transaction._id,
     message:
       action === "approve"
-        ? "Refund marked as approved."
-        : "Refund request rejected.",
+        ? "Refund approved and marked pending gateway settlement."
+        : action === "settle"
+          ? "Refund settlement recorded and entitlements reversed."
+          : "Refund request rejected.",
     metadata: { adminNote, gatewayReference },
   });
 
@@ -3463,8 +3766,10 @@ export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
     success: true,
     message:
       action === "approve"
-        ? "Refund marked as approved. Complete settlement in the payment gateway if required."
-        : "Refund request rejected.",
+        ? "Refund approved and marked pending. Settle it only after CCAvenue confirms the refund."
+        : action === "settle"
+          ? "Refund settlement recorded and entitlements reversed."
+          : "Refund request rejected.",
     data: {
       transaction: formatAdminTransaction(transaction.toObject()),
     },
@@ -3740,37 +4045,47 @@ export const forceDeleteAdminCandidate = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Only candidate accounts can be deleted from this action.");
   }
 
+  await writeAdminAuditLog(req, {
+    action: "candidate_force_delete_started",
+    entityType: "candidate",
+    entityId: candidate._id,
+    message: "Candidate force-deletion and anonymization started.",
+    metadata: { userId: candidate.user._id },
+  });
+
   const now = new Date();
-  candidate.user.status = "deleted";
   candidate.user.deletionRequestedAt = candidate.user.deletionRequestedAt || now;
   candidate.user.deletionScheduledAt = now;
   candidate.user.deletionCancelledAt = undefined;
-  candidate.user.tokenVersion = Number(candidate.user.tokenVersion || 0) + 1;
   await candidate.user.save();
 
-  candidate.openToWork = false;
-  candidate.settings = {
-    ...(candidate.settings?.toObject?.() || candidate.settings || {}),
-    profileVisibility: "private",
-  };
-  await candidate.save();
+  const deleted = await finalizeAccountDeletion(candidate.user._id, { now });
+  if (!deleted) {
+    throw new ApiError(409, "Candidate deletion could not be finalized.");
+  }
 
   await writeAdminAuditLog(req, {
     action: "candidate_force_deleted",
     entityType: "candidate",
     entityId: candidate._id,
-    message: `Candidate account force deleted: ${candidate.user.email}.`,
+    message: "Candidate account force deleted and personal data anonymized.",
     metadata: {
       userId: candidate.user._id,
-      email: candidate.user.email,
     },
   });
 
+  const deletedCandidate = await Candidate.findById(candidate._id).populate(
+    "user",
+    "name email phone role status"
+  );
+
   res.status(200).json({
     success: true,
-    message: "Candidate account deleted immediately.",
+    message: "Candidate account deleted and personal data anonymized immediately.",
     data: {
-      candidate: formatAdminCandidate(candidate.toObject()),
+      candidate: deletedCandidate
+        ? formatAdminCandidate(deletedCandidate.toObject())
+        : { id: candidate._id, status: "deleted" },
     },
   });
 });

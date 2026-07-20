@@ -168,6 +168,10 @@ const applicationSchema = new mongoose.Schema(
       default: Date.now,
       index: true,
     },
+    privacyAnonymizedAt: {
+      type: Date,
+      index: true,
+    },
   },
   { timestamps: true }
 );

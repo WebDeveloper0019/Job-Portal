@@ -18,13 +18,13 @@ export const HIRING_SOLUTIONS_MENU = {
         icon: BriefcaseBusiness,
         label: "Post Jobs",
         description: "Create and publish hospitality jobs",
-        href: "/recruiter/post-job",
+        href: "/recruiter/jobs/new",
       },
       {
         icon: Search,
         label: "Candidate Search",
         description: "Find chefs and hospitality professionals",
-        href: "/recruiter/search-candidates",
+        href: "/recruiter/candidates",
       },
       {
         icon: FileText,
@@ -42,7 +42,7 @@ export const HIRING_SOLUTIONS_MENU = {
         icon: Building2,
         label: "Employer Branding",
         description: "Build your company profile",
-        href: "/recruiters",
+        href: "/recruiter/company",
       },
       {
         icon: Users,
@@ -55,27 +55,27 @@ export const HIRING_SOLUTIONS_MENU = {
     featured: [
       {
         label: "Hotels",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Restaurants",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Cafes",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Cloud Kitchens",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Bakeries",
-        href: "/recruiters",
+        href: "/recruiter",
       },
       {
         label: "Catering Companies",
-        href: "/recruiters",
+        href: "/recruiter",
       },
     ],
   },

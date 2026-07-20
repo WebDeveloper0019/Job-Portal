@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getServerAdminUser } from "@/lib/serverAuth";
 import AdminDashboardClient from "./AdminDashboardClient";
+import { adminCanAccess, getAdminHomePath } from "@/lib/adminAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,10 @@ export default async function AdminDashboardPage() {
 
   if (!admin) {
     redirect("/kj-ops-access");
+  }
+
+  if (!adminCanAccess(admin, "reports")) {
+    redirect(getAdminHomePath(admin));
   }
 
   return <AdminDashboardClient />;

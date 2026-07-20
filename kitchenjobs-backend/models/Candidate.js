@@ -146,6 +146,13 @@ const candidateSettingsSchema = new mongoose.Schema(
     smsNotifications: { type: Boolean, default: true },
     jobAlerts: { type: Boolean, default: true },
     recruiterMessages: { type: Boolean, default: true },
+    aiProcessingConsent: { type: Boolean, default: false },
+    aiProcessingConsentedAt: Date,
+    aiProcessingPolicyVersion: {
+      type: String,
+      trim: true,
+      maxlength: 40,
+    },
   },
   { _id: false }
 );
@@ -158,7 +165,17 @@ const candidatePlanSchema = new mongoose.Schema(
     expiresAt: Date,
     sourceTransactionId: { type: mongoose.Schema.Types.ObjectId, ref: "CandidateTransaction" },
     renewalReminderSentAt: Date,
-    cancellation: { status: { type: String, enum: ["none", "requested", "cancelled"], default: "none" }, reason: { type: String, trim: true, maxlength: 500 }, requestedAt: Date },
+    cancellation: {
+      status: { type: String, enum: ["none", "requested", "cancelled"], default: "none" },
+      reason: { type: String, trim: true, maxlength: 500 },
+      requestedAt: Date,
+      resolvedAt: Date,
+      effectiveAt: Date,
+      resolution: {
+        type: String,
+        enum: ["one_time_plan_expires"],
+      },
+    },
   },
   { _id: false }
 );
@@ -167,6 +184,36 @@ const resumePrintUsageSchema = new mongoose.Schema(
   {
     periodStart: Date,
     count: { type: Number, min: 0, default: 0 },
+  },
+  { _id: false }
+);
+
+const candidateAiUsageSchema = new mongoose.Schema(
+  {
+    periodStart: Date,
+    total: { type: Number, min: 0, default: 0 },
+    resumeDraft: { type: Number, min: 0, default: 0 },
+    coverLetter: { type: Number, min: 0, default: 0 },
+    interviewPrep: { type: Number, min: 0, default: 0 },
+    careerGuidance: { type: Number, min: 0, default: 0 },
+    reservations: {
+      type: [
+        new mongoose.Schema(
+          {
+            id: { type: String, required: true, maxlength: 80 },
+            tool: {
+              type: String,
+              required: true,
+              enum: ["resumeDraft", "coverLetter", "interviewPrep", "careerGuidance"],
+            },
+            createdAt: { type: Date, required: true },
+            expiresAt: { type: Date, required: true },
+          },
+          { _id: false }
+        ),
+      ],
+      default: () => [],
+    },
   },
   { _id: false }
 );
@@ -229,6 +276,16 @@ const candidateSchema = new mongoose.Schema(
       type: resumePrintUsageSchema,
       default: () => ({ count: 0 }),
     },
+    applicationQuota: {
+      dayKey: { type: String, default: "" },
+      count: { type: Number, min: 0, default: 0 },
+      resetsAt: Date,
+      timeZone: String,
+    },
+    aiUsage: {
+      type: candidateAiUsageSchema,
+      default: () => ({ total: 0 }),
+    },
   },
   { timestamps: true }
 );
@@ -241,6 +298,7 @@ candidateSchema.index({ "jobPreferences.preferredRoles": 1 });
 candidateSchema.index({ "jobPreferences.preferredLocations": 1 });
 candidateSchema.index({ openToWork: 1, profileCompletion: -1 });
 candidateSchema.index({ "avatarReview.status": 1, updatedAt: -1 });
+candidateSchema.index({ "aiUsage.reservations.expiresAt": 1 });
 
 const Candidate = mongoose.model("Candidate", candidateSchema);
 

@@ -7,6 +7,7 @@ import {
 import NavigationWrapper from "@/components/common/NavigationWrapper";
 import AppProviders from "./providers";
 import { Toaster } from "sonner";
+import CookieConsent from "@/components/privacy/CookieConsent";
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"),
@@ -49,11 +50,11 @@ export default async function RootLayout({
           overflow-x-hidden
         `}
       >
-       
           <AppProviders>
             <NavigationWrapper>{children}</NavigationWrapper>
             <Toaster richColors position="top-right" />
           </AppProviders>
+          <CookieConsent />
       
       </body>
     </html>

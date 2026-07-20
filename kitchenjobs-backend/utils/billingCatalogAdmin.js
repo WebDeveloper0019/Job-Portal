@@ -6,6 +6,11 @@ export const BILLING_CYCLES = ["monthly", "annual"];
 const DEFAULT_CATALOG = {
   billingCycles: BILLING_CYCLES,
   annualSavingsMonths: 2,
+  addonOffers: {
+    customJob: { enabled: false, label: "Limited-time offer", monthlyDiscountPercent: 0, annualDiscountPercent: 0, startsAt: null, endsAt: null },
+    resumeDatabase: { enabled: false, label: "Limited-time offer", monthlyDiscountPercent: 0, annualDiscountPercent: 0, startsAt: null, endsAt: null },
+    aiHiring: { enabled: false, label: "Limited-time offer", monthlyDiscountPercent: 0, annualDiscountPercent: 0, startsAt: null, endsAt: null },
+  },
   availability: { customJob: true, customJobMonthly: true, customJobAnnual: true, resumeDatabase: true, resumeDatabaseMonthly: true, resumeDatabaseAnnual: true, aiHiring: true, aiHiringMonthly: true, aiHiringAnnual: true },
   products: {
     jobPlans: [
@@ -39,6 +44,78 @@ const integerList = (value, fallback, { allowZero = false, max = 1000000 } = {})
   return values.length ? values : fallback;
 };
 const priceMap = (values, supplied, fallback) => Object.fromEntries(values.map((value) => [value, money(supplied?.[value], fallback?.[value] ?? 0)]));
+const dateValue = (value) => {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+};
+const normalizeOffer = (offer = {}, plan) => ({
+  enabled: offer.enabled === true,
+  label: String(offer.label || "Limited-time offer").trim().slice(0, 60),
+  monthlyAmount: money(offer.monthlyAmount, plan.monthlyAmount),
+  annualAmount: money(offer.annualAmount, plan.annualAmount),
+  startsAt: dateValue(offer.startsAt),
+  endsAt: dateValue(offer.endsAt),
+  campaignKey: String(offer.campaignKey || `recruiter-${plan.key}`).trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 60),
+  conditions: {
+    audience: offer.conditions?.audience === "new_customers" ? "new_customers" : "all",
+    minimumAmount: money(offer.conditions?.minimumAmount, 0),
+    maxRedemptions: Math.max(0, Math.min(50000, Math.floor(Number(offer.conditions?.maxRedemptions || 0)))),
+    perUserLimit: Math.max(0, Math.min(100, Math.floor(Number(offer.conditions?.perUserLimit ?? 0)))),
+  },
+});
+export const applyRecruiterOffer = (plan, cycle, now = new Date(), eligible = true) => {
+  const originalAmount = cycle === "annual" ? plan.annualAmount : plan.monthlyAmount;
+  const offeredAmount = cycle === "annual" ? plan.offer?.annualAmount : plan.offer?.monthlyAmount;
+  const starts = plan.offer?.startsAt ? new Date(plan.offer.startsAt) : null;
+  const ends = plan.offer?.endsAt ? new Date(plan.offer.endsAt) : null;
+  const active = eligible && plan.offer?.enabled === true && (!starts || starts <= now) && (!ends || ends >= now)
+    && Number(offeredAmount) >= 0 && Number(offeredAmount) < originalAmount;
+  return { originalAmount, amount: active ? Number(offeredAmount) : originalAmount, offerApplied: active, offerLabel: active ? plan.offer.label : "", offerKey: active ? plan.offer.campaignKey : "" };
+};
+const validateOffer = (plan) => {
+  const offer = plan.offer;
+  if (!offer?.enabled) return;
+  const starts = offer.startsAt ? new Date(offer.startsAt) : null;
+  const ends = offer.endsAt ? new Date(offer.endsAt) : null;
+  if (starts && ends && starts >= ends) throw new ApiError(400, `${plan.name} offer must end after it starts.`);
+  const monthlyDiscount = Number(offer.monthlyAmount) > 0 && Number(offer.monthlyAmount) < Number(plan.monthlyAmount);
+  const annualDiscount = Number(offer.annualAmount) > 0 && Number(offer.annualAmount) < Number(plan.annualAmount);
+  if (!monthlyDiscount && !annualDiscount) throw new ApiError(400, `${plan.name} offer needs at least one price below the regular price.`);
+};
+const normalizeAddonOffer = (offer = {}, fallback = {}) => ({
+  enabled: offer.enabled === true,
+  label: String(offer.label || fallback.label || "Limited-time offer").trim().slice(0, 60),
+  monthlyDiscountPercent: Math.max(0, Math.min(95, Number(offer.monthlyDiscountPercent) || 0)),
+  annualDiscountPercent: Math.max(0, Math.min(95, Number(offer.annualDiscountPercent) || 0)),
+  startsAt: dateValue(offer.startsAt),
+  endsAt: dateValue(offer.endsAt),
+});
+export const applyRecruiterAddonOffer = (offer, cycle, originalAmount, now = new Date()) => {
+  const starts = offer?.startsAt ? new Date(offer.startsAt) : null;
+  const ends = offer?.endsAt ? new Date(offer.endsAt) : null;
+  const discountPercent = cycle === "annual" ? Number(offer?.annualDiscountPercent || 0) : Number(offer?.monthlyDiscountPercent || 0);
+  const active = offer?.enabled === true && discountPercent > 0 && discountPercent <= 95
+    && (!starts || starts <= now) && (!ends || ends >= now);
+  const amount = active ? Math.round(Number(originalAmount) * (100 - discountPercent) / 100) : Number(originalAmount);
+  return {
+    originalAmount: Number(originalAmount),
+    amount,
+    offerApplied: active && amount < Number(originalAmount),
+    offerLabel: active ? offer.label : "",
+    offerKey: active ? `recruiter-addon-${cycle}-${discountPercent}` : "",
+    discountPercent: active ? discountPercent : 0,
+  };
+};
+const validateAddonOffer = (offer, label) => {
+  if (!offer?.enabled) return;
+  const starts = offer.startsAt ? new Date(offer.startsAt) : null;
+  const ends = offer.endsAt ? new Date(offer.endsAt) : null;
+  if (starts && ends && starts >= ends) throw new ApiError(400, `${label} offer must end after it starts.`);
+  if (Number(offer.monthlyDiscountPercent) <= 0 && Number(offer.annualDiscountPercent) <= 0) {
+    throw new ApiError(400, `${label} offer needs a monthly or annual discount.`);
+  }
+};
 
 export const normalizeRecruiterBillingCatalog = (input = {}) => {
   const defaults = clone(DEFAULT_CATALOG);
@@ -58,6 +135,7 @@ export const normalizeRecruiterBillingCatalog = (input = {}) => {
       annualEnabled: supplied.annualEnabled !== false,
       monthlyAmount: money(supplied.monthlyAmount, plan.monthlyAmount),
       annualAmount: money(supplied.annualAmount, plan.annualAmount),
+      offer: normalizeOffer(supplied.offer, plan),
       entitlements: {
         jobCredits: integerEntitlement("jobCredits"), activeJobLimit: integerEntitlement("activeJobLimit"), featuredCredits: integerEntitlement("featuredCredits"),
         resumeSearches: integerEntitlement("resumeSearches"), candidateUnlocks: integerEntitlement("candidateUnlocks"), interviewCredits: integerEntitlement("interviewCredits"),
@@ -80,6 +158,11 @@ export const normalizeRecruiterBillingCatalog = (input = {}) => {
   return {
     billingCycles: BILLING_CYCLES,
     annualSavingsMonths: 2,
+    addonOffers: {
+      customJob: normalizeAddonOffer(source.addonOffers?.customJob, defaults.addonOffers.customJob),
+      resumeDatabase: normalizeAddonOffer(source.addonOffers?.resumeDatabase, defaults.addonOffers.resumeDatabase),
+      aiHiring: normalizeAddonOffer(source.addonOffers?.aiHiring, defaults.addonOffers.aiHiring),
+    },
     availability: {
       customJob: source.availability?.customJob !== false,
       customJobMonthly: source.availability?.customJobMonthly !== false,
@@ -105,18 +188,63 @@ export const normalizeRecruiterBillingCatalog = (input = {}) => {
 };
 
 export const getDefaultRecruiterBillingCatalog = () => normalizeRecruiterBillingCatalog(DEFAULT_CATALOG);
-export const loadRecruiterBillingCatalog = async () => {
-  const document = await RecruiterBillingConfig.findOne({ key: "recruiter" }).lean();
-  return normalizeRecruiterBillingCatalog(document?.catalog || DEFAULT_CATALOG);
+export const loadRecruiterBillingCatalog = async ({ session } = {}) => {
+  const query = RecruiterBillingConfig.findOne({ key: "recruiter" });
+  if (session) query.session(session);
+  const document = await query.lean();
+  return { ...normalizeRecruiterBillingCatalog(document?.catalog || DEFAULT_CATALOG), revision: document?.revision || 1 };
 };
-export const saveRecruiterBillingCatalog = async (catalog, updatedBy) => {
+export const saveRecruiterBillingCatalog = async (catalog, updatedBy, { session } = {}) => {
   const normalized = normalizeRecruiterBillingCatalog(catalog);
-  await RecruiterBillingConfig.findOneAndUpdate(
-    { key: "recruiter" },
-    { $set: { catalog: normalized, updatedBy } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+  normalized.products.jobPlans.forEach(validateOffer);
+  validateAddonOffer(normalized.addonOffers.customJob, "Custom job");
+  validateAddonOffer(normalized.addonOffers.resumeDatabase, "Resume database");
+  validateAddonOffer(normalized.addonOffers.aiHiring, "Automated matching");
+  const expectedRevision = Number(catalog?.revision || 1);
+  const existingQuery = RecruiterBillingConfig.findOne({ key: "recruiter" });
+  if (session) existingQuery.session(session);
+  const existing = await existingQuery.lean();
+  if (existing && Number(existing.revision || 1) !== expectedRevision) throw new ApiError(409, "Recruiter pricing changed in another admin session. Reload before saving.");
+  const saved = await RecruiterBillingConfig.findOneAndUpdate(
+    existing ? { key: "recruiter", revision: expectedRevision } : { key: "recruiter" },
+    existing
+      ? { $set: { catalog: normalized, updatedBy }, $inc: { revision: 1 } }
+      : { $set: { catalog: normalized, updatedBy, revision: 1 } },
+    { upsert: true, new: true, setDefaultsOnInsert: true, ...(session ? { session } : {}) }
   );
-  return normalized;
+  return { ...normalized, revision: saved.revision };
+};
+
+export const getRecruiterCatalogForDisplay = (catalog) => {
+  const normalized = normalizeRecruiterBillingCatalog(catalog);
+  const addonOfferPricing = Object.fromEntries(
+    Object.entries(normalized.addonOffers).map(([key, offer]) => [
+      key,
+      {
+        monthly: applyRecruiterAddonOffer(offer, "monthly", 10000),
+        annual: applyRecruiterAddonOffer(offer, "annual", 10000),
+      },
+    ])
+  );
+  return {
+    ...normalized,
+    revision: catalog?.revision || 1,
+    addonOfferPricing,
+    products: {
+      ...normalized.products,
+      jobPlans: normalized.products.jobPlans.map((plan) => {
+        const publiclyEligible = plan.offer?.conditions?.audience === "all"
+          && !plan.offer?.conditions?.maxRedemptions
+          && Number(plan.offer?.conditions?.perUserLimit || 0) === 0;
+        return ({
+        ...plan,
+        monthlyPricing: applyRecruiterOffer(plan, "monthly", new Date(), publiclyEligible),
+        annualPricing: applyRecruiterOffer(plan, "annual", new Date(), publiclyEligible),
+        conditionalOffer: plan.offer?.enabled && !publiclyEligible,
+      });
+      }),
+    },
+  };
 };
 
 const safeChoice = (value, name, allowed) => {
@@ -130,7 +258,7 @@ const cycleFor = (value) => {
   return cycle;
 };
 
-export const quoteRecruiterCart = (rawItems = [], suppliedCatalog) => {
+export const quoteRecruiterCart = (rawItems = [], suppliedCatalog, options = {}) => {
   if (!Array.isArray(rawItems) || rawItems.length < 1 || rawItems.length > 4) throw new ApiError(400, "Your cart must contain between 1 and 4 items.");
   const catalog = normalizeRecruiterBillingCatalog(suppliedCatalog || DEFAULT_CATALOG);
   const seen = new Set();
@@ -152,7 +280,9 @@ export const quoteRecruiterCart = (rawItems = [], suppliedCatalog) => {
           entitlements[field] = entitlements[field] >= 999999 ? 999999 : entitlements[field] * 12;
         });
       }
-      return { type, billingCycle, planKey, name: `${plan.name} job plan`, amount: annual ? plan.annualAmount : plan.monthlyAmount, entitlements };
+      const eligible = options.offerEligibilityByPlan?.[planKey] ?? true;
+      const pricing = applyRecruiterOffer(plan, billingCycle, new Date(), eligible);
+      return { type, billingCycle, planKey, name: `${plan.name} job plan`, ...pricing, entitlements };
     }
     if (type === "custom_job") {
       if (!catalog.availability.customJob || !(annual ? catalog.availability.customJobAnnual : catalog.availability.customJobMonthly)) throw new ApiError(400, "Custom job plans are not currently available for this billing cycle.");
@@ -161,18 +291,21 @@ export const quoteRecruiterCart = (rawItems = [], suppliedCatalog) => {
       const durationDays = safeChoice(raw.durationDays, "listing duration", catalog.products.customJob.durationDays);
       const customQuestions = safeChoice(raw.customQuestions, "custom-question allowance", catalog.products.customJob.customQuestions);
       const base = jobCredits * (catalog.pricing.jobCredit + catalog.pricing.duration[durationDays] + catalog.pricing.customQuestions[customQuestions]) + featuredCredits * catalog.pricing.featuredCredit;
-      return { type, billingCycle, name: "Custom job listing credits", amount: base * priceMultiplier, entitlements: { jobCredits: jobCredits * multiplier, featuredCredits: featuredCredits * multiplier, durationDays, customQuestions } };
+      const pricing = applyRecruiterAddonOffer(catalog.addonOffers.customJob, billingCycle, base * priceMultiplier);
+      return { type, billingCycle, name: "Custom job listing credits", ...pricing, entitlements: { jobCredits: jobCredits * multiplier, featuredCredits: featuredCredits * multiplier, durationDays, customQuestions } };
     }
     if (type === "resume_addon") {
       if (!catalog.availability.resumeDatabase || !(annual ? catalog.availability.resumeDatabaseAnnual : catalog.availability.resumeDatabaseMonthly)) throw new ApiError(400, "Resume Database Access is not currently available for this billing cycle.");
       const searches = safeChoice(raw.searches, "resume search quantity", catalog.products.resumeDatabase.searches);
       const unlocks = safeChoice(raw.unlocks, "candidate unlock quantity", catalog.products.resumeDatabase.unlocks);
-      return { type, billingCycle, name: "Resume Database Access", amount: (catalog.pricing.resumeSearches[searches] + catalog.pricing.candidateUnlocks[unlocks]) * priceMultiplier, entitlements: { searches: searches * multiplier, unlocks: unlocks * multiplier } };
+      const pricing = applyRecruiterAddonOffer(catalog.addonOffers.resumeDatabase, billingCycle, (catalog.pricing.resumeSearches[searches] + catalog.pricing.candidateUnlocks[unlocks]) * priceMultiplier);
+      return { type, billingCycle, name: "Resume Database Access", ...pricing, entitlements: { searches: searches * multiplier, unlocks: unlocks * multiplier } };
     }
     if (type === "ai_addon") {
-      if (!catalog.availability.aiHiring || !(annual ? catalog.availability.aiHiringAnnual : catalog.availability.aiHiringMonthly)) throw new ApiError(400, "AI Hiring Add-ons are not currently available for this billing cycle.");
-      const credits = safeChoice(raw.credits, "AI credit quantity", catalog.products.aiHiring.credits);
-      return { type, billingCycle, name: "AI Hiring Add-on", amount: catalog.pricing.aiCredits[credits] * priceMultiplier, entitlements: { credits: credits * multiplier } };
+      if (!catalog.availability.aiHiring || !(annual ? catalog.availability.aiHiringAnnual : catalog.availability.aiHiringMonthly)) throw new ApiError(400, "Automated Matching Add-ons are not currently available for this billing cycle.");
+      const credits = safeChoice(raw.credits, "automated match credit quantity", catalog.products.aiHiring.credits);
+      const pricing = applyRecruiterAddonOffer(catalog.addonOffers.aiHiring, billingCycle, catalog.pricing.aiCredits[credits] * priceMultiplier);
+      return { type, billingCycle, name: "Automated Matching Add-on", ...pricing, entitlements: { credits: credits * multiplier }, scoringMethod: "deterministic_rules_v1" };
     }
     throw new ApiError(400, "Choose a valid billing product.");
   });

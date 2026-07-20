@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Application from "../models/Application.js";
 import Candidate from "../models/Candidate.js";
 import Job from "../models/Job.js";
@@ -361,31 +362,14 @@ export const applyToJob = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Active job not found.");
   }
 
-  const existingApplication = await Application.findOne({
-    candidate: candidate._id,
-    job: job._id,
-  });
-
-  if (existingApplication) {
-    throw new ApiError(409, "You have already applied to this job.");
-  }
-
   const activePlan = getActiveCandidatePlan(candidate.plan);
   const applicationLimit = activePlan.entitlements.applicationsPerDay;
-  if (applicationLimit !== null) {
-    const applicationDay = getCandidateApplicationDayWindow();
-    const applicationCount = await Application.countDocuments({
-      candidate: candidate._id,
-      appliedAt: { $gte: applicationDay.start, $lt: applicationDay.resetsAt },
-    });
-    if (applicationCount >= applicationLimit) {
-      throw new ApiError(403, `Your ${activePlan.name} plan includes ${applicationLimit} job applications per day. Upgrade your plan to apply to more jobs.`, { code: "CANDIDATE_APPLICATION_LIMIT_REACHED", details: { plan: activePlan.key, limit: applicationLimit, used: applicationCount, resetsAt: applicationDay.resetsAt, timeZone: applicationDay.timeZone } });
-    }
-  }
+  const applicationDay =
+    applicationLimit === null ? null : getCandidateApplicationDayWindow();
 
   const screeningAnswers = buildScreeningAnswers(job, answers);
 
-  const application = await Application.create({
+  const applicationPayload = {
     candidate: candidate._id,
     candidateUser: req.user._id,
     job: job._id,
@@ -434,9 +418,118 @@ export const applyToJob = asyncHandler(async (req, res) => {
       lastActionAt: new Date(),
       lastActionLabel: "Application submitted successfully",
     },
-  });
+  };
 
-  await Job.updateOne({ _id: job._id }, { $inc: { applicationsCount: 1 } });
+  const session = await mongoose.startSession();
+  let application;
+  try {
+    await session.withTransaction(async () => {
+      const existingApplication = await Application.exists({
+        candidate: candidate._id,
+        job: job._id,
+      }).session(session);
+
+      if (existingApplication) {
+        throw new ApiError(409, "You have already applied to this job.");
+      }
+
+      if (applicationLimit !== null) {
+        const dayKey = applicationDay.start.toISOString();
+        const currentQuota = await Candidate.findById(candidate._id)
+          .select("applicationQuota")
+          .session(session)
+          .lean();
+        const quotaMatchesDay =
+          currentQuota?.applicationQuota?.dayKey === dayKey;
+        const existingCount = quotaMatchesDay
+          ? Number(currentQuota.applicationQuota.count || 0)
+          : await Application.countDocuments({
+            candidate: candidate._id,
+            appliedAt: {
+              $gte: applicationDay.start,
+              $lt: applicationDay.resetsAt,
+            },
+          }).session(session);
+
+        if (existingCount >= applicationLimit) {
+          throw new ApiError(
+            403,
+            `Your ${activePlan.name} plan includes ${applicationLimit} job applications per day. Upgrade your plan to apply to more jobs.`,
+            {
+              code: "CANDIDATE_APPLICATION_LIMIT_REACHED",
+              details: {
+                plan: activePlan.key,
+                limit: applicationLimit,
+                used: existingCount,
+                resetsAt: applicationDay.resetsAt,
+                timeZone: applicationDay.timeZone,
+              },
+            }
+          );
+        }
+
+        const reservedCandidate = await Candidate.findOneAndUpdate(
+          {
+            _id: candidate._id,
+            $or: [
+              { "applicationQuota.dayKey": { $ne: dayKey } },
+              { "applicationQuota.count": { $lt: applicationLimit } },
+            ],
+          },
+          [
+            {
+              $set: {
+                applicationQuota: {
+                  dayKey,
+                  count: {
+                    $cond: [
+                      { $eq: ["$applicationQuota.dayKey", dayKey] },
+                      {
+                        $add: [
+                          { $ifNull: ["$applicationQuota.count", 0] },
+                          1,
+                        ],
+                      },
+                      existingCount + 1,
+                    ],
+                  },
+                  resetsAt: applicationDay.resetsAt,
+                  timeZone: applicationDay.timeZone,
+                },
+              },
+            },
+          ],
+          { new: true, session }
+        );
+        if (!reservedCandidate) {
+          throw new ApiError(
+            403,
+            `Your ${activePlan.name} plan includes ${applicationLimit} job applications per day. Upgrade your plan to apply to more jobs.`,
+            {
+              code: "CANDIDATE_APPLICATION_LIMIT_REACHED",
+              details: {
+                plan: activePlan.key,
+                limit: applicationLimit,
+                used: existingCount,
+                resetsAt: applicationDay.resetsAt,
+                timeZone: applicationDay.timeZone,
+              },
+            }
+          );
+        }
+      }
+
+      [application] = await Application.create([applicationPayload], { session });
+      await Job.updateOne(
+        { _id: job._id },
+        { $inc: { applicationsCount: 1 } },
+        { session }
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
   await markJobEngagement({ candidateUser: req.user._id, job: job._id, type: "applied" }).catch(() => null);
   await bumpCacheVersion("jobs");
 

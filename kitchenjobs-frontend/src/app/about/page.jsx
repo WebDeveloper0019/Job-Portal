@@ -17,9 +17,9 @@ import Link from "next/link";
 
 export default function AboutUsPage() {
   const stats = [
-    { icon: UsersRound, value: "50K+", label: "Hospitality Candidates" },
-    { icon: Building2, value: "2K+", label: "Employers" },
-    { icon: BriefcaseBusiness, value: "100+", label: "Cities" },
+    { icon: UsersRound, value: "Profiles", label: "Candidate tools" },
+    { icon: Building2, value: "Hiring", label: "Employer tools" },
+    { icon: BriefcaseBusiness, value: "Roles", label: "Hospitality focus" },
     { icon: MapPin, value: "India", label: "Focused Hiring" },
   ];
 
@@ -87,7 +87,7 @@ export default function AboutUsPage() {
               </Link>
 
               <a
-                href="/post-job"
+                href="/recruiter/jobs/new"
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:text-[#F97316] hover:shadow-lg"
               >
                 Post a Job

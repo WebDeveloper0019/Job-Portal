@@ -11,7 +11,7 @@
 export const metadata = {
   title: "Cancellation & Refund Policy | KitchenJobs.in",
   description:
-    "Read KitchenJobs.in cancellation and refund policy, including the 7-day refund window for eligible paid recruiter services.",
+    "Read KitchenJobs.in cancellation and refund policy for eligible candidate and recruiter paid services.",
 };
 
 export default function CancellationRefundPolicy() {
@@ -39,10 +39,10 @@ export default function CancellationRefundPolicy() {
   ];
 
   const cancellationRules = [
-    "You may cancel future renewal or continued use of a paid recruiter plan by contacting KitchenJobs support.",
-    "Cancellation stops future usage or renewal where applicable, but it does not automatically refund a completed payment.",
+    "Candidate and recruiter plans sold on KitchenJobs.in are currently prepaid, one-time purchases. They do not renew automatically and no future payment is taken unless you make another purchase.",
+    "Recording a cancellation confirms that the current plan will end on its displayed expiry date. Paid access remains available through that date.",
+    "Cancellation does not automatically refund a completed payment. A refund must be requested separately within the eligibility window below.",
     "If cancellation is requested within 7 calendar days of payment and the service is eligible, the refund request will be reviewed under this policy.",
-    "After cancellation, access to paid features, unused promotional benefits, or plan privileges may be restricted according to the plan status.",
   ];
 
   const refundRules = [
@@ -78,12 +78,12 @@ export default function CancellationRefundPolicy() {
 
           <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
             This policy explains how cancellations and refunds work for paid
-            KitchenJobs.in recruiter plans, credits, premium listings, and
-            related hiring services.
+            KitchenJobs.in candidate plans, recruiter plans, credits, premium
+            listings, and related paid services.
           </p>
 
           <p className="mt-4 text-sm font-semibold text-gray-700">
-            Last updated: July 2, 2026
+            Last updated: July 17, 2026
           </p>
         </div>
       </section>

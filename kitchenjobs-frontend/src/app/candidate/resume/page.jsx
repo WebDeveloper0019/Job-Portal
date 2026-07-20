@@ -114,7 +114,7 @@ const joinCsv = (items) => (Array.isArray(items) ? items.join(", ") : "");
 const safeText = (value, fallback = "Not added") =>
   String(value || "").trim() || fallback;
 
-const metaJoin = (items) => items.filter(Boolean).join(" â€¢ ");
+const metaJoin = (items) => items.filter(Boolean).join(" • ");
 
 const resumeTextClass = "text-[12.5px] leading-[1.58] text-slate-600";
 const resumeMetaClass = "text-[10.5px] font-medium leading-[1.45] text-slate-500";
@@ -816,6 +816,7 @@ export default function CandidateResumePage() {
   const [selectedTemplate, setSelectedTemplate] = useState("classic");
   const [draft, setDraft] = useState(emptyDraft);
   const [activePlan, setActivePlan] = useState(null);
+  const [aiProcessingConsent, setAiProcessingConsent] = useState(false);
   const [printAllowance, setPrintAllowance] = useState({ limit: 0, used: 0, remaining: 0 });
   const [suggestions, setSuggestions] = useState({
     roles: [],
@@ -917,6 +918,9 @@ export default function CandidateResumePage() {
     if (profileResponse.ok && profileResult.data?.candidate) {
       setDraft(buildDraftFromCandidate(profileResult.data.candidate));
       setActivePlan(profileResult.data.candidate.activePlan || null);
+      setAiProcessingConsent(
+        Boolean(profileResult.data.candidate.aiProcessing?.consentCurrent)
+      );
       setPrintAllowance(profileResult.data.candidate.resumePrintAllowance || { limit: 0, used: 0, remaining: 0 });
     }
   };
@@ -958,6 +962,11 @@ export default function CandidateResumePage() {
   };
 
   const generateWithAi = async () => {
+    if (!aiProcessingConsent) {
+      setMessage("Enable third-party AI processing in Candidate Settings before generating an AI resume draft.");
+      return;
+    }
+
     setAiBusy(true);
     setMessage("");
 
@@ -1232,13 +1241,19 @@ export default function CandidateResumePage() {
               <button
                 type="button"
                 onClick={generateWithAi}
-                disabled={aiBusy || !activePlan?.entitlements?.aiResumeBuilder}
+                disabled={aiBusy || !activePlan?.entitlements?.aiResumeBuilder || !aiProcessingConsent}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F97316] px-6 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"
               >
                 {aiBusy ? <Loader2 size={17} className="animate-spin" /> : <WandSparkles size={17} />}
                 {aiBusy ? "Generating..." : activePlan?.entitlements?.aiResumeBuilder ? "Generate with AI" : "Upgrade for AI"}
               </button>
             </div>
+            {activePlan?.entitlements?.aiResumeBuilder && !aiProcessingConsent ? (
+              <p className="px-6 pb-6 text-sm leading-6 text-violet-800">
+                AI Resume Pro sends your submitted resume and profile context to our configured third-party AI provider. Requests are blocked until you explicitly consent in{" "}
+                <Link href="/candidate/settings" className="font-black underline underline-offset-4">Candidate Settings</Link>.
+              </p>
+            ) : null}
             {!activePlan?.entitlements?.aiResumeBuilder ? (
               <p className="px-6 pb-6 text-sm text-slate-600">
                 AI Resume Builder is included with Pro and Premium. <Link href="/candidate/plans" className="font-bold text-orange-600 underline underline-offset-4">Compare plans</Link>
@@ -1258,7 +1273,7 @@ export default function CandidateResumePage() {
                   </h2>
                   <p className="mt-2 text-sm text-gray-500">
                     {resume
-                      ? `Uploaded on ${new Date(resume.uploadedAt).toLocaleDateString("en-IN")} â€¢ ${resume.fileType || "Document"} â€¢ ${formatSize(resume.size)}`
+                      ? `Uploaded on ${new Date(resume.uploadedAt).toLocaleDateString("en-IN")} • ${resume.fileType || "Document"} • ${formatSize(resume.size)}`
                       : "Upload your existing PDF/DOC resume if you already have one."}
                   </p>
                   <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600">

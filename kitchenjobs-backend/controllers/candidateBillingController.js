@@ -4,6 +4,19 @@ import CandidateTransaction from "../models/CandidateTransaction.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { CANDIDATE_PLAN_CATALOG, getActiveCandidatePlan, quoteCandidatePlan } from "../utils/candidatePlans.js";
+import { applyCandidateOffer, loadCandidateBillingCatalog } from "../utils/candidateBillingCatalog.js";
+import User from "../models/user.model.js";
+import { buildTaxInvoice, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
+import { queueInvoiceDelivery } from "../utils/invoiceDelivery.js";
+import { evaluateOfferEligibility } from "../utils/offerEligibility.js";
+import { calculateExtendedExpiry, isPaidPlanDowngrade } from "../utils/billingLifecycle.js";
+import { applySession, runMongoTransaction, sessionOptions } from "../utils/mongoTransaction.js";
+import {
+  redeemOfferReservation,
+  offerRequiresReservation,
+  releaseOfferReservation,
+  reserveOfferRedemption,
+} from "../utils/offerReservations.js";
 import { decryptCcavenueResponse, encryptCcavenueRequest, getCcavenueConfig, getCcavenueOrderStatus, validateCcavenueCheckoutPayload } from "../utils/ccavenue.js";
 
 const clientUrl = () => String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -25,11 +38,23 @@ const tid = () => `${Date.now()}${crypto.randomInt(1000, 10000)}`;
 const invoiceNumber = (transaction) => `INV-KJC-${new Date(transaction.paidAt || transaction.createdAt || Date.now()).getFullYear()}-${String(transaction.providerSessionId).replace(/[^A-Za-z0-9]/g, "").slice(-8).toUpperCase()}`;
 const refundOpen = (transaction) => Boolean(transaction?.paidAt && Date.now() - new Date(transaction.paidAt).getTime() <= 7 * 86400000);
 
-const publicCatalog = () => Object.values(CANDIDATE_PLAN_CATALOG).map((plan) => ({ ...plan }));
+const publicCatalog = async (userId) => {
+  const catalog = await loadCandidateBillingCatalog();
+  return Promise.all(catalog.plans.map(async (plan) => {
+    const eligible = plan.key === "free" ? false : await evaluateOfferEligibility({
+      offer: plan.offer, userId, accountType: "candidate", planKey: plan.key, baseAmount: Math.min(plan.monthlyAmount, plan.yearlyAmount),
+    });
+    return {
+      ...plan,
+      monthlyPricing: applyCandidateOffer(plan, "monthly", new Date(), eligible),
+      yearlyPricing: applyCandidateOffer(plan, "yearly", new Date(), eligible),
+    };
+  }));
+};
 
 export const getCandidatePlans = asyncHandler(async (req, res) => {
   const candidate = await Candidate.findOne({ user: req.user._id }).lean();
-  res.json({ success: true, data: { plans: publicCatalog(), currentPlan: getActiveCandidatePlan(candidate?.plan) } });
+  res.json({ success: true, data: { plans: await publicCatalog(req.user._id), currentPlan: getActiveCandidatePlan(candidate?.plan) } });
 });
 
 export const getCandidateBillingTransactions = asyncHandler(async (req, res) => {
@@ -38,9 +63,26 @@ export const getCandidateBillingTransactions = asyncHandler(async (req, res) => 
 });
 
 export const createCandidateCheckout = asyncHandler(async (req, res) => {
-  const quote = quoteCandidatePlan(req.body?.planKey, req.body?.billingCycle);
+  const catalog = await loadCandidateBillingCatalog();
+  const configuredPlan = catalog.plans.find((plan) => plan.key === String(req.body?.planKey || "").toLowerCase());
+  const baseQuote = quoteCandidatePlan(req.body?.planKey, req.body?.billingCycle);
+  const offerEligible = configuredPlan ? await evaluateOfferEligibility({
+    offer: configuredPlan.offer,
+    userId: req.user._id,
+    accountType: "candidate",
+    planKey: configuredPlan.key,
+    baseAmount: req.body?.billingCycle === "yearly" ? configuredPlan.yearlyAmount : configuredPlan.monthlyAmount,
+  }) : false;
+  const quote = configuredPlan
+    ? quoteCandidatePlan(req.body?.planKey, req.body?.billingCycle, applyCandidateOffer(configuredPlan, req.body?.billingCycle, new Date(), offerEligible))
+    : baseQuote;
   const candidate = await Candidate.findOne({ user: req.user._id });
   if (!candidate) throw new ApiError(400, "Complete your candidate profile before buying a plan.");
+  const activePlan = getActiveCandidatePlan(candidate.plan);
+  const rank = { free: 0, pro: 1, premium: 2 };
+  if (activePlan.key !== "free" && isPaidPlanDowngrade({ currentKey: activePlan.key, requestedKey: quote.key, expiresAt: activePlan.expiresAt, ranks: rank })) {
+    throw new ApiError(409, "Downgrades are scheduled after the current paid plan expires. Contact support to schedule this change.");
+  }
   const gateway = getCcavenueConfig();
   const checkoutMode = String(process.env.CCAVENUE_CANDIDATE_CHECKOUT_MODE || "redirect").trim().toLowerCase();
   if (!["redirect", "iframe"].includes(checkoutMode)) throw new ApiError(503, "Candidate checkout mode is invalid.");
@@ -76,24 +118,253 @@ export const createCandidateCheckout = asyncHandler(async (req, res) => {
     iframeUrl.searchParams.set("encRequest", encRequest);
     iframeUrl.searchParams.set("access_code", gateway.accessCode);
   }
-  await CandidateTransaction.create({ user: req.user._id, candidate: candidate._id, planKey: quote.key, planName: quote.name, billingCycle: quote.billingCycle, amount: quote.amount, currency: quote.currency, providerSessionId: id, metadata: { request: { orderId: id, planKey: quote.key, billingCycle: quote.billingCycle, amount: quote.amount, billing, checkoutMode } } });
+  let offerReservation = null;
+  if (
+    quote.offerApplied &&
+    quote.offerKey &&
+    offerRequiresReservation(configuredPlan?.offer)
+  ) {
+    offerReservation = await reserveOfferRedemption({
+      accountType: "candidate",
+      campaignKey: quote.offerKey,
+      userId: req.user._id,
+      providerSessionId: id,
+      planKey: quote.key,
+      conditions: configuredPlan?.offer?.conditions,
+    });
+  }
+  try {
+    await CandidateTransaction.create({
+      user: req.user._id,
+      candidate: candidate._id,
+      planKey: quote.key,
+      planName: quote.name,
+      billingCycle: quote.billingCycle,
+      amount: quote.amount,
+      currency: quote.currency,
+      providerSessionId: id,
+      metadata: {
+        pricing: {
+          originalAmount: quote.originalAmount ?? quote.amount,
+          discountAmount: Math.max(0, Number(quote.originalAmount ?? quote.amount) - quote.amount),
+          offerApplied: Boolean(quote.offerApplied),
+          offerLabel: quote.offerLabel || "",
+          offerKey: quote.offerKey || "",
+          offerReservationRequired: Boolean(offerReservation),
+          offerReservationId: offerReservation?.campaignId || "",
+        },
+        request: {
+          orderId: id,
+          planKey: quote.key,
+          billingCycle: quote.billingCycle,
+          amount: quote.amount,
+          billing,
+          checkoutMode,
+        },
+      },
+    });
+  } catch (error) {
+    if (offerReservation) {
+      await releaseOfferReservation({
+        accountType: "candidate",
+        campaignKey: quote.offerKey,
+        reservationId: offerReservation.campaignId,
+        providerSessionId: id,
+      }).catch(() => {});
+    }
+    throw error;
+  }
   res.json({ success: true, data: { provider: "ccavenue", orderId: id, checkoutMode, iframeUrl: iframeUrl?.toString(), url: gateway.paymentUrl, method: "POST", fields: { encRequest, access_code: gateway.accessCode } } });
 });
 
-export const activateCandidatePlanFromTransaction = async (transaction, response) => {
-  const days = transaction.billingCycle === "yearly" ? 365 : 30;
-  const paidAt = new Date();
-  await Candidate.updateOne(
-    { _id: transaction.candidate, user: transaction.user, "plan.sourceTransactionId": { $ne: transaction._id } },
-    { $set: { plan: { name: transaction.planKey, billingCycle: transaction.billingCycle, startedAt: paidAt, expiresAt: new Date(paidAt.getTime() + days * 86400000), sourceTransactionId: transaction._id } } }
+const activateCandidatePayment = async (transactionId, response = {}, session) => {
+  const processingAt = new Date();
+  const locked = await CandidateTransaction.findOneAndUpdate(
+    { _id: transactionId, $or: [{ status: { $in: ["created", "failed"] } }, { status: "processing", processingAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] },
+    { $set: { status: "processing", processingAt } },
+    sessionOptions(session, { new: true })
   );
-  await CandidateTransaction.updateOne({ _id: transaction._id, status: { $ne: "paid" } }, { $set: { status: "paid", paidAt, providerPaymentIntentId: clean(response.tracking_id || response.bank_ref_no, 120), invoice: { number: invoiceNumber({ ...transaction.toObject(), paidAt }), generatedAt: paidAt }, "metadata.response": { orderStatus: clean(response.order_status, 40), trackingId: clean(response.tracking_id, 120), bankReference: clean(response.bank_ref_no, 120) } } });
+  if (!locked) {
+    return applySession(CandidateTransaction.findById(transactionId), session);
+  }
+
+  const days = locked.billingCycle === "yearly" ? 365 : 30;
+  const candidate = await applySession(
+    Candidate.findOne({ _id: locked.candidate, user: locked.user }),
+    session
+  );
+  if (!candidate) throw new ApiError(404, "Candidate profile no longer exists.");
+
+  const capturedPlan =
+    locked.metadata?.purchase?.previousPlan ||
+    candidate.plan?.toObject?.() ||
+    candidate.plan ||
+    { name: "free", billingCycle: "free" };
+  const capturedPaidAt =
+    locked.metadata?.activation?.paidAt || locked.paidAt || processingAt;
+
+  // Persist the restoration snapshot before changing entitlements. This makes
+  // the standalone-Mongo fallback compensation safe and keeps retries from
+  // treating an already-granted plan as the previous plan.
+  let activation = await CandidateTransaction.findOneAndUpdate(
+    {
+      _id: locked._id,
+      status: "processing",
+      "metadata.purchase.previousPlan": { $exists: false },
+    },
+    {
+      $set: {
+        "metadata.purchase.previousPlan": capturedPlan,
+        "metadata.activation.paidAt": capturedPaidAt,
+      },
+    },
+    sessionOptions(session, { new: true })
+  );
+  if (!activation) {
+    activation = await applySession(
+      CandidateTransaction.findOne({ _id: locked._id, status: "processing" }),
+      session
+    );
+  }
+  if (!activation) {
+    return applySession(CandidateTransaction.findById(locked._id), session);
+  }
+
+  const previousPlan =
+    activation.metadata?.purchase?.previousPlan || capturedPlan;
+  const paidAt = new Date(
+    activation.metadata?.activation?.paidAt || capturedPaidAt
+  );
+  const expiresAt = calculateExtendedExpiry(previousPlan.expiresAt, days, paidAt);
+  const grantedPlan = {
+    name: activation.planKey,
+    billingCycle: activation.billingCycle,
+    startedAt: paidAt,
+    expiresAt,
+    sourceTransactionId: activation._id,
+    cancellation: { status: "none" },
+  };
+  if (activation.metadata?.pricing?.offerReservationRequired) {
+    await redeemOfferReservation({
+      accountType: "candidate",
+      campaignKey: activation.metadata.pricing.offerKey,
+      reservationId: activation.metadata.pricing.offerReservationId,
+      providerSessionId: activation.providerSessionId,
+      session,
+      now: paidAt,
+    });
+  }
+  const planUpdate = await Candidate.updateOne(
+    {
+      _id: activation.candidate,
+      user: activation.user,
+      "plan.sourceTransactionId": { $ne: activation._id },
+    },
+    { $set: { plan: grantedPlan } },
+    sessionOptions(session)
+  );
+  if (!planUpdate.modifiedCount) {
+    const currentCandidate = await applySession(
+      Candidate.findById(activation.candidate).select("plan.sourceTransactionId"),
+      session
+    );
+    if (
+      String(currentCandidate?.plan?.sourceTransactionId || "") !==
+      String(activation._id)
+    ) {
+      throw new ApiError(
+        409,
+        "Candidate plan changed while payment activation was running. No payment entitlements were applied."
+      );
+    }
+  }
+
+  const user = await applySession(
+    User.findById(activation.user).select("name email phone").lean(),
+    session
+  );
+  const paymentReference = clean(
+    response.tracking_id || response.bank_ref_no,
+    120
+  );
+  const transactionForInvoice = {
+    ...activation.toObject(),
+    status: "paid",
+    paidAt,
+    providerPaymentIntentId: paymentReference,
+  };
+  const number = invoiceNumber(transactionForInvoice);
+  const invoice = buildTaxInvoice({
+    invoiceNumber: number,
+    transaction: transactionForInvoice,
+    accountType: "candidate",
+    billingSnapshot: activation.metadata?.request?.billing,
+    billTo: { name: user?.name, email: user?.email, phone: user?.phone },
+    description: `${activation.planName} candidate membership (${activation.billingCycle})`,
+  });
+  const updated = await CandidateTransaction.findOneAndUpdate(
+    { _id: activation._id, status: "processing" },
+    {
+      $set: {
+        status: "paid",
+        processingAt: null,
+        paidAt,
+        providerPaymentIntentId: paymentReference,
+        "metadata.purchase.previousPlan": previousPlan,
+        "metadata.purchase.grantedPlan": grantedPlan,
+        "metadata.response": {
+          orderStatus: clean(response.order_status, 40),
+          trackingId: clean(response.tracking_id, 120),
+          bankReference: clean(response.bank_ref_no, 120),
+        },
+        invoice: { number, generatedAt: paidAt, details: invoice },
+      },
+    },
+    sessionOptions(session, { new: true })
+  );
+  if (updated) return updated;
+
+  const current = await applySession(
+    CandidateTransaction.findById(activation._id),
+    session
+  );
+  if (current?.status === "paid") return current;
+  throw new ApiError(409, "Candidate payment activation could not be finalized.");
+};
+
+export const activateCandidatePlanFromTransaction = async (transaction, response = {}) => {
+  const work = (session) =>
+    activateCandidatePayment(transaction._id, response, session);
+  const updated = await runMongoTransaction(work, {
+    fallbackWork: () => work(null),
+  });
+  if (updated?.status === "paid" && updated.invoice?.details) {
+    await queueInvoiceDelivery({
+      accountType: "candidate",
+      transactionId: updated._id,
+      recipient: updated.invoice.details.customer?.email,
+      invoice: updated.invoice.details,
+    });
+  }
+  return updated;
 };
 
 export const getCandidateInvoice = asyncHandler(async (req, res) => {
   const transaction = await CandidateTransaction.findOne({ _id: req.params.transactionId, user: req.user._id }).lean();
-  if (!transaction || transaction.status === "created") throw new ApiError(404, "Invoice not found.");
-  res.json({ success: true, data: { invoice: { invoiceNumber: transaction.invoice?.number || invoiceNumber(transaction), transactionId: transaction._id, orderId: transaction.providerSessionId, paymentReference: transaction.providerPaymentIntentId || "", issueDate: transaction.paidAt || transaction.createdAt, paymentStatus: transaction.status, plan: { key: transaction.planKey, name: transaction.planName, billingCycle: transaction.billingCycle }, amount: transaction.amount, currency: transaction.currency, billTo: { name: req.user.name || "Candidate", email: req.user.email || "", phone: req.user.phone || "" }, billFrom: { name: "KitchenJobs.in", email: "support@kitchenjobs.in" } } } });
+  if (!transaction || !isInvoiceEligibleStatus(transaction.status)) throw new ApiError(404, "Paid invoice not found.");
+  let invoice = transaction.invoice?.details;
+  if (!invoice) {
+    invoice = buildTaxInvoice({
+      invoiceNumber: transaction.invoice?.number || invoiceNumber(transaction),
+      transaction,
+      accountType: "candidate",
+      billingSnapshot: transaction.metadata?.request?.billing,
+      billTo: { name: req.user.name, email: req.user.email, phone: req.user.phone },
+      description: `${transaction.planName} candidate membership (${transaction.billingCycle})`,
+    });
+    await CandidateTransaction.updateOne({ _id: transaction._id, "invoice.details": { $exists: false } }, { $set: { "invoice.details": invoice } });
+  }
+  res.json({ success: true, data: { invoice } });
 });
 
 export const requestCandidateRefund = asyncHandler(async (req, res) => {
@@ -110,9 +381,21 @@ export const requestCandidateCancellation = asyncHandler(async (req, res) => {
   const candidate = await Candidate.findOne({ user: req.user._id });
   if (!candidate) throw new ApiError(404, "Candidate profile not found.");
   if (getActiveCandidatePlan(candidate.plan).key === "free") throw new ApiError(400, "There is no paid candidate plan to cancel.");
-  candidate.plan.cancellation = { status: "requested", reason: clean(req.body?.reason || "Cancellation requested by candidate.", 500), requestedAt: new Date() };
+  const now = new Date();
+  candidate.plan.cancellation = {
+    status: "cancelled",
+    reason: clean(req.body?.reason || "Candidate confirmed plan end at expiry.", 500),
+    requestedAt: now,
+    resolvedAt: now,
+    effectiveAt: candidate.plan.expiresAt,
+    resolution: "one_time_plan_expires",
+  };
   await candidate.save();
-  res.json({ success: true, message: "Cancellation recorded. Your plan remains active until its expiry date.", data: { cancellation: candidate.plan.cancellation } });
+  res.json({
+    success: true,
+    message: "This is a one-time plan and does not auto-renew. Your paid access remains active until its expiry date, and no future payment will be taken automatically.",
+    data: { cancellation: candidate.plan.cancellation },
+  });
 });
 
 export const reconcileCandidatePayment = asyncHandler(async (req, res) => {
@@ -121,8 +404,10 @@ export const reconcileCandidatePayment = asyncHandler(async (req, res) => {
   if (transaction.status === "paid") return res.json({ success: true, message: "Payment is already reconciled." });
   const gateway = await getCcavenueOrderStatus({ orderId: transaction.providerSessionId });
   const amountMatches = Math.round(Number(gateway.order_amt || 0) * 100) === transaction.amount;
-  if (String(gateway.order_no || "") !== transaction.providerSessionId || String(gateway.order_status || "").toLowerCase() !== "successful" || !amountMatches) throw new ApiError(409, "The payment gateway does not report this order as successfully paid.");
-  await activateCandidatePlanFromTransaction(transaction, { order_status: "Success", tracking_id: gateway.reference_no || gateway.tracking_id, bank_ref_no: gateway.bank_ref_no });
+  const currencyMatches = String(gateway.order_currncy || gateway.order_currency || "").toLowerCase() === transaction.currency;
+  if (String(gateway.order_no || "") !== transaction.providerSessionId || String(gateway.order_status || "").toLowerCase() !== "successful" || !amountMatches || !currencyMatches) throw new ApiError(409, "The payment gateway does not report this order as successfully paid.");
+  const activated = await activateCandidatePlanFromTransaction(transaction, { order_status: "Success", tracking_id: gateway.reference_no || gateway.tracking_id, bank_ref_no: gateway.bank_ref_no });
+  if (activated?.status !== "paid") throw new ApiError(409, "Payment activation is already in progress. Please refresh shortly.");
   res.json({ success: true, message: "Payment reconciled and candidate plan activated." });
 });
 
@@ -141,6 +426,6 @@ export const handleCandidateCcavenueReturn = asyncHandler(async (req, res) => {
     return res.redirect(303, `${clientUrl()}/candidate/payment-result?payment=success&order_id=${encodeURIComponent(id)}&embedded=1`);
   }
   const status = String(response.order_status || "").toLowerCase() === "aborted" ? "cancelled" : "failed";
-  await CandidateTransaction.updateOne({ _id: transaction._id, status: { $ne: "paid" } }, { $set: { status, "metadata.validation": { amountMatches, currencyMatches, metadataMatches } } });
+  await CandidateTransaction.updateOne({ _id: transaction._id, status: { $in: ["created", "failed", "cancelled"] } }, { $set: { status, "metadata.validation": { amountMatches, currencyMatches, metadataMatches } } });
   return res.redirect(303, `${clientUrl()}/candidate/payment-result?payment=${status}&order_id=${encodeURIComponent(id)}&embedded=1`);
 });

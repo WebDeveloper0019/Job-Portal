@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Bell, BriefcaseBusiness, Loader2, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
 
 const formatTimeAgo = (value) => {
   if (!value) return "";
@@ -28,25 +29,22 @@ export default function NotificationDropdown() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const loadNotifications = async () => {
-    setLoading(true);
-    setError("");
+  const loadNotifications = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError("");
     try {
       const response = await apiFetch("/admin/notifications?limit=10");
       const result = await readApiJson(response, "Unable to load notifications.");
       setNotifications(result.data?.notifications || []);
       setUnreadCount(Number(result.data?.stats?.unread || 0));
     } catch (requestError) {
-      setError(requestError.message || "Unable to load notifications.");
+      if (!silent) setError(requestError.message || "Unable to load notifications.");
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    const timer = window.setTimeout(loadNotifications, 0);
-    return () => window.clearTimeout(timer);
   }, []);
+
+  useVisibilityPolling(() => loadNotifications({ silent: true }));
 
   return (
     <div className="relative">

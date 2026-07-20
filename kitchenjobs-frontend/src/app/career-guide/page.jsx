@@ -110,7 +110,7 @@ export default function CareerGuidePage() {
                   "Create a professional profile",
                   "Upload updated resume",
                   "Add skill-based keywords",
-                  "Apply to verified jobs",
+                  "Apply to relevant jobs",
                   "Prepare for interviews",
                 ].map((item) => (
                   <div
@@ -132,10 +132,10 @@ export default function CareerGuidePage() {
       <section className="mx-auto max-w-6xl px-5 py-16 lg:px-8">
         <div className="grid gap-5 md:grid-cols-4">
           {[
-            ["10K+", "Job opportunities"],
-            ["100+", "Cities covered"],
-            ["8+", "Career categories"],
-            ["24/7", "Online access"],
+            ["Resume", "Practical guidance"],
+            ["Interview", "Preparation tips"],
+            ["Skills", "Role guidance"],
+            ["Anytime", "Online access"],
           ].map(([value, label]) => (
             <div
               key={label}

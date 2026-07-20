@@ -107,7 +107,7 @@ export default function RecruiterFAQsPage() {
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href="/recruiters"
+                href="/recruiter"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
                 Start Hiring <ArrowRight size={16} />
@@ -275,7 +275,7 @@ export default function RecruiterFAQsPage() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
-              href="/recruiters"
+              href="/recruiter"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
               Start Hiring

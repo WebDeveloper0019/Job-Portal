@@ -70,7 +70,9 @@ function CandidateCheckout() {
   }, []);
 
   const plan = useMemo(() => data?.plans?.find((item) => item.key === planKey), [data, planKey]);
-  const amount = plan ? (cycle === "yearly" ? plan.yearlyAmount : plan.monthlyAmount) : 0;
+  const pricing = plan ? (cycle === "yearly" ? plan.yearlyPricing : plan.monthlyPricing) : null;
+  const amount = pricing?.amount ?? (plan ? (cycle === "yearly" ? plan.yearlyAmount : plan.monthlyAmount) : 0);
+  const originalAmount = pricing?.originalAmount ?? amount;
 
   const updateField = (event) => setBilling((current) => ({ ...current, [event.target.name]: event.target.value }));
 
@@ -121,7 +123,7 @@ function CandidateCheckout() {
       </form>
       <aside className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm lg:sticky lg:top-28">
         <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">Order summary</p><h2 className="mt-3 text-2xl font-black text-slate-950">{plan.name}</h2><p className="mt-1 text-sm font-semibold capitalize text-slate-500">{cycle} membership</p>
-        <div className="my-6 border-y border-slate-100 py-5"><div className="flex items-center justify-between"><span className="text-sm text-slate-600">Plan total</span><strong className="text-2xl text-slate-950">{money(amount)}</strong></div><p className="mt-2 text-xs text-slate-500">Billed once for the selected {cycle === "yearly" ? "year" : "month"}.</p></div>
+        <div className="my-6 border-y border-slate-100 py-5">{pricing?.offerApplied ? <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-emerald-700">{pricing.offerLabel}</span><span className="text-slate-400 line-through">{money(originalAmount)}</span></div> : null}<div className="flex items-center justify-between"><span className="text-sm text-slate-600">Plan total</span><strong className="text-2xl text-slate-950">{money(amount)}</strong></div><p className="mt-2 text-xs text-slate-500">Billed once for the selected {cycle === "yearly" ? "year" : "month"}.</p></div>
         <ul className="space-y-3 text-sm text-slate-600"><li className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />Price is calculated securely by the server.</li><li className="flex gap-2"><ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />Card, UPI and bank details stay with CCAvenue.</li></ul>
       </aside>
     </div>

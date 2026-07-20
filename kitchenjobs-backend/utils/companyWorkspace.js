@@ -121,10 +121,10 @@ export const getActiveCompanyMembership = (userId, companyId) => CompanyMembersh
 
 export const COMPANY_ROLE_PERMISSIONS = Object.freeze({
   owner: ["*"],
-  admin: ["company:update", "member:manage", "outlet:manage", "job:view", "job:manage", "application:view", "application:manage", "billing:view"],
-  hr_admin: ["member:manage", "outlet:manage", "job:view", "job:manage", "application:view", "application:manage"],
-  recruiter: ["job:view", "job:manage", "application:view", "application:manage"],
-  hiring_manager: ["job:view", "application:manage"],
+  admin: ["company:update", "member:manage", "outlet:manage", "job:view", "job:manage", "application:view", "application:manage", "candidate:search", "candidate:manage", "billing:view"],
+  hr_admin: ["member:manage", "outlet:manage", "job:view", "job:manage", "application:view", "application:manage", "candidate:search", "candidate:manage"],
+  recruiter: ["job:view", "job:manage", "application:view", "application:manage", "candidate:search", "candidate:manage"],
+  hiring_manager: ["job:view", "application:view", "application:manage"],
   interviewer: ["job:view", "application:view", "interview:feedback"],
   billing: ["billing:view", "billing:manage"],
   viewer: ["job:view", "application:view", "billing:view"],
@@ -133,6 +133,50 @@ export const COMPANY_ROLE_PERMISSIONS = Object.freeze({
 export const membershipCan = (membership, permission) => {
   const permissions = COMPANY_ROLE_PERMISSIONS[membership?.role] || [];
   return permissions.includes("*") || permissions.includes(permission);
+};
+
+export const membershipCanAny = (membership, permissions = []) =>
+  (Array.isArray(permissions) ? permissions : [permissions])
+    .some((permission) => membershipCan(membership, permission));
+
+export const membershipOutletIds = (membership) =>
+  (membership?.outletScope || [])
+    .map((outletId) => String(outletId || "").trim())
+    .filter(Boolean);
+
+export const membershipCanAccessJob = (
+  membership,
+  job,
+  permissions = "job:view"
+) => {
+  if (!membership || membership.status !== "active" || !job?.companyId) return false;
+  if (String(membership.company) !== String(job.companyId)) return false;
+  if (!membershipCanAny(membership, permissions)) return false;
+
+  const outletIds = membershipOutletIds(membership);
+  if (!outletIds.length) return true;
+  return Boolean(job.outletId) && outletIds.includes(String(job.outletId));
+};
+
+export const buildCompanyJobAccessFilter = (
+  membership,
+  companyId,
+  permissions = "job:view"
+) => {
+  if (
+    !membership ||
+    membership.status !== "active" ||
+    String(membership.company) !== String(companyId) ||
+    !membershipCanAny(membership, permissions)
+  ) {
+    return { _id: null };
+  }
+
+  const outletIds = membershipOutletIds(membership);
+  return {
+    companyId,
+    ...(outletIds.length ? { outletId: { $in: outletIds } } : {}),
+  };
 };
 
 export const refreshCompanyActiveJobs = async (companyId) => {

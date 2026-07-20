@@ -3,8 +3,16 @@ import { isPrettyJobFilterPath } from "@/lib/jobFilterUrl";
 import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
+import { assertFrontendRuntimeConfiguration } from "@/lib/frontendRuntimeConfig.mjs";
+
+let runtimeConfigurationValidated = false;
 
 export async function proxy(request) {
+  if (!runtimeConfigurationValidated) {
+    assertFrontendRuntimeConfiguration();
+    runtimeConfigurationValidated = true;
+  }
+
   const { pathname } = request.nextUrl;
   const adminLoginPath = "/kj-ops-access";
   const adminConsolePath = "/kj-ops-console";
@@ -31,6 +39,13 @@ export async function proxy(request) {
     secure(NextResponse.redirect(new URL(path, request.url)));
   const notFound = () =>
     secure(NextResponse.rewrite(new URL("/__not-found", request.url)));
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    (pathname === "/new" || pathname.startsWith("/new/"))
+  ) {
+    return notFound();
+  }
 
   if (pathname === "/") {
     const dashboardPath = await getAuthenticatedDashboardPath(request);
@@ -178,15 +193,7 @@ const hasAuthenticatedAdminSession = async (request) => {
 };
 
 export const config = {
-  matcher: [
-    {
-      source:
-        "/((?!api|_next/static|_next/image|images|favicon.ico|sitemap.xml|robots.txt).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
-    },
-  ],
+  matcher:
+    "/((?!api|_next/static|_next/image|images|favicon.ico|sitemap.xml|robots.txt).*)",
 };
 

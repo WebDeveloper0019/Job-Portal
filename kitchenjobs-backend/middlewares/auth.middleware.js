@@ -6,6 +6,7 @@ import {
   clearAdminAccessCookie,
   clearAccessCookie,
 } from "../utils/authCookies.js";
+import { finalizeAccountDeletion } from "../utils/accountDeletion.js";
 
 const rejectSession = (res, { code, message, clearCookie = true }) => {
   if (clearCookie) clearAccessCookie(res);
@@ -60,6 +61,19 @@ export const protect = async (req, res, next) => {
         success: false,
         code: "ACCOUNT_UNAVAILABLE",
         message: "This account is no longer available. Please contact KitchenJobs support.",
+      });
+    }
+
+    if (
+      user.deletionScheduledAt &&
+      new Date(user.deletionScheduledAt) <= new Date()
+    ) {
+      await finalizeAccountDeletion(user);
+      clearAccessCookie(res);
+      return res.status(403).json({
+        success: false,
+        code: "ACCOUNT_DELETION_COMPLETED",
+        message: "This account has reached its deletion date and is no longer available.",
       });
     }
 

@@ -157,6 +157,28 @@ const userSchema = new mongoose.Schema(
       trim: true,
       maxlength: 300,
     },
+    deletionPreviousState: {
+      profileVisibility: {
+        type: String,
+        enum: ["public", "only_applied_jobs", "private"],
+      },
+      openToWork: Boolean,
+    },
+    deletionProcessingAt: {
+      type: Date,
+      default: undefined,
+      index: true,
+    },
+    deletionCompletedAt: {
+      type: Date,
+      default: undefined,
+    },
+    deletionFailure: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      select: false,
+    },
     tokenVersion: {
       type: Number,
       default: 0,

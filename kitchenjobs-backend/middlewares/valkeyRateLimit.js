@@ -1,10 +1,8 @@
 import rateLimit from "express-rate-limit";
 import { getValkeyClient, isValkeyReady } from "../config/valkey.js";
+import { getVerifiedRequestIp } from "./verifiedProxyIp.js";
 
-const getClientIp = (req) =>
-  req.ip ||
-  req.socket?.remoteAddress ||
-  "unknown";
+const getClientIp = (req) => getVerifiedRequestIp(req);
 
 export const valkeyRateLimit = ({
   windowMs = 15 * 60 * 1000,
@@ -12,6 +10,7 @@ export const valkeyRateLimit = ({
   keyPrefix = "rate-limit",
   message = "Too many requests, please try again later.",
   keyGenerator = getClientIp,
+  requireDistributed = false,
 } = {}) => {
   const memoryLimiter = rateLimit({
     windowMs,
@@ -19,6 +18,7 @@ export const valkeyRateLimit = ({
     message,
     standardHeaders: true,
     legacyHeaders: false,
+    keyGenerator: (req) => String(keyGenerator(req)),
     handler: (req, res) =>
       res.status(429).json({
         success: false,
@@ -28,6 +28,14 @@ export const valkeyRateLimit = ({
 
   return async (req, res, next) => {
     if (!isValkeyReady()) {
+      if (requireDistributed && process.env.NODE_ENV === "production") {
+        res.setHeader("Retry-After", "30");
+        return res.status(503).json({
+          success: false,
+          code: "RATE_LIMIT_SERVICE_UNAVAILABLE",
+          message: "This protected service is temporarily unavailable. Please retry shortly.",
+        });
+      }
       return memoryLimiter(req, res, next);
     }
 
@@ -57,6 +65,14 @@ export const valkeyRateLimit = ({
 
       return next();
     } catch {
+      if (requireDistributed && process.env.NODE_ENV === "production") {
+        res.setHeader("Retry-After", "30");
+        return res.status(503).json({
+          success: false,
+          code: "RATE_LIMIT_SERVICE_UNAVAILABLE",
+          message: "This protected service is temporarily unavailable. Please retry shortly.",
+        });
+      }
       return memoryLimiter(req, res, next);
     }
   };

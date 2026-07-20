@@ -20,13 +20,14 @@ export default function AuthBootstrap({ children, user }) {
 
     if (serverUser) {
       store.dispatch(setCredentials({ user: serverUser }));
-      localStorage.setItem("kitchenjobs_user", JSON.stringify(serverUser));
-      localStorage.removeItem("kitchenjobs_access_token");
     } else {
       store.dispatch(logout());
-      localStorage.removeItem("kitchenjobs_user");
-      localStorage.removeItem("kitchenjobs_access_token");
     }
+
+    // Clean up legacy auth caches. Authentication and user data are sourced
+    // from HttpOnly cookies and /auth/me, never persistent browser storage.
+    localStorage.removeItem("kitchenjobs_user");
+    localStorage.removeItem("kitchenjobs_access_token");
 
     if (!store.getState().auth.hasHydrated) {
       store.dispatch(setAuthHydrated());

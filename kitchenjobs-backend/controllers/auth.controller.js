@@ -32,6 +32,7 @@ import {
   setRefreshCookie,
 } from "../utils/authCookies.js";
 import { clearCsrfCookie, setCsrfCookie } from "../utils/csrfToken.js";
+import { getVerifiedRequestIp } from "../middlewares/verifiedProxyIp.js";
 import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
 import { hashPassword } from "../utils/passwordSecurity.js";
 import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
@@ -39,9 +40,11 @@ import { welcomeEmail } from "../utils/emailTemplates.js";
 import {
   createRefreshSession,
   hashRefreshToken,
+  rotateRefreshSession,
   revokeRefreshFamily,
   revokeUserRefreshSessions,
 } from "../utils/refreshSessions.js";
+import { resolveDeletionOnAuthentication } from "../utils/accountDeletion.js";
 
 const PUBLIC_ROLES = ["candidate", "recruiter"];
 const OTP_EXPIRY_MINUTES = Number(process.env.REGISTRATION_OTP_EXPIRY_MINUTES || 5);
@@ -208,35 +211,26 @@ const createAndSendEmailVerificationOtp = async (user) => {
 };
 
 
-const isDeletionDeadlinePassed = (user) =>
-  Boolean(user?.deletionScheduledAt && new Date(user.deletionScheduledAt) <= new Date());
-
-const finalizeExpiredAccountDeletion = async (user) => {
-  if (!user || user.status !== "active" || !isDeletionDeadlinePassed(user)) return false;
-
-  user.status = "deleted";
-  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
-  await user.save();
-  return true;
-};
-
-const cancelScheduledAccountDeletion = async (user) => {
-  if (!user || user.status !== "active" || !user.deletionScheduledAt) return false;
-  if (isDeletionDeadlinePassed(user)) return false;
-
-  user.deletionCancelledAt = new Date();
-  user.deletionRequestedAt = undefined;
-  user.deletionScheduledAt = undefined;
-  user.deletionReason = undefined;
-  await user.save();
-  return true;
-};
 const issuePublicAuthSession = async ({ req, res, user }) => {
   const accessToken = generateAccessToken(user);
   const { token: refreshToken } = await createRefreshSession({ user, req });
 
   setAccessCookie(res, accessToken);
   setRefreshCookie(res, refreshToken);
+};
+
+const prepareAndIssuePublicAuthSession = async ({ req, res, user }) => {
+  const deletionState = await resolveDeletionOnAuthentication(user);
+  if (deletionState === "deleted") {
+    res.status(403).json({
+      success: false,
+      code: "ACCOUNT_DELETION_COMPLETED",
+      message: "This account has reached its deletion date and is no longer available.",
+    });
+    return false;
+  }
+  await issuePublicAuthSession({ req, res, user });
+  return true;
 };
 
 const roleLabel = (role) => (role === "recruiter" ? "recruiter" : "candidate");
@@ -327,7 +321,7 @@ const buildRegistrationConsents = (req, source) => {
     jobAlertsAndNewsletter: decision(alertsAccepted, JOB_ALERT_CONSENT_VERSION),
     registrationSource: source,
     recordedAt: now,
-    ipAddress: String(req.ip || "").slice(0, 80),
+    ipAddress: getVerifiedRequestIp(req),
     userAgent: String(req.get("user-agent") || "").slice(0, 500),
   };
 };
@@ -562,7 +556,7 @@ export const verifyRegistrationOtp = async (req, res) => {
     phone: pendingRegistration.phone,
   });
 
-  await issuePublicAuthSession({ req, res, user });
+  if (!(await prepareAndIssuePublicAuthSession({ req, res, user }))) return;
 
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   await sendEmailSafely(
@@ -654,7 +648,7 @@ export const verifyLoginOtp = async (req, res) => {
 
   await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
 
-  await issuePublicAuthSession({ req, res, user });
+  if (!(await prepareAndIssuePublicAuthSession({ req, res, user }))) return;
 
   return res.status(200).json({
     success: true,
@@ -1117,7 +1111,7 @@ export const googleAuth = async (req, res) => {
       isNewGoogleUser = true;
     }
 
-    await issuePublicAuthSession({ req, res, user });
+    if (!(await prepareAndIssuePublicAuthSession({ req, res, user }))) return;
 
     if (isNewGoogleUser) {
       const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
@@ -1187,6 +1181,20 @@ export const refreshSession = async (req, res) => {
   }
 
   if (session.revokedAt) {
+    const rotationGraceMs = Math.min(
+      Math.max(Number(process.env.REFRESH_ROTATION_GRACE_MS || 10_000), 1_000),
+      30_000
+    );
+    if (
+      session.replacedBy &&
+      Date.now() - new Date(session.revokedAt).getTime() <= rotationGraceMs
+    ) {
+      return res.status(409).json({
+        success: false,
+        code: "REFRESH_IN_PROGRESS",
+        message: "A session refresh is already in progress. Please retry once.",
+      });
+    }
     await revokeRefreshFamily(session.familyId);
     clearAccessCookie(res);
     clearRefreshCookie(res);
@@ -1233,16 +1241,19 @@ export const refreshSession = async (req, res) => {
     });
   }
 
-  const { token: nextRefreshToken, session: nextSession } = await createRefreshSession({
+  const rotated = await rotateRefreshSession({
+    currentSession: session,
     user,
     req,
-    familyId: session.familyId,
   });
-
-  session.revokedAt = new Date();
-  session.replacedBy = nextSession._id;
-  session.lastUsedAt = new Date();
-  await session.save();
+  if (!rotated) {
+    return res.status(409).json({
+      success: false,
+      code: "REFRESH_IN_PROGRESS",
+      message: "A session refresh is already in progress. Please retry once.",
+    });
+  }
+  const { token: nextRefreshToken } = rotated;
 
   const accessToken = generateAccessToken(user);
   setAccessCookie(res, accessToken);
@@ -1257,16 +1268,35 @@ export const refreshSession = async (req, res) => {
   });
 };
 export const logout = async (req, res) => {
-  await User.updateOne(
-    { _id: req.user._id },
-    { $inc: { tokenVersion: 1 } }
-  );
+  const refreshToken = req.cookies?.[refreshCookieName];
+  if (refreshToken) {
+    await RefreshSession.updateOne(
+      { tokenHash: hashRefreshToken(refreshToken), user: req.user._id },
+      { $set: { revokedAt: new Date() } }
+    );
+  }
   clearAccessCookie(res);
+  clearRefreshCookie(res);
   clearCsrfCookie(res);
 
   return res.status(200).json({
     success: true,
     message: "Logged out successfully",
+  });
+};
+
+export const logoutAll = async (req, res) => {
+  await User.updateOne(
+    { _id: req.user._id },
+    { $inc: { tokenVersion: 1 } }
+  );
+  await revokeUserRefreshSessions(req.user._id);
+  clearAccessCookie(res);
+  clearRefreshCookie(res);
+  clearCsrfCookie(res);
+  return res.status(200).json({
+    success: true,
+    message: "Logged out from all devices successfully",
   });
 };
 

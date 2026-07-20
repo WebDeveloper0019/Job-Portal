@@ -64,10 +64,12 @@ const recruiterTransactionSchema = new mongoose.Schema(
       type: String,
       enum: [
         "created",
+        "processing",
         "paid",
         "failed",
         "cancelled",
         "refund_requested",
+        "refund_pending",
         "refunded",
         "refund_rejected",
       ],
@@ -75,10 +77,13 @@ const recruiterTransactionSchema = new mongoose.Schema(
       index: true,
     },
     paidAt: Date,
+    processingAt: Date,
     invoice: {
       number: { type: String, trim: true, index: true },
       generatedAt: Date,
       sentAt: Date,
+      details: mongoose.Schema.Types.Mixed,
+      creditNote: mongoose.Schema.Types.Mixed,
     },
     refund: {
       requestedAt: Date,
@@ -88,6 +93,7 @@ const recruiterTransactionSchema = new mongoose.Schema(
       reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
       adminNote: { type: String, trim: true, maxlength: 500 },
       gatewayReference: { type: String, trim: true, maxlength: 120 },
+      settledAt: Date,
     },
     metadata: {
       type: mongoose.Schema.Types.Mixed,

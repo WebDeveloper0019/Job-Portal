@@ -12,9 +12,9 @@ export default function Logo() {
         src="/images/logo/kitchenjobs.svg"
         alt="KitchenJobs.in"
         width={110}
-        height={80}
+        height={110}
         priority
-        className="  object-contain transition duration-300 group-hover:scale-[1.02] "
+        className="h-[110px] w-[110px] object-contain transition duration-300 group-hover:scale-[1.02]"
       />
     </Link>
   );

@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { readRecruiterCart, saveRecruiterCart } from "@/lib/recruiterCart";
 
 const money = (paise) => `₹${Math.round(Number(paise || 0) / 100).toLocaleString("en-IN")}`;
-const labels = { job_plan: "Job listing plan", custom_job: "Custom job listing credits", resume_addon: "Resume Database Access", ai_addon: "AI Hiring Add-on" };
+const labels = { job_plan: "Job listing plan", custom_job: "Custom job listing credits", resume_addon: "Resume Database Access", ai_addon: "Automated Matching Add-on" };
 
 const itemAmount = (item, catalog) => {
   const pricing = catalog?.pricing;
@@ -25,7 +25,7 @@ const itemDescription = (item) => {
   if (item.type === "job_plan") return `${item.planKey} · ${item.billingCycle}`;
   if (item.type === "custom_job") return `${item.jobCredits} job credits · ${item.featuredCredits} featured · ${item.durationDays} days · ${item.customQuestions} custom questions`;
   if (item.type === "resume_addon") return `${item.searches} searches · ${item.unlocks} contact unlocks · ${item.billingCycle}`;
-  if (item.type === "ai_addon") return `${item.credits} AI credits · ${item.billingCycle}`;
+  if (item.type === "ai_addon") return `${item.credits} rules-based match credits · ${item.billingCycle}`;
   return "";
 };
 

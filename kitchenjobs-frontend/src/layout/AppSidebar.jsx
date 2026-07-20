@@ -1,10 +1,11 @@
 ﻿"use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import React, { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "../context/SidebarContext";
+import { getAdminAccess, getAdminHomePath } from "@/lib/adminAccess";
 import {
   LayoutDashboard,
   BriefcaseBusiness,
@@ -24,10 +25,12 @@ const navItems = [
     icon: <LayoutDashboard size={20} />,
     name: "Dashboard",
     path: "/kj-ops-console/dashboard",
+    module: "reports",
   },
   {
     icon: <Users size={20} />,
     name: "Users",
+    module: "users",
     subItems: [
       { name: "Candidates", path: "/kj-ops-console/users/candidates", pro: false },
       { name: "Recruiters", path: "/kj-ops-console/users/recruiters", pro: false },
@@ -37,6 +40,7 @@ const navItems = [
   {
     icon: <BriefcaseBusiness size={20} />,
     name: "Jobs",
+    module: "jobs",
     subItems: [
       { name: "All Jobs", path: "/kj-ops-console/jobs/all", pro: false },
       { name: "Pending Jobs", path: "/kj-ops-console/jobs/pending", pro: false },
@@ -48,10 +52,12 @@ const navItems = [
     icon: <ClipboardList size={20} />,
     name: "Applications",
     path: "/kj-ops-console/applications",
+    module: "applications",
   },
   {
     icon: <Building2 size={20} />,
     name: "Verification",
+    module: "verification",
     subItems: [
       { name: "Recruiter Verification", path: "/kj-ops-console/verification/recruiters", pro: false },
       { name: "Company Documents", path: "/kj-ops-console/verification/documents", pro: false },
@@ -65,6 +71,7 @@ const othersItems = [
   {
     icon: <CreditCard size={20} />,
     name: "Plans & Payments",
+    module: "billing",
     subItems: [
       { name: "Plans", path: "/kj-ops-console/plans-payments/plans", pro: false },
       { name: "Subscriptions", path: "/kj-ops-console/plans-payments/subscriptions", pro: false },
@@ -75,6 +82,7 @@ const othersItems = [
   {
     icon: <ClipboardList size={20} />,
     name: "Notifications",
+    module: "notifications",
     subItems: [
       { name: "Smart Job Alerts", path: "/kj-ops-console/notifications/job-alerts", pro: false },
       { name: "Newsletter", path: "/kj-ops-console/notifications/newsletter", pro: false },
@@ -85,6 +93,7 @@ const othersItems = [
   {
     icon: <BarChart3 size={20} />,
     name: "Reports",
+    module: "reports",
     subItems: [
       { name: "Revenue Reports", path: "/kj-ops-console/reports/revenue", pro: false },
       { name: "User Reports", path: "/kj-ops-console/reports/users", pro: false },
@@ -94,6 +103,7 @@ const othersItems = [
   {
     icon: <Users size={20} />,
     name: "Support",
+    module: "support",
     subItems: [
       { name: "Enquiries", path: "/kj-ops-console/support/enquiries", pro: false },
       { name: "Complaints", path: "/kj-ops-console/support/complaints", pro: false },
@@ -103,6 +113,7 @@ const othersItems = [
   {
     icon: <Settings size={20} />,
     name: "Settings",
+    module: "settings",
     subItems: [
       { name: "Platform Settings", path: "/kj-ops-console/settings", pro: false },
       { name: "Roles & Permissions", path: "/kj-ops-console/settings/roles", pro: false },
@@ -112,6 +123,7 @@ const othersItems = [
   {
     icon: <FileText size={20} />,
     name: "CMS",
+    module: "cms",
     subItems: [
       { name: "Blogs", path: "/kj-ops-console/cms/blogs", pro: false },
       { name: "Add Blog Post", path: "/kj-ops-console/cms/blogs/add", pro: false },
@@ -119,13 +131,23 @@ const othersItems = [
     ],
   },
 ];
-const AppSidebar = () => {
+const AppSidebar = ({ admin }) => {
   const { isExpanded, isMobileOpen, isHovered, setIsHovered, closeMobileSidebar } = useSidebar();
   const pathname = usePathname();
 
   const [openSubmenu, setOpenSubmenu] = useState(null);
   const [subMenuHeight, setSubMenuHeight] = useState({});
   const subMenuRefs = useRef({});
+  const access = useMemo(() => getAdminAccess(admin), [admin]);
+  const visibleNavItems = useMemo(
+    () => navItems.filter((item) => access.unrestricted || access.modules.has(item.module)),
+    [access]
+  );
+  const visibleOtherItems = useMemo(
+    () => othersItems.filter((item) => access.unrestricted || access.modules.has(item.module)),
+    [access]
+  );
+  const homePath = getAdminHomePath(admin);
 
   const isActive = useCallback((path) => path === pathname, [pathname]);
 
@@ -235,7 +257,7 @@ const AppSidebar = () => {
     let submenuMatched = false;
 
     ["main", "others"].forEach((menuType) => {
-      const items = menuType === "main" ? navItems : othersItems;
+      const items = menuType === "main" ? visibleNavItems : visibleOtherItems;
 
       items.forEach((nav, index) => {
         nav.subItems?.forEach((subItem) => {
@@ -249,7 +271,7 @@ const AppSidebar = () => {
 
     if (!submenuMatched) setOpenSubmenu(null);
     /* eslint-enable react-hooks/set-state-in-effect */
-  }, [pathname, isActive]);
+  }, [pathname, isActive, visibleNavItems, visibleOtherItems]);
 
   useEffect(() => {
     if (openSubmenu !== null) {
@@ -277,7 +299,7 @@ const AppSidebar = () => {
           !isExpanded && !isHovered ? "lg:justify-center" : "justify-start"
         }`}
       >
-        <Link href="/kj-ops-console/dashboard" onClick={closeMobileSidebar}>
+        <Link href={homePath} onClick={closeMobileSidebar}>
           {isExpanded || isHovered || isMobileOpen ? (
             <Image
               src="/images/logo/kitchenjobs.svg"
@@ -316,7 +338,7 @@ const AppSidebar = () => {
                 )}
               </h2>
 
-              {renderMenuItems(navItems, "main")}
+              {renderMenuItems(visibleNavItems, "main")}
             </div>
 
             <div>
@@ -334,7 +356,7 @@ const AppSidebar = () => {
                 )}
               </h2>
 
-              {renderMenuItems(othersItems, "others")}
+              {renderMenuItems(visibleOtherItems, "others")}
             </div>
           </div>
         </nav>

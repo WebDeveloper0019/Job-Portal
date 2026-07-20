@@ -13,6 +13,10 @@ const companyMembershipSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 companyMembershipSchema.index({ company: 1, user: 1 }, { unique: true });
+companyMembershipSchema.index(
+  { company: 1, role: 1 },
+  { unique: true, partialFilterExpression: { role: "owner" } }
+);
 companyMembershipSchema.index({ user: 1, status: 1, updatedAt: -1 });
 
 const CompanyMembership = mongoose.model("CompanyMembership", companyMembershipSchema);

@@ -49,7 +49,9 @@ export default function AdminSubscriptionsPage() {
   const reviewRefund = async (item, decision) => {
     const adminNote = window.prompt(`${decision === "approve" ? "Approve" : "Reject"} refund. Add an admin note:`, "");
     if (adminNote === null) return;
-    try { const response = await apiFetch(`/admin/payments/candidate-transactions/${item.id}/refund`, { method: "PATCH", body: JSON.stringify({ decision, adminNote }) }); await readApiJson(response, "Unable to review candidate refund."); setRefundRequests((current) => current.filter((request) => request.id !== item.id)); }
+    const gatewayReference = decision === "approve" ? window.prompt("Enter the confirmed CCAvenue refund reference:", "") : "";
+    if (decision === "approve" && !gatewayReference) return;
+    try { const response = await apiFetch(`/admin/payments/candidate-transactions/${item.id}/refund`, { method: "PATCH", body: JSON.stringify({ decision, adminNote, gatewayReference }) }); await readApiJson(response, "Unable to review candidate refund."); setRefundRequests((current) => current.filter((request) => request.id !== item.id)); }
     catch (requestError) { setError(requestError.message || "Unable to review candidate refund."); }
   };
 

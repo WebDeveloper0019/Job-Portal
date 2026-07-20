@@ -346,11 +346,11 @@ export default function RecruiterApplicationDetailPage() {
       const response = await apiFetch(
         `/recruiter/applications/${applicationId}/ai-insights`
       );
-      const result = await readApiJson(response, "Unable to generate AI insight.");
+      const result = await readApiJson(response, "Unable to generate the rules-based match insight.");
       setAiInsight(result.data?.insight || null);
-      setMessage(result.message || "AI screening insight generated.");
+      setMessage(result.message || "Rules-based match insight generated.");
     } catch (requestError) {
-      setError(requestError.message || "Unable to generate AI insight.");
+      setError(requestError.message || "Unable to generate the rules-based match insight.");
       setBillingAction(
         requestError.status === 402 ||
           /credit|plan|upgrade|subscription/i.test(requestError.message || "")
@@ -491,7 +491,7 @@ export default function RecruiterApplicationDetailPage() {
           </Card>
 
           <Card
-            title="AI Screening"
+            title="Automated Match Scoring"
             action={
               <button
                 type="button"
@@ -504,14 +504,14 @@ export default function RecruiterApplicationDetailPage() {
                 ) : (
                   <Sparkles className="h-4 w-4" />
                 )}
-                {aiLoading ? "Generating..." : "Generate AI insight"}
+                {aiLoading ? "Generating..." : "Generate match insight"}
               </button>
             }
           >
             {!aiInsight ? (
               <div className="rounded-2xl border border-dashed border-orange-200 bg-[#FFFCFA] p-5 text-sm leading-6 text-slate-500">
-                Use AI credits to summarize the applicant, rank role fit, find skill
-                gaps, and prepare better interview questions.
+                Uses one automated match credit for deterministic ATS scoring,
+                role-fit ranking, skill gaps, and suggested interview questions.
               </div>
             ) : (
               <div className="space-y-5">

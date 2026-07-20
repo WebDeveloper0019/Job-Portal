@@ -15,12 +15,23 @@ import {
 } from "./utils/interviewReminders.js";
 import { startJobAlertWorkers, stopJobAlertWorkers } from "./services/jobAlerts/queues.js";
 import { startCandidatePlanOperations, stopCandidatePlanOperations } from "./utils/candidatePlanOperations.js";
+import { startInvoiceDeliveryScheduler, stopInvoiceDeliveryScheduler } from "./utils/invoiceDelivery.js";
+import { startPrivacyOperations, stopPrivacyOperations } from "./utils/privacyOperations.js";
+import { startCandidateAiOperations, stopCandidateAiOperations } from "./utils/candidateAiOperations.js";
+import { validateRuntimeConfiguration } from "./config/validateRuntimeConfiguration.js";
+import { startAdminAuditOutbox, stopAdminAuditOutbox } from "./utils/adminAudit.js";
+import { startOfferReservationCleanup, stopOfferReservationCleanup } from "./utils/offerReservations.js";
+import { validateMongoTransactionCapability } from "./config/mongoTransactionCapability.js";
+import { startPaymentReconciliation, stopPaymentReconciliation } from "./utils/paymentReconciliation.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
 const PORT = process.env.PORT || 5000;
 
+validateRuntimeConfiguration();
+
 await connectDB();
+await validateMongoTransactionCapability();
 const valkeyClient = await connectValkey();
 startInterviewReminderScheduler();
 if (valkeyClient) {
@@ -30,6 +41,12 @@ if (valkeyClient) {
   console.warn("Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only.");
 }
 startCandidatePlanOperations();
+startInvoiceDeliveryScheduler();
+startPrivacyOperations();
+startCandidateAiOperations();
+startAdminAuditOutbox();
+startOfferReservationCleanup();
+startPaymentReconciliation();
 
 const httpServer = createServer(app);
 
@@ -44,6 +61,12 @@ process.on("unhandledRejection", (error) => {
     stopInterviewReminderScheduler();
     await stopJobAlertWorkers();
     stopCandidatePlanOperations();
+    stopInvoiceDeliveryScheduler();
+    stopPrivacyOperations();
+    stopCandidateAiOperations();
+    stopAdminAuditOutbox();
+    stopOfferReservationCleanup();
+    stopPaymentReconciliation();
     await closeValkey();
     process.exit(1);
   });
@@ -63,6 +86,12 @@ const shutdown = (signal) => {
     stopInterviewReminderScheduler();
     await stopJobAlertWorkers();
     stopCandidatePlanOperations();
+    stopInvoiceDeliveryScheduler();
+    stopPrivacyOperations();
+    stopCandidateAiOperations();
+    stopAdminAuditOutbox();
+    stopOfferReservationCleanup();
+    stopPaymentReconciliation();
     await closeValkey();
     process.exit(0);
   });

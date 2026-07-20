@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loader2, Lock, Mail, Save, ShieldCheck, Trash2, Upload, UserCog } from "lucide-react";
-import { apiFetch } from "@/lib/apiClient";
+import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import EmailVerificationControl from "@/components/auth/EmailVerificationControl";
 
@@ -59,6 +59,7 @@ export default function RecruiterAccountSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [deletingLogo, setDeletingLogo] = useState(false);
+  const [schedulingDeletion, setSchedulingDeletion] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -154,7 +155,7 @@ export default function RecruiterAccountSettingsPage() {
     setError("");
     setMessage("");
 
-    if (!form.website.trim().startsWith("https://")) {
+    if (form.website.trim() && !form.website.trim().startsWith("https://")) {
       setError("Company website must start with https://");
       return;
     }
@@ -192,6 +193,40 @@ export default function RecruiterAccountSettingsPage() {
       setError(requestError.message || "Unable to save recruiter settings.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const scheduleAccountDeletion = async () => {
+    if (schedulingDeletion) return;
+    const confirmation = window.prompt(
+      "Account deletion starts a 30-day recovery period. Type DELETE to continue."
+    );
+    if (confirmation !== "DELETE") return;
+    const reason = window.prompt(
+      "Optional: tell us why you are deleting this recruiter account."
+    );
+    if (reason === null) return;
+
+    setSchedulingDeletion(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch("/recruiter/account", {
+        method: "DELETE",
+        body: JSON.stringify({ reason: reason.trim() }),
+      });
+      const result = await readApiJson(
+        response,
+        "Unable to schedule account deletion."
+      );
+      setMessage(result.message || "Account deletion scheduled.");
+      clearClientSession({ code: "ACCOUNT_DELETION_SCHEDULED" });
+      window.setTimeout(() => window.location.assign("/recruiter"), 800);
+    } catch (requestError) {
+      setError(
+        requestError.message || "Unable to schedule account deletion."
+      );
+      setSchedulingDeletion(false);
     }
   };
 
@@ -382,6 +417,30 @@ export default function RecruiterAccountSettingsPage() {
               <Link href="/forgot-password" className="inline-flex h-11 items-center justify-center rounded-md border border-[#F97316] px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50">
                 Reset password
               </Link>
+            </div>
+          </section>
+
+          <section className="rounded-lg border border-red-200 bg-red-50/40">
+            <div className="flex items-center gap-3 border-b border-red-100 px-6 py-4">
+              <Trash2 className="text-red-600" size={20} />
+              <h2 className="text-lg font-semibold text-red-900">Danger zone</h2>
+            </div>
+            <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="font-medium text-gray-900">Delete recruiter account</p>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-600">
+                  Your account will become private immediately and will be permanently erased or anonymized after 30 days. Signing in during the recovery period cancels the request. If this workspace has other active members, transfer company ownership first.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={scheduleAccountDeletion}
+                disabled={schedulingDeletion}
+                className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-md border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-60"
+              >
+                {schedulingDeletion ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                {schedulingDeletion ? "Scheduling..." : "Delete account"}
+              </button>
             </div>
           </section>
 

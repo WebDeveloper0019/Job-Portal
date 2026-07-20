@@ -11,7 +11,7 @@ import {
 export default function JobCard({ job }) {
   return (
     <Link
-      href={`/jobs/${job.id}`}
+      href={`/jobs/${job.slug}`}
       className="kj-card-interactive group relative flex h-full min-h-[300px] flex-col overflow-hidden p-5"
     >
       <div className="absolute -right-14 -top-14 h-32 w-32 rounded-full bg-orange-100/60 blur-2xl transition group-hover:bg-orange-200/70" />

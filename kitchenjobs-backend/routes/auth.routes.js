@@ -5,6 +5,7 @@ import {
   googleAuth,
   login,
   logout,
+  logoutAll,
   refreshSession,
   register,
   resetPasswordWithOtp,
@@ -37,6 +38,7 @@ router.post("/email/verify-otp", protect, verifyEmailVerificationOtp);
 router.post("/google", googleAuth);
 router.post("/refresh", refreshSession);
 router.post("/logout", protect, logout);
+router.post("/logout-all", protect, logoutAll);
 router.get("/csrf", getCsrfToken);
 router.get("/me", protect, getMe);
 

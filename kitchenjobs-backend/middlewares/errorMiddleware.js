@@ -35,7 +35,24 @@ export const errorMiddleware = (err, req, res, next) => {
   const isServerError = statusCode >= 500;
 
   if (isServerError) {
-    console.error(`[${req.method} ${req.originalUrl}]`, err);
+    console.error(
+      JSON.stringify({
+        level: "error",
+        event: "request_error",
+        requestId: req.requestId,
+        method: req.method,
+        path: req.originalUrl?.split("?")[0],
+        statusCode,
+        code,
+        message: err.message,
+        stack: err.stack,
+      })
+    );
+  }
+
+  const retryAfter = Number(err.retryAfter);
+  if (Number.isFinite(retryAfter) && retryAfter > 0) {
+    res.setHeader("Retry-After", String(Math.min(Math.ceil(retryAfter), 3600)));
   }
 
   res.status(statusCode).json({
@@ -45,6 +62,7 @@ export const errorMiddleware = (err, req, res, next) => {
         ? "Something went wrong on our side. Please try again shortly."
         : message || "Something went wrong. Please try again.",
     ...(code && { code }),
+    ...(req.requestId && { requestId: req.requestId }),
     ...(fieldErrors && { fieldErrors }),
     ...(err.details && !isServerError && { details: err.details }),
     ...(process.env.NODE_ENV === "development" && {

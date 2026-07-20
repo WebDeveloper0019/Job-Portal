@@ -53,6 +53,23 @@ const refreshSessionSchema = new mongoose.Schema(
       ref: "RefreshSession",
       default: null,
     },
+    rotationId: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    rotationStartedAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    rotatedFrom: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "RefreshSession",
+      default: undefined,
+      unique: true,
+      sparse: true,
+    },
   },
   { timestamps: true }
 );

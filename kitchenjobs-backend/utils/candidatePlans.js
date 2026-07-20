@@ -9,15 +9,15 @@ dayjs.extend(timezone);
 export const CANDIDATE_PLAN_CATALOG = Object.freeze({
   free: {
     key: "free", name: "Free", monthlyAmount: 0, yearlyAmount: 0,
-    entitlements: { applicationsPerDay: 25, resumeUpload: true, resumeTemplateIds: ["classic", "compact"], resumePdfPrintsPerMonth: 0, aiResumeBuilder: false, atsResumeScore: false, resumeRewrite: false, coverLetterGenerator: false, interviewPrepAi: false, careerGuidanceAi: false, priorityApplications: false, premiumProfileBadge: false },
+    entitlements: { applicationsPerDay: 25, resumeUpload: true, resumeTemplateIds: ["classic", "compact"], resumePdfPrintsPerMonth: 0, aiRequestsPerMonth: 0, aiResumeBuilder: false, atsResumeScore: false, resumeRewrite: false, coverLetterGenerator: false, interviewPrepAi: false, careerGuidanceAi: false, priorityApplications: false, premiumProfileBadge: false },
   },
   pro: {
     key: "pro", name: "Pro", monthlyAmount: 19900, yearlyAmount: 149900,
-    entitlements: { applicationsPerDay: 100, resumeUpload: true, resumeTemplateIds: ["classic", "compact", "modern"], resumePdfPrintsPerMonth: 5, aiResumeBuilder: true, atsResumeScore: true, resumeRewrite: true, coverLetterGenerator: false, interviewPrepAi: false, careerGuidanceAi: false, priorityApplications: true, premiumProfileBadge: false },
+    entitlements: { applicationsPerDay: 100, resumeUpload: true, resumeTemplateIds: ["classic", "compact", "modern"], resumePdfPrintsPerMonth: 5, aiRequestsPerMonth: 20, aiResumeBuilder: true, atsResumeScore: true, resumeRewrite: true, coverLetterGenerator: false, interviewPrepAi: false, careerGuidanceAi: false, priorityApplications: true, premiumProfileBadge: false },
   },
   premium: {
     key: "premium", name: "Premium", monthlyAmount: 49900, yearlyAmount: 499900,
-    entitlements: { applicationsPerDay: null, resumeUpload: true, resumeTemplateIds: ["classic", "compact", "modern", "minimal"], resumePdfPrintsPerMonth: 20, aiResumeBuilder: true, atsResumeScore: true, resumeRewrite: true, coverLetterGenerator: true, interviewPrepAi: true, careerGuidanceAi: true, priorityApplications: true, premiumProfileBadge: true },
+    entitlements: { applicationsPerDay: null, resumeUpload: true, resumeTemplateIds: ["classic", "compact", "modern", "minimal"], resumePdfPrintsPerMonth: 20, aiRequestsPerMonth: 100, aiResumeBuilder: true, atsResumeScore: true, resumeRewrite: true, coverLetterGenerator: true, interviewPrepAi: true, careerGuidanceAi: true, priorityApplications: true, premiumProfileBadge: true },
   },
 });
 
@@ -32,13 +32,14 @@ export const getActiveCandidatePlan = (plan = {}) => {
   return { ...CANDIDATE_PLAN_CATALOG[key], billingCycle: key === "free" ? "free" : plan.billingCycle, startedAt: plan.startedAt, expiresAt: expired ? null : plan.expiresAt };
 };
 
-export const quoteCandidatePlan = (planKey, billingCycle) => {
+export const quoteCandidatePlan = (planKey, billingCycle, catalogPlan) => {
   const key = normalizeCandidatePlanKey(planKey);
   if (key === "free" || !["monthly", "yearly"].includes(billingCycle)) {
     throw new ApiError(400, "Select a paid candidate plan and billing cycle.");
   }
-  const plan = CANDIDATE_PLAN_CATALOG[key];
-  return { ...plan, billingCycle, amount: billingCycle === "yearly" ? plan.yearlyAmount : plan.monthlyAmount, currency: "inr" };
+  const plan = catalogPlan || CANDIDATE_PLAN_CATALOG[key];
+  const amount = plan.amount ?? (billingCycle === "yearly" ? plan.yearlyAmount : plan.monthlyAmount);
+  return { ...plan, billingCycle, amount, currency: "inr" };
 };
 
 export const getCandidateApplicationPeriodStart = (plan = {}) => {

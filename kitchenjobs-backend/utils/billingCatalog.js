@@ -83,8 +83,8 @@ export const quoteRecruiterCart = (rawItems = []) => {
     }
 
     if (type === "ai_addon") {
-      const credits = safeInteger(rawItem.credits, "AI credit quantity", RECRUITER_PRODUCTS.aiHiring.credits);
-      return { type, billingCycle: cycle, name: "AI Hiring Add-on", amount: withAnnualPrice(aiPrices[credits], cycle), entitlements: { credits: withAnnualValue(credits, cycle) } };
+      const credits = safeInteger(rawItem.credits, "automated match credit quantity", RECRUITER_PRODUCTS.aiHiring.credits);
+      return { type, billingCycle: cycle, name: "Automated Matching Add-on", amount: withAnnualPrice(aiPrices[credits], cycle), entitlements: { credits: withAnnualValue(credits, cycle) }, scoringMethod: "deterministic_rules_v1" };
     }
 
     throw new ApiError(400, "Choose a valid billing product.");

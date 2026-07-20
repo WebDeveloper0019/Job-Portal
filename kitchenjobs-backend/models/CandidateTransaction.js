@@ -11,10 +11,11 @@ const candidateTransactionSchema = new mongoose.Schema({
   provider: { type: String, enum: ["ccavenue"], default: "ccavenue" },
   providerSessionId: { type: String, required: true, trim: true },
   providerPaymentIntentId: { type: String, trim: true },
-  status: { type: String, enum: ["created", "paid", "failed", "cancelled", "refund_requested", "refunded", "refund_rejected"], default: "created", index: true },
+  status: { type: String, enum: ["created", "processing", "paid", "failed", "cancelled", "refund_requested", "refund_pending", "refunded", "refund_rejected"], default: "created", index: true },
   paidAt: Date,
-  invoice: { number: { type: String, trim: true, index: true }, generatedAt: Date },
-  refund: { requestedAt: Date, requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, reason: { type: String, trim: true, maxlength: 500 }, reviewedAt: Date, reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, adminNote: { type: String, trim: true, maxlength: 500 } },
+  processingAt: Date,
+  invoice: { number: { type: String, trim: true, index: true }, generatedAt: Date, sentAt: Date, details: mongoose.Schema.Types.Mixed, creditNote: mongoose.Schema.Types.Mixed },
+  refund: { requestedAt: Date, requestedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, reason: { type: String, trim: true, maxlength: 500 }, reviewedAt: Date, reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" }, adminNote: { type: String, trim: true, maxlength: 500 }, gatewayReference: { type: String, trim: true, maxlength: 120 }, settledAt: Date },
   metadata: { type: mongoose.Schema.Types.Mixed, default: {} },
 }, { timestamps: true });
 

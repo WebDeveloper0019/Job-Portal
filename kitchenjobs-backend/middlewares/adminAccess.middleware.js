@@ -41,20 +41,23 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
   ).lean();
 };
 
+export const getAdminAccessAssignment = async (adminUser) => {
+  if (!adminUser?._id || adminUser.role !== "admin") return null;
+  return (
+    (await AdminAssignment.findOne({
+      adminUser: adminUser._id,
+      status: "active",
+    }).lean()) || (await ensureOwnerAssignmentForFirstAdmin(adminUser))
+  );
+};
+
 export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
   try {
     if (!req.user?._id || req.user.role !== "admin") {
       return next(new ApiError(403, "Admin access required."));
     }
 
-    let assignment = await AdminAssignment.findOne({
-      adminUser: req.user._id,
-      status: "active",
-    }).lean();
-
-    if (!assignment) {
-      assignment = await ensureOwnerAssignmentForFirstAdmin(req.user);
-    }
+    const assignment = await getAdminAccessAssignment(req.user);
 
     if (!assignment) {
       return next(

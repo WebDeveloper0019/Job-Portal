@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
+import { buildInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import Image from "next/image";
 import { useState } from "react";
 
@@ -20,17 +21,16 @@ const resourceLinks = [
   { name: "Career Guide", href: "/career-guide" },
   { name: "Resume Tips", href: "/resume-tips" },
   { name: "Interview Tips", href: "/interview-tips" },
-  { name: "Success Stories", href: "/success-stories" },
   { name: "Blog", href: "/blog" },
   { name: "Contact Us", href: "/contact" },
 ];
 
 const employerLinks = [
-  { name: "Hire Talent", href: "/recruiters" },
-  { name: "How It Works", href: "/recruiters#how-it-works" },
-  { name: "Hiring Solutions", href: "/recruiters#solutions" },
-  { name: "Recruiter FAQs", href: "/recruiters#faq" },
-  { name: "Contact Sales", href: "/contact" },
+  { name: "Hire Talent", href: "/recruiter" },
+  { name: "How It Works", href: "/recruiter#how-it-works" },
+  { name: "Hiring Solutions", href: "/hiring-solutions" },
+  { name: "Recruiter FAQs", href: "/recruiter-faqs" },
+  { name: "Contact Sales", href: "/contact-sales" },
 ];
 
 function getItemName(item) {
@@ -38,13 +38,20 @@ function getItemName(item) {
 }
 
 function getItemHref(item) {
-  return item?.href || item?.link || item?.url || "#";
+  const href = item?.href || item?.link || item?.url || "#";
+  return /^\/jobs\/[^/]+$/.test(href) && !href.endsWith("-jobs")
+    ? `${href}-jobs`
+    : href;
 }
 
 function getMegaMenuLinks(menuData, rightKey) {
-  if (!Array.isArray(menuData)) return [];
+  const groups = Array.isArray(menuData)
+    ? menuData
+    : menuData && typeof menuData === "object"
+      ? Object.values(menuData)
+      : [];
 
-  return menuData.flatMap((item) => {
+  return groups.flatMap((item) => {
     const links = [];
 
     if (item?.href || item?.link || item?.url) {
@@ -64,7 +71,19 @@ function getMegaMenuLinks(menuData, rightKey) {
     }
 
     if (Array.isArray(item?.[rightKey])) {
-      links.push(...item[rightKey]);
+      links.push(
+        ...item[rightKey].map((entry) =>
+          typeof entry === "string"
+            ? {
+                label: entry,
+                href:
+                  rightKey === "internships"
+                    ? buildInternshipFilterPath({ keyword: entry })
+                    : "#",
+              }
+            : entry
+        )
+      );
     }
 
     return links;
@@ -177,7 +196,7 @@ lg:hidden
               <Image
                 src="/images/logo/kitchenjobs.svg"
                 alt="KitchenJobs.in"
-                width={190}
+                width={54}
                 height={54}
                 className="h-11 w-auto object-contain"
               />

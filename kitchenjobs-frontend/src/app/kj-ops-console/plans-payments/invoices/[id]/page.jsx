@@ -72,7 +72,8 @@ export default function AdminInvoiceDetailPage() {
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black text-gray-900">Billing information</h2>
           <div className="mt-5 space-y-3 text-sm text-gray-700">
-            <p>Recruiter: <span className="font-black">{invoice.user?.email || invoice.recruiter?.companyName || "-"}</span></p>
+            <p>Account: <span className="font-black capitalize">{invoice.accountType || "recruiter"}</span></p>
+            <p>Customer: <span className="font-black">{invoice.user?.email || invoice.recruiter?.companyName || "-"}</span></p>
             <p>Order ID: <span className="font-black">{invoice.orderId || "-"}</span></p>
             <p>Payment reference: <span className="font-black">{invoice.paymentReference || "-"}</span></p>
             <p>Paid at: <span className="font-black">{formatDate(invoice.paidAt)}</span></p>
@@ -88,6 +89,7 @@ export default function AdminInvoiceDetailPage() {
             <p>Gateway ref: <span className="font-black">{invoice.refund?.gatewayReference || "-"}</span></p>
           </div>
         </div>
+        {invoice.invoice?.details ? <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm xl:col-span-2"><h2 className="text-lg font-black text-gray-900">Tax breakdown</h2><div className="mt-5 grid gap-3 text-sm text-gray-700 sm:grid-cols-2 lg:grid-cols-4"><p>Taxable value: <span className="font-black">{formatCurrency(invoice.invoice.details.totals?.taxableAmount)}</span></p><p>Discount: <span className="font-black">{formatCurrency(invoice.invoice.details.totals?.discount)}</span></p><p>CGST / SGST: <span className="font-black">{formatCurrency((invoice.invoice.details.totals?.cgst || 0) + (invoice.invoice.details.totals?.sgst || 0))}</span></p><p>IGST: <span className="font-black">{formatCurrency(invoice.invoice.details.totals?.igst)}</span></p><p>Customer GSTIN: <span className="font-black">{invoice.invoice.details.customer?.gstin || "B2C / unregistered"}</span></p><p>Place of supply: <span className="font-black">{invoice.invoice.details.placeOfSupply?.state || "-"}</span></p><p>SAC: <span className="font-black">{invoice.invoice.details.lineItems?.[0]?.sac || "-"}</span></p><p>PDF emailed: <span className="font-black">{invoice.invoice?.sentAt ? "Yes" : "Pending retry"}</span></p></div></div> : null}
       </div>
     </div>
   );
