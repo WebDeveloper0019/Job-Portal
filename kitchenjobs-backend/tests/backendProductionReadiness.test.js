@@ -125,6 +125,7 @@ const productionEnvironment = () => {
     SERVER_URL: "https://api.kitchenjobs.example",
     API_PUBLIC_URL: "https://api.kitchenjobs.example/api/v1",
     GEMINI_API_KEY: secret("gemini"),
+    GEMINI_PAID_SERVICE_CONFIRMED: "true",
     MONGO_URI: "mongodb://db.example:27017/kitchenjobs?replicaSet=rs0",
     CCAVENUE_MODE: "live",
     CCAVENUE_MERCHANT_ID: "123456",
