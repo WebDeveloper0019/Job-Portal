@@ -25,9 +25,7 @@ jobs:
       - name: Install backend dependencies
         working-directory: kitchenjobs-backend
         run: npm ci
-        - name: Check Axios Version
-  working-directory: kitchenjobs-frontend
-  run: npm list axios
+
       - name: Run backend tests
         working-directory: kitchenjobs-backend
         run: npm test
