@@ -15,13 +15,16 @@ jobs:
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: kitchenjobs-backend/package-lock.json
+
       - name: Install backend dependencies
         working-directory: kitchenjobs-backend
         run: npm ci
@@ -29,6 +32,7 @@ jobs:
       - name: Run backend tests
         working-directory: kitchenjobs-backend
         run: npm test
+
       - name: Audit production dependencies
         working-directory: kitchenjobs-backend
         run: npm audit --omit=dev --audit-level=high
@@ -36,16 +40,20 @@ jobs:
   database-integration:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: kitchenjobs-backend/package-lock.json
+
       - name: Install backend dependencies
         working-directory: kitchenjobs-backend
         run: npm ci
+
       - name: Start transaction-capable MongoDB
         run: |
           docker run --detach --name kitchenjobs-mongo --publish 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
@@ -63,6 +71,7 @@ jobs:
             sleep 1
           done
           exit 1
+
       - name: Run database-backed integration tests
         working-directory: kitchenjobs-backend
         env:
@@ -71,38 +80,46 @@ jobs:
         run: node --test tests/databaseIntegration.test.js
 
   frontend:
-  runs-on: ubuntu-latest
-  timeout-minutes: 30
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
 
-  steps:
-    - uses: actions/checkout@v4
+    steps:
+      - uses: actions/checkout@v4
 
-    - uses: actions/setup-node@v4
-      with:
-        node-version: 24
-        cache: npm
-        cache-dependency-path: kitchenjobs-frontend/package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: kitchenjobs-frontend/package-lock.json
 
-    - name: Install frontend dependencies
-      working-directory: kitchenjobs-frontend
-      run: npm ci
+      - name: Install frontend dependencies
+        working-directory: kitchenjobs-frontend
+        run: npm ci
 
-    - name: Check Axios Version
-      working-directory: kitchenjobs-frontend
-      run: npm list axios
+      - name: Check Axios Version
+        working-directory: kitchenjobs-frontend
+        run: |
+          echo "===== Axios Version ====="
+          npm list axios
+          echo ""
+          echo "===== npm Version ====="
+          npm --version
+          echo ""
+          echo "===== Node Version ====="
+          node --version
 
-    - name: Lint frontend
-      working-directory: kitchenjobs-frontend
-      run: npm run lint
+      - name: Lint frontend
+        working-directory: kitchenjobs-frontend
+        run: npm run lint
 
-    - name: Build production frontend
-      working-directory: kitchenjobs-frontend
-      env:
-        BACKEND_API_URL: http://127.0.0.1:5000/api/v1
-        PROXY_SHARED_SECRET: ci-only-proxy-secret-that-is-longer-than-thirty-two-characters
-        NEXT_DIST_DIR: .next-ci
-      run: npm run build
+      - name: Build production frontend
+        working-directory: kitchenjobs-frontend
+        env:
+          BACKEND_API_URL: http://127.0.0.1:5000/api/v1
+          PROXY_SHARED_SECRET: ci-only-proxy-secret-that-is-longer-than-thirty-two-characters
+          NEXT_DIST_DIR: .next-ci
+        run: npm run build
 
-    - name: Audit production dependencies
-      working-directory: kitchenjobs-frontend
-      run: npm audit --omit=dev --audit-level=high
+      - name: Audit production dependencies
+        working-directory: kitchenjobs-frontend
+        run: npm audit --omit=dev --audit-level=high
