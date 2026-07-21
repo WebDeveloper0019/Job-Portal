@@ -70,7 +70,7 @@ jobs:
           INTEGRATION_MONGO_URI: mongodb://127.0.0.1:27017/kitchenjobs_codex_test_ci?replicaSet=rs0
         run: node --test tests/databaseIntegration.test.js
 
-frontend:
+  frontend:
   runs-on: ubuntu-latest
   timeout-minutes: 30
 
