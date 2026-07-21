@@ -70,29 +70,39 @@ jobs:
           INTEGRATION_MONGO_URI: mongodb://127.0.0.1:27017/kitchenjobs_codex_test_ci?replicaSet=rs0
         run: node --test tests/databaseIntegration.test.js
 
-  frontend:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: kitchenjobs-frontend/package-lock.json
-      - name: Install frontend dependencies
-        working-directory: kitchenjobs-frontend
-        run: npm ci
-      - name: Lint frontend
-        working-directory: kitchenjobs-frontend
-        run: npm run lint
-      - name: Build production frontend
-        working-directory: kitchenjobs-frontend
-        env:
-          BACKEND_API_URL: http://127.0.0.1:5000/api/v1
-          PROXY_SHARED_SECRET: ci-only-proxy-secret-that-is-longer-than-thirty-two-characters
-          NEXT_DIST_DIR: .next-ci
-        run: npm run build
-      - name: Audit production dependencies
-        working-directory: kitchenjobs-frontend
-        run: npm audit --omit=dev --audit-level=high
+frontend:
+  runs-on: ubuntu-latest
+  timeout-minutes: 30
+
+  steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: kitchenjobs-frontend/package-lock.json
+
+    - name: Install frontend dependencies
+      working-directory: kitchenjobs-frontend
+      run: npm ci
+
+    - name: Check Axios Version
+      working-directory: kitchenjobs-frontend
+      run: npm list axios
+
+    - name: Lint frontend
+      working-directory: kitchenjobs-frontend
+      run: npm run lint
+
+    - name: Build production frontend
+      working-directory: kitchenjobs-frontend
+      env:
+        BACKEND_API_URL: http://127.0.0.1:5000/api/v1
+        PROXY_SHARED_SECRET: ci-only-proxy-secret-that-is-longer-than-thirty-two-characters
+        NEXT_DIST_DIR: .next-ci
+      run: npm run build
+
+    - name: Audit production dependencies
+      working-directory: kitchenjobs-frontend
+      run: npm audit --omit=dev --audit-level=high
