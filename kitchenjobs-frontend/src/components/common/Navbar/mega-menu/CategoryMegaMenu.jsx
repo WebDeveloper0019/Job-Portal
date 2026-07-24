@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 
@@ -16,7 +15,6 @@ export default function CategoryMegaMenu({
   secondaryHref,
   leftWidth = "w-[240px]",
 }) {
-   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(
     Object.keys(menuData)[0]
@@ -46,19 +44,19 @@ export default function CategoryMegaMenu({
       onMouseEnter={openMenu}
       onMouseLeave={closeMenu}
     >
-     <div
-  className="flex items-center gap-1 cursor-pointer text-[15px] font-medium text-gray-700 hover:text-[#F97316] transition-colors"
-  onClick={() => router.push("/jobs")}
->
-  {title}
+      <Link
+        href="/jobs"
+        className="flex items-center gap-1 text-[15px] font-medium text-gray-700 transition-colors hover:text-[#F97316]"
+      >
+        {title}
 
-  <ChevronDown
-    size={16}
-    className={`transition-transform duration-300 ${
-      open ? "rotate-180" : ""
-    }`}
-  />
-</div>
+        <ChevronDown
+          size={16}
+          className={`transition-transform duration-300 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </Link>
 
       {open && (
         <div className="absolute left-1/2 -translate-x-1/3 top-full mt-2 flex w-[82vw] max-w-[760px] bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.14)] border border-orange-100 overflow-hidden z-[999]">

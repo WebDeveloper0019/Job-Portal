@@ -60,10 +60,10 @@ export default function RecruiterMegaMenu({
 
             <div className="mt-5 rounded-2xl bg-white/70 p-3">
               <Image
-                src="/images/recruiter-mega-menu.png"
-                alt="Recruiter hiring dashboard preview"
-                width={260}
-                height={220}
+                src="/images/recruiter-illustration.webp"
+                alt="Recruiter reviewing hospitality candidates"
+                width={720}
+                height={480}
                 className="h-auto w-full object-contain"
               />
             </div>

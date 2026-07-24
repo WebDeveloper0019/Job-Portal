@@ -4,6 +4,7 @@ import { Suspense, useEffect } from "react";
 import Link from "next/link";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import SimpleLoader from "@/components/ui/kitchen/SimpleLoader";
 
 function PaymentResult() {
   const searchParams = useSearchParams();
@@ -32,5 +33,13 @@ function PaymentResult() {
 }
 
 export default function CandidatePaymentResultPage() {
-  return <Suspense fallback={null}><PaymentResult /></Suspense>;
+  return (
+    <Suspense
+      fallback={
+        <SimpleLoader label="Confirming your payment..." fullHeight />
+      }
+    >
+      <PaymentResult />
+    </Suspense>
+  );
 }

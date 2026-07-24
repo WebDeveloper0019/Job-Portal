@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { buildInternshipFilterPath } from "@/lib/internshipFilterUrl";
 
 export default function MegaMenu({
@@ -15,8 +14,6 @@ export default function MegaMenu({
   browseHref,
   leftWidth = "w-[280px]",
 }) {
-  const router = useRouter();
-
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(
     Object.keys(menuData)[0]
@@ -46,19 +43,19 @@ export default function MegaMenu({
       onMouseEnter={openMenu}
       onMouseLeave={closeMenu}
     >
-     <div
-  className="flex items-center gap-1 cursor-pointer text-[15px] font-medium text-gray-700 hover:text-[#F97316] transition-colors"
-  onClick={() => router.push("/internships")}
->
-  {title}
+      <Link
+        href="/internships"
+        className="flex items-center gap-1 text-[15px] font-medium text-gray-700 transition-colors hover:text-[#F97316]"
+      >
+        {title}
 
-  <ChevronDown
-    size={16}
-    className={`transition-transform duration-300 ${
-      open ? "rotate-180" : ""
-    }`}
-  />
-</div>
+        <ChevronDown
+          size={16}
+          className={`transition-transform duration-300 ${
+            open ? "rotate-180" : ""
+          }`}
+        />
+      </Link>
 
       {open && (
         <div
