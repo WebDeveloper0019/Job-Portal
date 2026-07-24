@@ -16,14 +16,9 @@ export async function proxy(request) {
   const { pathname } = request.nextUrl;
   const adminLoginPath = "/kj-ops-access";
   const adminConsolePath = "/kj-ops-console";
-  const nonce = btoa(crypto.randomUUID());
   const contentSecurityPolicy = createContentSecurityPolicy({
-    nonce,
     isDevelopment: process.env.NODE_ENV !== "production",
   });
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-nonce", nonce);
-  requestHeaders.set("Content-Security-Policy", contentSecurityPolicy);
 
   const secure = (response) => {
     response.headers.set("Content-Security-Policy", contentSecurityPolicy);
@@ -31,9 +26,7 @@ export async function proxy(request) {
   };
   const next = () =>
     secure(
-      NextResponse.next({
-        request: { headers: requestHeaders },
-      })
+      NextResponse.next()
     );
   const redirect = (path) =>
     secure(NextResponse.redirect(new URL(path, request.url)));
@@ -117,9 +110,7 @@ export async function proxy(request) {
   url.searchParams.set("prettyPath", pathname);
 
   return secure(
-    NextResponse.rewrite(url, {
-      request: { headers: requestHeaders },
-    })
+    NextResponse.rewrite(url)
   );
 }
 

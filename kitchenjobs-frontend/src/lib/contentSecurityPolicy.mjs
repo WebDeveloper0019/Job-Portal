@@ -8,6 +8,7 @@ export const createContentSecurityPolicy = ({ nonce, isDevelopment }) =>
       "'self'",
       nonce && `'nonce-${nonce}'`,
       nonce && "'strict-dynamic'",
+      !nonce && "'unsafe-inline'",
       "https://accounts.google.com",
       "https://apis.google.com",
       "https://*.googlesyndication.com",
