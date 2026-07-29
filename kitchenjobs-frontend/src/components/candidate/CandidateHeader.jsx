@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -32,6 +32,7 @@ import MegaMenu from "../common/Navbar/mega-menu/MegaMenu";
 import CategoryMegaMenu from "../common/Navbar/mega-menu/CategoryMegaMenu";
 import DashboardNotificationButton from "../common/DashboardNotificationButton";
 import { CandidateLanguageSwitcher, useCandidateLanguage } from "./CandidateLanguageProvider";
+import { useCandidateDashboard } from "./CandidateDashboardProvider";
 
 const companyLinks = [
   { name: "Top Hotels", href: "/companies?businessType=hotel" },
@@ -91,7 +92,16 @@ export default function CandidateHeader() {
   const router = useRouter();
   const dispatch = useAppDispatch();
   const [open, setOpen] = useState(false);
-  const [dashboardStats, setDashboardStats] = useState({ totalApplications: 0, shortlisted: 0, savedJobs: 0, profileCompletion: 0 });
+  const openerRef = useRef(null);
+  const drawerRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const { data: dashboardData } = useCandidateDashboard();
+  const dashboardStats = {
+    totalApplications: Number(dashboardData?.stats?.totalApplications) || 0,
+    shortlisted: Number(dashboardData?.stats?.shortlisted) || 0,
+    savedJobs: Number(dashboardData?.stats?.savedJobs) || 0,
+    profileCompletion: Number(dashboardData?.profile?.profileCompletion) || 0,
+  };
   const { t } = useCandidateLanguage();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isClient = useSyncExternalStore(
@@ -135,34 +145,45 @@ export default function CandidateHeader() {
 
 
   useEffect(() => {
-    if (!isAuthReady || user?.role !== "candidate") return;
+    if (!open) return undefined;
 
-    let active = true;
+    const previousOverflow = document.body.style.overflow;
+    const opener = openerRef.current;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
 
-    const loadDashboardStats = async () => {
-      try {
-        const response = await apiFetch("/candidate/dashboard");
-        const result = await response.json().catch(() => ({}));
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        return;
+      }
 
-        if (!active || !response.ok || !result.success) return;
-
-        setDashboardStats({
-          totalApplications: Number(result.data?.stats?.totalApplications) || 0,
-          shortlisted: Number(result.data?.stats?.shortlisted) || 0,
-          savedJobs: Number(result.data?.stats?.savedJobs) || 0,
-          profileCompletion: Number(result.data?.profile?.profileCompletion) || 0,
-        });
-      } catch {
-        // Keep zero/cached values if stats cannot load.
+      if (event.key !== "Tab" || !drawerRef.current) return;
+      const focusable = Array.from(
+        drawerRef.current.querySelectorAll(
+          'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
-    loadDashboardStats();
-
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      active = false;
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      opener?.focus();
     };
-  }, [isAuthReady, user?.role]);
+  }, [open]);
   const handleLogout = async () => {
     try {
       await apiFetch("/auth/logout", {
@@ -234,6 +255,7 @@ export default function CandidateHeader() {
               </div>
 
               <button
+                ref={openerRef}
                 type="button"
                 onClick={() => setOpen(true)}
                 className="
@@ -321,6 +343,8 @@ export default function CandidateHeader() {
         <button
           type="button"
           onClick={() => setOpen(false)}
+          aria-label="Close candidate menu"
+          tabIndex={open ? 0 : -1}
           className={`
             absolute inset-0 bg-black/40 backdrop-blur-[2px]
             transition-opacity duration-300
@@ -329,6 +353,10 @@ export default function CandidateHeader() {
         />
 
         <aside
+          ref={drawerRef}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="candidate-menu-title"
           className={`
             absolute right-0 top-0 flex h-full w-[380px] max-w-[92vw] flex-col
             bg-white
@@ -340,7 +368,7 @@ export default function CandidateHeader() {
           <div className="border-b  bg-white px-5 py-5">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#111827]">
+              <h2 id="candidate-menu-title" className="text-lg font-bold text-[#111827]">
                 {t("candidateMenu")}
               </h2>
               <p className="text-sm text-gray-500">
@@ -349,8 +377,10 @@ export default function CandidateHeader() {
             </div>
 
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={() => setOpen(false)}
+              aria-label="Close candidate menu"
               className="flex h-10 w-10 items-center justify-center rounded-xl  text-[#F97316] transition hover:bg-orange-100"
             >
               <X size={20} />
@@ -474,7 +504,7 @@ export default function CandidateHeader() {
                       {t(item.descriptionKey)}
                     </span>
                   </span>
-                  {countByName[item.name] !== undefined ? (
+                  {countByName[item.key] !== undefined ? (
                     <span
                       className={`rounded-full px-2.5 py-1 text-xs font-black ${
                         isActive

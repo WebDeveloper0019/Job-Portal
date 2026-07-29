@@ -147,6 +147,8 @@ const parseSalaryAmount = (value, label = "salary") => {
 const sanitizeJobPreferences = (preferences = {}) => {
   const salaryPeriod =
     preferences.salaryPeriod === "yearly" ? "yearly" : "monthly";
+  const currentSalaryPeriod =
+    preferences.currentSalaryPeriod === "yearly" ? "yearly" : "monthly";
   const expectedSalaryMin = parseSalaryAmount(
     preferences.expectedSalaryMin,
     "minimum expected salary"
@@ -180,6 +182,7 @@ const sanitizeJobPreferences = (preferences = {}) => {
     expectedSalaryMax,
     currentSalary,
     salaryPeriod,
+    currentSalaryPeriod,
     noticePeriod: sanitizeText(preferences.noticePeriod, 60),
   };
 };

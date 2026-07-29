@@ -80,6 +80,11 @@ const jobPreferencesSchema = new mongoose.Schema(
       enum: ["monthly", "yearly"],
       default: "monthly",
     },
+    currentSalaryPeriod: {
+      type: String,
+      enum: ["monthly", "yearly"],
+      default: "monthly",
+    },
     jobTypes: [
       {
         type: String,

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   BriefcaseBusiness,
   CalendarDays,
@@ -457,7 +457,7 @@ const mapCandidateToForm = (candidate, authUser) => {
     cuisineSpecialization: joinList(candidate?.cuisineSpecializations),
     preferredWorkplace: joinList(preferences.preferredWorkplaces),
     currentSalary: preferences.currentSalary ? String(preferences.currentSalary) : "",
-    currentSalaryPeriod: preferences.salaryPeriod || "monthly",
+    currentSalaryPeriod: preferences.currentSalaryPeriod || "monthly",
     openToRelocate: Boolean(preferences.willingToRelocate),
     openToLiveIn: Boolean(preferences.openToLiveIn),
     languagesText: joinList(candidate?.languages),
@@ -545,7 +545,7 @@ const hasData = (section, data) => {
 };
 
 export default function CandidateProfilePage() {
-  const { t } = useCandidateLanguage();
+  const { t, language, setLanguage } = useCandidateLanguage();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
@@ -562,7 +562,6 @@ export default function CandidateProfilePage() {
   const [skillInput, setSkillInput] = useState("");
   const [isSimpleModeOpen, setIsSimpleModeOpen] = useState(true);
   const [simpleStep, setSimpleStep] = useState(0);
-  const [simpleLanguage, setSimpleLanguage] = useState("hinglish");
   const [simpleModeMessage, setSimpleModeMessage] = useState("");
   const [formData, setFormData] = useState(defaultProfile);
   const [masterData, setMasterData] = useState({
@@ -576,6 +575,8 @@ export default function CandidateProfilePage() {
   const avatarInputRef = useRef(null);
   const resumeInputRef = useRef(null);
   const cachedProfileAppliedRef = useRef(false);
+  const suggestionTimersRef = useRef({});
+  const suggestionRequestsRef = useRef({});
 
   const normalizeSuggestionNames = (items = []) =>
     items
@@ -600,7 +601,7 @@ export default function CandidateProfilePage() {
   const displayRole = formData.currentRole || formData.preferredRole || "Job seeker";
   const displayLocation = formData.city || formData.preferredLocation || "Location not added";
   const checklist = useMemo(() => normalizeChecklistScores(buildChecklist(formData)), [formData]);
-  const completion = useMemo(() => calculateChecklistCompletion(checklist), [checklist]);
+  const completion = Math.min(100, Math.max(0, Number(formData.profileCompletion) || 0));
   const missingItems = useMemo(() => checklist.filter((item) => !item.done), [checklist]);
   const visibleChecklist = useMemo(() => {
     const completed = checklist.filter((item) => item.done);
@@ -710,20 +711,42 @@ export default function CandidateProfilePage() {
   }, [formData.country, searchMasterData]);
 
   const updateSuggestions = useCallback(
-    async (type, q, extra = {}) => {
-      const suggestions = await searchMasterData(type, q, extra);
-      if (!suggestions.length) return;
-      const keyMap = {
-        city: "cities",
-        institute: "institutes",
-        company: "companies",
-        job_role: "roles",
-        skill: "skills",
-      };
-      const key = keyMap[type];
-      if (key) setMasterData((current) => ({ ...current, [key]: suggestions }));
+    (type, q, extra = {}) => {
+      window.clearTimeout(suggestionTimersRef.current[type]);
+      const requestId = (suggestionRequestsRef.current[type] || 0) + 1;
+      suggestionRequestsRef.current[type] = requestId;
+
+      suggestionTimersRef.current[type] = window.setTimeout(async () => {
+        const suggestions = await searchMasterData(type, q, extra);
+        if (
+          suggestionRequestsRef.current[type] !== requestId ||
+          !suggestions.length
+        ) {
+          return;
+        }
+        const keyMap = {
+          city: "cities",
+          institute: "institutes",
+          company: "companies",
+          job_role: "roles",
+          skill: "skills",
+        };
+        const key = keyMap[type];
+        if (key) {
+          setMasterData((current) => ({ ...current, [key]: suggestions }));
+        }
+      }, 300);
     },
     [searchMasterData]
+  );
+
+  useEffect(
+    () => () => {
+      Object.values(suggestionTimersRef.current).forEach((timer) =>
+        window.clearTimeout(timer)
+      );
+    },
+    []
   );
 
   useEffect(() => {
@@ -803,8 +826,16 @@ export default function CandidateProfilePage() {
     }
   };
 
-  const markNoResume = () => {
-    setSimpleModeMessage("No problem. Aapki profile details se recruiter ko kaam ki information mil jayegi. Resume baad me bana sakte ho.");
+  const markNoResume = async () => {
+    try {
+      const saved = await persistProfile();
+      if (!saved) return;
+      setSimpleModeMessage(
+        "Profile saved without a resume. You can upload one later from this page."
+      );
+    } catch (error) {
+      setProfileError(getUserSafeErrorMessage(error));
+    }
   };
 
   const persistProfile = async (nextData = formData) => {
@@ -813,8 +844,27 @@ export default function CandidateProfilePage() {
     const expectedSalaryMin = normalizeSalaryValue(nextData.expectedSalaryMin);
     const expectedSalaryMax = normalizeSalaryValue(nextData.expectedSalaryMax);
     if (expectedSalaryMin !== undefined && expectedSalaryMax !== undefined && expectedSalaryMax < expectedSalaryMin) {
-      setProfileError("Maximum expected salary must be higher than minimum expected salary.");
-      return;
+      throw new Error("Maximum expected salary must be higher than minimum expected salary.");
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    if (nextData.dateOfBirth && nextData.dateOfBirth > today) {
+      throw new Error("Birthday cannot be in the future.");
+    }
+    if (
+      nextData.experienceStartDate &&
+      nextData.experienceEndDate &&
+      nextData.experienceEndDate < nextData.experienceStartDate
+    ) {
+      throw new Error("Work end date cannot be earlier than the start date.");
+    }
+    const invalidEducation = nextData.educationEntries?.some(
+      (entry) =>
+        entry.startYear &&
+        entry.endYear &&
+        Number(entry.endYear) < Number(entry.startYear)
+    );
+    if (invalidEducation) {
+      throw new Error("Education end year cannot be earlier than the start year.");
     }
     const currentSalary = normalizeSalaryValue(nextData.currentSalary);
     setIsSavingProfile(true);
@@ -858,6 +908,7 @@ export default function CandidateProfilePage() {
             shiftTypes: nextData.preferredShift ? [nextData.preferredShift] : [],
             preferredWorkplaces: splitList(nextData.preferredWorkplace),
             currentSalary,
+            currentSalaryPeriod: nextData.currentSalaryPeriod || "monthly",
             noticePeriod: nextData.noticePeriod || undefined,
             availableFrom: nextData.availableFrom || undefined,
             availabilityStatus: nextData.availabilityStatus || "actively_looking",
@@ -1116,7 +1167,7 @@ export default function CandidateProfilePage() {
         formData={formData}
         isOpen={isSimpleModeOpen}
         step={simpleStep}
-        language={simpleLanguage}
+        language={language}
         cityOptions={cityOptions}
         roleOptions={roleOptions}
         skillOptions={skillOptions}
@@ -1124,7 +1175,7 @@ export default function CandidateProfilePage() {
         isSaving={isSavingProfile}
         onToggleOpen={() => setIsSimpleModeOpen((value) => !value)}
         onStepChange={setSimpleStep}
-        onLanguageChange={setSimpleLanguage}
+        onLanguageChange={setLanguage}
         onUpdate={updateSimpleProfile}
         onToggleSkill={toggleSimpleSkill}
         onUpdateSuggestions={updateSuggestions}
@@ -1268,70 +1319,106 @@ function EasyProfileSetup({
   onNoResume,
 }) {
   const [voiceStatus, setVoiceStatus] = useState("");
+  const recognitionRef = useRef(null);
   const safeStep = Math.min(Math.max(step, 0), 5);
   const cityChips = [...new Set([...(cityOptions || []), "Delhi", "Gurgaon", "Noida", "Mumbai", "Bengaluru", "Goa"].filter(Boolean))].slice(0, 10);
   const roleChips = [...new Set([...(roleOptions || []), ...simpleRoleOptions].filter(Boolean))].slice(0, 14);
   const skillChips = [...new Set([...simpleSkillOptions, ...(skillOptions || [])].filter(Boolean))].slice(0, 14);
   const isHindi = language === "hi";
+  const isEnglish = language === "en";
+  const localized = (english, hindi, hinglish) =>
+    isHindi ? hindi : isEnglish ? english : hinglish;
 
   const copy = {
-    badge: isHindi ? "\u0906\u0938\u093e\u0928 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932" : "Easy profile setup",
-    heading: isHindi ? "\u0938\u0930\u0932 \u0924\u0930\u0940\u0915\u093e: \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u091c\u0932\u094d\u0926\u0940 \u092a\u0942\u0930\u0940 \u0915\u0930\u0947\u0902" : "Simple mode: profile jaldi complete karo",
-    subheading: isHindi
-      ? "\u0915\u092e \u091f\u093e\u0907\u092a\u093f\u0902\u0917, \u092c\u0921\u093c\u0947 \u092c\u091f\u0928 \u0914\u0930 \u0939\u093f\u0902\u0926\u0940 \u092e\u0926\u0926\u0964 \u0928\u0940\u091a\u0947 \u092a\u0942\u0930\u0940 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u092d\u0940 \u0930\u0939\u0947\u0917\u0940\u0964"
-      : "Kam typing, bade buttons, Hindi/Hinglish help. Detailed profile neeche same rahega.",
-    hide: isHindi ? "\u0938\u0930\u0932 \u092e\u094b\u0921 \u091b\u0941\u092a\u093e\u090f\u0902" : "Hide simple mode",
-    open: isHindi ? "\u0938\u0930\u0932 \u092e\u094b\u0921 \u0916\u094b\u0932\u0947\u0902" : "Open simple mode",
-    step: isHindi ? "\u0938\u094d\u091f\u0947\u092a" : "Step",
-    of: isHindi ? "\u092e\u0947\u0902 \u0938\u0947" : "of",
-    back: isHindi ? "\u092a\u0940\u091b\u0947" : "Back",
-    save: isHindi ? "\u0938\u0947\u0935 \u0915\u0930\u0947\u0902" : "Save",
-    saving: isHindi ? "\u0938\u0947\u0935 \u0939\u094b \u0930\u0939\u093e \u0939\u0948..." : "Saving...",
-    next: isHindi ? "\u0906\u0917\u0947" : "Next",
-    done: isHindi ? "\u092a\u0942\u0930\u093e \u0915\u0930\u0947\u0902" : "Done",
-    roleVoice: isHindi ? "\u092c\u094b\u0932\u0915\u0930 \u0915\u093e\u092e \u091c\u094b\u0921\u093c\u0947\u0902" : "Role bolkar add karo",
-    cityVoice: isHindi ? "\u092c\u094b\u0932\u0915\u0930 \u0936\u0939\u0930 \u091c\u094b\u0921\u093c\u0947\u0902" : "City bolkar add karo",
+    badge: localized("Easy profile setup", "आसान प्रोफाइल", "Easy profile setup"),
+    heading: localized("Complete your profile quickly", "सरल तरीका: प्रोफाइल जल्दी पूरी करें", "Simple mode: profile jaldi complete karo"),
+    subheading: localized(
+      "Use large buttons and less typing. Your detailed profile remains available below.",
+      "कम टाइपिंग, बड़े बटन और हिंदी मदद। नीचे पूरी प्रोफाइल भी रहेगी।",
+      "Kam typing, bade buttons, Hindi/Hinglish help. Detailed profile neeche same rahega."
+    ),
+    hide: localized("Hide simple mode", "सरल मोड छुपाएं", "Simple mode chhupao"),
+    open: localized("Open simple mode", "सरल मोड खोलें", "Simple mode kholo"),
+    step: localized("Step", "स्टेप", "Step"),
+    of: localized("of", "में से", "of"),
+    back: localized("Back", "पीछे", "Peechhe"),
+    save: localized("Save", "सेव करें", "Save"),
+    saving: localized("Saving...", "सेव हो रहा है...", "Save ho raha hai..."),
+    next: localized("Next", "आगे", "Aage"),
+    done: localized("Done", "पूरा करें", "Done"),
+    roleVoice: localized("Add role by voice", "बोलकर काम जोड़ें", "Role bolkar add karo"),
+    cityVoice: localized("Add city by voice", "बोलकर शहर जोड़ें", "City bolkar add karo"),
     experience: isHindi ? "\u0905\u0928\u0941\u092d\u0935" : "Experience",
     joining: isHindi ? "\u0915\u092c \u091c\u0941\u0921\u093c \u0938\u0915\u0924\u0947 \u0939\u0948\u0902" : "Joining",
     resumeUpload: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902" : "Resume upload karo",
     resumeUploadHelp: isHindi ? "\u0905\u0917\u0930 PDF \u092b\u093e\u0907\u0932 \u0939\u0948 \u0924\u094b \u092f\u0939\u093e\u0902 \u0905\u092a\u0932\u094b\u0921 \u0915\u0930\u0947\u0902\u0964" : "PDF file hai to yahan upload karo.",
     noResume: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948" : "Resume nahi hai",
     noResumeHelp: isHindi ? "\u0915\u094b\u0908 \u092c\u093e\u0924 \u0928\u0939\u0940\u0902\u0964 \u0906\u092a\u0915\u0940 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u091c\u093e\u0928\u0915\u093e\u0930\u0940 recruiter \u0915\u094b \u0926\u093f\u0916\u0947\u0917\u0940\u0964" : "Koi baat nahi. Profile details recruiter ko dikhegi.",
-    voiceUnsupported: isHindi ? "\u0907\u0938 \u092c\u094d\u0930\u093e\u0909\u091c\u093c\u0930 \u092e\u0947\u0902 \u092c\u094b\u0932\u0915\u0930 \u0932\u093f\u0916\u0928\u093e \u0909\u092a\u0932\u092c\u094d\u0927 \u0928\u0939\u0940\u0902 \u0939\u0948\u0964 \u0906\u092a \u092c\u091f\u0928 \u0907\u0938\u094d\u0924\u0947\u092e\u093e\u0932 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964" : "Voice typing is not supported in this browser. Aap buttons use kar sakte ho.",
-    voiceStart: isHindi ? "\u0905\u092c \u092c\u094b\u0932\u0928\u093e \u0936\u0941\u0930\u0942 \u0915\u0930\u0947\u0902..." : "Bolna shuru karo...",
-    voiceAdded: isHindi ? "\u091c\u094b\u0921\u093c \u0926\u093f\u092f\u093e" : "Added",
-    voiceError: isHindi ? "\u0906\u0935\u093e\u091c\u093c \u0928\u0939\u0940\u0902 \u0906 \u092a\u093e\u0908\u0964 \u0926\u094b\u092c\u093e\u0930\u093e \u0915\u094b\u0936\u093f\u0936 \u0915\u0930\u0947\u0902 \u092f\u093e \u092c\u091f\u0928 \u091a\u0941\u0928\u0947\u0902\u0964" : "Voice nahi aa payi. Dobara try karo ya button select karo.",
-    micError: isHindi ? "\u092e\u093e\u0907\u0915 \u0936\u0941\u0930\u0942 \u0928\u0939\u0940\u0902 \u0939\u094b \u092a\u093e\u092f\u093e\u0964 Browser permission check \u0915\u0930\u0947\u0902\u0964" : "Mic start nahi ho paya. Browser permission check karo.",
+    voiceUnsupported: localized("Voice input is not supported in this browser. Select an option instead.", "इस ब्राउज़र में बोलकर लिखना उपलब्ध नहीं है। कृपया विकल्प चुनें।", "Voice input is browser mein supported nahi hai. Option select karo."),
+    voiceStart: localized("Listening… Speak now.", "सुन रहे हैं… अब बोलें।", "Sun raha hai… ab bolo."),
+    voiceAdded: localized("Added", "जोड़ दिया", "Add ho gaya"),
+    voiceError: localized("We could not understand that. Try again or select an option.", "आवाज़ समझ नहीं आई। दोबारा कोशिश करें या विकल्प चुनें।", "Awaaz samajh nahi aayi. Dobara try karo ya option select karo."),
+    micDenied: localized("Microphone permission is blocked. Allow microphone access in browser settings.", "माइक्रोफोन की अनुमति बंद है। ब्राउज़र सेटिंग में अनुमति दें।", "Microphone permission blocked hai. Browser settings mein allow karo."),
+    micError: localized("The microphone could not start. Check browser permission and try again.", "माइक शुरू नहीं हो पाया। ब्राउज़र अनुमति जांचें।", "Mic start nahi hua. Browser permission check karo."),
   };
 
   const stepCopy = [
     {
-      title: isHindi ? "\u0906\u092a \u0915\u094c\u0928 \u0938\u093e \u0915\u093e\u092e \u091a\u093e\u0939\u0924\u0947 \u0939\u0948\u0902?" : "Aap kaunsa kaam chahte ho?",
-      hint: isHindi ? "\u0915\u093e\u092e \u091a\u0941\u0928\u0947\u0902\u0964 \u0938\u0939\u0940 \u0915\u093e\u092e \u0928 \u092e\u093f\u0932\u0947 \u0924\u094b \u092e\u093e\u0907\u0915 \u0938\u0947 \u092c\u094b\u0932 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964" : "Role select karo. Agar exact role na mile to mic se bol sakte ho.",
+      title: localized("What kind of job do you want?", "आप कौन सा काम चाहते हैं?", "Aap kaunsa kaam chahte ho?"),
+      hint: localized("Select a role, or use voice input if it is not listed.", "काम चुनें। सही काम न मिले तो माइक से बोल सकते हैं।", "Role select karo. Exact role na mile to mic se bolo."),
     },
     {
-      title: isHindi ? "\u0906\u092a\u0915\u094b \u0915\u0939\u093e\u0902 \u0928\u094c\u0915\u0930\u0940 \u091a\u093e\u0939\u093f\u090f?" : "Kahan job chahiye?",
-      hint: isHindi ? "\u0936\u0939\u0930 \u091a\u0941\u0928\u0947\u0902\u0964 \u0907\u0938\u0938\u0947 \u0938\u0939\u0940 \u0928\u094c\u0915\u0930\u0940 \u092e\u093f\u0932\u093e\u0928\u0947 \u092e\u0947\u0902 \u092e\u0926\u0926 \u092e\u093f\u0932\u0947\u0917\u0940\u0964" : "Shehar select karo. Ye job matching me kaam aayega.",
+      title: localized("Where do you want to work?", "आपको कहाँ नौकरी चाहिए?", "Kahan job chahiye?"),
+      hint: localized("Select a city to improve your job matches.", "शहर चुनें। इससे सही नौकरी मिलाने में मदद मिलेगी।", "Shehar select karo. Isse job matching better hogi."),
     },
     {
-      title: isHindi ? "\u0906\u092a\u0915\u094b \u0915\u093f\u0924\u0928\u0940 salary \u091a\u093e\u0939\u093f\u090f?" : "Kitni salary chahiye?",
-      hint: isHindi ? "\u092e\u0939\u0940\u0928\u0947 \u0915\u0940 salary \u091a\u0941\u0928\u0947\u0902\u0964 \u091f\u093e\u0907\u092a \u0915\u0930\u0928\u0947 \u0915\u0940 \u091c\u0930\u0942\u0930\u0924 \u0928\u0939\u0940\u0902\u0964" : "Monthly salary choose karo. Typing ki zarurat nahi.",
+      title: localized("What monthly salary do you expect?", "आपको कितनी मासिक सैलरी चाहिए?", "Kitni monthly salary chahiye?"),
+      hint: localized("Choose a range without typing an amount.", "मासिक सैलरी चुनें। टाइप करने की जरूरत नहीं।", "Monthly salary choose karo. Type karne ki zarurat nahi."),
     },
     {
-      title: isHindi ? "\u0906\u092a\u0915\u094b \u0915\u094c\u0928 \u0938\u093e \u0915\u093e\u092e \u0906\u0924\u093e \u0939\u0948?" : "Aapko kaunsa kaam aata hai?",
-      hint: isHindi ? "\u0915\u093e\u092e/skill \u092a\u0930 tap \u0915\u0930\u0947\u0902\u0964 \u090f\u0915 \u0938\u0947 \u091c\u094d\u092f\u093e\u0926\u093e \u091a\u0941\u0928 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964" : "Skills tap karo. Multiple select kar sakte ho.",
+      title: localized("What skills do you have?", "आपको कौन सा काम आता है?", "Aapko kaunsa kaam aata hai?"),
+      hint: localized("Select all skills that apply.", "स्किल पर टैप करें। एक से ज्यादा चुन सकते हैं।", "Skills tap karo. Multiple select kar sakte ho."),
     },
     {
-      title: isHindi ? "\u0905\u0928\u0941\u092d\u0935 \u0914\u0930 joining" : "Experience aur joining",
-      hint: isHindi ? "\u0906\u092a fresher \u0939\u0948\u0902 \u092f\u093e \u0915\u093f\u0924\u0928\u0947 \u0938\u093e\u0932 \u0915\u093e \u0905\u0928\u0941\u092d\u0935 \u0939\u0948?" : "Aap fresher ho ya kitne saal ka experience hai?",
+      title: localized("Experience and availability", "अनुभव और जॉइनिंग", "Experience aur joining"),
+      hint: localized("Tell us whether you are a fresher or how many years you have worked.", "आप फ्रेशर हैं या कितने साल का अनुभव है?", "Aap fresher ho ya kitne saal ka experience hai?"),
     },
     {
-      title: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0939\u0948 \u092f\u093e \u0928\u0939\u0940\u0902?" : "Resume hai ya nahi?",
-      hint: isHindi ? "\u0930\u093f\u091c\u094d\u092f\u0942\u092e\u0947 \u0928\u0939\u0940\u0902 \u0939\u0948 \u0924\u094b \u092d\u0940 profile \u092a\u0942\u0930\u0940 \u0939\u094b \u0938\u0915\u0924\u0940 \u0939\u0948\u0964" : "Resume nahi hai to bhi profile complete ho sakti hai.",
+      title: localized("Do you have a resume?", "रिज्यूमे है या नहीं?", "Resume hai ya nahi?"),
+      hint: localized("You can save your profile even without a resume.", "रिज्यूमे नहीं है तो भी प्रोफाइल सेव कर सकते हैं।", "Resume nahi hai to bhi profile save ho sakti hai."),
     },
   ];
 
-  const startVoice = (field) => {
+  useEffect(
+    () => () => {
+      recognitionRef.current?.abort?.();
+    },
+    []
+  );
+
+  const findVoiceOption = (transcript, options) => {
+    const normalizedTranscript = transcript
+      .toLocaleLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return options.find((option) => {
+      const labels = [option, getSimpleOptionLabel(option, language)];
+      return labels.some((label) => {
+        const normalizedLabel = String(label)
+          .toLocaleLowerCase()
+          .replace(/[^\p{L}\p{N}\s]/gu, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        return (
+          normalizedTranscript === normalizedLabel ||
+          normalizedTranscript.includes(normalizedLabel)
+        );
+      });
+    });
+  };
+
+  const startVoice = (field, options) => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setVoiceStatus(copy.voiceUnsupported);
@@ -1339,18 +1426,44 @@ function EasyProfileSetup({
     }
 
     const recognition = new SpeechRecognition();
-    recognition.lang = isHindi ? "hi-IN" : "hi-IN";
+    recognitionRef.current?.abort?.();
+    recognitionRef.current = recognition;
+    recognition.lang = isHindi ? "hi-IN" : "en-IN";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
     setVoiceStatus(copy.voiceStart);
     recognition.onresult = (event) => {
       const transcript = event.results?.[0]?.[0]?.transcript?.trim();
       if (!transcript) return;
-      onUpdate({ [field]: transcript });
-      setVoiceStatus(`${copy.voiceAdded}: ${transcript}`);
+      const matchedValue = findVoiceOption(transcript, options);
+      const value = matchedValue || transcript;
+      if (field === "preferredRole") {
+        onUpdate({
+          preferredRole: value,
+          currentRole: formData.currentRole || value,
+        });
+        onUpdateSuggestions("job_role", value);
+      } else {
+        onUpdate({
+          preferredLocation: value,
+          city: formData.city || value,
+        });
+        onUpdateSuggestions("city", value, {
+          country: formData.country || "India",
+        });
+      }
+      setVoiceStatus(`${copy.voiceAdded}: ${value}`);
     };
-    recognition.onerror = () => setVoiceStatus(copy.voiceError);
-    recognition.onend = () => setTimeout(() => setVoiceStatus(""), 2500);
+    recognition.onerror = (event) => {
+      setVoiceStatus(
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? copy.micDenied
+          : copy.voiceError
+      );
+    };
+    recognition.onend = () => {
+      recognitionRef.current = null;
+    };
     try {
       recognition.start();
     } catch {
@@ -1372,7 +1485,7 @@ function EasyProfileSetup({
               onUpdateSuggestions("job_role", role);
             }}
           />
-          <SimpleVoiceButton label={copy.roleVoice} onClick={() => startVoice("preferredRole")} />
+          <SimpleVoiceButton label={copy.roleVoice} onClick={() => startVoice("preferredRole", roleChips)} />
         </>
       ),
     },
@@ -1389,7 +1502,7 @@ function EasyProfileSetup({
               onUpdateSuggestions("city", city, { country: formData.country || "India" });
             }}
           />
-          <SimpleVoiceButton label={copy.cityVoice} onClick={() => startVoice("preferredLocation")} />
+          <SimpleVoiceButton label={copy.cityVoice} onClick={() => startVoice("preferredLocation", cityChips)} />
         </>
       ),
     },
@@ -1471,6 +1584,7 @@ function EasyProfileSetup({
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-2xl border border-orange-100 bg-white p-1">
             {[
+              { label: "English", value: "en" },
               { label: "Hinglish", value: "hinglish" },
               { label: "\u0939\u093f\u0902\u0926\u0940", value: "hi" },
             ].map((option) => (
@@ -1574,7 +1688,7 @@ function SimpleToggleCard({ title, text, checked, onClick }) {
 function SimpleVoiceButton({ label, onClick }) {
   return (
     <button type="button" onClick={onClick} className="mt-3 inline-flex h-11 items-center gap-2 rounded-2xl border border-orange-200 bg-white px-4 text-sm font-black text-[#F97316] transition hover:bg-orange-50">
-      <Mic size={16} /> {label}
+      <Mic size={16} aria-hidden="true" /> {label}
     </button>
   );
 }
@@ -1677,20 +1791,78 @@ function EducationView({ entry }) {
 }
 
 function ProfileModal({ title, children, onClose, onSave, isSaving }) {
+  const titleId = useId();
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  const isSavingRef = useRef(isSaving);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+    isSavingRef.current = isSaving;
+  }, [isSaving, onClose]);
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !isSavingRef.current) {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+
+      const focusable = Array.from(
+        dialogRef.current.querySelectorAll(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+      previouslyFocused?.focus?.();
+    };
+  }, []);
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-slate-950/45 px-3 py-3 backdrop-blur-sm md:items-center md:px-6">
-      <div className="max-h-[94vh] w-full max-w-2xl overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.25)]">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="max-h-[94vh] w-full max-w-2xl overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-[0_30px_90px_rgba(15,23,42,0.25)]"
+      >
         <div className="relative overflow-hidden border-b border-orange-100 bg-gradient-to-br from-orange-50 via-white to-amber-50 px-5 py-5 md:px-6">
           <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-orange-200/30 blur-2xl" />
           <div className="relative flex items-start justify-between gap-4">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.22em] text-[#F97316]">Candidate profile</p>
-              <h2 className="mt-1 text-2xl font-black tracking-tight text-slate-950">{title}</h2>
+              <h2 id={titleId} className="mt-1 text-2xl font-black tracking-tight text-slate-950">{title}</h2>
               <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{modalDescription(title)}</p>
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               onClick={onClose}
+              disabled={isSaving}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-orange-100 bg-white text-slate-500 shadow-sm transition hover:bg-orange-50 hover:text-[#F97316]"
               aria-label="Close profile form"
             >
@@ -1700,7 +1872,7 @@ function ProfileModal({ title, children, onClose, onSave, isSaving }) {
         </div>
         <div className="max-h-[62vh] overflow-y-auto bg-[#FFFCFA] px-5 py-5 md:px-6">{children}</div>
         <div className="flex flex-col-reverse gap-3 border-t border-orange-100 bg-white px-5 py-4 sm:flex-row sm:justify-end md:px-6">
-          <button type="button" onClick={onClose} className="h-12 rounded-2xl border border-slate-200 bg-white px-6 text-sm font-black text-slate-600 transition hover:bg-slate-50">Cancel</button>
+          <button type="button" onClick={onClose} disabled={isSaving} className="h-12 rounded-2xl border border-slate-200 bg-white px-6 text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">Cancel</button>
           <button type="button" onClick={onSave} disabled={isSaving} className="h-12 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#EA580C] px-7 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60">{isSaving ? "Saving..." : "Save changes"}</button>
         </div>
       </div>
@@ -1997,7 +2169,14 @@ function SkillsForm({ formData, skillInput, setSkillInput, skillOptions, updateS
       <div className="mt-5 flex flex-wrap gap-2">
         {formData.skills.map((skill) => (
           <span key={skill} className="inline-flex items-center gap-2 rounded-full border border-slate-200 px-3 py-1.5 text-sm font-bold text-slate-700">
-            {skill}<button type="button" onClick={() => removeSkill(skill)}><X size={14} /></button>
+            {skill}
+            <button
+              type="button"
+              onClick={() => removeSkill(skill)}
+              aria-label={`Remove ${skill}`}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
           </span>
         ))}
       </div>
@@ -2031,7 +2210,14 @@ function EducationForm({ formData, cityOptions, instituteOptions, updateSuggesti
         <div key={entry.id} className="rounded-2xl border border-slate-100 p-4">
           <div className="mb-4 flex justify-between">
             <p className="font-black">Education {index + 1}</p>
-            <button type="button" onClick={() => removeEducationEntry(entry.id)} className="text-red-500"><Trash2 size={17} /></button>
+            <button
+              type="button"
+              onClick={() => removeEducationEntry(entry.id)}
+              className="text-red-500"
+              aria-label={`Delete education entry ${index + 1}`}
+            >
+              <Trash2 size={17} aria-hidden="true" />
+            </button>
           </div>
           <FormGrid>
             <Field label="Type" value={entry.level} options={["10th", "12th", "diploma", "degree", "post_graduate", "certification", "other"]} onChange={(value) => updateEducationEntry(entry.id, "level", value)} />

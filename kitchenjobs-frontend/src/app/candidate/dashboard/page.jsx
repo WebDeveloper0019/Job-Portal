@@ -15,54 +15,43 @@ import {
   UserRound,
   FileText,
 } from "lucide-react";
-import { apiFetch } from "@/lib/apiClient";
 import { buildJobFilterPath } from "@/lib/jobFilterUrl";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useCandidateDashboard } from "@/components/candidate/CandidateDashboardProvider";
 
 export default function CandidateDashboardPage() {
   const { t } = useCandidateLanguage();
+  const { data, loading: loadingRecommendations, error: loadError, retry } = useCandidateDashboard();
   const jobSliderRef = useRef(null);
-  const companySliderRef = useRef(null);
-  const [recommendedJobs, setRecommendedJobs] = useState([]);
-  const [topCompanies, setTopCompanies] = useState([]);
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [loadError, setLoadError] = useState("");
-  const [loadingRecommendations, setLoadingRecommendations] = useState(true);
-  const [recommendationMode, setRecommendationMode] = useState("personalized");
-  const [requestKey, setRequestKey] = useState(0);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+  const recommendedJobs = data?.recommendedJobs || [];
+  const recommendationMode = data?.recommendationMode || "personalized";
+  const stats = data?.stats || {};
+  const latestApplications = data?.latestApplications || [];
 
   useEffect(() => {
-    let mounted = true;
-    apiFetch("/candidate/dashboard")
-      .then(async (response) => {
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.message || "Unable to load jobs.");
-        return result.data || {};
-      })
-      .then((data) => {
-        if (!mounted) return;
-        const jobs = data.recommendedJobs || [];
-        setLoadError("");
-        setRecommendedJobs(jobs);
-        setRecommendationMode(data.recommendationMode || "personalized");
-        const companies = (data.topCompanies || []).map((company) => ({ ...company, openJobs: `${jobs.filter((item) => item.company === company.name).length} open jobs` }));
-        setTopCompanies(companies);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setLoadError("We could not load recommended jobs right now.");
-        setRecommendedJobs([]);
-        setTopCompanies([]);
-      })
-      .finally(() => {
-        if (mounted) setLoadingRecommendations(false);
-      });
+    const slider = jobSliderRef.current;
+    if (!slider) return undefined;
+
+    const updateScrollState = () => {
+      setCanScrollLeft(slider.scrollLeft > 1);
+      setCanScrollRight(
+        slider.scrollLeft + slider.clientWidth < slider.scrollWidth - 1
+      );
+    };
+
+    updateScrollState();
+    slider.addEventListener("scroll", updateScrollState, { passive: true });
+    window.addEventListener("resize", updateScrollState);
 
     return () => {
-      mounted = false;
+      slider.removeEventListener("scroll", updateScrollState);
+      window.removeEventListener("resize", updateScrollState);
     };
-  }, [requestKey]);
+  }, [recommendedJobs.length, loadingRecommendations]);
 
   const scrollSlider = (ref, direction) => {
     if (!ref.current) return;
@@ -79,7 +68,7 @@ export default function CandidateDashboardPage() {
 
   return (
     <div className="mt-2 min-w-0 space-y-8">
-      <section className="relative min-h-[520px] overflow-hidden rounded-[32px] border border-orange-100 bg-white px-5 py-8 shadow-sm sm:px-8 sm:py-10 lg:px-12">
+      <section className="relative overflow-hidden rounded-[32px] border border-orange-200 bg-white px-5 py-8 shadow-sm sm:px-8 sm:py-10 lg:min-h-[520px] lg:px-12">
         <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-orange-100/60 blur-3xl" />
         <div className="absolute bottom-0 left-1/3 h-44 w-44 rounded-full bg-orange-50 blur-3xl" />
 
@@ -101,7 +90,11 @@ export default function CandidateDashboardPage() {
             <div className="mt-7 flex min-w-0 items-center rounded-2xl border border-orange-100 bg-white px-4 py-3 shadow-sm sm:px-5 sm:py-4">
               <Search size={20} className="mr-3 shrink-0 text-gray-400" />
 
+              <label htmlFor="dashboard-job-search" className="sr-only">
+                Search jobs by role, skill, or company
+              </label>
               <input
+                id="dashboard-job-search"
                 type="text"
                 value={searchKeyword}
                 onChange={(event) => setSearchKeyword(event.target.value)}
@@ -155,6 +148,48 @@ export default function CandidateDashboardPage() {
         </div>
       </section>
 
+      {!loadingRecommendations && !loadError && (
+        <section aria-labelledby="candidate-progress-heading" className="rounded-[30px] bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <h2 id="candidate-progress-heading" className="text-xl font-bold text-[#1F2937]">
+                Your job-search progress
+              </h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                {[
+                  ["Applications", stats.totalApplications],
+                  ["Shortlisted", stats.shortlisted],
+                  ["Interviews", stats.interviews],
+                  ["Offers", stats.offers],
+                  ["Resume views", stats.resumeViews],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-2xl border border-orange-200 bg-[#FFFCFA] p-4">
+                    <p className="text-2xl font-black text-[#1F2937]">{Number(value) || 0}</p>
+                    <p className="mt-1 text-xs font-semibold text-gray-600">{label}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {latestApplications.length > 0 && (
+              <div className="w-full rounded-2xl border border-orange-200 p-4 lg:max-w-sm">
+                <h3 className="font-bold text-[#1F2937]">Latest application</h3>
+                <p className="mt-2 truncate text-sm font-semibold text-gray-700">
+                  {latestApplications[0].jobTitle}
+                </p>
+                <p className="truncate text-sm text-gray-600">{latestApplications[0].company}</p>
+                <span className="mt-3 inline-flex rounded-full bg-orange-50 px-3 py-1 text-xs font-bold capitalize text-orange-700">
+                  {String(latestApplications[0].status || "submitted").replaceAll("_", " ")}
+                </span>
+                <Link href="/candidate/applications" className="mt-3 flex items-center gap-1 text-sm font-semibold text-orange-700">
+                  View applications <ArrowRight size={15} aria-hidden="true" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       <section className="rounded-[30px] bg-white p-6 shadow-sm">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -168,17 +203,23 @@ export default function CandidateDashboardPage() {
 
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              aria-label="Show previous recommended jobs"
+              disabled={!canScrollLeft}
               onClick={() => scrollSlider(jobSliderRef, "left")}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-100 bg-white text-gray-600 shadow-sm transition hover:bg-orange-50 hover:text-[#F97316]"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-200 bg-white text-gray-600 shadow-sm transition hover:bg-orange-50 hover:text-[#F97316] disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronLeft size={19} />
+              <ChevronLeft size={19} aria-hidden="true" />
             </button>
 
             <button
+              type="button"
+              aria-label="Show next recommended jobs"
+              disabled={!canScrollRight}
               onClick={() => scrollSlider(jobSliderRef, "right")}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F97316] text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F97316] text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronRight size={19} />
+              <ChevronRight size={19} aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -205,11 +246,7 @@ export default function CandidateDashboardPage() {
                 action={
                   <button
                     type="button"
-                    onClick={() => {
-                      setLoadingRecommendations(true);
-                      setLoadError("");
-                      setRequestKey((current) => current + 1);
-                    }}
+                    onClick={retry}
                     className="kj-button-primary"
                   >
                     Try again
@@ -284,9 +321,15 @@ export default function CandidateDashboardPage() {
               </div>
 
               <div className="mt-5 flex items-center justify-between border-t border-orange-100 pt-4">
-                <span className="text-xs font-medium text-gray-400">
-                  Actively hiring
-                </span>
+                {job.activelyHiring ? (
+                  <span className="text-xs font-semibold text-emerald-700">
+                    Actively hiring
+                  </span>
+                ) : (
+                  <span className="text-xs font-medium text-gray-600">
+                    View job details
+                  </span>
+                )}
 
                 <span className="inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]">
                   View
@@ -300,92 +343,6 @@ export default function CandidateDashboardPage() {
           ))}
         </div>
       </section>
-
-      {/* <section className="rounded-[30px] bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center justify-between gap-4">
-          <div>
-            <h2 className=" text-xl font-bold text-[#1F2937]">
-              Top companies hiring
-            </h2>
-            <p className="mt-1 text-sm text-gray-500">
-              Discover trusted hospitality brands with active openings
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => scrollSlider(companySliderRef, "left")}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-orange-100 bg-white text-gray-600 shadow-sm transition hover:bg-orange-50 hover:text-[#F97316]"
-            >
-              <ChevronLeft size={19} />
-            </button>
-
-            <button
-              onClick={() => scrollSlider(companySliderRef, "right")}
-              className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F97316] text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
-            >
-              <ChevronRight size={19} />
-            </button>
-          </div>
-        </div>
-
-        <div
-          ref={companySliderRef}
-          className="flex snap-x gap-4 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {!loadError && topCompanies.length === 0 && (
-            <div className="w-full rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-sm text-gray-500">
-              No hiring companies found yet.
-            </div>
-          )}
-          {topCompanies.map((company) => (
-            <Link
-              key={company.name}
-              href="/companies"
-              className="group min-w-[300px] snap-start overflow-hidden rounded-[26px] border border-orange-100 bg-[#FFFCFA] transition-all duration-300 hover:-translate-y-1 hover:bg-white hover:shadow-[0_20px_50px_rgba(249,115,22,0.14)]"
-            >
-              <div className="h-20 bg-gradient-to-br from-orange-50 via-white to-orange-100" />
-
-              <div className="-mt-8 p-5 text-center">
-                <div className="relative mx-auto h-16 w-16 overflow-hidden rounded-2xl border-4 border-white bg-orange-50 shadow-sm">
-                  <Image
-                    src={company.logo}
-                    alt={company.name}
-                    fill
-                    sizes="64px"
-                    className="object-cover"
-                  />
-                </div>
-
-                <h3 className="mt-4 font-bold text-[#1F2937]">
-                  {company.name}
-                </h3>
-
-                <p className="mt-1 text-sm text-gray-500">
-                  {company.category}
-                </p>
-
-                <div className="mt-3 flex items-center justify-center gap-2 text-sm text-gray-600">
-                  <Star size={15} className="fill-[#F97316] text-[#F97316]" />
-                  {company.rating}
-                </div>
-
-                <p className="mt-3 rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-                  {company.openJobs}
-                </p>
-
-                <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#F97316]">
-                  View company
-                  <ArrowRight
-                    size={15}
-                    className="transition group-hover:translate-x-1"
-                  />
-                </span>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section> */}
 
       <section className="rounded-[30px] bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-6">

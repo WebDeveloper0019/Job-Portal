@@ -22,7 +22,7 @@ export const connectValkey = async () => {
     enableOfflineQueue: false,
     connectTimeout: Number(process.env.VALKEY_CONNECT_TIMEOUT_MS || 5000),
     keyPrefix: process.env.VALKEY_KEY_PREFIX || "kitchenjobs:",
-    retryStrategy: () => null,
+    retryStrategy: (times) => Math.min(times * 500, 10_000),
   });
 
   valkeyClient.on("ready", () => {
@@ -61,7 +61,13 @@ export const connectValkey = async () => {
 export const closeValkey = async () => {
   if (!valkeyClient) return;
 
-  await valkeyClient.quit();
+  const client = valkeyClient;
   valkeyClient = null;
   valkeyReady = false;
+
+  if (client.status === "ready" || client.status === "connect") {
+    await client.quit();
+  } else {
+    client.disconnect();
+  }
 };
