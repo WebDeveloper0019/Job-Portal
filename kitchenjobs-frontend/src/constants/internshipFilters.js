@@ -1,15 +1,8 @@
-export const INTERNSHIP_PROFILE_OPTIONS = [
-  "Kitchen Operations Intern",
-  "Food Production Intern",
-  "Bakery & Pastry Intern",
-  "F&B Service Intern",
-  "Hotel Operations Intern",
-  "Front Office Intern",
-  "Housekeeping Intern",
-  "Restaurant Management Intern",
-  "Barista Intern",
-  "Culinary Intern",
-].map((value) => ({ label: value, value }));
+import { HOSPITALITY_INTERNSHIP_TITLES } from "./hospitalityRoles";
+
+export const INTERNSHIP_PROFILE_OPTIONS = HOSPITALITY_INTERNSHIP_TITLES.map(
+  (value) => ({ label: value, value })
+);
 
 export const INTERNSHIP_DURATION_OPTIONS = [
   { label: "1 Month", value: "1" },

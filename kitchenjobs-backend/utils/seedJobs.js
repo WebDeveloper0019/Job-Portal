@@ -22,6 +22,20 @@ const profiles = [
   { title: "Hotel Manager", category: "hotel", skills: ["Hotel Operations", "Revenue Management"] },
   { title: "Housekeeping Staff", category: "housekeeping", skills: ["Room Cleaning", "Hygiene Standards"] },
   { title: "Front Office Executive", category: "front_office", skills: ["Guest Relations", "Reservations"] },
+  { title: "Dishwasher", category: "kitchen_staff", skills: ["Dishwashing", "Utensil Washing"] },
+  { title: "Kitchen Cleaner", category: "kitchen_staff", skills: ["Kitchen Cleaning", "Surface Sanitization"] },
+  { title: "Vegetable Cutter", category: "kitchen_staff", skills: ["Vegetable Cutting", "Food Preparation"] },
+  { title: "Momos Maker", category: "chef", skills: ["Momos Making", "Food Preparation"] },
+  { title: "Chinese Fast Food Cook", category: "chef", skills: ["Chinese Fast Food", "Chowmein Making"] },
+  { title: "Chaat Maker", category: "chef", skills: ["Chaat Preparation", "Food Safety"] },
+  { title: "Pani Puri Maker", category: "chef", skills: ["Pani Puri Preparation", "Food Hygiene"] },
+  { title: "Dosa Maker", category: "chef", skills: ["Dosa Making", "South Indian Cuisine"] },
+  { title: "Tea Maker", category: "barista", skills: ["Tea Preparation", "Beverage Service"] },
+  { title: "Juice Maker", category: "barista", skills: ["Juice Preparation", "Beverage Service"] },
+  { title: "Street Food Cook", category: "chef", skills: ["Street Food Preparation", "Food Safety"] },
+  { title: "Food Packing Staff", category: "kitchen_staff", skills: ["Food Packing", "Order Dispatch"] },
+  { title: "Canteen Helper", category: "kitchen_staff", skills: ["Kitchen Support", "Cleaning"] },
+  { title: "Room Attendant", category: "housekeeping", skills: ["Room Cleaning", "Hygiene Standards"] },
 ];
 
 const locations = [

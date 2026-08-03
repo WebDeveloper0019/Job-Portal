@@ -100,6 +100,7 @@ export const useJobActions = (jobId, options = {}) => {
 
   const startApply = useCallback(() => {
     if (!jobId || busy || applied) return false;
+    setMessage("");
     return requireCandidate("apply");
   }, [applied, busy, jobId, requireCandidate]);
 

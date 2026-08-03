@@ -53,6 +53,7 @@ export default function ApplyOpportunityModal({
   opportunity,
   type = "job",
   busy,
+  submitMessage = "",
   onClose,
   onSubmit,
 }) {
@@ -194,8 +195,8 @@ export default function ApplyOpportunityModal({
 
   return (
     <div className="fixed inset-0 z-[10000] bg-black/45">
-      <div className="absolute inset-x-0 bottom-0 max-h-[94vh] overflow-hidden rounded-t-[30px] bg-white shadow-2xl md:inset-0 md:m-auto md:h-fit md:max-h-[88vh] md:w-[720px] md:rounded-[30px]">
-        <header className="flex items-start justify-between gap-4 border-b border-orange-100 px-5 py-4 md:px-6">
+      <div className="absolute inset-x-0 bottom-0 flex max-h-[94dvh] flex-col overflow-hidden rounded-t-[30px] bg-white shadow-2xl md:inset-0 md:m-auto md:max-h-[88dvh] md:w-[720px] md:rounded-[30px]">
+        <header className="shrink-0 flex items-start justify-between gap-4 border-b border-orange-100 px-5 py-4 md:px-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[#F97316]">
               Apply to {noun}
@@ -217,10 +218,10 @@ export default function ApplyOpportunityModal({
           </button>
         </header>
 
-        <div className="max-h-[calc(88vh-150px)] space-y-5 overflow-y-auto px-5 py-5 md:px-6">
-          {error && (
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5 md:px-6">
+          {(error || submitMessage) && (
             <div className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600">
-              {error}
+              {error || submitMessage}
             </div>
           )}
 
@@ -282,7 +283,7 @@ export default function ApplyOpportunityModal({
           </section>
         </div>
 
-        <footer className="border-t border-orange-100 bg-white px-5 py-4 md:px-6">
+        <footer className="shrink-0 border-t border-orange-100 bg-white px-5 py-4 md:px-6">
           <button
             type="button"
             onClick={submit}

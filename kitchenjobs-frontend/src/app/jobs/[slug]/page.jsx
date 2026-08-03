@@ -493,6 +493,7 @@ export default function JobDetailsPage() {
         opportunity={jobData}
         type="job"
         busy={busy}
+        submitMessage={message}
         onClose={() => setApplyModalOpen(false)}
         onSubmit={submitApplication}
       />

@@ -22,6 +22,7 @@ import {
   Trash2,
   Upload,
   UserRound,
+  Volume2,
   X,
 } from "lucide-react";
 import { apiFetch, apiPath, clearClientSession } from "@/lib/apiClient";
@@ -31,6 +32,12 @@ import { useCandidateLanguage } from "@/components/candidate/CandidateLanguagePr
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 import EmailVerificationControl from "@/components/auth/EmailVerificationControl";
+import { buildJobFilterPath } from "@/lib/jobFilterUrl";
+import {
+  describeCandidateVoicePatch,
+  parseCandidateVoice,
+} from "@/lib/candidateVoiceParser";
+import { HOSPITALITY_JOB_TITLES } from "@/constants/hospitalityRoles";
 
 const roleSuggestions = [
   "Kitchen Helper",
@@ -122,6 +129,25 @@ const roleSuggestions = [
   "Hotel Manager",
   "F&B Manager",
   "General Manager - Restaurant",
+  "Momos Maker",
+  "Chinese Fast Food Cook",
+  "Chowmein Maker",
+  "Chaat Maker",
+  "Pani Puri Maker",
+  "Dosa Maker",
+  "South Indian Cook",
+  "Paratha Maker",
+  "Roll Maker",
+  "Shawarma Maker",
+  "Burger Maker",
+  "Sandwich Maker",
+  "Pizza Maker",
+  "Tea Maker",
+  "Juice Maker",
+  "Street Food Cook",
+  "Food Cart Cook",
+  "Dhaba Cook",
+  "Sweet Maker",
 ];
 
 const countryOptions = ["India", "United Arab Emirates", "Qatar", "Saudi Arabia", "Kuwait", "Oman", "Bahrain"];
@@ -161,6 +187,14 @@ const simpleRoleOptions = [
   "Kitchen Supervisor",
   "Sous Chef",
   "Executive Chef",
+  "Momos Maker",
+  "Chinese Fast Food Cook",
+  "Chaat Maker",
+  "Dosa Maker",
+  "Roll Maker",
+  "Tea Maker",
+  "Juice Maker",
+  "Street Food Cook",
 ];
 
 const simpleSkillOptions = [
@@ -176,6 +210,13 @@ const simpleSkillOptions = [
   "Hygiene",
   "Inventory",
   "Guest Service",
+  "Momos Making",
+  "Chinese Fast Food",
+  "Chaat Preparation",
+  "Dosa Making",
+  "Tea Preparation",
+  "Juice Preparation",
+  "Street Food Preparation",
 ];
 
 const simpleSalaryOptions = [10000, 12000, 15000, 18000, 20000, 25000, 30000, 40000, 50000];
@@ -198,6 +239,25 @@ const simpleOptionLabels = {
     "Kitchen Supervisor": "किचन सुपरवाइजर",
     "Sous Chef": "Sous Chef / सीनियर शेफ",
     "Executive Chef": "Executive Chef / हेड शेफ",
+    "Momos Maker": "मोमोज़ बनाने वाला",
+    "Chinese Fast Food Cook": "चाइनीज़ फास्ट फूड कुक",
+    "Chowmein Maker": "चाउमीन बनाने वाला",
+    "Chaat Maker": "चाट बनाने वाला",
+    "Pani Puri Maker": "पानी पूरी बनाने वाला",
+    "Dosa Maker": "डोसा बनाने वाला",
+    "South Indian Cook": "साउथ इंडियन कुक",
+    "Paratha Maker": "पराठा बनाने वाला",
+    "Roll Maker": "रोल बनाने वाला",
+    "Shawarma Maker": "शावरमा बनाने वाला",
+    "Burger Maker": "बर्गर बनाने वाला",
+    "Sandwich Maker": "सैंडविच बनाने वाला",
+    "Pizza Maker": "पिज़्ज़ा बनाने वाला",
+    "Tea Maker": "चाय बनाने वाला",
+    "Juice Maker": "जूस बनाने वाला",
+    "Street Food Cook": "स्ट्रीट फूड कुक",
+    "Food Cart Cook": "ठेला/कार्ट कुक",
+    "Dhaba Cook": "ढाबा कुक",
+    "Sweet Maker": "मिठाई बनाने वाला",
     Delhi: "दिल्ली",
     Gurgaon: "गुरुग्राम",
     Gurugram: "गुरुग्राम",
@@ -218,6 +278,13 @@ const simpleOptionLabels = {
     Hygiene: "साफ-सफाई / Hygiene",
     Inventory: "स्टॉक संभालना",
     "Guest Service": "गेस्ट सर्विस",
+    "Momos Making": "मोमोज़ बनाना",
+    "Chinese Fast Food": "चाइनीज़ फास्ट फूड",
+    "Chaat Preparation": "चाट बनाना",
+    "Dosa Making": "डोसा बनाना",
+    "Tea Preparation": "चाय बनाना",
+    "Juice Preparation": "जूस बनाना",
+    "Street Food Preparation": "स्ट्रीट फूड बनाना",
     Fresher: "फ्रेशर",
     "1 Year": "1 साल",
     "2 Years": "2 साल",
@@ -235,6 +302,14 @@ const simpleOptionLabels = {
     "Utility Staff": "Utility staff",
     "Food Packing Staff": "Food packing staff",
     "Packing Staff": "Packing staff",
+    "Momos Maker": "Momos maker",
+    "Chinese Fast Food Cook": "Chinese fast food cook",
+    "Chaat Maker": "Chaat maker",
+    "Dosa Maker": "Dosa maker",
+    "Roll Maker": "Roll maker",
+    "Tea Maker": "Chai maker",
+    "Juice Maker": "Juice maker",
+    "Street Food Cook": "Street food cook",
     Cleaning: "Cleaning / safai",
     Dishwashing: "Dishwashing / bartan",
     "Vegetable Cutting": "Vegetable cutting",
@@ -1319,10 +1394,19 @@ function EasyProfileSetup({
   onNoResume,
 }) {
   const [voiceStatus, setVoiceStatus] = useState("");
+  const [voiceDraft, setVoiceDraft] = useState(null);
+  const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
+  const shouldListenRef = useRef(false);
+  const voiceTimerRef = useRef(null);
   const safeStep = Math.min(Math.max(step, 0), 5);
   const cityChips = [...new Set([...(cityOptions || []), "Delhi", "Gurgaon", "Noida", "Mumbai", "Bengaluru", "Goa"].filter(Boolean))].slice(0, 10);
   const roleChips = [...new Set([...(roleOptions || []), ...simpleRoleOptions].filter(Boolean))].slice(0, 14);
+  const voiceRoleOptions = [...new Set([
+    ...(roleOptions || []),
+    ...simpleRoleOptions,
+    ...HOSPITALITY_JOB_TITLES,
+  ].filter(Boolean))];
   const skillChips = [...new Set([...simpleSkillOptions, ...(skillOptions || [])].filter(Boolean))].slice(0, 14);
   const isHindi = language === "hi";
   const isEnglish = language === "en";
@@ -1356,6 +1440,8 @@ function EasyProfileSetup({
     noResumeHelp: isHindi ? "\u0915\u094b\u0908 \u092c\u093e\u0924 \u0928\u0939\u0940\u0902\u0964 \u0906\u092a\u0915\u0940 \u092a\u094d\u0930\u094b\u092b\u093e\u0907\u0932 \u091c\u093e\u0928\u0915\u093e\u0930\u0940 recruiter \u0915\u094b \u0926\u093f\u0916\u0947\u0917\u0940\u0964" : "Koi baat nahi. Profile details recruiter ko dikhegi.",
     voiceUnsupported: localized("Voice input is not supported in this browser. Select an option instead.", "इस ब्राउज़र में बोलकर लिखना उपलब्ध नहीं है। कृपया विकल्प चुनें।", "Voice input is browser mein supported nahi hai. Option select karo."),
     voiceStart: localized("Listening… Speak now.", "सुन रहे हैं… अब बोलें।", "Sun raha hai… ab bolo."),
+    voiceStop: localized("Stop listening", "सुनना बंद करें", "Sunna band karo"),
+    voiceTimedOut: localized("Listening stopped after 20 seconds. Tap the microphone to try again.", "20 सेकंड बाद माइक बंद हो गया। दोबारा बोलने के लिए माइक दबाएं।", "20 second baad mic band ho gaya. Dobara bolne ke liye mic dabao."),
     voiceAdded: localized("Added", "जोड़ दिया", "Add ho gaya"),
     voiceError: localized("We could not understand that. Try again or select an option.", "आवाज़ समझ नहीं आई। दोबारा कोशिश करें या विकल्प चुनें।", "Awaaz samajh nahi aayi. Dobara try karo ya option select karo."),
     micDenied: localized("Microphone permission is blocked. Allow microphone access in browser settings.", "माइक्रोफोन की अनुमति बंद है। ब्राउज़र सेटिंग में अनुमति दें।", "Microphone permission blocked hai. Browser settings mein allow karo."),
@@ -1391,70 +1477,95 @@ function EasyProfileSetup({
 
   useEffect(
     () => () => {
+      shouldListenRef.current = false;
+      if (voiceTimerRef.current) window.clearTimeout(voiceTimerRef.current);
       recognitionRef.current?.abort?.();
+      window.speechSynthesis?.cancel?.();
     },
     []
   );
 
-  const findVoiceOption = (transcript, options) => {
-    const normalizedTranscript = transcript
-      .toLocaleLowerCase()
-      .replace(/[^\p{L}\p{N}\s]/gu, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-    return options.find((option) => {
-      const labels = [option, getSimpleOptionLabel(option, language)];
-      return labels.some((label) => {
-        const normalizedLabel = String(label)
-          .toLocaleLowerCase()
-          .replace(/[^\p{L}\p{N}\s]/gu, " ")
-          .replace(/\s+/g, " ")
-          .trim();
-        return (
-          normalizedTranscript === normalizedLabel ||
-          normalizedTranscript.includes(normalizedLabel)
-        );
-      });
-    });
+  const speakPrompt = () => {
+    if (!("speechSynthesis" in window)) {
+      setVoiceStatus(copy.voiceUnsupported);
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(
+      `${steps[safeStep].title}. ${steps[safeStep].hint}`
+    );
+    utterance.lang = isHindi ? "hi-IN" : "en-IN";
+    window.speechSynthesis.speak(utterance);
   };
 
-  const startVoice = (field, options) => {
+  const stopVoice = (status = "") => {
+    shouldListenRef.current = false;
+    if (voiceTimerRef.current) {
+      window.clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    recognitionRef.current?.stop?.();
+    recognitionRef.current = null;
+    setIsListening(false);
+    if (status) setVoiceStatus(status);
+  };
+
+  const startVoice = () => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       setVoiceStatus(copy.voiceUnsupported);
       return;
     }
 
-    const recognition = new SpeechRecognition();
-    recognitionRef.current?.abort?.();
-    recognitionRef.current = recognition;
-    recognition.lang = isHindi ? "hi-IN" : "en-IN";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
+    if (shouldListenRef.current) {
+      stopVoice();
+      setVoiceStatus("");
+      return;
+    }
+
+    shouldListenRef.current = true;
+    setVoiceDraft(null);
     setVoiceStatus(copy.voiceStart);
-    recognition.onresult = (event) => {
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim();
+    setIsListening(true);
+
+    const beginRecognition = () => {
+      if (!shouldListenRef.current) return;
+      const recognition = new SpeechRecognition();
+      recognitionRef.current = recognition;
+      recognition.lang = isHindi ? "hi-IN" : "en-IN";
+      recognition.interimResults = false;
+      recognition.continuous = true;
+      recognition.maxAlternatives = 3;
+      recognition.onresult = (event) => {
+      const resultIndex = Math.max(0, event.results.length - 1);
+      const transcript = event.results?.[resultIndex]?.[0]?.transcript?.trim();
       if (!transcript) return;
-      const matchedValue = findVoiceOption(transcript, options);
-      const value = matchedValue || transcript;
-      if (field === "preferredRole") {
-        onUpdate({
-          preferredRole: value,
-          currentRole: formData.currentRole || value,
-        });
-        onUpdateSuggestions("job_role", value);
-      } else {
-        onUpdate({
-          preferredLocation: value,
-          city: formData.city || value,
-        });
-        onUpdateSuggestions("city", value, {
-          country: formData.country || "India",
-        });
+      const parsed = parseCandidateVoice({
+        transcript,
+        roleOptions: voiceRoleOptions,
+        cityOptions: cityChips,
+        existingSkills: formData.skills,
+      });
+      if (!parsed.fields.length && !parsed.resumeIntent) {
+        setVoiceDraft(null);
+        setVoiceStatus(
+          localized(
+            `We heard “${transcript}”, but could not identify a profile detail. Try a shorter answer.`,
+            `“${transcript}” सुनाई दिया, लेकिन जानकारी समझ नहीं आई। छोटा जवाब बोलें।`,
+            `“${transcript}” suna, lekin detail samajh nahi aayi. Chhota answer bolo.`
+          )
+        );
+        return;
       }
-      setVoiceStatus(`${copy.voiceAdded}: ${value}`);
+      stopVoice();
+      setVoiceDraft(parsed);
+      setVoiceStatus("");
     };
     recognition.onerror = (event) => {
+      if (event.error === "aborted") return;
+      if (event.error === "no-speech" && shouldListenRef.current) return;
+      shouldListenRef.current = false;
+      setIsListening(false);
       setVoiceStatus(
         event.error === "not-allowed" || event.error === "service-not-allowed"
           ? copy.micDenied
@@ -1463,12 +1574,45 @@ function EasyProfileSetup({
     };
     recognition.onend = () => {
       recognitionRef.current = null;
+      if (shouldListenRef.current) {
+        window.setTimeout(beginRecognition, 250);
+      } else {
+        setIsListening(false);
+      }
     };
     try {
       recognition.start();
     } catch {
+      shouldListenRef.current = false;
+      setIsListening(false);
       setVoiceStatus(copy.micError);
     }
+    };
+
+    beginRecognition();
+    voiceTimerRef.current = window.setTimeout(
+      () => stopVoice(copy.voiceTimedOut),
+      20000
+    );
+  };
+
+  const applyVoiceDraft = async () => {
+    if (!voiceDraft) return;
+    if (voiceDraft.fields.length) {
+      onUpdate(voiceDraft.patch);
+      if (voiceDraft.patch.preferredRole) {
+        onUpdateSuggestions("job_role", voiceDraft.patch.preferredRole);
+      }
+      if (voiceDraft.patch.preferredLocation) {
+        onUpdateSuggestions("city", voiceDraft.patch.preferredLocation, {
+          country: formData.country || "India",
+        });
+      }
+    }
+    if (voiceDraft.resumeIntent === "upload") onUploadResume();
+    if (voiceDraft.resumeIntent === "none") await onNoResume();
+    setVoiceStatus(`${copy.voiceAdded}.`);
+    setVoiceDraft(null);
   };
 
   const steps = [
@@ -1485,7 +1629,7 @@ function EasyProfileSetup({
               onUpdateSuggestions("job_role", role);
             }}
           />
-          <SimpleVoiceButton label={copy.roleVoice} onClick={() => startVoice("preferredRole", roleChips)} />
+          <SimpleVoiceButton label={copy.roleVoice} onClick={startVoice} />
         </>
       ),
     },
@@ -1502,7 +1646,7 @@ function EasyProfileSetup({
               onUpdateSuggestions("city", city, { country: formData.country || "India" });
             }}
           />
-          <SimpleVoiceButton label={copy.cityVoice} onClick={() => startVoice("preferredLocation", cityChips)} />
+          <SimpleVoiceButton label={copy.cityVoice} onClick={startVoice} />
         </>
       ),
     },
@@ -1617,9 +1761,82 @@ function EasyProfileSetup({
             </div>
           </div>
 
+          <div className="mb-4 flex flex-wrap gap-2 rounded-2xl bg-orange-50/70 p-3">
+            <button
+              type="button"
+              onClick={speakPrompt}
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 text-xs font-black text-orange-700"
+            >
+              <Volume2 size={16} aria-hidden="true" />
+              {localized("Listen to question", "सवाल सुनें", "Sawal suno")}
+            </button>
+            <button
+              type="button"
+              onClick={startVoice}
+              aria-pressed={isListening}
+              aria-label={isListening ? copy.voiceStop : copy.roleVoice}
+              className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-black text-white ${isListening ? "bg-red-600 ring-4 ring-red-100" : "bg-[#F97316]"}`}
+            >
+              <Mic size={16} aria-hidden="true" />
+              {isListening
+                ? localized("Stop listening", "माइक बंद करें", "Mic band karo")
+                : localized("Speak answer", "जवाब बोलें", "Jawab bolo")}
+            </button>
+          </div>
+
           {steps[safeStep].content}
+          {voiceDraft ? (
+            <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="status">
+              <p className="text-sm font-black text-emerald-900">
+                {localized("Please confirm what we understood", "हमने जो समझा है उसकी पुष्टि करें", "Humne jo samjha hai confirm karo")}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-emerald-800">
+                “{voiceDraft.originalTranscript}”
+              </p>
+              <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                {describeCandidateVoicePatch(voiceDraft.patch).map(([label, value]) => (
+                  <div key={label} className="rounded-xl bg-white px-3 py-2">
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{label}</dt>
+                    <dd className="text-sm font-black text-slate-900">{value}</dd>
+                  </div>
+                ))}
+                {voiceDraft.resumeIntent ? (
+                  <div className="rounded-xl bg-white px-3 py-2">
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Resume</dt>
+                    <dd className="text-sm font-black text-slate-900">{voiceDraft.resumeIntent === "upload" ? "Upload resume" : "Save without resume"}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={applyVoiceDraft} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white">
+                  {localized("Correct, use this", "सही है, इसे भरें", "Sahi hai, fill karo")}
+                </button>
+                <button type="button" onClick={startVoice} className="rounded-xl border border-emerald-300 bg-white px-4 py-2 text-xs font-black text-emerald-800">
+                  {localized("Speak again", "दोबारा बोलें", "Dobara bolo")}
+                </button>
+                <button type="button" onClick={() => setVoiceDraft(null)} className="rounded-xl px-4 py-2 text-xs font-black text-slate-600">
+                  {localized("Cancel", "रद्द करें", "Cancel")}
+                </button>
+              </div>
+            </div>
+          ) : null}
           {voiceStatus ? <p className="mt-3 rounded-2xl bg-slate-50 px-3 py-2 text-xs font-bold text-slate-600">{voiceStatus}</p> : null}
-          {message ? <p className="mt-3 rounded-2xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">{message}</p> : null}
+          {message ? (
+            <div className="mt-3 rounded-2xl bg-emerald-50 px-3 py-3">
+              <p className="text-xs font-bold text-emerald-700">{message}</p>
+              {(formData.preferredRole || formData.preferredLocation) ? (
+                <Link
+                  href={buildJobFilterPath({
+                    keyword: formData.preferredRole,
+                    location: formData.preferredLocation,
+                  })}
+                  className="mt-3 inline-flex rounded-xl bg-emerald-700 px-4 py-2 text-xs font-black text-white"
+                >
+                  {localized("Show matching jobs", "मिलती-जुलती नौकरियां देखें", "Matching jobs dekho")}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
 
           <div className="mt-5 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             <button type="button" onClick={() => onStepChange(Math.max(0, safeStep - 1))} disabled={safeStep === 0} className="h-11 rounded-2xl border border-slate-200 px-5 text-sm font-black text-slate-600 disabled:opacity-40">

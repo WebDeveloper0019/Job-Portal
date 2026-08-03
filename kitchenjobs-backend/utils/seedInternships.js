@@ -17,6 +17,16 @@ const profiles = [
   { title: "Restaurant Management Intern", category: "restaurant", skills: ["Restaurant Operations", "Team Coordination"] },
   { title: "Barista Intern", category: "barista", skills: ["Coffee Preparation", "Beverage Service"] },
   { title: "Culinary Intern", category: "chef", skills: ["Basic Cooking", "Kitchen Operations"] },
+  { title: "Kitchen Helper Trainee", category: "kitchen_staff", skills: ["Kitchen Support", "Kitchen Hygiene"] },
+  { title: "Dishwashing Trainee", category: "kitchen_staff", skills: ["Dishwashing", "Utensil Washing"] },
+  { title: "Momos Making Trainee", category: "chef", skills: ["Momos Making", "Food Preparation"] },
+  { title: "Chinese Fast Food Trainee", category: "chef", skills: ["Chinese Fast Food", "Chowmein Making"] },
+  { title: "Street Food Operations Trainee", category: "chef", skills: ["Street Food Preparation", "Food Safety"] },
+  { title: "Chaat Preparation Trainee", category: "chef", skills: ["Chaat Preparation", "Food Hygiene"] },
+  { title: "Dosa Making Trainee", category: "chef", skills: ["Dosa Making", "South Indian Cuisine"] },
+  { title: "Food Packing Intern", category: "kitchen_staff", skills: ["Food Packing", "Order Dispatch"] },
+  { title: "Canteen Operations Trainee", category: "kitchen_staff", skills: ["Kitchen Support", "Food Service"] },
+  { title: "Store & Inventory Intern", category: "hotel", skills: ["Inventory Management", "Store Management"] },
 ];
 
 const locations = [

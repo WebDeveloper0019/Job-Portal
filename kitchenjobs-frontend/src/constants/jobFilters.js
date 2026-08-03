@@ -1,3 +1,5 @@
+import { HOSPITALITY_JOB_TITLES } from "./hospitalityRoles";
+
 export const JOB_TYPE_OPTIONS = [
   { label: "Full Time", value: "full_time" },
   { label: "Part Time", value: "part_time" },
@@ -36,23 +38,10 @@ export const CATEGORY_OPTIONS = [
   { label: "Hotel Operations", value: "hotel_operations" },
 ];
 
-export const JOB_PROFILE_OPTIONS = [
-  "Commis Chef",
-  "Demi Chef",
-  "Chef de Partie",
-  "Sous Chef",
-  "Executive Chef",
-  "Pastry Chef",
-  "Bakery Chef",
-  "Kitchen Helper",
-  "Steward",
-  "Bartender",
-  "Waiter",
-  "Restaurant Manager",
-  "Hotel Manager",
-  "Housekeeping Staff",
-  "Front Office Executive",
-].map((value) => ({ label: value, value }));
+export const JOB_PROFILE_OPTIONS = HOSPITALITY_JOB_TITLES.map((value) => ({
+  label: value,
+  value,
+}));
 
 export const POSTED_DATE_OPTIONS = [
   { label: "Any Time", value: "any" },

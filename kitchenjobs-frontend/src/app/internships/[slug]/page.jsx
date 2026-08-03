@@ -505,6 +505,7 @@ export default function InternshipDetailsPage() {
         opportunity={internship}
         type="internship"
         busy={busy}
+        submitMessage={message}
         onClose={() => setApplyModalOpen(false)}
         onSubmit={submitApplication}
       />
