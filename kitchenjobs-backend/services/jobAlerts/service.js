@@ -19,7 +19,7 @@ export const unsubscribeUrlFor = (alertId) => `${publicApiBase()}/job-alerts/uns
 const isEngaged = (alert) => Boolean(alert.engagement?.viewed || alert.engagement?.applied || alert.engagement?.saved);
 const escapeHtml = (value) => String(value || "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" })[character]);
 const bounded = (value, min, max) => Math.max(min, Math.min(max, value));
-const roleTokens = (job) => [...new Set(String(`${job.title || ""} ${job.category || ""}`).toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2))].slice(0, 12);
+const roleTokens = (job) => [...new Set(String(`${job.canonicalRoleName || ""} ${job.canonicalRoleKey || ""} ${job.title || ""} ${job.category || ""}`).toLowerCase().split(/[^a-z0-9]+/).filter((token) => token.length > 2))].slice(0, 12);
 const claimChannel = (alertId, channel) => JobAlert.findOneAndUpdate(
   { _id: alertId, $or: [{ [`${channel}.status`]: { $in: ["queued", "failed", "not_queued"] } }, { [`${channel}.status`]: "processing", [`${channel}.processingAt`]: { $lte: new Date(Date.now() - 15 * 60000) } }] },
   { $set: { [`${channel}.status`]: "processing", [`${channel}.processingAt`]: new Date() } },

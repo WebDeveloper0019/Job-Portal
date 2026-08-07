@@ -32,6 +32,7 @@ import { useCandidateLanguage } from "@/components/candidate/CandidateLanguagePr
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 import EmailVerificationControl from "@/components/auth/EmailVerificationControl";
+import AccessibleEasyProfileSetup from "@/components/candidate/AccessibleEasyProfileSetup";
 import { buildJobFilterPath } from "@/lib/jobFilterUrl";
 import {
   describeCandidateVoicePatch,
@@ -647,6 +648,10 @@ export default function CandidateProfilePage() {
     institutes: [],
     companies: [],
   });
+  const SimpleModeComponent =
+    process.env.NEXT_PUBLIC_LEGACY_SIMPLE_MODE === "true"
+      ? EasyProfileSetup
+      : AccessibleEasyProfileSetup;
   const avatarInputRef = useRef(null);
   const resumeInputRef = useRef(null);
   const cachedProfileAppliedRef = useRef(false);
@@ -894,11 +899,18 @@ export default function CandidateProfilePage() {
 
   const saveSimpleProfile = async () => {
     try {
-      await persistProfile();
-      setSimpleModeMessage("Profile saved. Aapki details recruiter ko clearly dikhegi.");
+      const saved = await persistProfile();
+      setSimpleModeMessage("Profile saved. Aapki details job dene wale ko clearly dikhegi.");
+      return Boolean(saved);
     } catch (error) {
       setProfileError(getUserSafeErrorMessage(error));
+      return false;
     }
+  };
+
+  const openGeneratedProfileResume = async () => {
+    const saved = await saveSimpleProfile();
+    if (saved) router.push("/candidate/resume");
   };
 
   const markNoResume = async () => {
@@ -1238,7 +1250,7 @@ export default function CandidateProfilePage() {
       {profileError ? <AlertMessage tone="error" text={profileError} /> : null}
       {profileMessage ? <AlertMessage tone="success" text={profileMessage} /> : null}
 
-      <EasyProfileSetup
+      <SimpleModeComponent
         formData={formData}
         isOpen={isSimpleModeOpen}
         step={simpleStep}
@@ -1257,6 +1269,7 @@ export default function CandidateProfilePage() {
         onSave={saveSimpleProfile}
         onUploadResume={() => resumeInputRef.current?.click()}
         onNoResume={markNoResume}
+        onOpenProfileResume={openGeneratedProfileResume}
       />
 
       <div className="grid items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">

@@ -29,6 +29,13 @@ const recruiterCandidateSchema = new mongoose.Schema(
     notes: { type: String, trim: true, maxlength: 1500 },
     tags: [{ type: String, trim: true, maxlength: 50 }],
     rating: { type: Number, min: 0, max: 5, default: 0 },
+    lastInvitedJob: { type: mongoose.Schema.Types.ObjectId, ref: "Job" },
+    lastInvitedAt: Date,
+    lastInviteStatus: {
+      type: String,
+      enum: ["", "sent", "viewed", "accepted", "declined", "applied"],
+      default: "",
+    },
   },
   { timestamps: true }
 );

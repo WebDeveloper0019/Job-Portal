@@ -228,21 +228,31 @@ const getScreeningQuestions = (job) => {
   const customQuestions = Array.isArray(job.screeningQuestions)
     ? job.screeningQuestions
     : [];
-
-  if (customQuestions.length) {
-    return customQuestions.map((question) => ({
+  const defaultQuestions = job.jobType === "internship"
+    ? defaultInternshipScreeningQuestions
+    : defaultJobScreeningQuestions;
+  const seen = new Set(defaultQuestions.map((question) => normalizeQuestionText(question.question)));
+  const uniqueCustomQuestions = customQuestions.map((question) => ({
       id: String(question._id || question.id),
       question: question.question,
       type: question.type || "short_text",
       options: Array.isArray(question.options) ? question.options : [],
       required: Boolean(question.required),
-    }));
-  }
+    })).filter((question) => {
+      const key = normalizeQuestionText(question.question);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
-  return job.jobType === "internship"
-    ? defaultInternshipScreeningQuestions
-    : defaultJobScreeningQuestions;
+  return [...defaultQuestions, ...uniqueCustomQuestions];
 };
+
+const normalizeQuestionText = (value) => String(value || "")
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
 
 const normalizeAnswer = (question, rawAnswer) => {
   if (isExpectedSalaryQuestion(question)) {

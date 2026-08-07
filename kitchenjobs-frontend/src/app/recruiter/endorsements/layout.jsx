@@ -1,12 +1,5 @@
-import { redirect } from "next/navigation";
-import RecruiterDashboardShell from "@/components/recruiters/RecruiterDashboardShell";
-import { getServerAuthUser } from "@/lib/serverAuth";
+import RecruiterProtectedShell from "@/components/recruiters/RecruiterProtectedShell";
 
-export default async function RecruiterEndorsementsLayout({ children }) {
-  const user = await getServerAuthUser();
-
-  if (!user) redirect("/recruiter");
-  if (user.role !== "recruiter") redirect("/candidate/dashboard");
-
-  return <RecruiterDashboardShell>{children}</RecruiterDashboardShell>;
+export default function RecruiterEndorsementsLayout({ children }) {
+  return <RecruiterProtectedShell entitlement="endorsements">{children}</RecruiterProtectedShell>;
 }

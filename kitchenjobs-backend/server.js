@@ -23,6 +23,7 @@ import { startAdminAuditOutbox, stopAdminAuditOutbox } from "./utils/adminAudit.
 import { startOfferReservationCleanup, stopOfferReservationCleanup } from "./utils/offerReservations.js";
 import { validateMongoTransactionCapability } from "./config/mongoTransactionCapability.js";
 import { startPaymentReconciliation, stopPaymentReconciliation } from "./utils/paymentReconciliation.js";
+import { startJobExpiryOperations, stopJobExpiryOperations } from "./utils/jobExpiryOperations.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -47,6 +48,7 @@ startCandidateAiOperations();
 startAdminAuditOutbox();
 startOfferReservationCleanup();
 startPaymentReconciliation();
+startJobExpiryOperations();
 
 const httpServer = createServer(app);
 
@@ -67,6 +69,7 @@ process.on("unhandledRejection", (error) => {
     stopAdminAuditOutbox();
     stopOfferReservationCleanup();
     stopPaymentReconciliation();
+    stopJobExpiryOperations();
     await closeValkey();
     process.exit(1);
   });
@@ -92,6 +95,7 @@ const shutdown = (signal) => {
     stopAdminAuditOutbox();
     stopOfferReservationCleanup();
     stopPaymentReconciliation();
+    stopJobExpiryOperations();
     await closeValkey();
     process.exit(0);
   });

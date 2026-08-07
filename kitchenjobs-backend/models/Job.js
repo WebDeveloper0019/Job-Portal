@@ -98,10 +98,37 @@ const jobSchema = new mongoose.Schema(
   {
     title: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 140,
       index: true,
+    },
+    canonicalRoleId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "MasterData",
+      index: true,
+    },
+    canonicalRoleKey: {
+      type: String,
+      lowercase: true,
+      trim: true,
+      maxlength: 180,
+      index: true,
+    },
+    canonicalRoleName: {
+      type: String,
+      trim: true,
+      maxlength: 180,
+    },
+    titleMode: {
+      type: String,
+      enum: ["catalog", "custom"],
+      default: "custom",
+      index: true,
+    },
+    customTitle: {
+      type: String,
+      trim: true,
+      maxlength: 140,
     },
     slug: {
       type: String,
@@ -149,7 +176,7 @@ const jobSchema = new mongoose.Schema(
       default: "onsite",
     },
     location: {
-      city: { type: String, required: true, trim: true, maxlength: 80 },
+      city: { type: String, trim: true, maxlength: 80 },
       state: { type: String, trim: true, maxlength: 80 },
       country: { type: String, trim: true, default: "India" },
       address: { type: String, trim: true, maxlength: 240 },
@@ -171,7 +198,6 @@ const jobSchema = new mongoose.Schema(
     tags: [{ type: String, trim: true, maxlength: 80 }],
     description: {
       type: String,
-      required: true,
       trim: true,
       maxlength: 5000,
     },
@@ -228,6 +254,7 @@ const jobSchema = new mongoose.Schema(
 
 jobSchema.index({
   title: "text",
+  canonicalRoleName: "text",
   "company.name": "text",
   skills: "text",
   tags: "text",
@@ -235,6 +262,7 @@ jobSchema.index({
 });
 jobSchema.index({ status: 1, publishedAt: -1, _id: -1 });
 jobSchema.index({ companyId: 1, status: 1, moderationStatus: 1, publishedAt: -1 });
+jobSchema.index({ canonicalRoleKey: 1, status: 1, moderationStatus: 1, publishedAt: -1 });
 jobSchema.index({
   status: 1,
   category: 1,

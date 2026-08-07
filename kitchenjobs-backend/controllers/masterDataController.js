@@ -96,6 +96,49 @@ const normalizeText = (value = "", max = 180) =>
 const normalizeLimit = (value, fallback = 10, max = 25) =>
   Math.min(Math.max(Number(value) || fallback, 1), max);
 
+const inferRoleMetadata = (item) => {
+  const configured = item.metadata || {};
+  const name = String(item.name || "").toLowerCase();
+  const inferredCategory =
+    /bakery|baker|pastry|cake|confection|chocol/.test(name)
+      ? "bakery"
+      : /barista|beverage|tea|juice|bartender/.test(name)
+        ? "barista"
+        : /helper|kitchen cleaner|dishwasher|washer|utility|porter|packing/.test(name)
+          ? "kitchen_staff"
+          : /housekeep|room attendant|laundry/.test(name)
+            ? "housekeeping"
+            : /front office|guest service|bell boy|reception/.test(name)
+            ? "front_office"
+            : /waiter|steward|restaurant|service|captain|hostess/.test(name)
+              ? "restaurant"
+              : /chef|cook|tandoor|momos|chaat|dosa|halwai|kitchen/.test(name)
+                ? "chef"
+                : "other";
+
+  return {
+    ...configured,
+    roleKey: configured.roleKey || String(item.normalizedName || item.name || "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""),
+    aliases: Array.isArray(configured.aliases)
+      ? configured.aliases
+      : Array.isArray(configured.alternateTitles)
+        ? configured.alternateTitles
+        : [],
+    opportunityTypes:
+      Array.isArray(configured.opportunityTypes) && configured.opportunityTypes.length
+        ? configured.opportunityTypes
+        : /\bintern\b|\btrainee\b/.test(name)
+          ? ["internship"]
+          : ["job", "internship"],
+    categories:
+      Array.isArray(configured.categories) && configured.categories.length
+        ? configured.categories
+        : configured.category
+          ? [configured.category]
+          : [inferredCategory],
+  };
+};
+
 const formatMasterData = (item) => ({
   id: item._id,
   type: item.type,
@@ -109,7 +152,7 @@ const formatMasterData = (item) => ({
   verified: Boolean(item.verified),
   active: item.active !== false,
   priority: item.priority ?? 100,
-  metadata: item.metadata || {},
+  metadata: item.type === "job_role" ? inferRoleMetadata(item) : item.metadata || {},
   createdAt: item.createdAt,
   updatedAt: item.updatedAt,
 });
@@ -197,23 +240,37 @@ export const getMasterCountries = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { countries: value } });
 });
 
-const searchMasterRecords = async ({ type, q, country, city, limit }) => {
+const searchMasterRecords = async ({ type, q, country, city, opportunityType, category, limit }) => {
   await ensureMasterDataSeeded();
   const filter = { type, active: true };
   const keyword = getSafeSearchRegex(q, 80);
-  if (keyword) filter.name = keyword;
+  if (keyword) {
+    filter.$or = [{ name: keyword }, { "metadata.aliases": keyword }];
+  }
   if (country) filter.country = getSafeSearchRegex(country, 100) || country;
   if (city && type !== "city") filter.city = getSafeSearchRegex(city, 100) || city;
 
-  const fetchLimit = ["job_role", "skill"].includes(type) ? Math.max(limit * 5, 80) : limit;
+  const fetchLimit = ["job_role", "skill"].includes(type) ? Math.max(limit * 10, 300) : limit;
   const records = await MasterData.find(filter)
     .sort({ verified: -1, priority: 1, name: 1 })
     .limit(fetchLimit)
     .lean();
 
-  let rankedRecords = rankSearchResults(records, q);
-  if (!q && type === "job_role") rankedRecords = rankByPreferredOrder(records, DEFAULT_ROLE_SUGGESTION_ORDER);
-  if (!q && type === "skill") rankedRecords = rankByPreferredOrder(records, DEFAULT_SKILL_SUGGESTION_ORDER);
+  let eligibleRecords = records;
+  if (type === "job_role" && opportunityType) {
+    eligibleRecords = eligibleRecords.filter((record) =>
+      inferRoleMetadata(record).opportunityTypes.includes(opportunityType)
+    );
+  }
+  if (type === "job_role" && category) {
+    eligibleRecords = eligibleRecords.filter((record) =>
+      inferRoleMetadata(record).categories.includes(category)
+    );
+  }
+
+  let rankedRecords = rankSearchResults(eligibleRecords, q);
+  if (!q && type === "job_role") rankedRecords = rankByPreferredOrder(eligibleRecords, DEFAULT_ROLE_SUGGESTION_ORDER);
+  if (!q && type === "skill") rankedRecords = rankByPreferredOrder(eligibleRecords, DEFAULT_SKILL_SUGGESTION_ORDER);
 
   return rankedRecords.slice(0, limit).map(formatMasterData);
 };
@@ -263,8 +320,12 @@ export const searchMasterData = asyncHandler(async (req, res) => {
   const q = normalizeText(req.query.q, 80);
   const country = normalizeText(req.query.country, 100);
   const city = normalizeText(req.query.city, 100);
+  const opportunityType = ["job", "internship"].includes(req.query.opportunityType)
+    ? req.query.opportunityType
+    : "";
+  const category = normalizeText(req.query.category, 40);
   const limit = normalizeLimit(req.query.limit, 10, 25);
-  const cacheKey = buildCacheKey("master-data:search:v2", { type, q, country, city, limit });
+  const cacheKey = buildCacheKey("master-data:search:v3", { type, q, country, city, opportunityType, category, limit });
 
   const { value, cacheStatus } = await getOrSetCache(
     cacheKey,
@@ -284,7 +345,7 @@ export const searchMasterData = asyncHandler(async (req, res) => {
           })
           .slice(0, limit);
       }
-      return searchMasterRecords({ type, q, country, city, limit });
+      return searchMasterRecords({ type, q, country, city, opportunityType, category, limit });
     },
     { ttlSeconds: 60 * 60 }
   );

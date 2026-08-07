@@ -76,7 +76,7 @@ export default function PlatformGuidePage() {
           <BriefcaseBusiness className="text-orange-600" size={30} />
           <h2 className="mt-5 text-2xl font-black">For employers</h2>
           <p className="mt-3 text-sm leading-7 text-slate-600">
-            Publish jobs, review applications, manage an ATS pipeline and schedule interviews.
+            Publish jobs, review applications, manage hiring stages and schedule interviews.
           </p>
           <Link href="/recruiter" className="mt-6 inline-flex items-center gap-2 font-black text-orange-600">
             Explore recruiter tools <ArrowRight size={16} />

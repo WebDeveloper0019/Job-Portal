@@ -184,5 +184,22 @@ test("deterministic recruiter matching is billed and described honestly", async 
   assert.match(controller, /scoringMethod: "deterministic_rules_v1"/);
   assert.match(controller, /Rules-based candidate ranking/);
   assert.match(catalog, /Automated Matching Add-on/);
-  assert.match(applicationPage, /deterministic ATS scoring/);
+  assert.match(applicationPage, /deterministic candidate scoring/);
+});
+
+test("recruiter billing mutations require company billing permission", async () => {
+  const recruiterBilling = await source("../controllers/recruiterBillingController.js");
+  assert.match(recruiterBilling, /membershipCan\(membership, permission\)/);
+  assert.match(
+    recruiterBilling,
+    /createRecruiterCheckoutSession[\s\S]*requireBillingPermission\(recruiter, req\.user\._id, "billing:manage"\)/
+  );
+  assert.match(
+    recruiterBilling,
+    /requestRecruiterTransactionRefund[\s\S]*requireBillingPermission\(recruiter, req\.user\._id, "billing:manage"\)/
+  );
+  assert.match(
+    recruiterBilling,
+    /getRecruiterBillingInvoice[\s\S]*requireBillingPermission\(recruiter, req\.user\._id, "billing:view"\)/
+  );
 });

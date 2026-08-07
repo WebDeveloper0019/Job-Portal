@@ -1,0 +1,65 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: kitchenjobs-frontend
+    env:
+      BACKEND_API_URL: http://127.0.0.1:5000/api/v1
+      PROXY_SHARED_SECRET: ci-proxy-secret-with-more-than-thirty-two-characters
+      NEXT_PUBLIC_SITE_URL: https://kitchenjobs.in
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kitchenjobs-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - run: npm audit --audit-level=high
+
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: kitchenjobs-backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: kitchenjobs-backend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:integration
+        env:
+          RUN_DB_INTEGRATION: "true"
+          INTEGRATION_MONGO_URI: mongodb://127.0.0.1:27017/kitchenjobs_codex_test_ci
+      - run: npm run test:coverage
+      - run: npm audit --audit-level=high

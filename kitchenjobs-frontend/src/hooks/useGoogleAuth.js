@@ -100,6 +100,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", mod
           callbackUrl: redirectTo,
           intent,
           role: verifiedUser.role || role,
+          user: verifiedUser,
         }),
       });
     },

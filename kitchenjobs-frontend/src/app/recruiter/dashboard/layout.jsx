@@ -8,6 +8,7 @@ export default async function RecruiterDashboardLayout({ children }) {
 
   if (!user) redirect("/recruiter");
   if (user.role !== "recruiter") redirect("/candidate/dashboard");
+  if (user.onboarding?.completed !== true) redirect("/recruiter/onboarding");
 
   return (
     <AuthBootstrap user={user}>

@@ -4,12 +4,31 @@ import {
   getDashboardPath,
   getPostLoginPath,
   getProfileLinks,
+  getRoleHomePath,
   getSafeCallbackUrl,
 } from "./authNavigation.js";
 
 test("dashboard paths are role aware", () => {
   assert.equal(getDashboardPath("candidate"), "/candidate/dashboard");
   assert.equal(getDashboardPath("recruiter"), "/recruiter/dashboard");
+});
+
+test("incomplete recruiters continue onboarding after login", () => {
+  assert.equal(
+    getRoleHomePath({ role: "recruiter", onboarding: { completed: false } }),
+    "/recruiter/onboarding"
+  );
+  assert.equal(
+    getRoleHomePath({ role: "recruiter", onboarding: { completed: true } }),
+    "/recruiter/dashboard"
+  );
+  assert.equal(
+    getPostLoginPath({
+      role: "recruiter",
+      user: { role: "recruiter", onboarding: { completed: false } },
+    }),
+    "/recruiter/onboarding"
+  );
 });
 
 test("callback URLs allow only same-origin relative paths", () => {
@@ -61,8 +80,11 @@ test("profile menus contain required role-specific destinations", () => {
       "Dashboard",
       "My Profile",
       "Applications",
+      "Hiring Inbox",
       "Saved Jobs",
       "Resume",
+      "Plans",
+      "Career Tools",
       "Settings",
     ]
   );

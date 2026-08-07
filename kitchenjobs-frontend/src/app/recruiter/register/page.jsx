@@ -114,6 +114,12 @@ export default function RecruiterRegisterPage() {
     const name = formData.name.trim();
     const email = formData.email.trim();
 
+    if (!formData.companyName.trim()) {
+      errors.companyName = "Business or company name is required.";
+    } else if (formData.companyName.trim().length < 2) {
+      errors.companyName = "Enter at least 2 characters.";
+    }
+
     if (!name) {
       errors.name = "Full name is required.";
     } else if (!namePattern.test(name)) {
@@ -171,6 +177,7 @@ export default function RecruiterRegisterPage() {
         method: "POST",
         body: JSON.stringify({
           name: formData.name.trim(),
+          companyName: formData.companyName.trim(),
           email: formData.email.trim().toLowerCase(),
           phone: formData.phone,
           password: formData.password,
@@ -229,7 +236,7 @@ export default function RecruiterRegisterPage() {
       );
 
       dispatch(setCredentials(result.data));
-      router.push("/recruiter/dashboard");
+      router.push("/recruiter/onboarding");
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {
         setFieldErrors((current) => ({ ...current, ...err.fieldErrors }));

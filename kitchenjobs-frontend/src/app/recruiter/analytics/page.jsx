@@ -361,7 +361,7 @@ export default function RecruiterAnalyticsPage() {
             Upgrade to open detailed hiring reports
           </h1>
           <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-600">
-            Trends, ATS funnel breakdowns, billing reports and CSV exports are
+            Trends, hiring-funnel breakdowns, billing reports and CSV exports are
             included with Growth, Professional and Enterprise plans. Your
             current dashboard summary remains available without this upgrade.
           </p>
@@ -394,7 +394,7 @@ export default function RecruiterAnalyticsPage() {
               Hiring performance dashboard
             </h1>
             <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
-              Track job performance, applications, ATS conversion, interviews,
+              Track job performance, applications, hiring conversion, interviews,
               candidate database activity, and billing from live recruiter data.
             </p>
           </div>
@@ -496,7 +496,7 @@ export default function RecruiterAnalyticsPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <BreakdownCard title="ATS funnel" icon={BarChart3} rows={analytics?.pipeline || []} />
+        <BreakdownCard title="Hiring funnel" icon={BarChart3} rows={analytics?.pipeline || []} />
         <BreakdownCard title="Jobs by type" icon={PieChart} rows={jobs.byType || []} />
         <BreakdownCard title="Jobs by category" icon={FileText} rows={jobs.byCategory || []} />
       </div>
@@ -518,10 +518,10 @@ export default function RecruiterAnalyticsPage() {
             <MiniMetric label="Saved" value={candidateDatabase.saved} />
           </div>
           <Link
-            href="/recruiter/candidates"
+            href="/recruiter/dashboard"
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 py-3 text-sm font-black text-white hover:bg-orange-600"
           >
-            Open candidate database
+            Choose a job to view talent
             <ArrowRight size={15} />
           </Link>
         </section>

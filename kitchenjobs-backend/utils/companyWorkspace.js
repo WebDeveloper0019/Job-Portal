@@ -66,7 +66,7 @@ export const syncCompanyFromRecruiter = async (recruiter, user) => {
     },
     verification: {
       status: mappedStatus,
-      method: verification.verificationMethod || "gstin",
+      method: verification.verificationMethod || "manual",
       gstin: clean(gstLookup.gstin),
       registrationNumber: clean(verification.registrationNumber || gstLookup.gstin),
       verifiedAt: verification.verifiedAt,

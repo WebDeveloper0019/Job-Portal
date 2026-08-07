@@ -13,6 +13,11 @@ const pendingRegistrationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 80,
     },
+    companyName: {
+      type: String,
+      trim: true,
+      maxlength: 160,
+    },
     email: {
       type: String,
       required: true,

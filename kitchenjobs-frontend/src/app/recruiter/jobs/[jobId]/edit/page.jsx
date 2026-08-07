@@ -6,6 +6,8 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Clock3, FileText, Loader2, MapPin, Plus, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
+import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
 
 const customQuestionLimits = { free: 0, starter: 3, growth: 5, professional: 8, enterprise: 15 };
 const getCustomQuestionLimit = (planName) =>
@@ -40,6 +42,9 @@ const workModeOptions = [
 
 const emptyForm = {
   title: "",
+  canonicalRoleId: "",
+  titleMode: "custom",
+  customTitle: "",
   category: "other",
   jobType: "full_time",
   workMode: "onsite",
@@ -95,6 +100,9 @@ const toNumberOrUndefined = (value) => {
 function mapJobToForm(job) {
   return {
     title: job?.title || "",
+    canonicalRoleId: job?.canonicalRoleId || "",
+    titleMode: job?.titleMode || (job?.canonicalRoleId ? "catalog" : "custom"),
+    customTitle: job?.customTitle || "",
     category: job?.category || "other",
     jobType: job?.jobType || "full_time",
     workMode: job?.workMode || "onsite",
@@ -134,6 +142,9 @@ function mapJobToForm(job) {
 function buildPayload(form) {
   const payload = {
     title: form.title.trim(),
+    canonicalRoleId: form.canonicalRoleId || undefined,
+    titleMode: form.titleMode,
+    customTitle: form.titleMode === "custom" ? form.customTitle.trim() || form.title.trim() : undefined,
     category: form.category,
     jobType: form.jobType,
     workMode: form.workMode,
@@ -331,8 +342,12 @@ export default function EditRecruiterJobPage() {
     );
   };
 
-  const validate = () => {
+  const validate = ({ publish = true } = {}) => {
     const errors = {};
+    if (!publish) {
+      setFieldErrors(errors);
+      return true;
+    }
     if (!form.title.trim()) errors.title = "Job title is required.";
     if (!form.city.trim()) errors.city = "City is required.";
     if (!form.description.trim() || form.description.trim().length < 40) {
@@ -363,6 +378,9 @@ export default function EditRecruiterJobPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setError("");
+    const action = event.nativeEvent?.submitter?.dataset?.mode || submitMode;
+    setSubmitMode(action);
+    const shouldPublish = action === "publish";
     if (isApprovedListing) {
       const description = form.description.trim();
       if (description.length < 40) {
@@ -373,15 +391,12 @@ export default function EditRecruiterJobPage() {
         setFieldErrors({ description: "Change the description before saving." });
         return;
       }
-    } else if (!validate()) {
+    } else if (!validate({ publish: shouldPublish })) {
       return;
     }
 
     setSaving(true);
     try {
-      const action = event.nativeEvent?.submitter?.dataset?.mode || submitMode;
-      setSubmitMode(action);
-      const shouldPublish = action === "publish";
       const response = await apiFetch(`/recruiter/jobs/${jobId}`, {
         method: "PATCH",
         body: JSON.stringify(
@@ -451,11 +466,11 @@ export default function EditRecruiterJobPage() {
             icon={FileText}
           >
             <Field label="Job description" error={fieldErrors.description}>
-              <Textarea
+              <VisualDescriptionEditor
                 value={form.description}
-                onChange={(event) => updateField("description", event.target.value)}
+                onChange={(value) => updateField("description", value)}
                 disabled={descriptionEditUsed}
-                className={descriptionEditUsed ? "cursor-not-allowed bg-slate-50 text-slate-500" : ""}
+                placeholder="Describe the role, shifts, team and growth opportunities."
               />
             </Field>
             <p className="mt-3 text-xs font-semibold text-slate-500">
@@ -506,7 +521,24 @@ export default function EditRecruiterJobPage() {
         <Card title="Role basics" description="Update the main job information." icon={BriefcaseBusiness}>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Job title" error={fieldErrors.title}>
-              <Input value={form.title} onChange={(event) => updateField("title", event.target.value)} />
+              <OpportunityTitleCombobox
+                value={form.title}
+                canonicalRoleId={form.canonicalRoleId}
+                titleMode={form.titleMode}
+                jobType={form.jobType}
+                category={form.category}
+                onChange={(selection) => {
+                  setForm((current) => ({
+                    ...current,
+                    title: selection.title,
+                    canonicalRoleId: selection.canonicalRoleId,
+                    titleMode: selection.titleMode,
+                    customTitle: selection.customTitle || "",
+                    category: selection.suggestedCategory || current.category,
+                  }));
+                  setFieldErrors((current) => ({ ...current, title: "" }));
+                }}
+              />
             </Field>
             <Field label="Category">
               <Select value={form.category} onChange={(event) => updateField("category", event.target.value)}>
@@ -516,11 +548,12 @@ export default function EditRecruiterJobPage() {
               </Select>
             </Field>
             <Field label="Job type">
-              <Select value={form.jobType} onChange={(event) => updateField("jobType", event.target.value)}>
+              <Select value={form.jobType} disabled>
                 {jobTypeOptions.map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>
                 ))}
               </Select>
+              <p className="mt-1 text-xs text-slate-500">Job and internship type is locked after the first draft save.</p>
             </Field>
             <Field label="Work mode">
               <Select value={form.workMode} onChange={(event) => updateField("workMode", event.target.value)}>
@@ -594,7 +627,7 @@ export default function EditRecruiterJobPage() {
               <Input value={form.tags} onChange={(event) => updateField("tags", event.target.value)} />
             </Field>
             <Field label="Description" error={fieldErrors.description}>
-              <Textarea value={form.description} onChange={(event) => updateField("description", event.target.value)} />
+              <VisualDescriptionEditor value={form.description} onChange={(value) => updateField("description", value)} placeholder="Describe the role, shifts, team and growth opportunities." />
             </Field>
             <Field label="Responsibilities">
               <Textarea value={form.responsibilities} onChange={(event) => updateField("responsibilities", event.target.value)} />

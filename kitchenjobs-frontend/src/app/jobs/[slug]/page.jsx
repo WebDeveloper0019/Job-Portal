@@ -23,6 +23,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
 import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
+import FormattedJobDescription from "@/components/jobs/FormattedJobDescription";
 import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { StateMessage } from "@/components/ui/kitchen";
@@ -357,9 +358,7 @@ export default function JobDetailsPage() {
                 Job Description
               </h2>
 
-              <p className="mt-4 text-sm leading-7 text-gray-500">
-                {job.description}
-              </p>
+              <FormattedJobDescription value={job.description} className="mt-4" />
 
               <div className="mt-6 space-y-3">
                 {(job.responsibilities || []).map((item) => (

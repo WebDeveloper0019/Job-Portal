@@ -2,6 +2,7 @@ import ApiError from "./ApiError.js";
 import RecruiterBillingConfig from "../models/RecruiterBillingConfig.js";
 
 export const BILLING_CYCLES = ["monthly", "annual"];
+export const TALENT_POOL_PURCHASES_ENABLED = false;
 
 const DEFAULT_CATALOG = {
   billingCycles: BILLING_CYCLES,
@@ -11,7 +12,7 @@ const DEFAULT_CATALOG = {
     resumeDatabase: { enabled: false, label: "Limited-time offer", monthlyDiscountPercent: 0, annualDiscountPercent: 0, startsAt: null, endsAt: null },
     aiHiring: { enabled: false, label: "Limited-time offer", monthlyDiscountPercent: 0, annualDiscountPercent: 0, startsAt: null, endsAt: null },
   },
-  availability: { customJob: true, customJobMonthly: true, customJobAnnual: true, resumeDatabase: true, resumeDatabaseMonthly: true, resumeDatabaseAnnual: true, aiHiring: true, aiHiringMonthly: true, aiHiringAnnual: true },
+  availability: { customJob: true, customJobMonthly: true, customJobAnnual: true, resumeDatabase: false, resumeDatabaseMonthly: false, resumeDatabaseAnnual: false, aiHiring: true, aiHiringMonthly: true, aiHiringAnnual: true },
   products: {
     jobPlans: [
       { key: "starter", name: "Starter", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 99900, annualAmount: 999000, entitlements: { jobCredits: 5, activeJobLimit: 5, featuredCredits: 1, resumeSearches: 100, candidateUnlocks: 25, interviewCredits: 3, aiCredits: 0, endorsementCredits: 0, durationDays: 30, customQuestions: 3, analyticsLevel: "basic" } },
@@ -167,9 +168,9 @@ export const normalizeRecruiterBillingCatalog = (input = {}) => {
       customJob: source.availability?.customJob !== false,
       customJobMonthly: source.availability?.customJobMonthly !== false,
       customJobAnnual: source.availability?.customJobAnnual !== false,
-      resumeDatabase: source.availability?.resumeDatabase !== false,
-      resumeDatabaseMonthly: source.availability?.resumeDatabaseMonthly !== false,
-      resumeDatabaseAnnual: source.availability?.resumeDatabaseAnnual !== false,
+      resumeDatabase: TALENT_POOL_PURCHASES_ENABLED && source.availability?.resumeDatabase !== false,
+      resumeDatabaseMonthly: TALENT_POOL_PURCHASES_ENABLED && source.availability?.resumeDatabaseMonthly !== false,
+      resumeDatabaseAnnual: TALENT_POOL_PURCHASES_ENABLED && source.availability?.resumeDatabaseAnnual !== false,
       aiHiring: source.availability?.aiHiring !== false,
       aiHiringMonthly: source.availability?.aiHiringMonthly !== false,
       aiHiringAnnual: source.availability?.aiHiringAnnual !== false,
@@ -180,7 +181,11 @@ export const normalizeRecruiterBillingCatalog = (input = {}) => {
       featuredCredit: money(pricing.featuredCredit, defaults.pricing.featuredCredit),
       duration: priceMap(customJob.durationDays, pricing.duration, defaults.pricing.duration),
       customQuestions: priceMap(customJob.customQuestions, pricing.customQuestions, defaults.pricing.customQuestions),
-      resumeSearches: priceMap(resumeDatabase.searches, pricing.resumeSearches, defaults.pricing.resumeSearches),
+      // Candidate discovery is included with database access. Commercial usage is
+      // charged only when a recruiter unlocks a profile, never for search or paging.
+      resumeSearches: Object.fromEntries(
+        resumeDatabase.searches.map((value) => [value, 0])
+      ),
       candidateUnlocks: priceMap(resumeDatabase.unlocks, pricing.candidateUnlocks, defaults.pricing.candidateUnlocks),
       aiCredits: priceMap(aiHiring.credits, pricing.aiCredits, defaults.pricing.aiCredits),
     },

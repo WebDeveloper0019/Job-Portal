@@ -359,7 +359,8 @@ export const updateCompany = asyncHandler(async (req, res) => {
   const company = await Company.findById(req.params.companyId);
   if (!company) throw new ApiError(404, "Company not found.");
   const previousName = company.name;
-  // accountMode controls shared billing and authorization and is admin-managed.
+  // accountMode controls shared billing and authorization. It is changed only
+  // through the owner-authorized recruiter hiring-mode endpoint.
   const allowed = ["name", "headline", "description", "industry", "businessType", "companySize", "foundedYear", "website", "socialLinks", "benefits", "culture"];
   for (const key of allowed) if (req.body[key] !== undefined) company[key] = req.body[key];
   if (req.body.name && req.body.name !== previousName) company.slug = slugify(req.body.name, { lower: true, strict: true, trim: true });

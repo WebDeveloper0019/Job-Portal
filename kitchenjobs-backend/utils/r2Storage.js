@@ -67,6 +67,12 @@ export const buildR2GetObjectCommand = (key, options = {}) =>
   new GetObjectCommand({
     Bucket: getBucketName(options),
     Key: key,
+    ...(options.responseContentDisposition
+      ? { ResponseContentDisposition: options.responseContentDisposition }
+      : {}),
+    ...(options.responseContentType
+      ? { ResponseContentType: options.responseContentType }
+      : {}),
   });
 
 export const getR2Object = async (key, options = {}) =>

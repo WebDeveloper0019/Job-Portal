@@ -25,6 +25,7 @@ const statusStyles = {
 export default function RecruiterEndorsementsPage() {
   const [form, setForm] = useState(initialForm);
   const [endorsements, setEndorsements] = useState([]);
+  const [eligibleCandidates, setEligibleCandidates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -37,9 +38,11 @@ export default function RecruiterEndorsementsPage() {
       const response = await apiFetch("/recruiter/endorsements");
       const result = await readApiJson(response, "Unable to load endorsements.");
       setEndorsements(result.data?.endorsements || []);
+      setEligibleCandidates(result.data?.eligibleCandidates || []);
     } catch (requestError) {
       setError(requestError.message || "Unable to load endorsements.");
       setEndorsements([]);
+      setEligibleCandidates([]);
     } finally {
       setLoading(false);
     }
@@ -170,14 +173,28 @@ export default function RecruiterEndorsementsPage() {
           </div>
 
           <form onSubmit={submitEndorsement} className="mt-5 space-y-4">
-            <Field label="Candidate ID">
-              <input
+            <Field label="Candidate">
+              <select
                 value={form.candidateId}
                 onChange={(event) => updateForm("candidateId", event.target.value)}
                 required
-                placeholder="Candidate Mongo ID"
                 className="h-11 w-full rounded-xl border border-orange-100 px-3 text-sm outline-none focus:border-orange-300"
-              />
+              >
+                <option value="">Select an applicant</option>
+                {eligibleCandidates.map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name} — applied for {candidate.appliedFor}
+                  </option>
+                ))}
+              </select>
+              <span className="mt-2 block text-xs leading-5 text-slate-500">
+                Only candidates who applied to jobs you can manage are shown. Internal database IDs are handled automatically.
+              </span>
+              {!loading && eligibleCandidates.length === 0 ? (
+                <span className="mt-2 block rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700">
+                  No eligible applicants yet. An applicant must apply to one of your jobs before you can endorse their employment.
+                </span>
+              ) : null}
             </Field>
             <Field label="Company name">
               <input
@@ -248,7 +265,7 @@ export default function RecruiterEndorsementsPage() {
             </Field>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || eligibleCandidates.length === 0}
               className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 py-3 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-60"
             >
               <Send size={16} />

@@ -12,7 +12,7 @@ const listText = (values) => (values || []).join(", ");
 const parseList = (value, allowZero = false) => [...new Set(String(value).split(",").map((item) => Number(item.trim())).filter((item) => Number.isInteger(item) && (allowZero ? item >= 0 : item > 0)))].sort((a, b) => a - b);
 const entitlementFields = [
   ["jobCredits", "Job credits"], ["activeJobLimit", "Active-job limit"], ["featuredCredits", "Featured credits"],
-  ["resumeSearches", "Resume searches"], ["candidateUnlocks", "Candidate unlocks"], ["interviewCredits", "Interview credits"],
+  ["resumeSearches", "Database-access allowance"], ["candidateUnlocks", "Candidate unlocks"], ["interviewCredits", "Interview credits"],
   ["aiCredits", "Automated match credits"], ["endorsementCredits", "Endorsements"], ["durationDays", "Job duration days"], ["customQuestions", "Custom questions/job"],
 ];
 const localDateTimeValue = (value) => {

@@ -261,6 +261,97 @@ const extractSalary = (text) => {
 
 const unique = (items) => [...new Set(items.filter(Boolean))];
 
+const TASK_ROLE_RULES = [
+  {
+    role: "Dishwasher",
+    skills: ["Dishwashing"],
+    phrases: [
+      "wash utensils", "washing plates", "bartan dhona", "bartan dhota",
+      "बर्तन धोना", "बर्तन धोता", "भांडी धुणे", "বাসন ধোয়া", "பாத்திரம் கழுவ",
+    ],
+  },
+  {
+    role: "Kitchen Cleaner",
+    skills: ["Kitchen Cleaning", "Hygiene"],
+    phrases: [
+      "clean kitchen", "floor cleaning", "kitchen safai", "safai karta",
+      "किचन की सफाई", "सफाई करता", "स्वच्छता", "साफसफाई", "রান্নাঘর পরিষ্কার", "சமையலறை சுத்தம்",
+    ],
+  },
+  {
+    role: "Kitchen Helper",
+    skills: ["Food Preparation", "Vegetable Cutting"],
+    phrases: [
+      "help the chef", "kitchen help", "chef ki help", "sabzi katna",
+      "शेफ की मदद", "सब्जी काटना", "स्वयंपाकघरात मदत", "সবজি কাটা", "சமையலறை உதவி",
+    ],
+  },
+  {
+    role: "Cook",
+    skills: ["Food Preparation", "Indian Cooking"],
+    phrases: [
+      "cook food", "make food", "khana banana", "cooking karta",
+      "खाना बनाना", "खाना बनाता", "स्वयंपाक करतो", "রান্না করি", "சமையல் செய்கிறேன்",
+    ],
+  },
+  {
+    role: "Waiter",
+    skills: ["Guest Service"],
+    phrases: [
+      "serve food", "serve customers", "khana serve", "customer ko khana",
+      "खाना परोसना", "ग्राहक को खाना", "जेवण वाढणे", "খাবার পরিবেশন", "உணவு பரிமாற",
+    ],
+  },
+  {
+    role: "Food Packing Staff",
+    skills: ["Packing"],
+    phrases: [
+      "pack food", "food packing", "khana pack", "खाना पैक", "पॅकिंग", "খাবার প্যাকিং", "உணவு பேக்கிங்",
+    ],
+  },
+];
+
+const optionForRole = (role, roleOptions = []) =>
+  roleOptions.find((option) => clean(option) === clean(role)) || role;
+
+export function suggestCandidateRoles({ transcript, roleOptions = [] }) {
+  const text = clean(transcript);
+  if (!text) return [];
+
+  const scores = new Map();
+  const add = (role, score, matchedTasks = [], skills = []) => {
+    const canonical = optionForRole(role, roleOptions);
+    if (roleOptions.length && !roleOptions.some((option) => clean(option) === clean(canonical))) return;
+    const current = scores.get(canonical) || { role: canonical, score: 0, matchedTasks: [], skills: [] };
+    current.score += score;
+    current.matchedTasks = unique([...current.matchedTasks, ...matchedTasks]);
+    current.skills = unique([...current.skills, ...skills]);
+    scores.set(canonical, current);
+  };
+
+  for (const option of roleOptions) {
+    if (containsPhrase(text, option)) add(option, 5, [option]);
+  }
+  for (const [role, phrases] of ROLE_ALIASES) {
+    const matches = phrases.filter((phrase) => containsStemmedPhrase(text, phrase));
+    if (matches.length) add(role, 3 + Math.min(matches.length, 2), matches);
+  }
+  for (const rule of TASK_ROLE_RULES) {
+    const matches = rule.phrases.filter((phrase) => containsStemmedPhrase(text, phrase));
+    if (matches.length) add(rule.role, 4 + Math.min(matches.length, 2), matches, rule.skills);
+  }
+
+  return [...scores.values()]
+    .sort((a, b) => b.score - a.score || a.role.localeCompare(b.role))
+    .slice(0, 3)
+    .map(({ role, matchedTasks, skills, score }) => ({
+      role,
+      matchedTasks,
+      skills,
+      confidence: Math.min(0.98, 0.58 + score * 0.06),
+    }));
+}
+
 export function parseCandidateVoice({
   transcript,
   roleOptions = [],
@@ -311,6 +402,108 @@ export function parseCandidateVoice({
     confidence,
     fields,
     resumeIntent: noResume ? "none" : hasResume ? "upload" : null,
+    originalTranscript: transcript,
+  };
+}
+
+const YES_PHRASES = [
+  "yes", "yeah", "correct", "right", "save", "haan", "han", "ha ji",
+  "हाँ", "हां", "सही", "हो", "होय", "হ্যাঁ", "ஆம்", "சரி",
+];
+const NO_PHRASES = [
+  "no", "wrong", "change", "again", "nahi", "nahin", "galat",
+  "नहीं", "नही", "गलत", "नको", "না", "இல்லை", "தவறு",
+];
+
+export function parseVoiceConfirmation(transcript = "") {
+  const text = clean(transcript);
+  if (!text) return null;
+  if (YES_PHRASES.some((phrase) => containsPhrase(text, phrase))) return true;
+  if (NO_PHRASES.some((phrase) => containsPhrase(text, phrase))) return false;
+  return null;
+}
+
+export function parseCandidateVoiceField({
+  field,
+  transcript,
+  roleOptions = [],
+  cityOptions = [],
+  existingSkills = [],
+}) {
+  if (field === "confirmation") {
+    const confirmation = parseVoiceConfirmation(transcript);
+    return {
+      field,
+      confirmation,
+      confidence: confirmation === null ? 0 : 0.96,
+      patch: {},
+      originalTranscript: transcript,
+    };
+  }
+
+  const parsed = parseCandidateVoice({
+    transcript,
+    roleOptions,
+    cityOptions,
+    existingSkills,
+  });
+  let patch = {};
+  let suggestions = [];
+
+  if (field === "role") {
+    suggestions = suggestCandidateRoles({ transcript, roleOptions });
+    const primary = suggestions[0];
+    if (primary) {
+      patch = {
+        preferredRole: primary.role,
+        currentRole: primary.role,
+        skills: unique([...existingSkills, ...primary.skills]),
+      };
+    }
+  } else if (field === "city" && parsed.patch.preferredLocation) {
+    patch = {
+      preferredLocation: parsed.patch.preferredLocation,
+      city: parsed.patch.preferredLocation,
+    };
+  } else if (field === "salary" && parsed.patch.expectedSalaryMin) {
+    patch = {
+      expectedSalaryMin: parsed.patch.expectedSalaryMin,
+      expectedSalaryMax: parsed.patch.expectedSalaryMax,
+      salaryPeriod: parsed.patch.salaryPeriod,
+    };
+  } else if (field === "skills" && parsed.patch.skills?.length) {
+    patch = { skills: parsed.patch.skills };
+  } else if (field === "experience" && parsed.patch.experience) {
+    patch = { experience: parsed.patch.experience };
+  } else if (field === "joining" && parsed.patch.noticePeriod) {
+    patch = { noticePeriod: parsed.patch.noticePeriod };
+  } else if (field === "relocate") {
+    const confirmation = parseVoiceConfirmation(transcript);
+    if (confirmation !== null || parsed.patch.openToRelocate) {
+      patch = { openToRelocate: parsed.patch.openToRelocate || confirmation === true };
+    }
+  } else if (field === "liveIn") {
+    const confirmation = parseVoiceConfirmation(transcript);
+    if (confirmation !== null || parsed.patch.openToLiveIn) {
+      patch = { openToLiveIn: parsed.patch.openToLiveIn || confirmation === true };
+    }
+  } else if (field === "resume" && parsed.resumeIntent) {
+    return {
+      field,
+      patch: {},
+      resumeIntent: parsed.resumeIntent,
+      confidence: 0.92,
+      originalTranscript: transcript,
+    };
+  }
+
+  const fields = Object.keys(patch);
+  return {
+    field,
+    patch,
+    suggestions,
+    fields,
+    confidence: fields.length ? suggestions[0]?.confidence || parsed.confidence || 0.75 : 0,
     originalTranscript: transcript,
   };
 }

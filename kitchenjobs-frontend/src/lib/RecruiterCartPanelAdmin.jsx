@@ -24,18 +24,22 @@ const itemAmount = (item, catalog) => {
 const itemDescription = (item) => {
   if (item.type === "job_plan") return `${item.planKey} · ${item.billingCycle}`;
   if (item.type === "custom_job") return `${item.jobCredits} job credits · ${item.featuredCredits} featured · ${item.durationDays} days · ${item.customQuestions} custom questions`;
-  if (item.type === "resume_addon") return `${item.searches} searches · ${item.unlocks} contact unlocks · ${item.billingCycle}`;
+  if (item.type === "resume_addon") return `Database access · ${item.unlocks} contact unlocks · ${item.billingCycle}`;
   if (item.type === "ai_addon") return `${item.credits} rules-based match credits · ${item.billingCycle}`;
   return "";
 };
 
 export default function RecruiterCartPanel({ removable = false, onChange }) {
-  const [items, setItems] = useState(() => readRecruiterCart());
+  const [items, setItems] = useState(() => readRecruiterCart().filter((item) => item.type !== "resume_addon"));
   const [catalog, setCatalog] = useState(null);
 
   useEffect(() => {
     apiFetch("/billing/recruiter-catalog").then((response) => response.json()).then((result) => setCatalog(result.data || null)).catch(() => setCatalog(null));
   }, []);
+
+  useEffect(() => {
+    saveRecruiterCart(items.filter((item) => item.type !== "resume_addon"));
+  }, [items]);
 
   const pricedItems = useMemo(() => items.map((item) => ({ ...item, amount: itemAmount(item, catalog) })), [items, catalog]);
   const total = pricedItems.reduce((sum, item) => sum + item.amount, 0);

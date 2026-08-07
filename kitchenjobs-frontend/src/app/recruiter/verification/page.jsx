@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   BadgeCheck,
@@ -25,7 +26,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
 const initialForm = {
-  verificationMethod: "gstin",
+  verificationMethod: "manual",
   companyName: "",
   companyLegalName: "",
   registrationNumber: "",
@@ -52,8 +53,7 @@ const verificationDocumentSlots = [
   {
     key: "registration",
     title: "GST / Company registration proof",
-    description: "Upload GST certificate, CIN, shop registration, FSSAI, or company registration certificate.",
-    required: true,
+    description: "Optional: upload a GST certificate, CIN, shop registration, FSSAI, or company registration certificate if available.",
   },
   {
     key: "license",
@@ -69,6 +69,7 @@ const verificationDocumentSlots = [
     key: "address_proof",
     title: "Business address proof",
     description: "Upload utility bill, rent agreement, property tax, or registered office address proof.",
+    required: true,
   },
   {
     key: "other",
@@ -156,20 +157,23 @@ function StatusBadge({ status }) {
     </span>
   );
 }
-function InputField({ label, value, onChange, placeholder, type = "text", required = false, disabled = false }) {
+function InputField({ fieldName, label, value, onChange, placeholder, type = "text", required = false, disabled = false, error = "" }) {
   return (
-    <label className="block">
+    <label className="block" data-field={fieldName}>
       <span className="text-sm font-bold text-[#1F2937]">
         {label} {required ? <span className="text-[#F97316]">*</span> : null}
       </span>
       <input
         type={type}
+        name={fieldName}
         value={value || ""}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         disabled={disabled}
-        className="mt-2 h-12 w-full rounded-2xl border border-orange-100 bg-white px-4 text-sm text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100 disabled:bg-gray-50 disabled:text-gray-500"
+        aria-invalid={Boolean(error)}
+        className={`mt-2 h-12 w-full rounded-2xl border bg-white px-4 text-sm text-[#111827] outline-none transition focus:ring-4 disabled:bg-gray-50 disabled:text-gray-500 ${error ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-orange-100 focus:border-[#F97316] focus:ring-orange-100"}`}
       />
+      {error ? <span className="mt-1.5 block text-xs font-semibold text-red-600">{error}</span> : null}
     </label>
   );
 }
@@ -194,6 +198,9 @@ function InfoCard({ icon: Icon, title, text, tone = "orange" }) {
 }
 
 export default function RecruiterVerificationPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const onboardingMode = searchParams.get("onboarding") === "1";
   const { user } = useAppSelector((state) => state.auth);
   const [verification, setVerification] = useState(null);
   const [form, setForm] = useState(initialForm);
@@ -203,8 +210,26 @@ export default function RecruiterVerificationPage() {
   const [uploadingType, setUploadingType] = useState("");
   const [deletingDocId, setDeletingDocId] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState("");
+  const [previewDocument, setPreviewDocument] = useState(null);
   const errorRef = useRef(null);
+  const formRef = useRef(null);
+
+  const focusFirstInvalidField = (errors) => {
+    const firstField = Object.keys(errors).find((field) => errors[field]);
+    if (!firstField) return;
+
+    window.setTimeout(() => {
+      const fieldContainer = formRef.current?.querySelector(`[data-field="${firstField}"]`);
+      if (!fieldContainer) return;
+      fieldContainer.scrollIntoView({ behavior: "smooth", block: "center" });
+      const control = fieldContainer.querySelector?.(
+        "input:not([type='hidden']):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])"
+      );
+      (control || fieldContainer).focus?.({ preventScroll: true });
+    }, 0);
+  };
 
   const status = verification?.status || "not_started";
   const isVerified = status === "verified";
@@ -220,7 +245,7 @@ export default function RecruiterVerificationPage() {
       String(gstLookup?.status).toLowerCase() === "active"
   );
 
-  const loadVerification = useCallback(async ({ showLoading = true } = {}) => {
+  const loadVerification = useCallback(async ({ showLoading = true, preserveDraft = false } = {}) => {
     if (showLoading) setLoading(true);
     setError("");
     try {
@@ -229,7 +254,7 @@ export default function RecruiterVerificationPage() {
       const nextVerification = normalizeVerification(result.data?.verification || {});
       const recruiterProfile = result.data?.recruiter || {};
       setVerification(nextVerification);
-      setForm({
+      if (!preserveDraft) setForm({
         verificationMethod:
           nextVerification.verificationMethod ||
           (nextVerification.gstLookup?.verifiedAt ? "gstin" : "manual"),
@@ -280,14 +305,22 @@ export default function RecruiterVerificationPage() {
     () => documents.some((document) => (document.documentType || "other") === "registration"),
     [documents]
   );
+  const hasAddressProof = useMemo(
+    () => documents.some((document) => (document.documentType || "other") === "address_proof"),
+    [documents]
+  );
+  const hasSocialLink = useMemo(
+    () => Object.values(form.socialLinks).some((value) => value.trim()),
+    [form.socialLinks]
+  );
 
   const companyDetailsComplete = useMemo(
     () => Boolean(
       form.companyName.trim() &&
         form.companyLegalName.trim() &&
-        form.registrationNumber.trim() &&
+        (form.verificationMethod !== "gstin" || form.registrationNumber.trim()) &&
         form.designation.trim() &&
-        form.website.trim() &&
+        form.address.line1.trim() &&
         form.address.city.trim() &&
         form.address.state.trim() &&
         form.address.country.trim() &&
@@ -309,9 +342,11 @@ export default function RecruiterVerificationPage() {
       form.address.country.trim() &&
       form.address.countryCode.trim()
     ) score += 15;
-    if (hasRegistrationProof) score += 15;
+    if (hasAddressProof) score += 10;
+    if (hasRegistrationProof) score += 5;
+    if (hasSocialLink) score += 5;
     return Math.min(100, score);
-  }, [form, hasRegistrationProof, user]);
+  }, [form, hasAddressProof, hasRegistrationProof, hasSocialLink, user]);
 
   const checklist = useMemo(
     () => [
@@ -341,21 +376,28 @@ export default function RecruiterVerificationPage() {
         : []),
       {
         title: "Company details",
-        description: "Company name, registered legal name, registration, designation and location are required.",
+        description: "Company name, legal name, designation and complete business address are required.",
         done: companyDetailsComplete,
         icon: Building2,
       },
       {
-        title: "GST / registration proof",
-        description: "Upload a separate GST or company registration proof for admin review.",
-        done: hasRegistrationProof,
+        title: "Address proof uploaded",
+        description: "Business address proof is required. GST or registration proof is optional.",
+        done: hasAddressProof,
         icon: FileText,
       },
+      {
+        title: "Social profile added",
+        description: "Add at least one official social-media profile.",
+        done: hasSocialLink,
+        icon: BadgeCheck,
+      },
     ],
-    [companyDetailsComplete, form.verificationMethod, gstLookup, hasRegistrationProof, isGstVerified, user]
+    [companyDetailsComplete, form.verificationMethod, gstLookup, hasAddressProof, hasSocialLink, isGstVerified, user]
   );
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: "" }));
   };
 
   const updateAddress = (field, value) => {
@@ -363,6 +405,7 @@ export default function RecruiterVerificationPage() {
       ...current,
       address: { ...current.address, [field]: value },
     }));
+    setFieldErrors((current) => ({ ...current, [`address.${field}`]: "" }));
   };
 
   const updateSocialLink = (field, value) => {
@@ -370,16 +413,23 @@ export default function RecruiterVerificationPage() {
       ...current,
       socialLinks: { ...current.socialLinks, [field]: value },
     }));
+    setFieldErrors((current) => ({
+      ...current,
+      socialLinks: "",
+      [`socialLinks.${field}`]: "",
+    }));
   };
 
   const validateForm = () => {
-    if (!form.companyName.trim()) return "Enter company name.";
-    if (!form.companyLegalName.trim()) return "Enter registered legal name.";
-    if (!form.registrationNumber.trim()) return "Enter GST or company registration number.";
-    if (!form.designation.trim()) return "Enter your recruiter designation.";
-    if (!form.website.trim()) return "Enter company website.";
-    if (!/^https:\/\//i.test(form.website.trim())) {
-      return "Company website must start with https://";
+    const errors = {};
+    if (!form.companyName.trim()) errors.companyName = "Enter company name.";
+    if (!form.companyLegalName.trim()) errors.companyLegalName = "Enter registered legal name.";
+    if (form.verificationMethod === "gstin" && !form.registrationNumber.trim()) {
+      errors.registrationNumber = "Enter GSTIN or choose the small-business/manual option.";
+    }
+    if (!form.designation.trim()) errors.designation = "Enter your recruiter designation.";
+    if (form.website.trim() && !/^https:\/\//i.test(form.website.trim())) {
+      errors.website = "Company website must start with https://";
     }
     const socialHostRules = {
       linkedin: /^(https:\/\/)(www\.)?linkedin\.com\//i,
@@ -387,20 +437,24 @@ export default function RecruiterVerificationPage() {
       facebook: /^(https:\/\/)(www\.)?facebook\.com\//i,
       twitter: /^(https:\/\/)(www\.)?(x\.com|twitter\.com)\//i,
     };
+    if (!Object.values(form.socialLinks).some((value) => value.trim())) {
+      errors.socialLinks = "Add at least one official social-media profile.";
+    }
     for (const [network, value] of Object.entries(form.socialLinks)) {
       if (value.trim() && !socialHostRules[network].test(value.trim())) {
-        return `Enter a valid HTTPS ${network === "twitter" ? "X / Twitter" : network} link.`;
+        errors[`socialLinks.${network}`] = `Enter a valid HTTPS ${network === "twitter" ? "X / Twitter" : network} link.`;
       }
     }
-    if (!form.address.city.trim()) return "Enter company city.";
-    if (!form.address.state.trim()) return "Enter company state.";
-    if (!form.address.country.trim()) return "Enter company country.";
-    if (!form.address.countryCode.trim()) return "Enter company country code.";
+    if (!form.address.line1.trim()) errors["address.line1"] = "Enter the complete business address.";
+    if (!form.address.city.trim()) errors["address.city"] = "Enter company city.";
+    if (!form.address.state.trim()) errors["address.state"] = "Enter company state.";
+    if (!form.address.country.trim()) errors["address.country"] = "Enter company country.";
+    if (!form.address.countryCode.trim()) errors["address.countryCode"] = "Enter company country code.";
     if (form.verificationMethod === "gstin" && !isGstVerified) {
-      return "Verify the GSTIN with the live GST service first.";
+      errors.registrationNumber = "Verify this GSTIN with the live GST service first.";
     }
-    if (!hasRegistrationProof) return "Upload GST or company registration proof.";
-    return "";
+    if (!hasAddressProof) errors.addressProof = "Upload a business address proof before submitting.";
+    return errors;
   };
 
   const verifyGstin = async () => {
@@ -408,7 +462,10 @@ export default function RecruiterVerificationPage() {
     const gstin = normalizedFormGstin;
 
     if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
-      setError("Enter a valid 15-character GSTIN.");
+      setFieldErrors((current) => ({
+        ...current,
+        registrationNumber: "Enter a valid 15-character GSTIN.",
+      }));
       return;
     }
 
@@ -426,6 +483,7 @@ export default function RecruiterVerificationPage() {
         result.data?.verification || {}
       );
       setVerification(nextVerification);
+      setFieldErrors((current) => ({ ...current, registrationNumber: "" }));
       setForm((current) => ({
         ...current,
         verificationMethod: "gstin",
@@ -443,7 +501,10 @@ export default function RecruiterVerificationPage() {
       }));
       setMessage(result.message || "GSTIN verified successfully.");
     } catch (requestError) {
-      setError(requestError.message || "Unable to verify GSTIN.");
+      setFieldErrors((current) => ({
+        ...current,
+        registrationNumber: requestError.message || "Unable to verify GSTIN.",
+      }));
     } finally {
       setVerifyingGstin(false);
     }
@@ -455,11 +516,11 @@ export default function RecruiterVerificationPage() {
 
     const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
     if (!allowedTypes.includes(file.type)) {
-      setError("Upload PDF, JPG, PNG, or WEBP document only.");
+      setFieldErrors((current) => ({ ...current, [`document.${documentType}`]: "Upload PDF, JPG, PNG, or WEBP document only." }));
       return;
     }
     if (file.size > 1024 * 1024) {
-      setError("Document must be 1MB or smaller.");
+      setFieldErrors((current) => ({ ...current, [`document.${documentType}`]: "Document must be 1MB or smaller." }));
       return;
     }
 
@@ -475,10 +536,15 @@ export default function RecruiterVerificationPage() {
         timeoutMs: 30000,
       });
       const result = await readApiJson(response, "Unable to upload document.");
+      setFieldErrors((current) => ({
+        ...current,
+        [`document.${documentType}`]: "",
+        ...(documentType === "address_proof" ? { addressProof: "" } : {}),
+      }));
       setMessage(result.message || `${getDocumentTypeLabel(documentType)} uploaded successfully.`);
-      await loadVerification({ showLoading: false });
+      await loadVerification({ showLoading: false, preserveDraft: true });
     } catch (requestError) {
-      setError(requestError.message || "Unable to upload document.");
+      setFieldErrors((current) => ({ ...current, [`document.${documentType}`]: requestError.message || "Unable to upload document." }));
     } finally {
       setUploadingType("");
     }
@@ -498,7 +564,7 @@ export default function RecruiterVerificationPage() {
       });
       const result = await readApiJson(response, "Unable to remove document.");
       setMessage(result.message || "Document removed successfully.");
-      await loadVerification({ showLoading: false });
+      await loadVerification({ showLoading: false, preserveDraft: true });
     } catch (requestError) {
       setError(requestError.message || "Unable to remove document.");
     } finally {
@@ -508,14 +574,17 @@ export default function RecruiterVerificationPage() {
 
   const submitVerification = async () => {
     if (submitting) return;
-    const validationError = validateForm();
-    if (validationError) {
-      setError(validationError);
+    const validationErrors = validateForm();
+    if (Object.keys(validationErrors).length) {
+      setFieldErrors(validationErrors);
+      setError("");
+      focusFirstInvalidField(validationErrors);
       return;
     }
 
     setSubmitting(true);
     setError("");
+    setFieldErrors({});
     setMessage("");
     try {
       const response = await apiFetch("/recruiter/verification/submit", {
@@ -544,8 +613,14 @@ export default function RecruiterVerificationPage() {
       const result = await readApiJson(response, "Unable to submit verification.");
       setMessage(result.message || "Verification submitted successfully.");
       await loadVerification({ showLoading: false });
+      if (onboardingMode) router.replace("/recruiter/onboarding");
     } catch (requestError) {
-      setError(requestError.message || "Unable to submit verification.");
+      if (Object.keys(requestError.fieldErrors || {}).length) {
+        setFieldErrors(requestError.fieldErrors);
+        focusFirstInvalidField(requestError.fieldErrors);
+      } else {
+        setError(requestError.message || "Unable to submit verification.");
+      }
     } finally {
       setSubmitting(false);
     }
@@ -565,7 +640,13 @@ export default function RecruiterVerificationPage() {
   const StatusIcon = (statusConfig[status] || statusConfig.not_started).icon;
 
   return (
-    <div className="min-w-0 space-y-6 overflow-x-hidden">
+    <div ref={formRef} className="min-w-0 space-y-6 overflow-x-hidden">
+      {onboardingMode ? (
+        <div className="rounded-xl border border-orange-200 bg-orange-50 px-5 py-4">
+          <p className="text-xs font-bold uppercase tracking-wider text-orange-600">Recruiter setup · Step 2 of 3</p>
+          <p className="mt-1 font-semibold text-gray-900">Submit verification first. We will take you directly to your required company profile next.</p>
+        </div>
+      ) : null}
       <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
         <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
         <div className="relative z-10 flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
@@ -668,18 +749,19 @@ export default function RecruiterVerificationPage() {
                 className="mt-2 h-12 w-full rounded-2xl border border-gray-200 bg-white px-4 text-sm font-semibold text-gray-800 outline-none focus:border-[#F97316] focus:ring-4 focus:ring-orange-100 disabled:bg-gray-50"
               >
                 <option value="gstin">Live GSTIN verification (India)</option>
-                <option value="manual">Manual company registration verification</option>
+                <option value="manual">Small business / manual verification (GST optional)</option>
               </select>
             </label>
 
             {form.verificationMethod === "gstin" ? (
               <div className="mb-5 rounded-[24px] border border-gray-200 bg-gray-50/60 p-4 lg:p-5">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
-                <label className="block flex-1">
+                <label data-field="registrationNumber" className="block flex-1">
                   <span className="text-sm font-bold text-[#1F2937]">
                     GSTIN <span className="text-[#F97316]">*</span>
                   </span>
                   <input
+                    name="registrationNumber"
                     value={form.registrationNumber}
                     onChange={(event) =>
                       updateField(
@@ -690,8 +772,10 @@ export default function RecruiterVerificationPage() {
                     placeholder="27AAAAA0000A1Z5"
                     maxLength={15}
                     disabled={!canEditVerification || isGstVerified}
-                    className="mt-2 h-12 w-full rounded-2xl border border-orange-100 bg-white px-4 text-sm font-bold uppercase tracking-wide text-[#111827] outline-none transition focus:border-[#F97316] focus:ring-4 focus:ring-orange-100 disabled:bg-gray-50 disabled:text-gray-500"
+                    aria-invalid={Boolean(fieldErrors.registrationNumber)}
+                    className={`mt-2 h-12 w-full rounded-2xl border bg-white px-4 text-sm font-bold uppercase tracking-wide text-[#111827] outline-none transition focus:ring-4 disabled:bg-gray-50 disabled:text-gray-500 ${fieldErrors.registrationNumber ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-orange-100 focus:border-[#F97316] focus:ring-orange-100"}`}
                   />
+                  {fieldErrors.registrationNumber ? <span className="mt-1.5 block text-xs font-semibold text-red-600">{fieldErrors.registrationNumber}</span> : null}
                 </label>
                 <button
                   type="button"
@@ -753,45 +837,47 @@ export default function RecruiterVerificationPage() {
             ) : (
               <div className="mb-5 max-w-xl">
                 <InputField
-                  label="Company registration number"
-                  required
+                  fieldName="registrationNumber"
+                  label="GST / company registration number (optional)"
                   value={form.registrationNumber}
                   onChange={(value) => updateField("registrationNumber", value)}
                   placeholder="CIN, trade licence, FSSAI or local registration number"
                   disabled={!canEditVerification}
+                  error={fieldErrors.registrationNumber}
                 />
                 <p className="mt-2 text-xs leading-5 text-gray-500">
-                  Use this option for companies without an Indian GSTIN. Admin will review the registration document manually.
+                  Small shops without GST can leave this empty. Business address proof is still required.
                 </p>
               </div>
             )}
 
             <div className="grid gap-5 md:grid-cols-2">
-              <InputField label="Company name (trade name)" required value={form.companyName} onChange={(value) => updateField("companyName", value)} placeholder={form.verificationMethod === "gstin" ? "Filled after GSTIN verification" : "Name customers know your business by"} disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
-              <InputField label="Registered legal name" required value={form.companyLegalName} onChange={(value) => updateField("companyLegalName", value)} placeholder={form.verificationMethod === "gstin" ? "Filled after GSTIN verification" : "Name shown on registration documents"} disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
-              <InputField label="Recruiter designation" required value={form.designation} onChange={(value) => updateField("designation", value)} placeholder="HR Manager / Owner / Hiring Manager" disabled={!canEditVerification} />
-              <InputField label="Company website" required type="url" value={form.website} onChange={(value) => updateField("website", value)} placeholder="https://company.com" disabled={!canEditVerification} />
-              <InputField label="Registered address" value={form.address.line1} onChange={(value) => updateAddress("line1", value)} placeholder={form.verificationMethod === "gstin" ? "Fetched after GSTIN verification" : "Registered company address"} disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
-              <InputField label="Address line 2" value={form.address.line2} onChange={(value) => updateAddress("line2", value)} placeholder="Area / landmark" disabled={!canEditVerification} />
-              <InputField label="City" required value={form.address.city} onChange={(value) => updateAddress("city", value)} placeholder="Delhi" disabled={!canEditVerification} />
-              <InputField label="State" required value={form.address.state} onChange={(value) => updateAddress("state", value)} placeholder="Delhi" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
-              <InputField label="Country" required value={form.address.country} onChange={(value) => updateAddress("country", value)} placeholder="India" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
-              <InputField label="Country code" required value={form.address.countryCode} onChange={(value) => updateAddress("countryCode", value.toUpperCase())} placeholder="IN" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
-              <InputField label="Pincode" value={form.address.pincode} onChange={(value) => updateAddress("pincode", value)} placeholder="110051" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="companyName" label="Company name (trade name)" required error={fieldErrors.companyName} value={form.companyName} onChange={(value) => updateField("companyName", value)} placeholder={form.verificationMethod === "gstin" ? "Filled after GSTIN verification" : "Name customers know your business by"} disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="companyLegalName" label={form.verificationMethod === "gstin" ? "Registered legal name" : "Legal / owner business name"} required error={fieldErrors.companyLegalName} value={form.companyLegalName} onChange={(value) => updateField("companyLegalName", value)} placeholder={form.verificationMethod === "gstin" ? "Filled after GSTIN verification" : "Use the owner or business trade name if not incorporated"} disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="designation" label="Recruiter designation" required error={fieldErrors.designation} value={form.designation} onChange={(value) => updateField("designation", value)} placeholder="HR Manager / Owner / Hiring Manager" disabled={!canEditVerification} />
+              <InputField fieldName="website" label="Company website (optional)" type="url" error={fieldErrors.website} value={form.website} onChange={(value) => updateField("website", value)} placeholder="https://company.com" disabled={!canEditVerification} />
+              <InputField fieldName="address.line1" label="Registered address" required error={fieldErrors["address.line1"]} value={form.address.line1} onChange={(value) => updateAddress("line1", value)} placeholder={form.verificationMethod === "gstin" ? "Fetched after GSTIN verification" : "Complete shop or business address"} disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="address.line2" label="Address line 2" value={form.address.line2} onChange={(value) => updateAddress("line2", value)} placeholder="Area / landmark" disabled={!canEditVerification} />
+              <InputField fieldName="address.city" label="City" required error={fieldErrors["address.city"]} value={form.address.city} onChange={(value) => updateAddress("city", value)} placeholder="Delhi" disabled={!canEditVerification} />
+              <InputField fieldName="address.state" label="State" required error={fieldErrors["address.state"]} value={form.address.state} onChange={(value) => updateAddress("state", value)} placeholder="Delhi" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="address.country" label="Country" required error={fieldErrors["address.country"]} value={form.address.country} onChange={(value) => updateAddress("country", value)} placeholder="India" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="address.countryCode" label="Country code" required error={fieldErrors["address.countryCode"]} value={form.address.countryCode} onChange={(value) => updateAddress("countryCode", value.toUpperCase())} placeholder="IN" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
+              <InputField fieldName="address.pincode" label="Pincode" value={form.address.pincode} onChange={(value) => updateAddress("pincode", value)} placeholder="110051" disabled={!canEditVerification || (form.verificationMethod === "gstin" && isGstVerified)} />
             </div>
 
-            <div className="mt-6 border-t border-gray-100 pt-6">
+            <div data-field="socialLinks" tabIndex={-1} className="mt-6 border-t border-gray-100 pt-6 outline-none">
               <h3 className="text-base font-black text-[#111827]">
-                Company social media <span className="font-medium text-gray-400">(optional)</span>
+                Company social media <span className="text-[#F97316]">*</span>
               </h3>
               <p className="mt-1 text-xs leading-5 text-gray-500">
-                Add official profiles when available. These links appear on job and internship details.
+                Add at least one official profile. These links help verify small businesses without GST.
               </p>
+              {fieldErrors.socialLinks ? <p className="mt-2 text-xs font-semibold text-red-600">{fieldErrors.socialLinks}</p> : null}
               <div className="mt-4 grid gap-5 md:grid-cols-2">
-                <InputField label="LinkedIn" type="url" value={form.socialLinks.linkedin} onChange={(value) => updateSocialLink("linkedin", value)} placeholder="https://linkedin.com/company/your-company" disabled={!canEditVerification} />
-                <InputField label="Instagram" type="url" value={form.socialLinks.instagram} onChange={(value) => updateSocialLink("instagram", value)} placeholder="https://instagram.com/your-company" disabled={!canEditVerification} />
-                <InputField label="Facebook" type="url" value={form.socialLinks.facebook} onChange={(value) => updateSocialLink("facebook", value)} placeholder="https://facebook.com/your-company" disabled={!canEditVerification} />
-                <InputField label="X / Twitter" type="url" value={form.socialLinks.twitter} onChange={(value) => updateSocialLink("twitter", value)} placeholder="https://x.com/your-company" disabled={!canEditVerification} />
+                <InputField fieldName="socialLinks.linkedin" label="LinkedIn" type="url" error={fieldErrors["socialLinks.linkedin"]} value={form.socialLinks.linkedin} onChange={(value) => updateSocialLink("linkedin", value)} placeholder="https://linkedin.com/company/your-company" disabled={!canEditVerification} />
+                <InputField fieldName="socialLinks.instagram" label="Instagram" type="url" error={fieldErrors["socialLinks.instagram"]} value={form.socialLinks.instagram} onChange={(value) => updateSocialLink("instagram", value)} placeholder="https://instagram.com/your-company" disabled={!canEditVerification} />
+                <InputField fieldName="socialLinks.facebook" label="Facebook" type="url" error={fieldErrors["socialLinks.facebook"]} value={form.socialLinks.facebook} onChange={(value) => updateSocialLink("facebook", value)} placeholder="https://facebook.com/your-company" disabled={!canEditVerification} />
+                <InputField fieldName="socialLinks.twitter" label="X / Twitter" type="url" error={fieldErrors["socialLinks.twitter"]} value={form.socialLinks.twitter} onChange={(value) => updateSocialLink("twitter", value)} placeholder="https://x.com/your-company" disabled={!canEditVerification} />
               </div>
             </div>
           </section>
@@ -822,7 +908,12 @@ export default function RecruiterVerificationPage() {
                 const isUploadingSlot = uploadingType === slot.key;
 
                 return (
-                  <div key={slot.key} className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm">
+                  <div
+                    key={slot.key}
+                    data-field={slot.key === "address_proof" ? "addressProof" : `document.${slot.key}`}
+                    tabIndex={-1}
+                    className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm outline-none"
+                  >
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                       <div className="flex min-w-0 gap-3">
                         <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-orange-50 text-[#F97316]">
@@ -837,6 +928,12 @@ export default function RecruiterVerificationPage() {
                           </div>
                           <p className="mt-1 text-sm leading-6 text-gray-500">{slot.description}</p>
                           <p className="mt-1 text-xs font-semibold text-gray-400">PDF, JPG, PNG or WEBP up to 1MB</p>
+                          {fieldErrors[`document.${slot.key}`] ? (
+                            <p className="mt-2 text-xs font-semibold text-red-600">{fieldErrors[`document.${slot.key}`]}</p>
+                          ) : null}
+                          {slot.key === "address_proof" && fieldErrors.addressProof ? (
+                            <p className="mt-2 text-xs font-semibold text-red-600">{fieldErrors.addressProof}</p>
+                          ) : null}
                         </div>
                       </div>
 
@@ -882,9 +979,9 @@ export default function RecruiterVerificationPage() {
                               </div>
                               <div className="flex flex-wrap gap-2">
                                 {document.signedUrl ? (
-                                  <a href={document.signedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-100 bg-white px-4 text-sm font-black text-[#F97316] hover:bg-orange-50">
+                                  <button type="button" onClick={() => setPreviewDocument(document)} className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-100 bg-white px-4 text-sm font-black text-[#F97316] hover:bg-orange-50">
                                     <ExternalLink size={15} /> View
-                                  </a>
+                                  </button>
                                 ) : null}
                                 {canEditVerification ? (
                                   <button
@@ -966,6 +1063,26 @@ export default function RecruiterVerificationPage() {
           <InfoCard icon={CheckCircle2} title="Verified benefits" text="Verified badge, stronger candidate trust, smoother job publishing, and higher application quality." tone="green" />
         </aside>
       </div>
+      {previewDocument?.signedUrl ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/70 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Verification document preview">
+          <div className="flex h-[min(90vh,900px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div className="flex items-center justify-between gap-4 border-b border-gray-200 px-4 py-3 sm:px-5">
+              <div className="min-w-0">
+                <p className="truncate font-black text-slate-950">{previewDocument.originalName || "Verification document"}</p>
+                <p className="mt-0.5 text-xs text-slate-500">{previewDocument.fileType || "Uploaded document"}</p>
+              </div>
+              <button type="button" onClick={() => setPreviewDocument(null)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 text-slate-600 hover:bg-gray-50" aria-label="Close document preview">
+                <XCircle size={20} />
+              </button>
+            </div>
+            <iframe
+              src={previewDocument.signedUrl}
+              title={previewDocument.originalName || "Verification document preview"}
+              className="min-h-0 flex-1 bg-slate-100"
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

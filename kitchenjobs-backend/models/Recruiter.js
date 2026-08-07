@@ -49,9 +49,9 @@ const recruiterProfileSchema = new mongoose.Schema(
         "cafe_bakery",
         "catering",
         "hospitality_group",
+        "recruitment_agency",
         "other",
       ],
-      default: "other",
     },
     website: { type: String, trim: true },
     socialLinks: {
@@ -75,11 +75,17 @@ const recruiterProfileSchema = new mongoose.Schema(
       country: { type: String, trim: true, default: "India" },
       pincode: { type: String, trim: true },
     },
+    onboarding: {
+      hiringModeSelected: { type: Boolean, default: false },
+      verificationSubmitted: { type: Boolean, default: false },
+      requiredProfileCompleted: { type: Boolean, default: false },
+      completedAt: Date,
+    },
     verification: {
       verificationMethod: {
         type: String,
         enum: ["gstin", "manual"],
-        default: "gstin",
+        default: "manual",
       },
       status: {
         type: String,

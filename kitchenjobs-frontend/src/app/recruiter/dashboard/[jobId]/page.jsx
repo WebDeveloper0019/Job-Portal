@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, FileText, MapPin, Search, Sparkles, UserRound } from "lucide-react";
+import { Crown, Search, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
+import RecruiterJobTalentPool from "@/components/recruiters/RecruiterJobTalentPool";
+import ApplicantResumeSummary from "@/components/recruiters/ApplicantResumeSummary";
 
 const statusOptions = [
   ["all", "All"],
@@ -38,6 +40,9 @@ const statusStyles = {
   hired: "bg-green-100 text-green-800",
   rejected: "bg-red-50 text-red-700",
 };
+
+const TALENT_POOL_UNAVAILABLE_MESSAGE =
+  "Talent Pool is temporarily closed due to a technical issue. Sorry for the inconvenience.";
 
 const getJobStatusLabel = (job) => {
   if (job?.moderationStatus === "rejected") {
@@ -73,8 +78,9 @@ const formatExperience = (months) => {
   return remainingMonths ? `${years} yr ${remainingMonths} mo` : `${years} yr`;
 };
 
-export default function JobInnerDashboardPage() {
+export default function JobInnerDashboardPage({ forcedView = "applications" }) {
   const params = useParams();
+  const router = useRouter();
   const jobId = params?.jobId;
   const [job, setJob] = useState(null);
   const [applicationCounts, setApplicationCounts] = useState({});
@@ -87,6 +93,15 @@ export default function JobInnerDashboardPage() {
   const [message, setMessage] = useState("");
   const [rankingLoading, setRankingLoading] = useState(false);
   const [aiRankings, setAiRankings] = useState({});
+  const workspaceView = forcedView === "database" ? "database" : "applications";
+
+  const selectWorkspaceView = (nextView) => {
+    if (nextView === "database") {
+      setMessage(TALENT_POOL_UNAVAILABLE_MESSAGE);
+      return;
+    }
+    router.replace(`/recruiter/dashboard/${jobId}${nextView === "database" ? "/talent" : ""}`);
+  };
 
   const fetchApplications = useCallback(async ({ showLoading = true } = {}) => {
     if (!jobId) return;
@@ -157,7 +172,10 @@ export default function JobInnerDashboardPage() {
     setError("");
 
     try {
-      const response = await apiFetch(`/recruiter/jobs/${jobId}/ai-ranking`);
+      const response = await apiFetch(`/recruiter/jobs/${jobId}/ai-ranking`, {
+        method: "POST",
+        headers: { "Idempotency-Key": crypto.randomUUID() },
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.message || "Unable to generate the rules-based ranking.");
@@ -211,11 +229,14 @@ export default function JobInnerDashboardPage() {
             </h1>
 
             <p className="mt-1 text-sm text-gray-500">
-              Track applications, interviews, and hiring progress for this job.
+              {workspaceView === "database"
+                ? "Discover and invite candidates without leaving this hiring workspace."
+                : "Track applications, interviews, and hiring progress for this job."}
             </p>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
+          {workspaceView === "applications" ? (
+            <div className="flex flex-col gap-3 sm:flex-row">
             <label className="flex h-11 w-full items-center gap-3 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 sm:w-[300px]">
               <Search size={17} className="text-gray-400" />
               <input
@@ -226,16 +247,21 @@ export default function JobInnerDashboardPage() {
                 className="w-full bg-transparent text-sm outline-none"
               />
             </label>
-          </div>
+            </div>
+          ) : null}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
+      {workspaceView === "applications" ? (
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-6">
         {stageCards.map(([value, label, count]) => (
           <button
             type="button"
             key={value}
-            onClick={() => setStatus(value)}
+            onClick={() => {
+              selectWorkspaceView("applications");
+              setStatus(value);
+            }}
             className={`rounded-2xl border p-4 text-left transition ${
               status === value
                 ? "border-orange-200 bg-orange-50"
@@ -248,19 +274,41 @@ export default function JobInnerDashboardPage() {
             </p>
           </button>
         ))}
-      </div>
+        </div>
+      ) : null}
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[260px_minmax(0,1fr)_320px]">
         <aside className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm">
           <h2 className="font-semibold text-gray-900">Hiring Inbox</h2>
           <nav className="mt-4 space-y-2">
+            <button
+              type="button"
+              onClick={() => selectWorkspaceView("database")}
+              aria-disabled="true"
+              title={TALENT_POOL_UNAVAILABLE_MESSAGE}
+              className="flex w-full cursor-not-allowed items-center justify-between rounded-xl bg-slate-100 px-3 py-3 text-left text-sm font-semibold text-slate-400"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Crown size={16} />
+                Talent Pool
+              </span>
+              <span className="rounded-full bg-white px-2 py-1 text-[10px] font-black uppercase tracking-wide text-orange-600">
+                Closed
+              </span>
+            </button>
+
+            <div className="my-3 border-t border-orange-100" />
+
             {statusOptions.map(([value, label]) => (
               <button
                 type="button"
                 key={value}
-                onClick={() => setStatus(value)}
+                onClick={() => {
+                  selectWorkspaceView("applications");
+                  setStatus(value);
+                }}
                 className={`flex w-full items-center justify-between rounded-xl px-3 py-3 text-left text-sm font-semibold transition ${
-                  status === value
+                  workspaceView === "applications" && status === value
                     ? "bg-orange-50 text-[#F97316]"
                     : "text-gray-700 hover:bg-gray-50"
                 }`}
@@ -278,6 +326,22 @@ export default function JobInnerDashboardPage() {
           </nav>
         </aside>
 
+        {workspaceView === "database" ? (
+          <div className="min-w-0 xl:col-span-2">
+            {job?.title ? (
+              <RecruiterJobTalentPool
+                embedded
+                jobId={jobId}
+                jobTitle={job.title}
+              />
+            ) : (
+              <div className="rounded-2xl border border-orange-100 bg-white p-8 text-center text-sm font-semibold text-gray-500 shadow-sm">
+                Loading job-based candidate recommendations...
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
         <main className="space-y-4">
           <div className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -335,114 +399,23 @@ export default function JobInnerDashboardPage() {
             </div>
           )}
 
-          {applications.map((application) => (
-            <article
-              key={application.id}
-              className="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm"
-            >
-              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                <div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="text-lg font-semibold text-gray-900">
-                      <Link
-                        href={`/recruiter/applications/${application.id}`}
-                        className="hover:text-[#F97316]"
-                      >
-                        {application.candidate?.name || "Candidate"}
-                      </Link>
-                    </h3>
-
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        statusStyles[application.status] || "bg-gray-50 text-gray-600"
-                      }`}
-                    >
-                      {application.statusLabel}
-                    </span>
-                    {aiRankings[application.id] && (
-                      <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
-                        Rules #{aiRankings[application.id].rank} · {aiRankings[application.id].matchScore}% match
-                      </span>
-                    )}
-                  </div>
-
-                  <p className="mt-2 flex flex-wrap items-center gap-3 text-sm text-gray-500">
-                    <span className="inline-flex items-center gap-1">
-                      <MapPin size={15} />
-                      {application.candidate?.currentCity || "City not added"}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <UserRound size={15} />
-                      {formatExperience(application.candidate?.totalExperienceMonths)}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDays size={15} />
-                      Applied {formatDate(application.appliedAt)}
-                    </span>
-                  </p>
-
-                  {application.candidate?.headline && (
-                    <p className="mt-4 rounded-xl bg-[#FFFCFA] p-4 text-sm text-gray-700">
-                      {application.candidate.headline}
-                    </p>
-                  )}
-
-                  <div className="mt-4 flex flex-wrap gap-2">
-                    {(application.candidate?.skills || []).slice(0, 8).map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded-lg border border-orange-100 bg-white px-3 py-1 text-sm text-gray-700"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex w-full min-w-0 flex-col gap-2 lg:w-[220px] lg:shrink-0">
-                  <a
-                    href={application.resume?.url || "#"}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={`inline-flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold ${
-                      application.resume?.url
-                        ? "border-orange-200 text-[#F97316] hover:bg-orange-50"
-                        : "pointer-events-none border-gray-200 text-gray-400"
-                    }`}
-                  >
-                    <FileText size={16} />
-                    View Resume
-                  </a>
-
-                  <Link
-                    href={`/recruiter/applications/${application.id}`}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
-                  >
-                    View Profile
-                  </Link>
-
-                  <select
-                    disabled={updatingId === application.id}
-                    defaultValue=""
-                    onChange={(event) => {
-                      updateApplicationStatus(application.id, event.target.value);
-                      event.target.value = "";
-                    }}
-                    className="h-10 rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 text-sm outline-none disabled:opacity-60"
-                  >
-                    <option value="" disabled>
-                      Move candidate
-                    </option>
-                    {updateStatusOptions.map(([value, label]) => (
-                      <option key={value} value={value}>
-                        {label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-            </article>
-          ))}
+          <div className="space-y-5">
+            {applications.map((application) => (
+              <ApplicantResumeSummary
+                key={application.id}
+                application={application}
+                statusClass={statusStyles[application.status] || "bg-gray-50 text-gray-600"}
+                formattedExperience={formatExperience(application.candidate?.totalExperienceMonths)}
+                formattedAppliedAt={formatDate(application.appliedAt)}
+                updating={updatingId === application.id}
+                ranking={aiRankings[application.id]}
+                statusOptions={updateStatusOptions.filter(
+                  ([value]) => value !== "interview_scheduled" && application.allowedNextStatuses?.includes(value)
+                )}
+                onStatusChange={(nextStatus) => updateApplicationStatus(application.id, nextStatus)}
+              />
+            ))}
+          </div>
         </main>
 
         <aside className="space-y-4">
@@ -484,6 +457,8 @@ export default function JobInnerDashboardPage() {
             </p>
           </div>
         </aside>
+          </>
+        )}
       </div>
     </div>
   );

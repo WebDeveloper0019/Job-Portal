@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   BriefcaseBusiness,
@@ -17,6 +17,8 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
+import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
 
 const customQuestionLimits = {
   free: 0,
@@ -52,9 +54,64 @@ const jobTypeOptions = [
 
 const workModeOptions = [
   { value: "onsite", label: "On-site" },
-  { value: "remote", label: "Remote" },
-  { value: "hybrid", label: "Hybrid" },
 ];
+
+const INDIA_STATES = [
+  "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
+  "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa",
+  "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka",
+  "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
+  "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim",
+  "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
+];
+
+const TAG_SUGGESTIONS = [
+  "Urgent hiring", "Immediate joining", "Hotel", "Restaurant", "Fine dining", "Cloud kitchen",
+  "Quick service restaurant", "Full time", "Part time", "Night shift", "Staff meals",
+  "Accommodation", "Fresher friendly",
+];
+
+const RESPONSIBILITY_SUGGESTIONS = [
+  "Prepare and organize the workstation before service",
+  "Follow recipes, portion standards and presentation guidelines",
+  "Maintain food safety, hygiene and cleaning standards",
+  "Coordinate with the kitchen and service team",
+  "Monitor ingredients and report low stock",
+];
+
+const REQUIREMENT_SUGGESTIONS = [
+  "Relevant hospitality experience preferred",
+  "Basic knowledge of food safety and hygiene",
+  "Ability to work in a fast-paced environment",
+  "Comfortable with rotational shifts and weekends",
+  "Good teamwork and communication skills",
+];
+
+const BENEFIT_SUGGESTIONS = [
+  "Staff meals provided",
+  "Uniform provided",
+  "Performance incentives",
+  "Accommodation assistance",
+  "Paid leave",
+  "Training and career growth opportunities",
+  "Employee discounts",
+  "Transport for late shifts",
+];
+
+const DEFAULT_APPLICATION_QUESTIONS = {
+  job: [
+    "How many years of relevant hospitality experience do you have?",
+    "When can you join?",
+    "Are you comfortable with rotational or late shifts?",
+    "What is your expected salary?",
+  ],
+  internship: [
+    "What are you currently studying or recently completed?",
+    "When can you start the internship?",
+    "How long are you available for this internship?",
+    "Why do you want this internship?",
+  ],
+};
 
 const experienceLevelOptions = [
   { value: "any", label: "Any experience" },
@@ -65,6 +122,9 @@ const experienceLevelOptions = [
 const initialForm = {
   outletId: "",
   title: "",
+  canonicalRoleId: "",
+  titleMode: "custom",
+  customTitle: "",
   category: "chef",
   jobType: "full_time",
   workMode: "onsite",
@@ -82,9 +142,9 @@ const initialForm = {
   skills: [],
   tags: [],
   description: "",
-  responsibilities: "",
-  requirements: "",
-  benefits: "",
+  responsibilities: [""],
+  requirements: [""],
+  benefits: [""],
   screeningQuestions: [],
   durationMonths: "",
   applicationDeadline: "",
@@ -99,6 +159,15 @@ const splitLines = (value) =>
     .map((item) => item.trim())
     .filter(Boolean);
 
+const cleanList = (value) => (Array.isArray(value) ? value : splitLines(value))
+  .map((item) => String(item || "").trim())
+  .filter(Boolean);
+
+const normalizeQuestionText = (value) => String(value || "")
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
 const splitOptions = (value) =>
   String(value || "")
     .split(/[,\n]/)
@@ -169,18 +238,25 @@ function TextArea(props) {
   );
 }
 
-function TagInput({ label, value, onChange, placeholder, hint }) {
+function TagInput({ label, value, onChange, placeholder, hint, suggestions = [], onQuery }) {
   const [draft, setDraft] = useState("");
 
-  const addItem = () => {
-    const clean = draft.trim();
+  const addItem = (nextValue = draft) => {
+    const clean = String(nextValue || "").trim();
     if (!clean || value.some((item) => item.toLowerCase() === clean.toLowerCase())) return;
     onChange([...value, clean]);
     setDraft("");
   };
 
+  const visibleSuggestions = suggestions
+    .map((item) => typeof item === "string" ? item : item?.name)
+    .filter(Boolean)
+    .filter((item) => !value.some((entry) => entry.toLowerCase() === item.toLowerCase()))
+    .filter((item) => !draft.trim() || item.toLowerCase().includes(draft.trim().toLowerCase()))
+    .slice(0, 8);
+
   return (
-    <div>
+    <div className="relative">
       <span className="mb-2 block text-sm font-semibold text-slate-800">{label}</span>
       <div className="rounded-2xl border border-orange-100 bg-white p-2 focus-within:border-orange-400 focus-within:ring-4 focus-within:ring-orange-100">
         <div className="flex flex-wrap gap-2">
@@ -202,20 +278,74 @@ function TagInput({ label, value, onChange, placeholder, hint }) {
           ))}
           <input
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              onQuery?.(event.target.value);
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === ",") {
                 event.preventDefault();
                 addItem();
               }
             }}
-            onBlur={addItem}
+            onBlur={() => window.setTimeout(() => addItem(), 120)}
             placeholder={placeholder}
             className="min-w-44 flex-1 px-2 py-2 text-sm outline-none"
           />
         </div>
       </div>
+      {visibleSuggestions.length ? (
+        <div className="mt-2 flex flex-wrap gap-2" aria-label={`${label} suggestions`}>
+          {visibleSuggestions.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => addItem(item)}
+              className="rounded-full border border-orange-100 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:border-orange-300 hover:bg-orange-100"
+            >
+              + {item}
+            </button>
+          ))}
+        </div>
+      ) : null}
       {hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
+    </div>
+  );
+}
+function ListEditor({ label, items, onChange, suggestions, hint }) {
+  const updateItem = (index, nextValue) => onChange(items.map((item, itemIndex) => itemIndex === index ? nextValue : item));
+  const removeItem = (index) => onChange(items.filter((_, itemIndex) => itemIndex !== index));
+  const addSuggestion = (suggestion) => {
+    if (items.some((item) => item.trim().toLowerCase() === suggestion.toLowerCase())) return;
+    onChange([...items.filter((item) => item.trim()), suggestion]);
+  };
+
+  return (
+    <div>
+      <span className="mb-2 block text-sm font-semibold text-slate-800">{label}</span>
+      <div className="space-y-2">
+        {items.map((item, index) => (
+          <div key={`${label}-${index}`} className="flex items-center gap-2">
+            <span className="w-6 shrink-0 text-center text-sm font-bold text-orange-500">{index + 1}.</span>
+            <TextInput value={item} onChange={(event) => updateItem(index, event.target.value)} placeholder={`Add ${label.toLowerCase()} point`} />
+            <button type="button" onClick={() => removeItem(index)} className="rounded-full p-2 text-slate-400 hover:bg-red-50 hover:text-red-600" aria-label={`Remove ${label.toLowerCase()} point ${index + 1}`}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => onChange([...items, ""])} className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-orange-600 hover:text-orange-700">
+        <Plus className="h-4 w-4" /> Add your own point
+      </button>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {suggestions.filter((suggestion) => !items.some((item) => item.trim().toLowerCase() === suggestion.toLowerCase())).slice(0, 5).map((suggestion) => (
+          <button key={suggestion} type="button" onClick={() => addSuggestion(suggestion)} className="rounded-full border border-orange-100 bg-orange-50 px-3 py-1.5 text-left text-xs font-semibold text-orange-700 hover:bg-orange-100">
+            + {suggestion}
+          </button>
+        ))}
+      </div>
+      {hint ? <span className="mt-2 block text-xs text-slate-500">{hint}</span> : null}
     </div>
   );
 }
@@ -239,13 +369,20 @@ function Section({ title, description, icon: Icon, children }) {
 
 export default function NewRecruiterJobPage() {
   const router = useRouter();
-  const [form, setForm] = useState(initialForm);
+  const searchParams = useSearchParams();
+  const [form, setForm] = useState(() => ({
+    ...initialForm,
+    jobType: searchParams.get("type") === "internship" ? "internship" : initialForm.jobType,
+  }));
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitMode, setSubmitMode] = useState("publish");
   const [planName, setPlanName] = useState(null);
+  const [accountMode, setAccountMode] = useState("normal");
   const [outlets, setOutlets] = useState([]);
+  const [suggestions, setSuggestions] = useState({ cities: [], skills: [] });
+  const suggestionTimersRef = useRef({});
 
   useEffect(() => {
     let active = true;
@@ -254,9 +391,12 @@ export default function NewRecruiterJobPage() {
         const response = await apiFetch("/recruiter/profile");
         const result = await readApiJson(response, "Unable to load recruiter plan.");
         if (active) {
-          setPlanName(result.data?.recruiter?.plan?.name || "Free");
-          const companyId = result.data?.recruiter?.company;
-          if (companyId) {
+          const recruiter = result.data?.recruiter || {};
+          const mode = recruiter.accountMode || "normal";
+          setPlanName(recruiter.plan?.name || "Free");
+          setAccountMode(mode);
+          const companyId = recruiter.company?._id || recruiter.company;
+          if (companyId && mode !== "normal") {
             const locationsResponse = await apiFetch(`/companies/${companyId}/locations`);
             const locationsResult = await readApiJson(locationsResponse, "Unable to load company outlets.");
             if (active) setOutlets(locationsResult.data?.locations?.filter((item) => item.status === "active") || []);
@@ -271,6 +411,26 @@ export default function NewRecruiterJobPage() {
   }, []);
 
   const screeningQuestionLimit = getCustomQuestionLimit(planName);
+  const defaultQuestions = DEFAULT_APPLICATION_QUESTIONS[form.jobType === "internship" ? "internship" : "job"];
+
+  useEffect(() => () => {
+    Object.values(suggestionTimersRef.current).forEach((timer) => window.clearTimeout(timer));
+  }, []);
+
+  const requestSuggestions = (key, type, query) => {
+    window.clearTimeout(suggestionTimersRef.current[key]);
+    if (!String(query || "").trim()) return;
+    suggestionTimersRef.current[key] = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ type, q: String(query).trim(), country: "India", limit: "12" });
+        const response = await apiFetch(`/master-data/search?${params.toString()}`);
+        const result = await readApiJson(response, "Unable to load suggestions.");
+        setSuggestions((current) => ({ ...current, [key]: result.data?.suggestions || [] }));
+      } catch {
+        setSuggestions((current) => ({ ...current, [key]: [] }));
+      }
+    }, 220);
+  };
 
   const selectedJobType = useMemo(
     () => jobTypeOptions.find((option) => option.value === form.jobType)?.label || "Job",
@@ -287,8 +447,12 @@ export default function NewRecruiterJobPage() {
     });
   };
 
-  const validate = () => {
+  const validate = ({ publish = true } = {}) => {
     const errors = {};
+    if (!publish) {
+      setFieldErrors(errors);
+      return true;
+    }
     if (!form.title.trim()) errors.title = "Job title is required.";
     if (!form.city.trim()) errors.city = "City is required.";
     if (!form.description.trim() || form.description.trim().length < 40) {
@@ -300,13 +464,25 @@ export default function NewRecruiterJobPage() {
     if (salaryMin !== undefined && salaryMax !== undefined && salaryMax < salaryMin) {
       errors.salaryMax = "Maximum salary must be higher than minimum salary.";
     }
-    const expMin = toNumberOrUndefined(form.experienceMin);
-    const expMax = toNumberOrUndefined(form.experienceMax);
-    if (expMin !== undefined && expMax !== undefined && expMax < expMin) {
-      errors.experienceMax = "Maximum experience must be higher than minimum experience.";
+    if (form.experienceLevel !== "fresher") {
+      const expMin = toNumberOrUndefined(form.experienceMin);
+      const expMax = toNumberOrUndefined(form.experienceMax);
+      if (expMin !== undefined && expMax !== undefined && expMax < expMin) {
+        errors.experienceMax = "Maximum experience must be higher than minimum experience.";
+      }
     }
     if (form.jobType === "internship" && !form.durationMonths) {
       errors.durationMonths = "Internship duration is required.";
+    }
+    const seenQuestions = new Set(defaultQuestions.map(normalizeQuestionText));
+    for (const question of form.screeningQuestions) {
+      const normalized = normalizeQuestionText(question.question);
+      if (!normalized) continue;
+      if (seenQuestions.has(normalized)) {
+        errors.screeningQuestions = "Custom questions must be different from the default questions and from each other.";
+        break;
+      }
+      seenQuestions.add(normalized);
     }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -315,10 +491,13 @@ export default function NewRecruiterJobPage() {
   const buildPayload = () => {
     const payload = {
       title: form.title.trim(),
-      outletId: form.outletId || undefined,
+      canonicalRoleId: form.canonicalRoleId || undefined,
+      titleMode: form.titleMode,
+      customTitle: form.titleMode === "custom" ? form.customTitle.trim() || form.title.trim() : undefined,
+      outletId: accountMode === "normal" ? undefined : form.outletId || undefined,
       category: form.category,
       jobType: form.jobType,
-      workMode: form.workMode,
+      workMode: "onsite",
       location: {
         city: form.city.trim(),
         state: form.state.trim(),
@@ -333,17 +512,17 @@ export default function NewRecruiterJobPage() {
         isDisclosed: Boolean(form.salaryDisclosed),
       },
       experience: {
-        min: toNumberOrUndefined(form.experienceMin) ?? 0,
-        max: toNumberOrUndefined(form.experienceMax),
+        min: form.experienceLevel === "fresher" ? 0 : toNumberOrUndefined(form.experienceMin) ?? 0,
+        max: form.experienceLevel === "fresher" ? 0 : toNumberOrUndefined(form.experienceMax),
         level: form.experienceLevel,
       },
       openings: toNumberOrUndefined(form.openings) ?? 1,
       skills: form.skills,
       tags: form.tags,
       description: form.description.trim(),
-      responsibilities: splitLines(form.responsibilities),
-      requirements: splitLines(form.requirements),
-      benefits: splitLines(form.benefits),
+      responsibilities: cleanList(form.responsibilities),
+      requirements: cleanList(form.requirements),
+      benefits: cleanList(form.benefits),
       screeningQuestions: form.screeningQuestions
         .map((question) => ({
           question: question.question?.trim(),
@@ -362,7 +541,7 @@ export default function NewRecruiterJobPage() {
         letterOfRecommendation: Boolean(form.letterOfRecommendation),
         prePlacementOffer: Boolean(form.prePlacementOffer),
         trainingMode: form.workMode,
-        learningOutcomes: splitLines(form.benefits),
+        learningOutcomes: cleanList(form.benefits),
       };
     }
 
@@ -372,11 +551,10 @@ export default function NewRecruiterJobPage() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     setSubmitError(null);
-    if (!validate()) return;
-
     const action = event.nativeEvent?.submitter?.dataset?.mode || submitMode;
     setSubmitMode(action);
     const shouldPublish = action !== "draft";
+    if (!validate({ publish: shouldPublish })) return;
     setSubmitting(true);
     try {
       const response = await apiFetch("/recruiter/jobs", {
@@ -475,14 +653,27 @@ export default function NewRecruiterJobPage() {
           >
             <div className="grid gap-4 md:grid-cols-2">
               <Field label="Job title" error={fieldErrors.title}>
-                <TextInput
+                <OpportunityTitleCombobox
                   value={form.title}
-                  onChange={(event) => updateField("title", event.target.value)}
+                  canonicalRoleId={form.canonicalRoleId}
+                  titleMode={form.titleMode}
+                  jobType={form.jobType}
+                  category={form.category}
+                  onChange={(selection) => {
+                    setForm((current) => ({
+                      ...current,
+                      title: selection.title,
+                      canonicalRoleId: selection.canonicalRoleId,
+                      titleMode: selection.titleMode,
+                      customTitle: selection.customTitle || "",
+                      category: selection.suggestedCategory || current.category,
+                    }));
+                    setFieldErrors((current) => ({ ...current, title: "" }));
+                  }}
                   placeholder="Example: Commis Chef"
-                  maxLength={140}
                 />
               </Field>
-              <Field label="Hospitality category">
+              <Field label="Hospitality department">
                 <SelectInput value={form.category} onChange={(event) => updateField("category", event.target.value)}>
                   {categoryOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -492,17 +683,17 @@ export default function NewRecruiterJobPage() {
                 </SelectInput>
               </Field>
               <Field label="Job type">
-                <SelectInput value={form.jobType} onChange={(event) => updateField("jobType", event.target.value)}>
+                <SelectInput value={form.jobType} onChange={(event) => {
+                  const jobType = event.target.value;
+                  setForm((current) => ({
+                    ...current,
+                    jobType,
+                    canonicalRoleId: "",
+                    titleMode: current.title ? "custom" : current.titleMode,
+                    customTitle: current.title,
+                  }));
+                }}>
                   {jobTypeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
-              <Field label="Work mode">
-                <SelectInput value={form.workMode} onChange={(event) => updateField("workMode", event.target.value)}>
-                  {workModeOptions.map((option) => (
                     <option key={option.value} value={option.value}>
                       {option.label}
                     </option>
@@ -522,7 +713,7 @@ export default function NewRecruiterJobPage() {
 
           <Section title="Location" description="Tell candidates where they will work." icon={MapPin}>
             <div className="grid gap-4 md:grid-cols-2">
-              {outlets.length ? (
+              {accountMode !== "normal" && outlets.length ? (
                 <div className="md:col-span-2">
                   <Field label="Company outlet / workplace" hint="Enterprise teams can manage outlets from Company & Team.">
                     <SelectInput value={form.outletId} onChange={(event) => {
@@ -541,21 +732,35 @@ export default function NewRecruiterJobPage() {
                   </Field>
                 </div>
               ) : null}
-              <Field label="City" error={fieldErrors.city}>
-                <TextInput
-                  value={form.city}
-                  onChange={(event) => updateField("city", event.target.value)}
-                  placeholder="Delhi"
-                  maxLength={80}
-                />
-              </Field>
               <Field label="State">
                 <TextInput
                   value={form.state}
                   onChange={(event) => updateField("state", event.target.value)}
                   placeholder="Delhi"
                   maxLength={80}
+                  list="india-state-suggestions"
                 />
+                <datalist id="india-state-suggestions">
+                  {INDIA_STATES.map((state) => <option key={state} value={state} />)}
+                </datalist>
+              </Field>
+              <Field label="City" error={fieldErrors.city}>
+                <TextInput
+                  value={form.city}
+                  onChange={(event) => {
+                    const city = event.target.value;
+                    updateField("city", city);
+                    requestSuggestions("cities", "city", city);
+                    const match = suggestions.cities.find((item) => item.name?.toLowerCase() === city.trim().toLowerCase());
+                    if (match?.state) updateField("state", match.state);
+                  }}
+                  placeholder="New Delhi"
+                  maxLength={80}
+                  list="city-suggestions"
+                />
+                <datalist id="city-suggestions">
+                  {suggestions.cities.map((city) => <option key={`${city.name}-${city.state}`} value={city.name}>{city.state}</option>)}
+                </datalist>
               </Field>
               <div className="md:col-span-2">
                 <Field label="Address / locality" hint="Keep it short. Full address can be shared after shortlisting.">
@@ -592,16 +797,21 @@ export default function NewRecruiterJobPage() {
               </Field>
               <Field label="Salary period">
                 <SelectInput value={form.salaryPeriod} onChange={(event) => updateField("salaryPeriod", event.target.value)}>
-                  <option value="yearly">Yearly</option>
-                  <option value="monthly">Monthly</option>
-                  <option value="daily">Daily</option>
-                  <option value="hourly">Hourly</option>
+                  <option value="monthly">Per month (monthly)</option>
+                  <option value="yearly">Per year (annual)</option>
                 </SelectInput>
               </Field>
               <Field label="Experience level">
                 <SelectInput
                   value={form.experienceLevel}
-                  onChange={(event) => updateField("experienceLevel", event.target.value)}
+                  onChange={(event) => {
+                    const level = event.target.value;
+                    setForm((current) => ({
+                      ...current,
+                      experienceLevel: level,
+                      ...(level === "fresher" ? { experienceMin: "0", experienceMax: "0" } : {}),
+                    }));
+                  }}
                 >
                   {experienceLevelOptions.map((option) => (
                     <option key={option.value} value={option.value}>
@@ -610,24 +820,16 @@ export default function NewRecruiterJobPage() {
                   ))}
                 </SelectInput>
               </Field>
-              <Field label="Minimum experience">
-                <TextInput
-                  type="number"
-                  min="0"
-                  value={form.experienceMin}
-                  onChange={(event) => updateField("experienceMin", event.target.value)}
-                  placeholder="0"
-                />
-              </Field>
-              <Field label="Maximum experience" error={fieldErrors.experienceMax}>
-                <TextInput
-                  type="number"
-                  min="0"
-                  value={form.experienceMax}
-                  onChange={(event) => updateField("experienceMax", event.target.value)}
-                  placeholder="3"
-                />
-              </Field>
+              {form.experienceLevel !== "fresher" ? (
+                <>
+                  <Field label="Minimum experience (years)">
+                    <TextInput type="number" min="0" value={form.experienceMin} onChange={(event) => updateField("experienceMin", event.target.value)} placeholder="0" />
+                  </Field>
+                  <Field label="Maximum experience (years)" error={fieldErrors.experienceMax}>
+                    <TextInput type="number" min="0" value={form.experienceMax} onChange={(event) => updateField("experienceMax", event.target.value)} placeholder="3" />
+                  </Field>
+                </>
+              ) : null}
               <label className="flex items-center gap-3 rounded-2xl border border-orange-100 bg-orange-50/50 px-4 py-3 text-sm font-semibold text-slate-700 md:col-span-2">
                 <input
                   type="checkbox"
@@ -648,6 +850,8 @@ export default function NewRecruiterJobPage() {
                 onChange={(value) => updateField("skills", value)}
                 placeholder="Type skill and press Enter"
                 hint="Example: Continental, Bakery, Food Safety"
+                suggestions={suggestions.skills}
+                onQuery={(query) => requestSuggestions("skills", "skill", query)}
               />
               <TagInput
                 label="Search tags"
@@ -655,36 +859,25 @@ export default function NewRecruiterJobPage() {
                 onChange={(value) => updateField("tags", value)}
                 placeholder="Type tag and press Enter"
                 hint="Tags help matching. Example: urgent, hotel, fine-dining"
+                suggestions={TAG_SUGGESTIONS}
               />
               <Field label="Job description" error={fieldErrors.description}>
-                <TextArea
+                <VisualDescriptionEditor
                   value={form.description}
-                  onChange={(event) => updateField("description", event.target.value)}
+                  onChange={(value) => updateField("description", value)}
                   placeholder="Describe the role, team, shift, growth path, and who should apply."
                   maxLength={5000}
                 />
               </Field>
-              <Field label="Responsibilities" hint="One point per line.">
-                <TextArea
-                  value={form.responsibilities}
-                  onChange={(event) => updateField("responsibilities", event.target.value)}
-                  placeholder={"Prepare mise en place\nMaintain kitchen hygiene\nCoordinate with senior chefs"}
-                />
-              </Field>
-              <Field label="Requirements" hint="One point per line.">
-                <TextArea
-                  value={form.requirements}
-                  onChange={(event) => updateField("requirements", event.target.value)}
-                  placeholder={"Hotel management diploma preferred\nKnowledge of food safety standards\nFlexible with shifts"}
-                />
-              </Field>
-              <Field label="Benefits" hint="One point per line.">
-                <TextArea
-                  value={form.benefits}
-                  onChange={(event) => updateField("benefits", event.target.value)}
-                  placeholder={"Staff meals\nUniform provided\nCareer growth opportunities"}
-                />
-              </Field>
+              <ListEditor label="Responsibilities" items={form.responsibilities} onChange={(value) => updateField("responsibilities", value)} suggestions={RESPONSIBILITY_SUGGESTIONS} hint="Choose a suggestion or add your own point." />
+              <ListEditor label="Requirements" items={form.requirements} onChange={(value) => updateField("requirements", value)} suggestions={REQUIREMENT_SUGGESTIONS} hint="Only include requirements that are truly necessary." />
+              <ListEditor
+                label="Benefits"
+                items={form.benefits}
+                onChange={(value) => updateField("benefits", value)}
+                suggestions={BENEFIT_SUGGESTIONS}
+                hint="Choose the benefits you actually provide or add your own. Leave it empty if there are no benefits."
+              />
             </div>
           </Section>
 
@@ -694,6 +887,17 @@ export default function NewRecruiterJobPage() {
             icon={CheckCircle2}
           >
             <div className="space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm font-black text-slate-900">Default questions</p>
+                  <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-500">Always included</span>
+                </div>
+                <ol className="mt-3 space-y-2 text-sm leading-6 text-slate-600">
+                  {defaultQuestions.map((question, index) => (
+                    <li key={question} className="flex gap-2"><span className="font-bold text-orange-500">{index + 1}.</span><span>{question}</span></li>
+                  ))}
+                </ol>
+              </div>
               {planName === null ? (
                 <div className="rounded-2xl border border-gray-200 bg-gray-50 p-4 text-sm font-semibold text-gray-600">
                   Checking your plan allowance...
@@ -709,9 +913,12 @@ export default function NewRecruiterJobPage() {
                   {planName} plan: {form.screeningQuestions.length} of {screeningQuestionLimit} custom questions used for this job.
                 </div>
               )}
+              {fieldErrors.screeningQuestions ? (
+                <p className="text-sm font-semibold text-red-600">{fieldErrors.screeningQuestions}</p>
+              ) : null}
               {form.screeningQuestions.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-orange-200 bg-orange-50/40 p-4 text-sm text-slate-600">
-                  No custom questions added. KitchenJobs will still ask smart default questions during apply.
+                  No custom questions added. The default questions above will still appear when candidates apply.
                 </div>
               ) : null}
 

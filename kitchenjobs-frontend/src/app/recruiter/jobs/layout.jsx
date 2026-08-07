@@ -7,6 +7,7 @@ export default async function RecruiterJobsLayout({ children }) {
 
   if (!user) redirect("/recruiter");
   if (user.role !== "recruiter") redirect("/candidate/dashboard");
+  if (user.onboarding?.completed !== true) redirect("/recruiter/onboarding");
 
   return <RecruiterDashboardShell>{children}</RecruiterDashboardShell>;
 }

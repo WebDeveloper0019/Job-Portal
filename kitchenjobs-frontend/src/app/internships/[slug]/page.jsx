@@ -24,6 +24,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
 import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
 import OpportunityNotFound from "@/components/jobs/OpportunityNotFound";
+import FormattedJobDescription from "@/components/jobs/FormattedJobDescription";
 import ApplyOpportunityModal from "@/components/jobs/ApplyOpportunityModal";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { StateMessage } from "@/components/ui/kitchen";
@@ -348,9 +349,7 @@ export default function InternshipDetailsPage() {
 
             <section className="overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-sm">
               <DetailSection title="Internship Description" first>
-                <p className="text-sm leading-7 text-gray-500">
-                  {internship.description}
-                </p>
+                <FormattedJobDescription value={internship.description} />
                 <Checklist items={internship.responsibilities} />
               </DetailSection>
 

@@ -4,12 +4,18 @@ import React, { useState } from "react";
 import Link from "next/link";
 import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
 import OtpBoxInput from "@/components/auth/OtpBoxInput";
+import { apiFetch } from "@/lib/apiClient";
+import { readApiJson } from "@/lib/apiErrors";
+import { useRouter } from "next/navigation";
 
 const VerifyEmailForm = () => {
   const [otp, setOtp] = useState("");
   const [formError, setFormError] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!/^\d{6}$/.test(otp)) {
@@ -17,11 +23,36 @@ const VerifyEmailForm = () => {
       return;
     }
 
-    console.log({ otp });
+    setLoading(true);
+    setMessage("");
+    try {
+      const response = await apiFetch("/auth/email/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({ otp }),
+      });
+      const result = await readApiJson(response, "Unable to verify your email.");
+      setMessage(result.message || "Email verified successfully.");
+      window.setTimeout(() => router.push("/"), 600);
+    } catch (requestError) {
+      setFormError(requestError.message || "Unable to verify your email.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleResendOtp = () => {
-    console.log("Resend OTP");
+  const handleResendOtp = async () => {
+    setLoading(true);
+    setFormError("");
+    setMessage("");
+    try {
+      const response = await apiFetch("/auth/email/send-otp", { method: "POST" });
+      const result = await readApiJson(response, "Unable to resend the code.");
+      setMessage(result.message || "A new verification code was sent.");
+    } catch (requestError) {
+      setFormError(requestError.message || "Unable to resend the code.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -58,17 +89,19 @@ const VerifyEmailForm = () => {
             />
 
             {formError && (
-              <p className="mt-3 text-center text-xs text-red-500">
+              <p role="alert" className="mt-3 text-center text-xs text-red-500">
                 {formError}
               </p>
             )}
+            {message ? <p role="status" className="mt-3 text-center text-xs font-semibold text-emerald-600">{message}</p> : null}
           </div>
 
           <button
             type="submit"
+            disabled={loading}
             className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
           >
-            Verify Account
+            {loading ? "Please wait..." : "Verify Account"}
           </button>
         </form>
 
@@ -77,6 +110,7 @@ const VerifyEmailForm = () => {
           <button
             type="button"
             onClick={handleResendOtp}
+            disabled={loading}
             className="ml-1 font-semibold text-[#F97316] transition hover:text-orange-600 hover:underline"
           >
             Resend OTP

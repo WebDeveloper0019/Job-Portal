@@ -11,6 +11,9 @@ export const PASSWORD_REGEX =
 export const sanitizeName = (value = "") =>
   validator.escape(String(value).trim().replace(/\s+/g, " ")).slice(0, 80);
 
+export const sanitizeCompanyName = (value = "") =>
+  validator.escape(String(value).trim().replace(/\s+/g, " ")).slice(0, 160);
+
 export const sanitizeEmail = (value = "") => {
   const normalized = validator.normalizeEmail(String(value).trim(), {
     gmail_remove_dots: false,
@@ -44,6 +47,7 @@ export const isValidOtp = (otp = "") => OTP_REGEX.test(otp);
 
 export const sanitizeRegistrationInput = (body = {}) => ({
   name: sanitizeName(body.name),
+  companyName: sanitizeCompanyName(body.companyName),
   email: sanitizeEmail(body.email),
   phone: sanitizePhone(body.phone),
   password: typeof body.password === "string" ? body.password : "",

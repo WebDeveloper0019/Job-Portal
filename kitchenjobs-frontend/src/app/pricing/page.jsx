@@ -1,5 +1,5 @@
 import Link from "next/link";
-import PricingCatalog from "@/components/billing/PricingCatalog";
+import PricingCatalog from "@/lib/PricingCatalogAdmin";
 
 export const metadata = { title: "Recruiter Pricing | KitchenJobs", description: "Job listing, resume database and rules-based automated matching plans for hospitality recruiters." };
 

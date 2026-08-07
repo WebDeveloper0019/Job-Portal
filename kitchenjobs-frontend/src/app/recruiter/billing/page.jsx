@@ -93,7 +93,7 @@ const resumeDatabasePlans = [
   {
     name: "Starter",
     price: "₹2,500",
-    resumeSearches: "100",
+    databaseAccess: "Included",
     unlocks: "25",
     contactAccess: "Yes",
     atsScore: "No",
@@ -102,7 +102,7 @@ const resumeDatabasePlans = [
   {
     name: "Growth",
     price: "₹4,999",
-    resumeSearches: "1,000",
+    databaseAccess: "Included",
     unlocks: "200",
     contactAccess: "Yes",
     atsScore: "Yes",
@@ -112,7 +112,7 @@ const resumeDatabasePlans = [
   {
     name: "Professional",
     price: "₹9,999",
-    resumeSearches: "Unlimited",
+    databaseAccess: "Included",
     unlocks: "Unlimited",
     contactAccess: "Yes",
     atsScore: "Yes",
@@ -170,7 +170,7 @@ const usageCards = [
   { key: "availableJobCredits", label: "Job credits left", icon: BriefcaseBusiness },
   { key: "featuredJobCredits", label: "Featured credits", icon: Crown },
   { key: "candidateUnlocks", label: "Candidate unlocks", icon: UsersRound },
-  { key: "resumeSearchCredits", label: "Resume searches", icon: Database },
+  { key: "resumeSearchCredits", label: "Database access", icon: Database, display: (value) => Number(value || 0) > 0 ? "Active" : "Not included" },
   { key: "interviewCredits", label: "Interview credits", icon: BadgeCheck },
   { key: "aiCredits", label: "Match credits", icon: Sparkles },
   { key: "endorsementCredits", label: "Endorsements", icon: ShieldCheck },
@@ -436,7 +436,7 @@ export default function RecruiterBillingPage() {
                     <Icon size={20} className="text-[#F97316]" />
                     <p className="mt-3 text-sm text-gray-500">{card.label}</p>
                     <p className="mt-2 text-2xl font-semibold text-gray-900">
-                      {loading ? "..." : usage[card.key]}
+                      {loading ? "..." : card.display ? card.display(usage[card.key]) : usage[card.key]}
                     </p>
                   </div>
                 );
@@ -460,7 +460,7 @@ export default function RecruiterBillingPage() {
                 Plan governance
               </p>
               <p className="mt-2 text-sm leading-6 text-gray-600">
-                 Job credits, featured jobs, candidate unlocks, automated matching,
+                 Job credits, featured jobs, automated matching,
                 interview credits, and endorsement credits are now enforced from
                 your active plan.
               </p>
@@ -588,13 +588,13 @@ export default function RecruiterBillingPage() {
         <PlanTable
           icon={Database}
           eyebrow="Resume Database Access"
-          title="Search and unlock candidate profiles"
+          title="Discover candidates and unlock contact details"
           plans={resumeDatabasePlans}
           rows={[
-            ["Resume Searches", "resumeSearches"],
+            ["Candidate Search", "databaseAccess"],
             ["Candidate Unlocks", "unlocks"],
             ["Contact Access", "contactAccess"],
-            ["ATS Score", "atsScore"],
+            ["Match Score", "atsScore"],
             ["Automated Candidate Match", "aiMatch"],
           ]}
         />
@@ -605,7 +605,7 @@ export default function RecruiterBillingPage() {
           title="Rules-based screening and ranking"
           plans={matchingPlans}
           rows={[
-            ["ATS Scoring", "atsScoring"],
+            ["Candidate Scoring", "atsScoring"],
             ["Resume Match Summary", "resumeSummary"],
             ["Rules-based Candidate Ranking", "ranking"],
             ["Skill Gap Analysis", "skillGap"],
@@ -669,7 +669,7 @@ export default function RecruiterBillingPage() {
           <div className="mt-6 grid gap-4 md:grid-cols-2">
             {[
               ["1", "Featured jobs", "Feature active jobs only when featured credits are available."],
-              ["2", "Candidate unlocks", "Unlock contact/resume access only when unlock credits are available."],
+              ["2", "Talent Pool", "Temporarily unavailable while we resolve a technical issue."],
               ["3", "Automated matching", "Deterministic ranking and screening consume match credits."],
               ["4", "Billing controls", "Invoices and eligible refund requests are tracked."],
             ].map(([step, title, desc]) => (

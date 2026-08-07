@@ -23,6 +23,13 @@ test("disabled plans cannot be purchased even with a crafted request", () => {
   ], catalog), /not currently available/);
 });
 
+test("talent pool credits cannot be purchased while the service is paused", () => {
+  const catalog = getDefaultRecruiterBillingCatalog();
+  assert.throws(() => quoteRecruiterCart([
+    { type: "resume_addon", searches: 100, unlocks: 25, billingCycle: "monthly" },
+  ], catalog), /not currently available/);
+});
+
 test("admin option lists and prices are normalized", () => {
   const catalog = normalizeRecruiterBillingCatalog({
     products: { customJob: { jobCredits: [2, 7] } },

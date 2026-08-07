@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, CheckCircle2, Clock3, Eye, FileText, Search, UsersRound } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { AlertTriangle, BadgeCheck, CircleUserRound, EllipsisVertical, Eye, Search, TicketCheck } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 
 const statusLabels = {
@@ -56,8 +57,6 @@ const jobTypeLabels = {
   freelance: "Freelance",
 };
 
-const emptyStats = {};
-
 const formatDate = (value) => {
   if (!value) return "-";
   return new Intl.DateTimeFormat("en-IN", {
@@ -71,21 +70,135 @@ const formatNumber = (value) => Number(value || 0).toLocaleString("en-IN");
 
 const getJobTypeLabel = (value) => jobTypeLabels[value] || value || "Job";
 
-const getPlanName = (plan) => {
-  if (!plan) return "Free";
-  if (typeof plan === "string") return plan;
-  return plan.name || "Free";
-};
+function JobActionsMenu({ job, featureJobId, onToggleFeatured }) {
+  const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState({ left: 0, top: 0 });
+  const buttonRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const oneTimeEditUsed = Boolean(job.recruiterDescriptionEditedAt);
+  const isFinalizedListing =
+    ["closed", "expired"].includes(job.status) && job.moderationStatus === "approved";
+  const canEdit = !oneTimeEditUsed && !isFinalizedListing;
+  const opportunityName = job.jobType === "internship" ? "internship" : "job";
+  const publicJobHref = job.slug
+    ? `/${job.jobType === "internship" ? "internships" : "jobs"}/${job.slug}`
+    : "";
 
-const getPlanCreditsText = (plan) => {
-  if (!plan || typeof plan !== "object") return "";
-  const credits = Number(plan.availableJobCredits ?? 0);
-  return ` · ${credits} job credit${credits === 1 ? "" : "s"} left`;
-};
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const closeOnOutsideClick = (event) => {
+      if (
+        !buttonRef.current?.contains(event.target) &&
+        !dropdownRef.current?.contains(event.target)
+      ) {
+        setOpen(false);
+      }
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    const closeOnViewportChange = () => setOpen(false);
+
+    document.addEventListener("mousedown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", closeOnViewportChange);
+    window.addEventListener("scroll", closeOnViewportChange, true);
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", closeOnViewportChange);
+      window.removeEventListener("scroll", closeOnViewportChange, true);
+    };
+  }, [open]);
+
+  const toggleMenu = () => {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const menuWidth = 224;
+    const estimatedMenuHeight = 150;
+    const left = Math.max(12, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12));
+    const top =
+      window.innerHeight - rect.bottom >= estimatedMenuHeight
+        ? rect.bottom + 8
+        : Math.max(12, rect.top - estimatedMenuHeight - 8);
+
+    setMenuPosition({ left, top });
+    setOpen(true);
+  };
+
+  return (
+    <div className="relative inline-flex">
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={toggleMenu}
+        className="grid h-10 w-10 place-items-center rounded-xl border border-orange-100 text-slate-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
+        aria-label={`Actions for ${job.title}`}
+        aria-expanded={open}
+      >
+        <EllipsisVertical size={20} />
+      </button>
+
+      {open ? createPortal(
+        <div
+          ref={dropdownRef}
+          style={{ left: menuPosition.left, top: menuPosition.top }}
+          className="fixed z-[9999] w-56 overflow-hidden rounded-xl border border-orange-100 bg-white p-1.5 text-left shadow-xl"
+        >
+          {publicJobHref ? (
+            <Link
+              href={publicJobHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F97316]"
+            >
+              View {opportunityName}
+            </Link>
+          ) : null}
+          {canEdit ? (
+            <Link
+              href={`/recruiter/jobs/${job._id}/edit`}
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F97316]"
+            >
+              Edit {opportunityName}
+            </Link>
+          ) : null}
+          {job.status === "active" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onToggleFeatured(job);
+              }}
+              disabled={featureJobId === job._id}
+              className="block w-full rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-700 hover:bg-orange-50 hover:text-[#F97316] disabled:opacity-60"
+            >
+              {featureJobId === job._id
+                ? "Updating..."
+                : job.isFeatured
+                  ? "Remove featured"
+                  : `Feature ${opportunityName}`}
+            </button>
+          ) : null}
+        </div>,
+        document.body
+      ) : null}
+    </div>
+  );
+}
 
 export default function RecruiterDashboardPage() {
   const [dashboard, setDashboard] = useState(null);
   const [jobs, setJobs] = useState([]);
+  const [listingTab, setListingTab] = useState("jobs");
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -93,7 +206,6 @@ export default function RecruiterDashboardPage() {
   const [error, setError] = useState("");
   const [jobError, setJobError] = useState("");
   const [actionMessage, setActionMessage] = useState("");
-  const [closingJobId, setClosingJobId] = useState("");
   const [featureJobId, setFeatureJobId] = useState("");
 
   const fetchDashboard = useCallback(async ({ showLoading = true } = {}) => {
@@ -103,7 +215,7 @@ export default function RecruiterDashboardPage() {
       const response = await apiFetch("/recruiter/dashboard");
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Unable to load recruiter dashboard.");
-      setDashboard(result.data || null);
+      setDashboard(result.data ? { ...result.data, clientLoadedAt: Date.now() } : null);
     } catch (requestError) {
       setError(requestError.message || "Unable to load recruiter dashboard.");
       setDashboard(null);
@@ -144,7 +256,6 @@ export default function RecruiterDashboardPage() {
     return () => window.clearTimeout(timer);
   }, [fetchJobs]);
 
-  const stats = dashboard?.stats || emptyStats;
   const recruiter = dashboard?.recruiter || {};
   const isVerified = recruiter.verificationStatus === "verified";
   const jobCredits = Number(recruiter.plan?.availableJobCredits ?? 0);
@@ -152,50 +263,36 @@ export default function RecruiterDashboardPage() {
     ? "/recruiter/verification"
     : jobCredits <= 0
       ? "/recruiter/billing"
-      : "/recruiter/jobs/new";
+      : listingTab === "internships"
+        ? "/recruiter/jobs/new?type=internship"
+        : "/recruiter/jobs/new";
   const createJobLabel = !isVerified
     ? "Complete Verification"
     : jobCredits <= 0
       ? "Buy Plan"
-      : "Create Job Post";
-  const recentApplications = dashboard?.recentApplications || [];
-
-  const statCards = useMemo(
-    () => [
-      {
-        label: "Total Job Posts",
-        value: stats.totalJobPosts,
-        icon: BriefcaseBusiness,
-      },
-      { label: "Active Jobs", value: stats.activeJobs, icon: CheckCircle2 },
-      { label: "Draft Jobs", value: stats.draftJobs, icon: FileText },
-      { label: "Closed Jobs", value: stats.closedJobs, icon: Clock3 },
-      { label: "Applications", value: stats.totalApplications, icon: UsersRound },
-    ],
-    [stats]
+      : listingTab === "internships"
+        ? "Create Internship"
+        : "Create Job Post";
+  const profileCompletion = Math.min(Number(recruiter.profileCompletion || 0), 100);
+  const planExpiryTime = recruiter.plan?.expiresAt
+    ? new Date(recruiter.plan.expiresAt).getTime()
+    : Number.NaN;
+  const dashboardLoadedAt = Number(dashboard?.clientLoadedAt || 0);
+  const planExpired = Boolean(recruiter.plan?.expiredPlanName) || (
+    Number.isFinite(planExpiryTime) && dashboardLoadedAt > 0 && planExpiryTime <= dashboardLoadedAt
   );
-
-  const closeJob = async (jobId) => {
-    if (!jobId || closingJobId) return;
-    setClosingJobId(jobId);
-    setActionMessage("");
-    try {
-      const response = await apiFetch(`/recruiter/jobs/${jobId}/close`, {
-        method: "PATCH",
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to close job.");
-      setActionMessage(result.message || "Job closed successfully.");
-      await Promise.all([
-        fetchDashboard({ showLoading: false }),
-        fetchJobs({ showLoading: false }),
-      ]);
-    } catch (requestError) {
-      setActionMessage(requestError.message || "Unable to close job.");
-    } finally {
-      setClosingJobId("");
-    }
-  };
+  const planExpiringSoon = !planExpired && Number.isFinite(planExpiryTime) && dashboardLoadedAt > 0 &&
+    planExpiryTime > dashboardLoadedAt && planExpiryTime - dashboardLoadedAt <= 7 * 24 * 60 * 60 * 1000;
+  const planDaysRemaining = planExpiringSoon
+    ? Math.max(1, Math.ceil((planExpiryTime - dashboardLoadedAt) / (24 * 60 * 60 * 1000)))
+    : 0;
+  const hasDashboardData = Boolean(dashboard?.recruiter);
+  const showProfileAlert = !loading && hasDashboardData && profileCompletion < 70;
+  const showCreditAlert = !loading && hasDashboardData && jobCredits <= 2;
+  const showPlanAlert = !loading && hasDashboardData && (planExpired || planExpiringSoon);
+  const visibleJobs = jobs.filter((job) =>
+    listingTab === "internships" ? job.jobType === "internship" : job.jobType !== "internship"
+  );
 
   const toggleFeaturedJob = async (job) => {
     if (!job?._id || featureJobId) return;
@@ -240,38 +337,13 @@ export default function RecruiterDashboardPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-3">
+          <div>
             <Link
               href="/recruiter/verification"
-              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+              className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${isVerified ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
             >
-              Verification: {recruiter.verificationStatus || "pending"}
-            </Link>
-            <Link
-              href="/recruiter/settings"
-              className="rounded-xl bg-[#F97316] px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
-            >
-              Complete Company Profile
-            </Link>
-            {Number(recruiter.plan?.interviewCredits || 0) > 0 ? (
-              <Link
-                href="/recruiter/interviews"
-                className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-              >
-                Interviews
-              </Link>
-            ) : null}
-            <Link
-              href="/recruiter/ats"
-              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-            >
-              ATS Pipeline
-            </Link>
-            <Link
-              href="/recruiter/analytics"
-              className="rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-            >
-              Analytics & Reports
+              <BadgeCheck size={16} />
+              {isVerified ? "Company verified" : "Verification pending"}
             </Link>
           </div>
         </div>
@@ -283,87 +355,46 @@ export default function RecruiterDashboardPage() {
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        {statCards.map((item) => {
-          const Icon = item.icon;
-          return (
-            <div
-              key={item.label}
-              className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm"
-            >
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-[#F97316]">
-                <Icon size={19} />
-              </div>
-              <p className="mt-4 text-sm text-gray-500">{item.label}</p>
-              <p className="mt-2 text-2xl font-semibold text-gray-900">
-                {loading ? "..." : formatNumber(item.value)}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <h2 className="text-base font-semibold text-gray-900">
-                Hiring Plan
-              </h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Profile completion: {recruiter.profileCompletion || 0}% · Plan:{" "}
-                {getPlanName(recruiter.plan)}
-                {getPlanCreditsText(recruiter.plan)}
-              </p>
-            </div>
-            <Link
-              href="/recruiter/billing"
-              className="rounded-xl border border-orange-200 px-4 py-2 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-            >
-              View Subscription
+      {showProfileAlert || showCreditAlert || showPlanAlert ? (
+        <div className="grid min-w-0 gap-3 lg:grid-cols-3" aria-label="Account actions needed">
+          {showProfileAlert ? (
+            <Link href="/recruiter/settings" className="flex min-h-16 items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 transition hover:border-amber-300">
+              <CircleUserRound size={19} className="shrink-0 text-amber-700" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-gray-900">Complete company profile</span>
+                <span className="block text-xs text-gray-600">Only {profileCompletion}% complete · Add required details</span>
+              </span>
             </Link>
-          </div>
-          <div className="mt-5 h-3 overflow-hidden rounded-full bg-orange-50">
-            <div
-              className="h-full rounded-full bg-[#F97316]"
-              style={{ width: `${Math.min(recruiter.profileCompletion || 0, 100)}%` }}
-            />
-          </div>
-        </div>
+          ) : null}
 
-        <div className="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-gray-900">
-              Recent Applications
-            </h2>
-            <span className="text-xs font-semibold text-[#F97316]">
-              {formatNumber(recentApplications.length)} latest
-            </span>
-          </div>
-          <div className="mt-4 space-y-3">
-            {recentApplications.length === 0 && (
-              <p className="text-sm text-gray-500">No applications received yet.</p>
-            )}
-            {recentApplications.slice(0, 3).map((application) => (
-              <div key={application.id} className="rounded-xl bg-[#FFFCFA] p-3">
-                <p className="text-sm font-semibold text-gray-900">
-                  {application.candidateName || "Candidate"}
-                </p>
-                <p className="mt-1 text-xs text-gray-500">
-                  Applied for {application.jobTitle || "job"} · {formatDate(application.appliedAt)}
-                </p>
-              </div>
-            ))}
-          </div>
+          {showCreditAlert ? (
+            <Link href="/recruiter/billing" className="flex min-h-16 items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 transition hover:border-amber-300">
+              <TicketCheck size={19} className="shrink-0 text-amber-700" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-gray-900">{jobCredits === 0 ? "No job credits left" : "Job credits running low"}</span>
+                <span className="block text-xs text-gray-600">{jobCredits} remaining · Buy or manage credits</span>
+              </span>
+            </Link>
+          ) : null}
+
+          {showPlanAlert ? (
+            <Link href="/recruiter/billing" className="flex min-h-16 items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 transition hover:border-amber-300">
+              <AlertTriangle size={19} className="shrink-0 text-amber-700" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-gray-900">{planExpired ? "Plan expired" : "Plan expires soon"}</span>
+                <span className="block text-xs text-gray-600">{planExpired ? "Review plans to continue hiring" : `${planDaysRemaining} day${planDaysRemaining === 1 ? "" : "s"} remaining · Review plan`}</span>
+              </span>
+            </Link>
+          ) : null}
         </div>
-      </div>
+      ) : null}
 
       <div className="rounded-2xl border border-orange-100 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-orange-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900">Job Posts</h2>
+            <h2 className="text-lg font-semibold text-gray-900">Jobs & Internships</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Click any post to manage applications and hiring stages.
+              Switch between listings and manage applications and hiring stages.
             </p>
           </div>
 
@@ -375,14 +406,40 @@ export default function RecruiterDashboardPage() {
             </Link>
         </div>
 
+        <div className="flex gap-7 border-b border-orange-100 px-6" role="tablist" aria-label="Opportunity type">
+          {[
+            { value: "jobs", label: "Jobs" },
+            { value: "internships", label: "Internships" },
+          ].map((tab) => {
+            const active = listingTab === tab.value;
+            return (
+              <button
+                key={tab.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setListingTab(tab.value)}
+                className={`relative py-3 text-sm font-semibold transition ${
+                  active ? "text-[#F97316]" : "text-gray-500 hover:text-gray-900"
+                }`}
+              >
+                {tab.label}
+                {active ? (
+                  <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-[#F97316]" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="flex flex-col gap-3 border-b border-orange-100 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-          <label className="flex h-11 w-full items-center gap-3 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 lg:w-[420px]">
+          <label className="flex h-11 w-full items-center gap-3 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 transition lg:w-[420px]">
             <Search size={17} className="text-gray-400" />
             <input
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
               type="text"
-              placeholder="Search job posts"
+              placeholder={`Search ${listingTab === "internships" ? "internships" : "job posts"}`}
               className="w-full bg-transparent text-sm outline-none"
             />
           </label>
@@ -419,14 +476,14 @@ export default function RecruiterDashboardPage() {
             </div>
           )}
 
-          {!jobsLoading && jobs.length === 0 && (
+          {!jobsLoading && visibleJobs.length === 0 && (
             <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5 text-center text-sm text-gray-500">
-              No job posts found.
+              No {listingTab === "internships" ? "internships" : "job posts"} found.
             </div>
           )}
 
           {!jobsLoading &&
-            jobs.map((job) => (
+            visibleJobs.map((job) => (
               <article
                 key={job._id}
                 className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm"
@@ -484,45 +541,18 @@ export default function RecruiterDashboardPage() {
                   </div>
                 </div>
 
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="mt-4 flex items-center gap-2">
                   <Link
                     href={`/recruiter/dashboard/${job._id}`}
-                    className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-4 text-sm font-semibold text-white hover:bg-orange-600"
+                    className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-[#F97316] px-4 text-sm font-semibold text-white hover:bg-orange-600"
                   >
                     View applications
                   </Link>
-                  {!(["closed", "expired"].includes(job.status) && job.moderationStatus === "approved") ? (
-                    <Link
-                      href={`/recruiter/jobs/${job._id}/edit`}
-                      className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-                    >
-                      Edit job
-                    </Link>
-                  ) : null}
-                  {job.status === "active" && (
-                    <button
-                      type="button"
-                      onClick={() => toggleFeaturedJob(job)}
-                      disabled={featureJobId === job._id}
-                      className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-60"
-                    >
-                      {featureJobId === job._id
-                        ? "Updating..."
-                        : job.isFeatured
-                          ? "Remove featured"
-                          : "Feature job"}
-                    </button>
-                  )}
-                  {job.status !== "closed" && (
-                    <button
-                      type="button"
-                      onClick={() => closeJob(job._id)}
-                      disabled={closingJobId === job._id}
-                      className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 px-4 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-60"
-                    >
-                      {closingJobId === job._id ? "Closing..." : "Close"}
-                    </button>
-                  )}
+                  <JobActionsMenu
+                    job={job}
+                    featureJobId={featureJobId}
+                    onToggleFeatured={toggleFeaturedJob}
+                  />
                 </div>
               </article>
             ))}
@@ -551,16 +581,16 @@ export default function RecruiterDashboardPage() {
                 </tr>
               )}
 
-              {!jobsLoading && jobs.length === 0 && (
+              {!jobsLoading && visibleJobs.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
-                    No job posts found.
+                    No {listingTab === "internships" ? "internships" : "job posts"} found.
                   </td>
                 </tr>
               )}
 
               {!jobsLoading &&
-                jobs.map((job) => (
+                visibleJobs.map((job) => (
                   <tr key={job._id} className="hover:bg-orange-50/30">
                     <td className="px-6 py-5">
                       <Link
@@ -609,45 +639,18 @@ export default function RecruiterDashboardPage() {
                     </td>
 
                     <td className="px-6 py-5">
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
                         <Link
                           href={`/recruiter/dashboard/${job._id}`}
-                          className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                          className="whitespace-nowrap rounded-xl bg-[#F97316] px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
                         >
                           View applications
                         </Link>
-                        {!(["closed", "expired"].includes(job.status) && job.moderationStatus === "approved") ? (
-                          <Link
-                            href={`/recruiter/jobs/${job._id}/edit`}
-                            className="rounded-xl border border-orange-200 px-4 py-2 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
-                          >
-                            Edit
-                          </Link>
-                        ) : null}
-                        {job.status === "active" && (
-                          <button
-                            type="button"
-                            onClick={() => toggleFeaturedJob(job)}
-                            disabled={featureJobId === job._id}
-                            className="rounded-xl border border-orange-200 px-4 py-2 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-60"
-                          >
-                            {featureJobId === job._id
-                              ? "Updating..."
-                              : job.isFeatured
-                                ? "Unfeature"
-                                : "Feature"}
-                          </button>
-                        )}
-                        {job.status !== "closed" && (
-                          <button
-                            type="button"
-                            onClick={() => closeJob(job._id)}
-                            disabled={closingJobId === job._id}
-                            className="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 disabled:opacity-60"
-                          >
-                            {closingJobId === job._id ? "Closing..." : "Close"}
-                          </button>
-                        )}
+                        <JobActionsMenu
+                          job={job}
+                          featureJobId={featureJobId}
+                          onToggleFeatured={toggleFeaturedJob}
+                        />
                       </div>
                     </td>
                   </tr>

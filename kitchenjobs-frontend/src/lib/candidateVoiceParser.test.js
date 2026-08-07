@@ -1,6 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseCandidateVoice } from "./candidateVoiceParser.js";
+import {
+  parseCandidateVoice,
+  parseCandidateVoiceField,
+  parseVoiceConfirmation,
+  suggestCandidateRoles,
+} from "./candidateVoiceParser.js";
 
 const roles = ["Dishwasher", "Kitchen Cleaner", "Kitchen Helper", "Vegetable Cutter", "Tandoor Chef", "Cook", "Waiter", "Food Packing Staff", "Momos Maker", "Chaat Maker", "Dosa Maker", "Tea Maker", "Chinese Fast Food Cook"];
 const cities = ["Delhi", "Noida", "Mumbai", "Gurugram"];
@@ -124,4 +129,41 @@ test("understands other common native-Hindi kitchen duties", () => {
     });
     assert.equal(result.patch.preferredRole, expectedRole, transcript);
   }
+});
+
+test("field-specific parsing never leaks answers into another profile field", () => {
+  const result = parseCandidateVoiceField({
+    field: "city",
+    transcript: "Delhi mein waiter 30 hazar mahina aur turant joining",
+    roleOptions: roles,
+    cityOptions: cities,
+  });
+  assert.deepEqual(result.patch, {
+    preferredLocation: "Delhi",
+    city: "Delhi",
+  });
+});
+
+test("task descriptions return explainable role choices", () => {
+  const suggestions = suggestCandidateRoles({
+    transcript: "Main sabzi kaat-ta hoon aur chef ki help karta hoon",
+    roleOptions: roles,
+  });
+  assert.equal(suggestions[0].role, "Kitchen Helper");
+  assert.ok(suggestions[0].skills.includes("Vegetable Cutting"));
+});
+
+test("regional task phrases map to a role", () => {
+  const marathi = suggestCandidateRoles({ transcript: "मी भांडी धुणे काम करतो", roleOptions: roles });
+  const bengali = suggestCandidateRoles({ transcript: "আমি খাবার পরিবেশন করি", roleOptions: roles });
+  const tamil = suggestCandidateRoles({ transcript: "நான் சமையல் செய்கிறேன்", roleOptions: roles });
+  assert.equal(marathi[0].role, "Dishwasher");
+  assert.equal(bengali[0].role, "Waiter");
+  assert.equal(tamil[0].role, "Cook");
+});
+
+test("voice confirmation understands common yes and no answers", () => {
+  assert.equal(parseVoiceConfirmation("haan sahi hai"), true);
+  assert.equal(parseVoiceConfirmation("nahi galat hai"), false);
+  assert.equal(parseVoiceConfirmation("maybe later"), null);
 });

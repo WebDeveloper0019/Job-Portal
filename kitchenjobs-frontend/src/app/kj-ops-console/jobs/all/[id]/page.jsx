@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
 
 const formatNumber = (value = 0) => new Intl.NumberFormat("en-IN").format(Number(value || 0));
 const formatDate = (value) =>
@@ -54,6 +55,7 @@ export default function AdminJobDetailPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [action, setAction] = useState("");
+  const [titleReview, setTitleReview] = useState(null);
 
   const loadJob = useCallback(async () => {
     if (!jobId) return;
@@ -63,6 +65,17 @@ export default function AdminJobDetailPage() {
       const response = await apiFetch(`/admin/jobs/${jobId}`);
       const result = await readApiJson(response, "Unable to load job.");
       setData(result.data || null);
+      const loadedJob = result.data?.job;
+      if (loadedJob) {
+        setTitleReview({
+          title: loadedJob.title || "",
+          roleSearch: loadedJob.canonicalRoleName || loadedJob.title || "",
+          canonicalRoleId: loadedJob.canonicalRoleId || "",
+          titleMode: loadedJob.titleMode || "custom",
+          customTitle: loadedJob.customTitle || loadedJob.title || "",
+          category: loadedJob.category || "other",
+        });
+      }
     } catch (requestError) {
       setError(requestError.message || "Unable to load job.");
       setData(null);
@@ -96,6 +109,16 @@ export default function AdminJobDetailPage() {
     } finally {
       setAction("");
     }
+  };
+
+  const requestModerationDecision = (moderationAction) => {
+    const moderationNote = window.prompt(
+      moderationAction === "reject"
+        ? "Why is this listing rejected?"
+        : "What should the recruiter change?"
+    );
+    if (!moderationNote?.trim()) return;
+    updateJob({ moderationAction, moderationNote: moderationNote.trim() });
   };
 
   if (loading) {
@@ -142,14 +165,20 @@ export default function AdminJobDetailPage() {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
-            <button onClick={() => updateJob({ status: "active" })} disabled={job.status === "active" || action === "status"} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60">
-              <CheckCircle2 size={16} /> Activate
+            <button onClick={() => updateJob({ moderationAction: "approve" })} disabled={job.status === "active" || action.includes("moderationAction")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60">
+              <CheckCircle2 size={16} /> Approve
             </button>
             <button onClick={() => updateJob({ status: job.status === "paused" ? "active" : "paused" })} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-gray-200 px-5 text-sm font-black text-gray-700 hover:bg-gray-50">
               <PauseCircle size={16} /> {job.status === "paused" ? "Resume" : "Pause"}
             </button>
             <button onClick={() => updateJob({ status: "closed" })} disabled={job.status === "closed"} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-100 px-5 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60">
               <XCircle size={16} /> Close
+            </button>
+            <button onClick={() => requestModerationDecision("request_changes")} className="inline-flex h-11 items-center justify-center rounded-xl border border-amber-200 px-5 text-sm font-black text-amber-700 hover:bg-amber-50">
+              Request changes
+            </button>
+            <button onClick={() => requestModerationDecision("reject")} className="inline-flex h-11 items-center justify-center rounded-xl border border-red-200 px-5 text-sm font-black text-red-700 hover:bg-red-50">
+              Reject
             </button>
             <button onClick={() => updateJob({ isFeatured: !job.isFeatured })} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-orange-200 px-5 text-sm font-black text-orange-600 hover:bg-orange-50">
               <Star size={16} /> {job.isFeatured ? "Remove Featured" : "Make Featured"}
@@ -169,6 +198,84 @@ export default function AdminJobDetailPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-2">
+        <div className="xl:col-span-2">
+          <SectionCard
+            title="Title moderation"
+            description="Review a custom title, map it to the shared role catalog, or correct its public wording."
+          >
+            {titleReview ? (
+              <div className="grid gap-5 lg:grid-cols-3">
+                <div>
+                  <label className="text-sm font-bold text-gray-700">Canonical role</label>
+                  <div className="mt-2">
+                    <OpportunityTitleCombobox
+                      value={titleReview.roleSearch}
+                      canonicalRoleId={titleReview.canonicalRoleId}
+                      titleMode={titleReview.titleMode}
+                      jobType={job.jobType}
+                      category={titleReview.category}
+                      onChange={(selection) =>
+                        setTitleReview((current) => ({
+                          ...current,
+                          roleSearch: selection.title,
+                          title: selection.title,
+                          canonicalRoleId: selection.canonicalRoleId,
+                          titleMode: selection.titleMode,
+                          customTitle: selection.customTitle,
+                          category: selection.suggestedCategory || current.category,
+                        }))
+                      }
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-sm font-bold text-gray-700">Public display title</label>
+                  <input
+                    value={titleReview.title}
+                    maxLength={140}
+                    onChange={(event) =>
+                      setTitleReview((current) => ({ ...current, title: event.target.value }))
+                    }
+                    className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-orange-400"
+                  />
+                  <p className="mt-2 text-xs text-gray-500">
+                    Source: {titleReview.titleMode === "catalog" ? "Catalog role" : "Custom title"}
+                  </p>
+                </div>
+                <div>
+                  <label className="text-sm font-bold text-gray-700">Category</label>
+                  <select
+                    value={titleReview.category}
+                    onChange={(event) =>
+                      setTitleReview((current) => ({ ...current, category: event.target.value }))
+                    }
+                    className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-orange-400"
+                  >
+                    {["chef", "bakery", "kitchen_staff", "hotel", "restaurant", "barista", "housekeeping", "front_office", "other"].map((category) => (
+                      <option key={category} value={category}>{formatStatus(category)}</option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() =>
+                      updateJob({
+                        title: titleReview.title,
+                        canonicalRoleId: titleReview.canonicalRoleId,
+                        titleMode: titleReview.titleMode,
+                        customTitle:
+                          titleReview.titleMode === "custom" ? titleReview.title : "",
+                        category: titleReview.category,
+                      })
+                    }
+                    className="mt-3 h-11 w-full rounded-xl bg-orange-600 px-5 text-sm font-black text-white hover:bg-orange-700 disabled:opacity-60"
+                    disabled={!titleReview.title.trim() || Boolean(action)}
+                  >
+                    Save title mapping
+                  </button>
+                </div>
+              </div>
+            ) : null}
+          </SectionCard>
+        </div>
         <SectionCard title="Job information" description="Public job and recruiter data.">
           <div className="grid gap-3 sm:grid-cols-2">
             {[

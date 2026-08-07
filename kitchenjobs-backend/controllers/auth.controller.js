@@ -2,6 +2,10 @@
 import axios from "axios";
 import { OAuth2Client } from "google-auth-library";
 import User from "../models/user.model.js";
+import Recruiter from "../models/Recruiter.js";
+import Company from "../models/Company.js";
+import CompanyMembership from "../models/CompanyMembership.js";
+import CompanyLocation from "../models/CompanyLocation.js";
 import AuthOtp from "../models/authOtp.model.js";
 import RefreshSession from "../models/RefreshSession.js";
 import { generateAccessToken } from "../utils/generateToken.js";
@@ -37,6 +41,7 @@ import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
 import { hashPassword } from "../utils/passwordSecurity.js";
 import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
 import { welcomeEmail } from "../utils/emailTemplates.js";
+import { syncCompanyFromRecruiter } from "../utils/companyWorkspace.js";
 import {
   createRefreshSession,
   hashRefreshToken,
@@ -45,6 +50,7 @@ import {
   revokeUserRefreshSessions,
 } from "../utils/refreshSessions.js";
 import { resolveDeletionOnAuthentication } from "../utils/accountDeletion.js";
+import { syncRecruiterOnboardingStatus } from "../utils/recruiterOnboarding.js";
 
 const PUBLIC_ROLES = ["candidate", "recruiter"];
 const OTP_EXPIRY_MINUTES = Number(process.env.REGISTRATION_OTP_EXPIRY_MINUTES || 5);
@@ -334,7 +340,7 @@ export const register = async (req, res) => {
 };
 
 export const sendRegistrationOtp = async (req, res) => {
-  const { name, email, phone, password, role } = sanitizeRegistrationInput(
+  const { name, companyName, email, phone, password, role } = sanitizeRegistrationInput(
     req.body
   );
   const consents = buildRegistrationConsents(req, "phone_otp");
@@ -355,6 +361,15 @@ export const sendRegistrationOtp = async (req, res) => {
     return res.status(400).json({
       success: false,
       message: "Role must be candidate or recruiter.",
+    });
+  }
+
+  if (role === "recruiter" && (!companyName || companyName.length < 2)) {
+    return res.status(400).json({
+      success: false,
+      code: "COMPANY_NAME_REQUIRED",
+      message: "Enter the business or company name used for hiring.",
+      fieldErrors: { companyName: "Business or company name is required." },
     });
   }
 
@@ -413,6 +428,7 @@ export const sendRegistrationOtp = async (req, res) => {
 
   await savePendingRegistration({
     name,
+    companyName: role === "recruiter" ? companyName : undefined,
     email,
     phone,
     passwordHash,
@@ -549,6 +565,31 @@ export const verifyRegistrationOtp = async (req, res) => {
     isPhoneVerified: true,
     consents: pendingRegistration.consents,
   });
+
+  if (user.role === "recruiter") {
+    let recruiter;
+    try {
+      recruiter = await Recruiter.create({
+        user: user._id,
+        companyName: pendingRegistration.companyName,
+        contactPerson: {
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+        },
+      });
+      await syncCompanyFromRecruiter(recruiter, user);
+    } catch (error) {
+      if (recruiter?.company) {
+        await CompanyLocation.deleteMany({ company: recruiter.company });
+        await CompanyMembership.deleteMany({ company: recruiter.company });
+        await Company.deleteOne({ _id: recruiter.company });
+      }
+      await Recruiter.deleteOne({ user: user._id });
+      await User.deleteOne({ _id: user._id });
+      throw error;
+    }
+  }
 
   await deletePendingRegistration({
     id: pendingRegistration._id,
@@ -1312,10 +1353,43 @@ export const getCsrfToken = async (req, res) => {
 };
 
 export const getMe = async (req, res) => {
+  const userPayload = buildUserPayload(req.user);
+
+  if (req.user.role === "recruiter") {
+    const recruiter = await Recruiter.findOne({ user: req.user._id });
+    if (recruiter) {
+      const onboarding = syncRecruiterOnboardingStatus(recruiter);
+      if (onboarding.changed) await recruiter.save();
+      userPayload.onboarding = {
+        hiringModeSelected: onboarding.hiringModeSelected,
+        verificationSubmitted: onboarding.verificationSubmitted,
+        requiredProfileCompleted: onboarding.requiredProfileCompleted,
+        completed: onboarding.completed,
+        completedAt: onboarding.completedAt,
+        nextStep: onboarding.nextStep,
+      };
+      userPayload.verificationStatus = recruiter.verification?.status || "not_started";
+      userPayload.recruiterContext = {
+        accountMode: recruiter.accountMode || "normal",
+        agencyVerified:
+          recruiter.accountMode === "agency" && recruiter.verification?.status === "verified",
+        plan: {
+          name: recruiter.plan?.name || "Free",
+          interviewCredits: Number(recruiter.plan?.interviewCredits || 0),
+          resumeSearchCredits: Number(recruiter.plan?.resumeSearchCredits || 0),
+          candidateUnlocks: Number(recruiter.plan?.candidateUnlocks || 0),
+          aiCredits: Number(recruiter.plan?.aiCredits || 0),
+          endorsementCredits: Number(recruiter.plan?.endorsementCredits || 0),
+          analyticsLevel: recruiter.plan?.analyticsLevel || "basic",
+        },
+      };
+    }
+  }
+
   res.status(200).json({
     success: true,
     data: {
-      user: buildUserPayload(req.user),
+      user: userPayload,
     },
   });
 };

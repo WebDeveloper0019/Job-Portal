@@ -12,8 +12,13 @@ export const evaluateJobMatch = (candidate, job, config) => {
   const factors = {};
   const add = (name, value, applicable = true) => { if (applicable) factors[name] = { value: Math.max(0, Math.min(1, value)), weight: Number(weights[name] || 0) }; };
   const roleSources = [...(preferences.preferredRoles || []), candidate.headline, ...(candidate.experience || []).map((item) => item.title)];
-  const roleRatio = overlap(roleSources, [job.title, job.category]);
-  add("role", roleRatio ?? 0, Boolean(job.title || job.category));
+  const roleRatio = overlap(roleSources, [
+    job.canonicalRoleName,
+    job.canonicalRoleKey,
+    job.title,
+    job.category,
+  ]);
+  add("role", roleRatio ?? 0, Boolean(job.canonicalRoleName || job.title || job.category));
   const skillRatio = overlap(job.skills, [...(candidate.skills || []), ...(candidate.cuisineSpecializations || []), ...(candidate.certificates || [])]);
   add("skills", skillRatio ?? 0, (job.skills || []).length > 0);
   const requiredMonths = Number(job.experience?.min || 0) * 12;

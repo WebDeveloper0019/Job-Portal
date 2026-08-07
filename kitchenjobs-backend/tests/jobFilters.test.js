@@ -96,14 +96,29 @@ test("hospitality departments map to the stored category values", () => {
   });
 });
 
-test("job profiles use bounded slug-prefix matching", () => {
+test("job profiles prefer canonical roles with bounded legacy slug fallback", () => {
   const filter = buildJobFilterForTest({
     jobProfiles: "Commis Chef,Restaurant Manager",
   });
 
-  assert.equal(filter.slug.$in.length, 2);
-  assert.equal(filter.slug.$in[0].test("commis-chef-delhi-123"), true);
-  assert.equal(filter.slug.$in[0].test("executive-commis-chef"), false);
+  const roleCondition = filter.$and.at(-1).$or;
+  assert.deepEqual(roleCondition[0].canonicalRoleKey.$in, [
+    "commis-chef",
+    "restaurant-manager",
+  ]);
+  assert.equal(roleCondition[1].slug.$in.length, 2);
+  assert.equal(roleCondition[1].slug.$in[0].test("commis-chef-delhi-123"), true);
+  assert.equal(roleCondition[1].slug.$in[0].test("executive-commis-chef"), false);
+});
+
+test("canonical role filters do not depend on mutable public slugs", () => {
+  const filter = buildJobFilterForTest({
+    canonicalRole: "Commis Chef,Restaurant Manager",
+  });
+
+  assert.deepEqual(filter.canonicalRoleKey, {
+    $in: ["commis-chef", "restaurant-manager"],
+  });
 });
 
 test("salary range matches jobs whose disclosed range overlaps it", () => {

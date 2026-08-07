@@ -55,7 +55,6 @@ export default function SiteMap() {
         ["Employer Login", "/recruiter"],
         ["Post a Job", "/recruiter/jobs/new"],
         ["Recruiter Dashboard", "/recruiter/dashboard"],
-        ["Candidate Search", "/recruiter/candidates"],
       ],
     },
     {

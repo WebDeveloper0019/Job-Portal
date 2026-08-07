@@ -188,32 +188,50 @@ const formatScreeningQuestions = (job) => {
   const customQuestions = Array.isArray(job.screeningQuestions)
     ? job.screeningQuestions
     : [];
-
-  if (customQuestions.length) {
-    return customQuestions.map((question) => ({
+  const defaultQuestions = job.jobType === "internship"
+    ? defaultInternshipScreeningQuestions
+    : defaultJobScreeningQuestions;
+  const seen = new Set(defaultQuestions.map((question) => normalizeQuestionText(question.question)));
+  const uniqueCustomQuestions = customQuestions.map((question) => ({
       id: String(question._id || question.id),
       question: question.question,
       type: question.type || "short_text",
       options: Array.isArray(question.options) ? question.options : [],
       required: Boolean(question.required),
-    }));
-  }
+    })).filter((question) => {
+      const key = normalizeQuestionText(question.question);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 
-  return job.jobType === "internship"
-    ? defaultInternshipScreeningQuestions
-    : defaultJobScreeningQuestions;
+  return [...defaultQuestions, ...uniqueCustomQuestions];
 };
+
+const normalizeQuestionText = (value) => String(value || "")
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
 
 export const formatJobCard = (job) => ({
   id: job._id,
   publicId: job.publicId,
   slug: job.slug,
   title: job.title,
+  canonicalRoleId: job.canonicalRoleId,
+  canonicalRoleKey: job.canonicalRoleKey,
+  canonicalRoleName: job.canonicalRoleName,
+  titleMode: job.titleMode,
   company: job.company.name,
   location: job.location.city,
+  locationDetails: job.location,
   salary: formatSalary(job.salary),
+  salaryDetails: job.salary,
   experience: formatExperience(job.experience),
   type: jobTypeLabels[job.jobType] || job.jobType,
+  jobType: job.jobType,
+  workMode: job.workMode,
   posted: formatPosted(job.publishedAt),
   publishedAt: job.publishedAt,
   createdAt: job.createdAt,
@@ -402,6 +420,15 @@ const buildJobFilter = (query) => {
     filter.category = { $in: categories };
   }
 
+  const canonicalRoles = parseList(query.canonicalRole, 20)
+    .map((role) => String(role).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""))
+    .filter(Boolean);
+  if (canonicalRoles.length === 1) {
+    filter.canonicalRoleKey = canonicalRoles[0];
+  } else if (canonicalRoles.length > 1) {
+    filter.canonicalRoleKey = { $in: canonicalRoles };
+  }
+
   const departments = parseList(query.departments, 10).filter((department) =>
     departmentCategoryMap.has(department)
   );
@@ -425,16 +452,25 @@ const buildJobFilter = (query) => {
     .map((profile) => jobProfileSlugMap.get(profile.toLowerCase()))
     .filter(Boolean);
   if (jobProfileSlugs.length === 1) {
-    filter.slug = new RegExp(
-      `^${escapeRegExp(jobProfileSlugs[0])}(?:-|$)`,
-      "i"
-    );
+    andConditions.push({
+      $or: [
+        { canonicalRoleKey: jobProfileSlugs[0] },
+        { slug: new RegExp(`^${escapeRegExp(jobProfileSlugs[0])}(?:-|$)`, "i") },
+      ],
+    });
   } else if (jobProfileSlugs.length > 1) {
-    filter.slug = {
-      $in: jobProfileSlugs.map(
-        (slug) => new RegExp(`^${escapeRegExp(slug)}(?:-|$)`, "i")
-      ),
-    };
+    andConditions.push({
+      $or: [
+        { canonicalRoleKey: { $in: jobProfileSlugs } },
+        {
+          slug: {
+            $in: jobProfileSlugs.map(
+              (slug) => new RegExp(`^${escapeRegExp(slug)}(?:-|$)`, "i")
+            ),
+          },
+        },
+      ],
+    });
   }
 
   const workModes = parseAllowedList(query.workMode, allowedWorkModes);
@@ -655,6 +691,7 @@ export const getJobs = asyncHandler(async (req, res) => {
     category: normalizedCategories.join(","),
     departments: normalizedDepartments.join(","),
     jobProfiles: normalizedJobProfiles.join(","),
+    canonicalRole: parseList(req.query.canonicalRole, 20).join(","),
     postedDate: allowedPostedDates.has(req.query.postedDate)
       ? req.query.postedDate
       : undefined,
@@ -766,6 +803,9 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
 
   if (!job) {
     const expectedType = getPublicIdType(publicId);
+    const unavailableJob = await Job.findOne({ publicId })
+      .select("_id canonicalRoleKey category")
+      .lean();
     const similarFilter = {
       status: "active",
       moderationStatus: { $in: ["approved", null] },
@@ -779,6 +819,17 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
           ? "internship"
           : { $ne: "internship" },
     };
+    if (unavailableJob) {
+      similarFilter._id = { $ne: unavailableJob._id };
+      const roleAlternatives = [];
+      if (unavailableJob.canonicalRoleKey) {
+        roleAlternatives.push({ canonicalRoleKey: unavailableJob.canonicalRoleKey });
+      }
+      if (unavailableJob.category) {
+        roleAlternatives.push({ category: unavailableJob.category });
+      }
+      if (roleAlternatives.length) similarFilter.$and = [{ $or: roleAlternatives }];
+    }
     const similarJobs = await Job.find(similarFilter)
       .sort({ isFeatured: -1, publishedAt: -1 })
       .limit(6)
@@ -809,4 +860,23 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
       job: formatJobDetails(job),
     },
   });
+});
+
+export const getPublicJobSitemap = asyncHandler(async (_req, res) => {
+  const jobs = await Job.find({
+    status: "active",
+    moderationStatus: { $in: ["approved", null] },
+    $or: [
+      { expiresAt: { $gt: new Date() } },
+      { expiresAt: null },
+      { expiresAt: { $exists: false } },
+    ],
+  })
+    .select("slug jobType publishedAt updatedAt expiresAt")
+    .sort({ updatedAt: -1 })
+    .limit(50000)
+    .lean();
+
+  res.setHeader("Cache-Control", "public, max-age=300, s-maxage=900");
+  res.status(200).json({ success: true, data: { jobs } });
 });

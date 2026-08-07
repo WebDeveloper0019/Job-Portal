@@ -899,3 +899,20 @@ span.flatpickr-weekday,
   cursor: grabbing; /* Changes the cursor to indicate dragging */
 }
 
+*:focus-visible {
+  outline: 3px solid #f97316 !important;
+  outline-offset: 2px !important;
+}
+
+/* Recruiter forms already provide border/ring focus states. Prevent the
+   universal accessibility outline from drawing a second square border inside
+   rounded inputs, selects and textareas. */
+.recruiter-workspace :is(input, select, textarea):focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+
+.recruiter-workspace label:has(> input.bg-transparent:focus-visible) {
+  border-color: #fb923c;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.12);
+}

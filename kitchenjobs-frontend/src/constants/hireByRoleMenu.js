@@ -22,9 +22,9 @@ export const HIRING_SOLUTIONS_MENU = {
       },
       {
         icon: Search,
-        label: "Candidate Search",
-        description: "Find chefs and hospitality professionals",
-        href: "/recruiter/candidates",
+        label: "Job Talent Pools",
+        description: "Choose a job to find matching professionals",
+        href: "/recruiter/dashboard",
       },
       {
         icon: FileText,

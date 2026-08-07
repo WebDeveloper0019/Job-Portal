@@ -103,12 +103,33 @@ const mergeCandidateProfile = (user, candidate) => {
   };
 };
 
+const mergeRecruiterContext = (user, recruiter) => {
+  if (!recruiter) return user;
+  return {
+    ...user,
+    recruiterContext: {
+      accountMode: recruiter.accountMode || "normal",
+      agencyVerified:
+        recruiter.accountMode === "agency" && recruiter.verification?.status === "verified",
+      plan: recruiter.plan || {},
+    },
+  };
+};
+
 export const getServerAuthUser = cache(async () => {
   const cookieHeader = await buildCookieHeader();
   const authResult = await fetchServerApi("/auth/me", cookieHeader);
   const user = authResult?.success ? authResult.data?.user : null;
 
   if (!user) return null;
+
+  if (user.role === "recruiter") {
+    const recruiterResult = await fetchServerApi("/recruiter/profile", cookieHeader);
+    const recruiter = recruiterResult?.success
+      ? recruiterResult.data?.recruiter
+      : null;
+    return mergeRecruiterContext(user, recruiter);
+  }
 
   if (user.role !== "candidate") return user;
 

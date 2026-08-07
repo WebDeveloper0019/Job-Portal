@@ -5,23 +5,21 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
-  BriefcaseBusiness,
   CalendarDays,
   CheckCircle2,
   Clock3,
+  Download,
   FileText,
   Loader2,
   Mail,
-  MapPin,
-  Phone,
   Save,
   Sparkles,
   Star,
-  UserRound,
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import RecruiterHiringWorkspace from "@/components/recruiters/RecruiterHiringWorkspace";
 
 const statusOptions = [
   ["viewed", "Viewed"],
@@ -75,28 +73,76 @@ const toDateTimeLocalValue = (value) => {
   return localDate.toISOString().slice(0, 16);
 };
 
-function InfoRow({ icon: Icon, label, value, href }) {
-  const content = (
-    <span className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-800">
-      {value || "-"}
-    </span>
+const formatMonthYear = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-IN", {
+    month: "short",
+    year: "numeric",
+  }).format(date);
+};
+
+const formatDateRange = (startDate, endDate, isCurrent) => {
+  const start = formatMonthYear(startDate);
+  const end = isCurrent ? "Present" : formatMonthYear(endDate);
+  if (!start && !end) return "";
+  return [start || "Start date not added", end || "End date not added"].join(" – ");
+};
+
+const humanize = (value) =>
+  String(value || "")
+    .replaceAll("_", " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const formatEducationYears = (education) => {
+  const start = education.startYear;
+  const end = education.currentlyStudying ? "Present" : education.endYear;
+  if (!start && !end) return "";
+  return [start || "-", end || "-"].join(" – ");
+};
+
+const formatSalary = (value, period) => {
+  const amount = Number(value || 0);
+  if (!amount) return "";
+  return `${new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount)} ${period === "yearly" ? "per year" : "per month"}`;
+};
+
+const formatAnswer = (answer) => {
+  if (Array.isArray(answer)) return answer.join(", ");
+  if (answer === true) return "Yes";
+  if (answer === false) return "No";
+  return String(answer ?? "-");
+};
+
+function ResumeSection({ title, children }) {
+  return (
+    <section className="grid gap-3 border-t border-slate-200 px-5 py-6 first:border-t-0 sm:px-8 md:grid-cols-[160px_minmax(0,1fr)] md:gap-8">
+      <h2 className="text-xs font-black uppercase tracking-[0.16em] text-orange-600">
+        {title}
+      </h2>
+      <div className="min-w-0 text-sm leading-6 text-slate-700">{children}</div>
+    </section>
   );
+}
+
+function ResumeTags({ items = [] }) {
+  if (!items.length) return <p className="text-slate-500">Not added</p>;
 
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-[#FFFCFA] p-3">
-      <span className="rounded-xl bg-orange-50 p-2 text-orange-600">
-        <Icon className="h-4 w-4" />
-      </span>
-      <div className="min-w-0">
-        <p className="text-xs text-slate-400">{label}</p>
-        {href ? (
-          <a href={href} className="block min-w-0 hover:text-orange-600">
-            {content}
-          </a>
-        ) : (
-          content
-        )}
-      </div>
+    <div className="flex flex-wrap gap-2">
+      {items.map((item) => (
+        <span
+          key={item}
+          className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700"
+        >
+          {item}
+        </span>
+      ))}
     </div>
   );
 }
@@ -140,6 +186,7 @@ export default function RecruiterApplicationDetailPage() {
   const [saving, setSaving] = useState(false);
   const [aiInsight, setAiInsight] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
+  const [resumeLoading, setResumeLoading] = useState(false);
   const [interviewAction, setInterviewAction] = useState("");
   const [form, setForm] = useState({
     status: "under_review",
@@ -175,10 +222,7 @@ export default function RecruiterApplicationDetailPage() {
         setApplication(loadedApplication);
         setForm((current) => ({
           ...current,
-          status:
-            loadedApplication?.status && loadedApplication.status !== "applied"
-              ? loadedApplication.status
-              : "under_review",
+          status: loadedApplication?.allowedNextStatuses?.[0] || "",
           rescheduleMode: loadedApplication?.interview?.mode || "online",
           rescheduleAt: toDateTimeLocalValue(loadedApplication?.interview?.scheduledAt),
           rescheduleLocation: loadedApplication?.interview?.location || "",
@@ -344,7 +388,11 @@ export default function RecruiterApplicationDetailPage() {
 
     try {
       const response = await apiFetch(
-        `/recruiter/applications/${applicationId}/ai-insights`
+        `/recruiter/applications/${applicationId}/ai-insights`,
+        {
+          method: "POST",
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+        }
       );
       const result = await readApiJson(response, "Unable to generate the rules-based match insight.");
       setAiInsight(result.data?.insight || null);
@@ -357,6 +405,31 @@ export default function RecruiterApplicationDetailPage() {
       );
     } finally {
       setAiLoading(false);
+    }
+  };
+
+  const downloadResume = async () => {
+    if (!applicationId || resumeLoading) return;
+    setResumeLoading(true);
+    setError("");
+    try {
+      const response = await apiFetch(
+        `/recruiter/applications/${applicationId}/resume-url`
+      );
+      const result = await readApiJson(response, "Unable to download candidate resume.");
+      const resumeUrl = result.data?.resumeUrl;
+      if (!resumeUrl) throw new Error("Resume link is unavailable.");
+      const downloadLink = document.createElement("a");
+      downloadLink.href = resumeUrl;
+      downloadLink.rel = "noopener noreferrer";
+      downloadLink.download = result.data?.resume?.originalName || "candidate-resume";
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to download candidate resume.");
+    } finally {
+      setResumeLoading(false);
     }
   };
 
@@ -414,16 +487,20 @@ export default function RecruiterApplicationDetailPage() {
             </p>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
-            {resume.url ? (
-              <a
-                href={resume.url}
-                target="_blank"
-                rel="noopener noreferrer"
+            {resume.hasResume ? (
+              <button
+                type="button"
+                onClick={downloadResume}
+                disabled={resumeLoading}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-bold text-white hover:bg-orange-600"
               >
-                <FileText className="h-4 w-4" />
-                View Resume
-              </a>
+                {resumeLoading ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Download className="h-4 w-4" />
+                )}
+                {resumeLoading ? "Preparing..." : "Download Resume"}
+              </button>
             ) : null}
             {candidate.email ? (
               <a
@@ -459,36 +536,304 @@ export default function RecruiterApplicationDetailPage() {
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <main className="space-y-6">
-          <Card title="Candidate Overview">
-            <div className="grid gap-3 md:grid-cols-2">
-              <InfoRow icon={Mail} label="Email" value={candidate.email} href={candidate.email ? `mailto:${candidate.email}` : ""} />
-              <InfoRow icon={Phone} label="Phone" value={candidate.phone} href={candidate.phone ? `tel:${candidate.phone}` : ""} />
-              <InfoRow icon={MapPin} label="Current city" value={candidate.currentCity || "City not added"} />
-              <InfoRow icon={UserRound} label="Experience" value={formatExperience(candidate.totalExperienceMonths)} />
-              <InfoRow icon={BriefcaseBusiness} label="Applied for" value={application.job?.title || "-"} />
-              <InfoRow icon={CalendarDays} label="Applied on" value={formatDate(application.appliedAt, true)} />
-            </div>
-
-            {candidate.skills?.length ? (
-              <div className="mt-5">
-                <p className="mb-2 text-sm font-bold text-slate-800">Skills</p>
-                <div className="flex flex-wrap gap-2">
-                  {candidate.skills.map((skill) => (
-                    <span key={skill} className="rounded-full border border-orange-100 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700">
-                      {skill}
-                    </span>
-                  ))}
+          <article className="overflow-hidden rounded-[10px] border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
+            <header className="px-5 py-7 sm:px-8 sm:py-9">
+              <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">
+                Candidate résumé
+              </p>
+              <div className="mt-3 flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+                <div className="min-w-0">
+                  <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
+                    {candidate.name || "Candidate"}
+                  </h1>
+                  <p className="mt-2 text-base font-semibold text-slate-600">
+                    {candidate.headline || formatExperience(candidate.totalExperienceMonths)}
+                  </p>
+                </div>
+                <div className="space-y-1.5 text-sm text-slate-600 md:text-right">
+                  {candidate.email ? (
+                    <a href={`mailto:${candidate.email}`} className="block font-semibold hover:text-orange-600">
+                      {candidate.email}
+                    </a>
+                  ) : null}
+                  {candidate.phone ? (
+                    <a href={`tel:${candidate.phone}`} className="block font-semibold hover:text-orange-600">
+                      {candidate.phone}
+                    </a>
+                  ) : null}
+                  <p>{[candidate.currentCity, candidate.country].filter(Boolean).join(", ") || "Location not added"}</p>
                 </div>
               </div>
+            </header>
+
+            <ResumeSection title="Application">
+              <div className="grid gap-x-8 gap-y-3 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Applied for</p>
+                  <p className="mt-1 font-bold text-slate-900">{application.job?.title || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Applied on</p>
+                  <p className="mt-1 font-bold text-slate-900">{formatDate(application.appliedAt, true)}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Total experience</p>
+                  <p className="mt-1 font-bold text-slate-900">{formatExperience(candidate.totalExperienceMonths)}</p>
+                </div>
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Application status</p>
+                  <p className="mt-1 font-bold text-slate-900">{application.statusLabel || humanize(application.status)}</p>
+                </div>
+              </div>
+            </ResumeSection>
+
+            {(candidate.bio || application.coverNote) ? (
+              <ResumeSection title="Profile">
+                {candidate.bio ? <p className="whitespace-pre-line">{candidate.bio}</p> : null}
+                {application.coverNote ? (
+                  <div className={candidate.bio ? "mt-5" : ""}>
+                    <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Cover note</p>
+                    <p className="mt-1 whitespace-pre-line">{application.coverNote}</p>
+                  </div>
+                ) : null}
+              </ResumeSection>
             ) : null}
 
-            {application.coverNote ? (
-              <div className="mt-5 rounded-2xl bg-[#FFFCFA] p-4">
-                <p className="text-sm font-bold text-slate-800">Cover note</p>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{application.coverNote}</p>
-              </div>
+            <ResumeSection title="Work Experience">
+              {candidate.experience?.length ? (
+                <div className="space-y-6">
+                  {candidate.experience.map((experience, index) => (
+                    <div key={experience._id || `${experience.title}-${index}`}>
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <div>
+                          <h3 className="font-black text-slate-950">{experience.title || "Role not added"}</h3>
+                          <p className="font-semibold text-slate-600">
+                            {[experience.company, experience.city].filter(Boolean).join(" · ") || "Company not added"}
+                          </p>
+                        </div>
+                        {formatDateRange(experience.startDate, experience.endDate, experience.currentlyWorking) ? (
+                          <p className="shrink-0 text-xs font-bold text-slate-400">
+                            {formatDateRange(experience.startDate, experience.endDate, experience.currentlyWorking)}
+                          </p>
+                        ) : null}
+                      </div>
+                      {experience.description ? (
+                        <p className="mt-2 whitespace-pre-line text-slate-600">{experience.description}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-slate-500">Fresher — no work experience added.</p>
+              )}
+            </ResumeSection>
+
+            {candidate.education?.length ? (
+              <ResumeSection title="Education">
+                <div className="space-y-6">
+                  {candidate.education.map((education, index) => (
+                    <div key={education._id || `${education.course}-${index}`}>
+                      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                        <div>
+                          <h3 className="font-black text-slate-950">
+                            {education.course || humanize(education.level) || "Education"}
+                          </h3>
+                          <p className="font-semibold text-slate-600">
+                            {[education.institute, education.city].filter(Boolean).join(" · ") || "Institute not added"}
+                          </p>
+                        </div>
+                        {formatEducationYears(education) ? (
+                          <p className="shrink-0 text-xs font-bold text-slate-400">{formatEducationYears(education)}</p>
+                        ) : null}
+                      </div>
+                      {education.score ? <p className="mt-1 text-slate-600">Score: {education.score}</p> : null}
+                    </div>
+                  ))}
+                </div>
+              </ResumeSection>
             ) : null}
-          </Card>
+
+            {candidate.projects?.length ? (
+              <ResumeSection title="Projects">
+                <div className="space-y-6">
+                  {candidate.projects.map((project, index) => (
+                    <article key={project._id || `${project.title}-${index}`}>
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-black text-slate-950">{project.title}</h3>
+                          {project.role ? <p className="font-semibold text-slate-600">{project.role}</p> : null}
+                        </div>
+                        {project.url ? (
+                          <a href={project.url} target="_blank" rel="noopener noreferrer" className="font-bold text-orange-600 underline underline-offset-4">
+                            View project
+                          </a>
+                        ) : null}
+                      </div>
+                      {project.description ? <p className="mt-2 whitespace-pre-line">{project.description}</p> : null}
+                      {project.skills?.length ? <div className="mt-3"><ResumeTags items={project.skills} /></div> : null}
+                    </article>
+                  ))}
+                </div>
+              </ResumeSection>
+            ) : null}
+
+            {candidate.workSamples?.length ? (
+              <ResumeSection title="Portfolio & Work Samples">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {candidate.workSamples.map((sample, index) => (
+                    <a
+                      key={sample._id || `${sample.title}-${index}`}
+                      href={sample.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-2xl border border-orange-100 p-4 transition hover:bg-orange-50"
+                    >
+                      <p className="font-black text-slate-950">{sample.title}</p>
+                      <p className="mt-1 text-xs font-bold uppercase text-orange-600">{humanize(sample.type)}</p>
+                      {sample.description ? <p className="mt-2 text-slate-600">{sample.description}</p> : null}
+                    </a>
+                  ))}
+                </div>
+              </ResumeSection>
+            ) : null}
+
+            <ResumeSection title="Skills">
+              <ResumeTags items={candidate.skills || []} />
+            </ResumeSection>
+
+            {(candidate.hospitalityDepartments?.length || candidate.cuisineSpecializations?.length) ? (
+              <ResumeSection title="Hospitality Expertise">
+                {candidate.hospitalityDepartments?.length ? (
+                  <div>
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Departments</p>
+                    <ResumeTags items={candidate.hospitalityDepartments} />
+                  </div>
+                ) : null}
+                {candidate.cuisineSpecializations?.length ? (
+                  <div className={candidate.hospitalityDepartments?.length ? "mt-5" : ""}>
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Cuisine specialisations</p>
+                    <ResumeTags items={candidate.cuisineSpecializations} />
+                  </div>
+                ) : null}
+              </ResumeSection>
+            ) : null}
+
+            {(candidate.languages?.length || candidate.languageProficiencies?.length || candidate.englishLevel) ? (
+              <ResumeSection title="Languages">
+                <ResumeTags
+                  items={[
+                    ...(candidate.languages || []),
+                    ...(candidate.languageProficiencies || []).map(
+                      (language) => `${language.name} — ${humanize(language.level)}`
+                    ),
+                    ...(candidate.englishLevel ? [`English — ${humanize(candidate.englishLevel)}`] : []),
+                  ]}
+                />
+              </ResumeSection>
+            ) : null}
+
+            {(candidate.certificates?.length || candidate.certifications?.length) ? (
+              <ResumeSection title="Training & Certifications">
+                <ul className="space-y-2">
+                  {(candidate.certificates || []).map((certificate) => (
+                    <li key={certificate} className="flex gap-3">
+                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+                      <span>{certificate}</span>
+                    </li>
+                  ))}
+                  {(candidate.certifications || []).map((certificate, index) => (
+                    <li key={certificate._id || `${certificate.name}-${index}`} className="flex gap-3">
+                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+                      <span>
+                        <strong className="text-slate-900">{certificate.name}</strong>
+                        {certificate.issuer ? ` — ${certificate.issuer}` : ""}
+                        {certificate.credentialUrl ? (
+                          <a href={certificate.credentialUrl} target="_blank" rel="noopener noreferrer" className="ml-2 font-bold text-orange-600 underline underline-offset-4">
+                            Verify
+                          </a>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </ResumeSection>
+            ) : null}
+
+            {candidate.achievements?.length ? (
+              <ResumeSection title="Achievements">
+                <ul className="space-y-4">
+                  {candidate.achievements.map((achievement, index) => (
+                    <li key={achievement._id || `${achievement.title}-${index}`}>
+                      <p className="font-black text-slate-950">{achievement.title}</p>
+                      {achievement.awardedBy ? <p className="font-semibold text-slate-600">{achievement.awardedBy}</p> : null}
+                      {achievement.description ? <p className="mt-1">{achievement.description}</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              </ResumeSection>
+            ) : null}
+
+            {candidate.jobPreferences && Object.keys(candidate.jobPreferences).length ? (
+              <ResumeSection title="Job Preferences">
+                <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                  {candidate.jobPreferences.preferredRoles?.length ? (
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Preferred roles</dt>
+                      <dd className="mt-1 font-semibold text-slate-800">{candidate.jobPreferences.preferredRoles.join(", ")}</dd>
+                    </div>
+                  ) : null}
+                  {candidate.jobPreferences.preferredLocations?.length ? (
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Preferred locations</dt>
+                      <dd className="mt-1 font-semibold text-slate-800">{candidate.jobPreferences.preferredLocations.join(", ")}</dd>
+                    </div>
+                  ) : null}
+                  {candidate.jobPreferences.jobTypes?.length ? (
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Job types</dt>
+                      <dd className="mt-1 font-semibold text-slate-800">{candidate.jobPreferences.jobTypes.map(humanize).join(", ")}</dd>
+                    </div>
+                  ) : null}
+                  {candidate.jobPreferences.shiftTypes?.length ? (
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Preferred shifts</dt>
+                      <dd className="mt-1 font-semibold text-slate-800">{candidate.jobPreferences.shiftTypes.map(humanize).join(", ")}</dd>
+                    </div>
+                  ) : null}
+                  {formatSalary(candidate.jobPreferences.expectedSalaryMin, candidate.jobPreferences.salaryPeriod) ? (
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Expected salary</dt>
+                      <dd className="mt-1 font-semibold text-slate-800">
+                        {formatSalary(candidate.jobPreferences.expectedSalaryMin, candidate.jobPreferences.salaryPeriod)}
+                        {candidate.jobPreferences.expectedSalaryMax
+                          ? ` – ${formatSalary(candidate.jobPreferences.expectedSalaryMax, candidate.jobPreferences.salaryPeriod)}`
+                          : ""}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {candidate.jobPreferences.noticePeriod ? (
+                    <div>
+                      <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Notice period</dt>
+                      <dd className="mt-1 font-semibold text-slate-800">{candidate.jobPreferences.noticePeriod}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              </ResumeSection>
+            ) : null}
+
+            {application.screeningAnswers?.length ? (
+              <ResumeSection title="Screening Answers">
+                <div className="space-y-5">
+                  {application.screeningAnswers.map((item, index) => (
+                    <div key={item.questionId || `${item.question}-${index}`}>
+                      <p className="font-bold text-slate-900">{item.question || `Question ${index + 1}`}</p>
+                      <p className="mt-1 whitespace-pre-line text-slate-600">{formatAnswer(item.answer)}</p>
+                    </div>
+                  ))}
+                </div>
+              </ResumeSection>
+            ) : null}
+          </article>
 
           <Card
             title="Automated Match Scoring"
@@ -510,7 +855,7 @@ export default function RecruiterApplicationDetailPage() {
           >
             {!aiInsight ? (
               <div className="rounded-2xl border border-dashed border-orange-200 bg-[#FFFCFA] p-5 text-sm leading-6 text-slate-500">
-                Uses one automated match credit for deterministic ATS scoring,
+                Uses one automated match credit for deterministic candidate scoring,
                 role-fit ranking, skill gaps, and suggested interview questions.
               </div>
             ) : (
@@ -571,7 +916,12 @@ export default function RecruiterApplicationDetailPage() {
                   onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
                   className="w-full rounded-2xl border border-orange-100 bg-white px-4 py-3 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                 >
-                  {statusOptions.map(([value, label]) => (
+                  {!application?.allowedNextStatuses?.length ? (
+                    <option value="">No further status changes</option>
+                  ) : null}
+                  {statusOptions
+                    .filter(([value]) => application?.allowedNextStatuses?.includes(value))
+                    .map(([value, label]) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
@@ -641,7 +991,7 @@ export default function RecruiterApplicationDetailPage() {
 
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || !selectedStatus}
                 className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 px-4 text-sm font-black text-white shadow-lg shadow-orange-200 disabled:opacity-70"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -887,20 +1237,24 @@ export default function RecruiterApplicationDetailPage() {
           ) : null}
 
           <Card title="Resume">
-            {resume.url ? (
+            {resume.hasResume ? (
               <div className="space-y-3">
                 <p className="text-sm text-slate-600">
                   {resume.originalName || "Candidate resume"}
                 </p>
-                <a
-                  href={resume.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  onClick={openResume}
+                  disabled={resumeLoading}
                   className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-orange-200 text-sm font-bold text-[#F97316] hover:bg-orange-50"
                 >
-                  <FileText className="h-4 w-4" />
-                  Open Resume
-                </a>
+                  {resumeLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileText className="h-4 w-4" />
+                  )}
+                  {resumeLoading ? "Opening..." : "Open Resume"}
+                </button>
               </div>
             ) : (
               <p className="text-sm text-slate-500">Candidate has not attached a resume.</p>
@@ -908,6 +1262,7 @@ export default function RecruiterApplicationDetailPage() {
           </Card>
         </aside>
       </div>
+      <RecruiterHiringWorkspace applicationId={applicationId} />
     </div>
   );
 }

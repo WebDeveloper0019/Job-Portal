@@ -19,6 +19,7 @@ import {
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
 import { createNotification } from "../utils/createNotification.js";
+import { consumeRecruiterCredit } from "../utils/consumeRecruiterCredit.js";
 import { bumpCacheVersion } from "../utils/cache.js";
 import {
   getSafePagination,
@@ -47,6 +48,19 @@ import {
   refreshCompanyActiveJobs,
   syncCompanyFromRecruiter,
 } from "../utils/companyWorkspace.js";
+import {
+  normalizeOpportunityTitle,
+  validatePublishableJob,
+} from "../utils/jobPostingValidation.js";
+import {
+  assertApplicationTransition,
+  getAllowedApplicationTransitions,
+} from "../utils/applicationStateMachine.js";
+import { notifyGoogleOpportunityIndex } from "../utils/googleIndexing.js";
+import {
+  getRequiredRecruiterProfileErrors,
+  syncRecruiterOnboardingStatus,
+} from "../utils/recruiterOnboarding.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -59,8 +73,17 @@ const allowedProfileFields = [
   "address",
 ];
 
+const hiringUseCaseToAccountMode = Object.freeze({
+  own_business: "normal",
+  company_team: "enterprise",
+  client_hiring: "agency",
+});
+
 const allowedJobFields = [
   "title",
+  "canonicalRoleId",
+  "titleMode",
+  "customTitle",
   "category",
   "jobType",
   "workMode",
@@ -108,6 +131,15 @@ const verificationDocumentTypes = new Set([
   "address_proof",
   "other",
 ]);
+
+const safeDownloadName = (value = "file") =>
+  String(value || "file")
+    .replace(/["\\\r\n]/g, "_")
+    .replace(/[^\x20-\x7E]/g, "_")
+    .slice(0, 180) || "file";
+
+const fileDisposition = (mode, fileName) =>
+  `${mode}; filename="${safeDownloadName(fileName)}"`;
 
 const normalizeVerificationDocumentType = (value) => {
   const documentType = String(value || "other").trim().toLowerCase();
@@ -211,6 +243,40 @@ const normalizeScreeningQuestions = (questions) => {
     })
     .filter(Boolean)
     .slice(0, 15);
+};
+
+const defaultScreeningQuestionText = {
+  job: [
+    "How many years of relevant hospitality experience do you have?",
+    "When can you join?",
+    "Are you comfortable with rotational or late shifts?",
+    "What is your expected salary?",
+  ],
+  internship: [
+    "What are you currently studying or recently completed?",
+    "When can you start the internship?",
+    "How long are you available for this internship?",
+    "Why do you want this internship?",
+  ],
+};
+
+const normalizeQuestionText = (value) => String(value || "")
+  .trim()
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, " ")
+  .trim();
+
+const assertUniqueScreeningQuestions = (questions, jobType) => {
+  const key = jobType === "internship" ? "internship" : "job";
+  const seen = new Set(defaultScreeningQuestionText[key].map(normalizeQuestionText));
+  for (const question of questions || []) {
+    const normalized = normalizeQuestionText(question?.question);
+    if (!normalized) continue;
+    if (seen.has(normalized)) {
+      throw new ApiError(400, "Custom application questions must be different from the default questions and from each other.");
+    }
+    seen.add(normalized);
+  }
 };
 
 const pickAllowedFields = (body, allowedFields) => {
@@ -434,7 +500,8 @@ const getOrCreateRecruiter = async (user) => {
   }
 
   const currentCompletion = calculateRecruiterCompletion(recruiter);
-  if (recruiter.profileCompletion !== currentCompletion) {
+  const onboardingStatus = syncRecruiterOnboardingStatus(recruiter);
+  if (recruiter.profileCompletion !== currentCompletion || onboardingStatus.changed) {
     recruiter.profileCompletion = currentCompletion;
     await recruiter.save();
   }
@@ -631,13 +698,55 @@ const formatRecruiterApplication = (application) => ({
     totalExperienceMonths: application.candidateSnapshot.totalExperienceMonths,
     skills: application.candidateSnapshot.skills || [],
   },
-  resume: application.resumeSnapshot,
+  resume: {
+    hasResume: Boolean(
+      application.resumeSnapshot?.publicId || application.resumeSnapshot?.url
+    ),
+    originalName: application.resumeSnapshot?.originalName || "",
+    fileType: application.resumeSnapshot?.fileType || "",
+    size: application.resumeSnapshot?.size || 0,
+    uploadedAt: application.resumeSnapshot?.uploadedAt || null,
+  },
   screeningAnswers: application.screeningAnswers || [],
   job: application.jobSnapshot,
   recruiterActivity: application.recruiterActivity,
   interview: application.interview,
   timeline: application.timeline,
+  allowedNextStatuses: getAllowedApplicationTransitions(application.status).filter(
+    (nextStatus) => nextStatus !== "offer"
+  ),
 });
+
+const formatRecruiterApplicationDetail = (application) => {
+  const formattedApplication = formatRecruiterApplication(application);
+  const candidate = application.candidate;
+
+  if (!candidate || typeof candidate === "string") {
+    return formattedApplication;
+  }
+
+  return {
+    ...formattedApplication,
+    candidate: {
+      ...formattedApplication.candidate,
+      bio: candidate.bio,
+      country: candidate.country,
+      languages: candidate.languages || [],
+      languageProficiencies: candidate.languageProficiencies || [],
+      englishLevel: candidate.englishLevel,
+      hospitalityDepartments: candidate.hospitalityDepartments || [],
+      cuisineSpecializations: candidate.cuisineSpecializations || [],
+      certificates: candidate.certificates || [],
+      certifications: candidate.certifications || [],
+      projects: candidate.projects || [],
+      workSamples: candidate.workSamples || [],
+      achievements: candidate.achievements || [],
+      education: candidate.education || [],
+      experience: candidate.experience || [],
+      jobPreferences: candidate.jobPreferences || {},
+    },
+  };
+};
 
 const formatRecentRecruiterJob = (job) => ({
   id: job._id,
@@ -754,7 +863,12 @@ const buildCandidateMatchInsight = ({ job, application }) => {
   const missingTokens = jobSkillTokens.filter((token) => !candidateSkillTokens.includes(token));
   const skillsScore = jobSkillTokens.length ? Math.round((matchedTokens.length / jobSkillTokens.length) * 30) : 15;
 
-  const jobRoleTokens = tokenizeForMatch([job?.title, job?.category]);
+  const jobRoleTokens = tokenizeForMatch([
+    job?.canonicalRoleName,
+    job?.canonicalRoleKey,
+    job?.title,
+    job?.category,
+  ]);
   const candidateRoleTokens = tokenizeForMatch([candidate.headline, candidate.jobPreferences?.preferredRoles || [], candidate.experience?.map((item) => item.title) || []]);
   const roleMatches = jobRoleTokens.filter((token) => candidateRoleTokens.includes(token));
   const roleScore = jobRoleTokens.length ? Math.round((roleMatches.length / jobRoleTokens.length) * 15) : 8;
@@ -920,6 +1034,20 @@ export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
     });
   }
 
+  const profileCandidate = {
+    ...currentRecruiter.toObject(),
+    ...updateData,
+    contactPerson: updateData.contactPerson || currentRecruiter.contactPerson,
+    address: updateData.address || currentRecruiter.address,
+  };
+  const requiredProfileErrors = getRequiredRecruiterProfileErrors(profileCandidate);
+  if (Object.keys(requiredProfileErrors).length) {
+    throw new ApiError(400, "Complete the required recruiter profile fields.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors: requiredProfileErrors,
+    });
+  }
+
   let recruiter = await Recruiter.findOneAndUpdate(
     { user: req.user._id },
     { $set: updateData },
@@ -927,6 +1055,7 @@ export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
   ).populate("user", "name email phone role avatar");
 
   recruiter.profileCompletion = calculateRecruiterCompletion(recruiter);
+  syncRecruiterOnboardingStatus(recruiter);
   await recruiter.save();
   const company = await syncCompanyFromRecruiter(recruiter, req.user);
 
@@ -1050,7 +1179,16 @@ export const getRecruiterVerification = asyncHandler(async (req, res) => {
     verification.documents.map(async (document) => ({
       ...document,
       url: undefined,
-      signedUrl: document.key ? await getR2SignedUrl(document.key) : "",
+      signedUrl: document.key
+        ? await getR2SignedUrl(document.key, 60 * 10, {
+            access: "private",
+            responseContentDisposition: fileDisposition(
+              "inline",
+              document.originalName || "verification-document"
+            ),
+            responseContentType: document.fileType || undefined,
+          })
+        : "",
     }))
   );
 
@@ -1200,7 +1338,14 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
       },
     });
 
-    const signedUrl = await getR2SignedUrl(uploadedFile.key);
+    const signedUrl = await getR2SignedUrl(uploadedFile.key, 60 * 10, {
+      access: "private",
+      responseContentDisposition: fileDisposition(
+        "inline",
+        req.file.originalname
+      ),
+      responseContentType: req.file.mimetype,
+    });
 
     const document = {
       url: "",
@@ -1266,10 +1411,34 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
     address,
   } = req.body;
   const method = verificationMethod === "gstin" ? "gstin" : "manual";
-  const normalizedCompanyLinks = normalizeCompanyLinks({
-    website: String(website || "").trim(),
-    socialLinks: socialLinks || {},
-  });
+  const linkErrors = {};
+  let normalizedWebsite = "";
+  const normalizedSocialLinks = {};
+  try {
+    normalizedWebsite = normalizeHttpsUrl(String(website || "").trim());
+  } catch {
+    linkErrors.website = "Enter a valid HTTPS company website.";
+  }
+  const socialHosts = {
+    linkedin: ["linkedin.com"],
+    instagram: ["instagram.com"],
+    facebook: ["facebook.com"],
+    twitter: ["x.com", "twitter.com"],
+  };
+  for (const [network, allowedHosts] of Object.entries(socialHosts)) {
+    try {
+      normalizedSocialLinks[network] = normalizeHttpsUrl(
+        socialLinks?.[network],
+        allowedHosts
+      );
+    } catch {
+      linkErrors[`socialLinks.${network}`] = `Enter a valid HTTPS ${network === "twitter" ? "X / Twitter" : network} link.`;
+    }
+  }
+  const normalizedCompanyLinks = {
+    website: normalizedWebsite,
+    socialLinks: normalizedSocialLinks,
+  };
 
   const normalizedAddress = {
     line1: String(address?.line1 || "").trim(),
@@ -1292,6 +1461,7 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
     ) {
       throw new ApiError(400, "Verify this GSTIN with the live GST service first.", {
         code: "GSTIN_LIVE_VERIFICATION_REQUIRED",
+        fieldErrors: { registrationNumber: "Verify this GSTIN with the live GST service first." },
       });
     }
 
@@ -1301,6 +1471,7 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
     ) {
       throw new ApiError(400, "Company name must match the GST trade name.", {
         code: "GSTIN_TRADE_NAME_MISMATCH",
+        fieldErrors: { companyName: "Company name must match the verified GST trade name." },
       });
     }
 
@@ -1310,6 +1481,7 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
     ) {
       throw new ApiError(400, "Company legal name must match the live GST record.", {
         code: "GSTIN_COMPANY_NAME_MISMATCH",
+        fieldErrors: { companyLegalName: "Legal name must match the verified GST record." },
       });
     }
 
@@ -1321,41 +1493,32 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
       extractIndianPincode(verifiedGst.address) || normalizedAddress.pincode;
   }
 
-  if (!String(companyName || "").trim()) {
-    throw new ApiError(400, "Company name is required.");
+  const validationErrors = { ...linkErrors };
+  if (!String(companyName || "").trim()) validationErrors.companyName = "Company name is required.";
+  if (!String(companyLegalName || "").trim()) validationErrors.companyLegalName = "Registered legal name is required.";
+  if (method === "gstin" && !String(registrationNumber || "").trim()) {
+    validationErrors.registrationNumber = "GSTIN is required for live GST verification.";
   }
-
-  if (!String(companyLegalName || "").trim()) {
-    throw new ApiError(400, "Registered legal name is required.");
+  if (!String(designation || "").trim()) validationErrors.designation = "Recruiter designation is required.";
+  if (!Object.values(normalizedSocialLinks).some(Boolean) && !Object.keys(linkErrors).some((key) => key.startsWith("socialLinks."))) {
+    validationErrors.socialLinks = "Add at least one official social-media profile.";
   }
+  if (!normalizedAddress.line1) validationErrors["address.line1"] = "Complete business address is required.";
+  if (!normalizedAddress.city) validationErrors["address.city"] = "Company city is required.";
+  if (!normalizedAddress.state) validationErrors["address.state"] = "Company state is required.";
+  if (!normalizedAddress.country) validationErrors["address.country"] = "Company country is required.";
+  if (!normalizedAddress.countryCode) validationErrors["address.countryCode"] = "Country code is required.";
 
-  if (!String(registrationNumber || "").trim()) {
-    throw new ApiError(400, "GST or company registration number is required.");
-  }
-
-  if (!String(designation || "").trim()) {
-    throw new ApiError(400, "Recruiter designation is required.");
-  }
-
-  if (!normalizedCompanyLinks.website) {
-    throw new ApiError(400, "Company website is required.");
-  }
-
-  if (
-    !normalizedAddress.city ||
-    !normalizedAddress.state ||
-    !normalizedAddress.country ||
-    !normalizedAddress.countryCode
-  ) {
-    throw new ApiError(400, "City, state, country and country code are required.");
-  }
-
-  const hasRegistrationProof = recruiter.verification.documents.some(
-    (document) => (document.documentType || "other") === "registration"
+  const hasAddressProof = recruiter.verification.documents.some(
+    (document) => (document.documentType || "other") === "address_proof"
   );
+  if (!hasAddressProof) validationErrors.addressProof = "Upload a business address proof before submitting.";
 
-  if (!hasRegistrationProof) {
-    throw new ApiError(400, "Upload GST or company registration proof.");
+  if (Object.keys(validationErrors).length) {
+    throw new ApiError(400, "Review the highlighted verification fields.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors: validationErrors,
+    });
   }
 
   recruiter.verification.verificationMethod = method;
@@ -1385,6 +1548,7 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.website = normalizedCompanyLinks.website;
   recruiter.socialLinks = normalizedCompanyLinks.socialLinks;
   recruiter.profileCompletion = calculateRecruiterCompletion(recruiter);
+  syncRecruiterOnboardingStatus(recruiter);
 
   await recruiter.save();
   const company = await syncCompanyFromRecruiter(recruiter, req.user);
@@ -1766,7 +1930,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
     insights.push("Shortlisting rate is low. Review screening criteria or widen candidate fit.");
   }
   if (totalApplications > 0 && !applicationStatusMap.interview_scheduled) {
-    insights.push("Schedule interviews from ATS to move qualified candidates faster.");
+    insights.push("Schedule interviews from each job's applications to move qualified candidates faster.");
   }
   if (!insights.length) {
     insights.push("Hiring activity looks healthy for the selected period. Keep reviewing applicants quickly.");
@@ -1921,6 +2085,19 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
   const jobData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
   const shouldPublish = req.body?.publish !== false;
 
+  Object.assign(
+    jobData,
+    await normalizeOpportunityTitle({
+      title: jobData.title,
+      canonicalRoleId: jobData.canonicalRoleId,
+      titleMode: jobData.titleMode,
+      customTitle: jobData.customTitle,
+      jobType: jobData.jobType || "full_time",
+      allowEmpty: !shouldPublish,
+    })
+  );
+  if (jobData.jobType !== "internship") delete jobData.internshipDetails;
+
   let outletId;
   if (req.body?.outletId) {
     const outlet = await CompanyLocation.findOne({ _id: req.body.outletId, company: company._id, status: "active" });
@@ -1940,9 +2117,9 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
     );
   }
 
-  if (!jobData.title || !jobData.description || !jobData.location?.city) {
-    throw new ApiError(400, "Title, description and location.city are required.");
-  }
+  if (shouldPublish) validatePublishableJob(jobData);
+
+  assertUniqueScreeningQuestions(jobData.screeningQuestions, jobData.jobType);
 
   assertRecruiterScreeningQuestionLimit(
     recruiter,
@@ -2062,6 +2239,14 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   const isApprovedListing =
     job.moderationStatus === "approved" && ["active", "paused"].includes(job.status);
 
+  if (updateData.jobType && updateData.jobType !== job.jobType) {
+    throw new ApiError(
+      409,
+      "Job and internship type cannot be changed after the first draft is saved. Create a new post instead.",
+      { fieldErrors: { jobType: "Create a new post to change between job and internship." } }
+    );
+  }
+
   if (
     job.moderationStatus === "approved" &&
     ["closed", "expired"].includes(job.status)
@@ -2163,6 +2348,10 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
     }
   }
   if (updateData.screeningQuestions !== undefined) {
+    assertUniqueScreeningQuestions(
+      updateData.screeningQuestions,
+      updateData.jobType || job.jobType
+    );
     assertRecruiterScreeningQuestionLimit(
       recruiter,
       updateData.screeningQuestions,
@@ -2173,6 +2362,37 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   const shouldChargeCredit = shouldPublish && !job.postingCreditChargedAt;
   let creditUpdate = null;
   let entitlements = null;
+
+  const titleFieldsSupplied = ["title", "canonicalRoleId", "titleMode", "customTitle"]
+    .some((field) => req.body?.[field] !== undefined);
+  if (titleFieldsSupplied) {
+    Object.assign(
+      updateData,
+      await normalizeOpportunityTitle({
+        title: updateData.title ?? job.title,
+        canonicalRoleId: updateData.canonicalRoleId,
+        titleMode: updateData.titleMode,
+        customTitle: updateData.customTitle,
+        jobType: job.jobType,
+        allowEmpty: !shouldPublish,
+      })
+    );
+  }
+  if (job.jobType !== "internship") updateData.internshipDetails = undefined;
+
+  if (shouldPublish) {
+    validatePublishableJob({
+      ...job.toObject(),
+      ...updateData,
+      location: updateData.location ?? job.location,
+      salary: updateData.salary ?? job.salary,
+      experience: updateData.experience ?? job.experience,
+      internshipDetails:
+        job.jobType === "internship"
+          ? updateData.internshipDetails ?? job.internshipDetails
+          : undefined,
+    });
+  }
 
   if (shouldPublish) {
     const activeJobsCount = await Job.countDocuments({
@@ -2210,6 +2430,9 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   }
 
   Object.assign(job, updateData);
+  if (job.jobType !== "internship") {
+    job.internshipDetails = undefined;
+  }
   const canonicalCompany = job.companyId ? await Company.findById(job.companyId).lean() : null;
   job.company = buildCanonicalCompanySnapshot(canonicalCompany, recruiter);
   if (shouldPublish) {
@@ -2252,6 +2475,7 @@ export const closeRecruiterJob = asyncHandler(async (req, res) => {
 
   job.status = "closed";
   await job.save();
+  await notifyGoogleOpportunityIndex(job, "URL_DELETED");
   await bumpCacheVersion("jobs");
   if (job.companyId) await refreshCompanyActiveJobs(job.companyId);
 
@@ -2368,7 +2592,15 @@ export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
   }
 
   const [applications, total, applicationCounts] = await Promise.all([
-    Application.find(filter).sort({ priorityApplication: -1, appliedAt: -1 }).skip(skip).limit(limit).lean(),
+    Application.find(filter)
+      .populate({
+        path: "candidate",
+        select: "bio education experience languages languageProficiencies hospitalityDepartments cuisineSpecializations jobPreferences",
+      })
+      .sort({ priorityApplication: -1, appliedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
     Application.countDocuments(filter),
     buildApplicationCounts(job._id),
   ]);
@@ -2383,7 +2615,7 @@ export const getRecruiterJobApplications = asyncHandler(async (req, res) => {
         status: job.status,
       },
       applicationCounts,
-      applications: applications.map(formatRecruiterApplication),
+      applications: applications.map(formatRecruiterApplicationDetail),
       pagination: {
         page,
         limit,
@@ -2415,9 +2647,13 @@ export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) =
     throw new ApiError(404, "Job not found for this application.");
   }
 
-  const updatedRecruiter = await debitRecruiterPlanCredit({
+  const creditUsage = await consumeRecruiterCredit({
     recruiterId: entitlementRecruiter._id,
     field: "aiCredits",
+    usageType: "application_match_insight",
+    idempotencyKey: req.get("Idempotency-Key"),
+    resourceType: "application",
+    resourceId: application._id,
     emptyMessage: "You do not have automated match credits left. Upgrade your plan to generate another rules-based match insight.",
   });
 
@@ -2428,7 +2664,8 @@ export const getRecruiterApplicationAiInsights = asyncHandler(async (req, res) =
     message: "Rules-based candidate match insight generated successfully.",
     data: {
       insight,
-      creditsRemaining: updatedRecruiter.plan.aiCredits,
+      creditsRemaining: creditUsage.creditsRemaining,
+      creditReused: creditUsage.reused,
       scoringMethod: "deterministic_rules_v1",
     },
   });
@@ -2451,9 +2688,13 @@ export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
     .limit(100)
     .lean();
 
-  const updatedRecruiter = await debitRecruiterPlanCredit({
+  const creditUsage = await consumeRecruiterCredit({
     recruiterId: entitlementRecruiter._id,
     field: "aiCredits",
+    usageType: "job_candidate_ranking",
+    idempotencyKey: req.get("Idempotency-Key"),
+    resourceType: "job",
+    resourceId: job._id,
     emptyMessage: "You do not have automated match credits left. Upgrade your plan to rank candidates with the rules-based matcher.",
   });
 
@@ -2474,11 +2715,27 @@ export const getRecruiterJobAiRanking = asyncHandler(async (req, res) => {
         status: job.status,
       },
       rankedApplications,
-      creditsRemaining: updatedRecruiter.plan.aiCredits,
+      creditsRemaining: creditUsage.creditsRemaining,
+      creditReused: creditUsage.reused,
       scoringMethod: "deterministic_rules_v1",
     },
   });
 });
+
+const getEndorsementJobIds = async (recruiter, recruiterUserId) => {
+  const membership = recruiter.company
+    ? await CompanyMembership.findOne({
+        company: recruiter.company,
+        user: recruiterUserId,
+        status: "active",
+      })
+    : null;
+  const jobFilter = membershipCan(membership, "application:view")
+    ? buildCompanyJobAccessFilter(membership, recruiter.company, "application:view")
+    : buildLegacyRecruiterJobFilter(recruiterUserId);
+  const jobs = await Job.find(jobFilter).select("_id").limit(500).lean();
+  return jobs.map((job) => job._id);
+};
 
 export const createRecruiterEmploymentEndorsement = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
@@ -2494,6 +2751,16 @@ export const createRecruiterEmploymentEndorsement = asyncHandler(async (req, res
 
   if (!candidate || candidate.user?.status !== "active") {
     throw new ApiError(404, "Candidate not found or inactive.");
+  }
+
+  const accessibleJobIds = await getEndorsementJobIds(recruiter, req.user._id);
+  const candidateApplication = await Application.exists({
+    job: { $in: accessibleJobIds },
+    candidate: candidate._id,
+    status: { $ne: "withdrawn" },
+  });
+  if (!candidateApplication) {
+    throw new ApiError(403, "Choose a candidate who applied to one of your accessible jobs.");
   }
 
   const roleTitle = sanitizeText(req.body?.roleTitle, 120);
@@ -2551,115 +2818,46 @@ export const createRecruiterEmploymentEndorsement = asyncHandler(async (req, res
 
 export const getRecruiterEmploymentEndorsements = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
-  const endorsements = await EmploymentEndorsement.find({
-    recruiterProfile: recruiter._id,
-  })
-    .populate("candidateUser", "name email")
-    .sort({ createdAt: -1 })
-    .limit(100)
-    .lean();
-
-  res.status(200).json({
-    success: true,
-    data: { endorsements },
-  });
-});
-
-export const getRecruiterAtsPipeline = asyncHandler(async (req, res) => {
-  const perStageLimit = Math.min(
-    Math.max(Number(req.query.limit) || 20, 1),
-    50
-  );
-  const recruiter = await getOrCreateRecruiter(req.user);
-  const membership = recruiter.company
-    ? await CompanyMembership.findOne({ company: recruiter.company, user: req.user._id, status: "active" })
-    : null;
-  const companyJobFilter = membershipCan(membership, "application:view")
-    ? buildCompanyJobAccessFilter(
-        membership,
-        recruiter.company,
-        "application:view"
-      )
-    : buildLegacyRecruiterJobFilter(req.user._id);
-  const accessibleJobs = await Job.find(companyJobFilter)
-    .select("_id title status applicationsCount createdAt")
-    .sort({ createdAt: -1 }).limit(200).lean();
-  const filter = { job: { $in: accessibleJobs.map((job) => job._id) } };
-
-  if (req.query.jobId && req.query.jobId !== "all") {
-    const job = await ensureRecruiterOwnsJob(
-      req.query.jobId,
-      req.user._id,
-      "application:view"
-    );
-    filter.job = job._id;
-  }
-
-  const keyword = getSafeSearchRegex(req.query.keyword);
-  if (keyword) {
-    filter.$or = [
-      { "candidateSnapshot.name": keyword },
-      { "candidateSnapshot.email": keyword },
-      { "candidateSnapshot.phone": keyword },
-      { "candidateSnapshot.currentCity": keyword },
-      { "candidateSnapshot.skills": keyword },
-      { "jobSnapshot.title": keyword },
-      { "jobSnapshot.companyName": keyword },
-    ];
-  }
-
-  const [counts, stageResults, jobs] = await Promise.all([
-    Application.aggregate([
-      { $match: filter },
-      { $group: { _id: "$status", count: { $sum: 1 } } },
-    ]),
-    Promise.all(
-      atsPipelineStages.map(async (stage) => {
-        const applications = await Application.find({
-          ...filter,
-          status: stage.key,
-        })
-          .sort({ "recruiterActivity.lastActionAt": -1, appliedAt: -1 })
-          .limit(perStageLimit)
-          .lean();
-
-        return {
-          ...stage,
-          applications: applications.map(formatRecruiterApplication),
-        };
-      })
-    ),
-    Promise.resolve(accessibleJobs),
+  const accessibleJobIds = await getEndorsementJobIds(recruiter, req.user._id);
+  const [endorsements, applications] = await Promise.all([
+    EmploymentEndorsement.find({ recruiterProfile: recruiter._id })
+      .populate("candidateUser", "name email")
+      .sort({ createdAt: -1 })
+      .limit(100)
+      .lean(),
+    Application.find({
+      job: { $in: accessibleJobIds },
+      status: { $ne: "withdrawn" },
+    })
+      .select("candidate candidateSnapshot jobSnapshot appliedAt")
+      .sort({ appliedAt: -1 })
+      .limit(500)
+      .lean(),
   ]);
 
-  const countsMap = counts.reduce((acc, item) => {
-    acc[item._id] = item.count;
-    return acc;
-  }, {});
-
-  const stages = stageResults.map((stage) => ({
-    ...stage,
-    count: countsMap[stage.key] || 0,
-  }));
+  const eligibleCandidates = Array.from(
+    applications.reduce((candidateMap, application) => {
+      const candidateId = String(application.candidate || "");
+      if (candidateId && !candidateMap.has(candidateId)) {
+        candidateMap.set(candidateId, {
+          id: candidateId,
+          name: application.candidateSnapshot?.name || "Candidate",
+          email: application.candidateSnapshot?.email || "",
+          phone: application.candidateSnapshot?.phone || "",
+          appliedFor: application.jobSnapshot?.title || "Job",
+          appliedAt: application.appliedAt || null,
+        });
+      }
+      return candidateMap;
+    }, new Map()).values()
+  );
 
   res.status(200).json({
     success: true,
-    data: {
-      stages,
-      counts: {
-        total: Object.values(countsMap).reduce((sum, count) => sum + count, 0),
-        ...countsMap,
-      },
-      jobs: jobs.map((job) => ({
-        id: job._id,
-        title: job.title,
-        status: job.status,
-        applicationsCount: job.applicationsCount || 0,
-      })),
-      limit: perStageLimit,
-    },
+    data: { endorsements, eligibleCandidates },
   });
 });
+
 
 export const getRecruiterApplicationById = asyncHandler(async (req, res) => {
   const application = await getRecruiterApplicationOrThrow(
@@ -2671,7 +2869,135 @@ export const getRecruiterApplicationById = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      application: formatRecruiterApplication(application),
+      application: formatRecruiterApplicationDetail(application),
+    },
+  });
+});
+
+export const selectRecruiterHiringMode = asyncHandler(async (req, res) => {
+  const hiringUseCase = String(req.body?.hiringUseCase || "").trim();
+  const accountMode = hiringUseCaseToAccountMode[hiringUseCase];
+  if (!accountMode) {
+    throw new ApiError(400, "Choose how you will use KitchenJobs.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors: { hiringUseCase: "Choose one hiring setup to continue." },
+    });
+  }
+
+  const recruiter = await getOrCreateRecruiter(req.user);
+  const membership = await requireActiveCompanyPermission(
+    recruiter,
+    req.user._id,
+    "company:update"
+  );
+  if (membership.role !== "owner") {
+    throw new ApiError(403, "Only the company owner can change the hiring mode.");
+  }
+
+  if (accountMode === "normal") {
+    const activeMemberCount = await CompanyMembership.countDocuments({
+      company: recruiter.company,
+      status: "active",
+    });
+    if (activeMemberCount > 1) {
+      throw new ApiError(
+        409,
+        "Remove additional company members before switching to own-business hiring."
+      );
+    }
+  }
+
+  recruiter.accountMode = accountMode;
+  recruiter.set("onboarding.hiringModeSelected", true);
+  if (accountMode === "agency") {
+    recruiter.businessType = "recruitment_agency";
+  } else if (recruiter.businessType === "recruitment_agency") {
+    recruiter.businessType = undefined;
+  }
+  const onboarding = syncRecruiterOnboardingStatus(recruiter);
+  await recruiter.save();
+  const company = await syncCompanyFromRecruiter(recruiter, req.user);
+
+  res.status(200).json({
+    success: true,
+    message:
+      accountMode === "normal"
+        ? "Own-business hiring enabled."
+        : accountMode === "enterprise"
+          ? "Company-team hiring enabled."
+          : "Agency hiring selected. Client hiring tools remain restricted until verification.",
+    data: {
+      hiringUseCase,
+      accountMode,
+      agencyVerified:
+        accountMode === "agency" && recruiter.verification?.status === "verified",
+      onboarding: {
+        hiringModeSelected: onboarding.hiringModeSelected,
+        verificationSubmitted: onboarding.verificationSubmitted,
+        requiredProfileCompleted: onboarding.requiredProfileCompleted,
+        completed: onboarding.completed,
+        completedAt: onboarding.completedAt,
+        nextStep: onboarding.nextStep,
+      },
+      company: { id: company._id, accountMode: company.accountMode },
+    },
+  });
+});
+
+export const getRecruiterApplicationResume = asyncHandler(async (req, res) => {
+  const application = await getRecruiterApplicationOrThrow(
+    req.params.applicationId,
+    req.user._id,
+    "application:view"
+  );
+  const resume = application.resumeSnapshot || {};
+  const resumeKey = resume.publicId || application.candidate?.resume?.publicId;
+  const legacyUrl = resume.url || application.candidate?.resume?.url;
+
+  if (!resumeKey && !legacyUrl) {
+    throw new ApiError(404, "Candidate has not attached a resume.");
+  }
+
+  const originalName =
+    resume.originalName ||
+    application.candidate?.resume?.originalName ||
+    "candidate-resume.pdf";
+  const fileType =
+    resume.fileType || application.candidate?.resume?.fileType || "";
+  const resumeUrl = resumeKey
+    ? await getR2SignedUrl(resumeKey, 60 * 5, {
+        access: "private",
+        responseContentDisposition: fileDisposition("attachment", originalName),
+        responseContentType: fileType || undefined,
+      })
+    : legacyUrl;
+
+  application.recruiterActivity = {
+    ...(application.recruiterActivity?.toObject?.() || application.recruiterActivity || {}),
+    lastViewedAt: new Date(),
+    lastActionAt: new Date(),
+    lastActionLabel: "Viewed candidate resume",
+  };
+  await application.save();
+
+  if (application.candidate?._id) {
+    await Candidate.updateOne(
+      { _id: application.candidate._id },
+      { $inc: { "resume.views": 1 } }
+    );
+  }
+
+  res.setHeader("Cache-Control", "private, no-store");
+  res.status(200).json({
+    success: true,
+    data: {
+      resumeUrl,
+      expiresInSeconds: resumeKey ? 300 : null,
+      resume: {
+        originalName,
+        fileType,
+        size: resume.size || application.candidate?.resume?.size || 0,
+      },
     },
   });
 });
@@ -2806,6 +3132,15 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   if (application.status === "withdrawn") {
     throw new ApiError(409, "This application was withdrawn by the candidate and cannot be reopened.");
   }
+
+  if (status === "offer") {
+    throw new ApiError(
+      409,
+      "Create and send the offer letter from the hiring workspace so required offer details are recorded."
+    );
+  }
+
+  assertApplicationTransition(application.status, status, { interview });
 
   const shouldConsumeInterviewCredit =
     status === "interview_scheduled" &&

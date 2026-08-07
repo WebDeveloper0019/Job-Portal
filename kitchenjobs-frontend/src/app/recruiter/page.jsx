@@ -125,7 +125,7 @@ export default function RecruitersLandingPage() {
               {[
                 ["Post jobs", "Publish roles"],
                 ["Search", "Find candidates"],
-                ["ATS", "Track applicants"],
+                ["Applications", "Track candidates"],
               ].map(([value, label]) => (
                 <div
                   key={label}
@@ -444,7 +444,7 @@ export default function RecruitersLandingPage() {
           {
             value: "Track",
             label: "Application pipeline",
-            text: "Review and move applicants through ATS stages.",
+            text: "Review applicants and move them through clear hiring stages.",
           },
           {
             value: "Schedule",

@@ -51,6 +51,7 @@ import {
 } from "../utils/r2Storage.js";
 import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
 import { adminAccessEmail } from "../utils/emailTemplates.js";
+import { syncRecruiterOnboardingStatus } from "../utils/recruiterOnboarding.js";
 import {
   isValidEmail,
   isValidIndianPhone,
@@ -68,6 +69,11 @@ import {
 } from "../utils/mongoTransaction.js";
 import { recordAdminAuditEvent } from "../utils/adminAudit.js";
 import { finalizeAccountDeletion } from "../utils/accountDeletion.js";
+import { notifyGoogleOpportunityIndex } from "../utils/googleIndexing.js";
+import {
+  normalizeOpportunityTitle,
+  validatePublishableJob,
+} from "../utils/jobPostingValidation.js";
 
 const formatRecruiterVerification = async (recruiter) => {
   const verification = recruiter.verification || {};
@@ -280,6 +286,11 @@ const formatExperience = (experience = {}) => {
 const formatAdminJob = (job) => ({
   id: job._id,
   title: job.title,
+  canonicalRoleId: job.canonicalRoleId,
+  canonicalRoleKey: job.canonicalRoleKey || "",
+  canonicalRoleName: job.canonicalRoleName || "",
+  titleMode: job.titleMode || (job.canonicalRoleId ? "catalog" : "custom"),
+  customTitle: job.customTitle || "",
   slug: job.slug,
   publicId: job.publicId,
   category: job.category,
@@ -590,6 +601,7 @@ export const approveRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.verification.updateAllowedBy = undefined;
   recruiter.verification.verifiedAt = new Date();
   recruiter.verification.rejectionReason = undefined;
+  syncRecruiterOnboardingStatus(recruiter);
   await recruiter.save();
   await syncCompanyFromRecruiter(recruiter, recruiter.user);
 
@@ -764,6 +776,7 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
   recruiter.verification.updateAllowedBy = undefined;
   recruiter.verification.verifiedAt = undefined;
   recruiter.verification.rejectionReason = reason;
+  syncRecruiterOnboardingStatus(recruiter);
   await recruiter.save();
   await syncCompanyFromRecruiter(recruiter, recruiter.user);
 
@@ -1452,15 +1465,46 @@ export const getAdminJobById = asyncHandler(async (req, res) => {
 });
 
 export const updateAdminJob = asyncHandler(async (req, res) => {
-  const previousJob = await Job.findById(req.params.jobId)
-    .select("status moderationStatus postingDurationDays")
-    .lean();
+  const previousJob = await Job.findById(req.params.jobId).lean();
   if (!previousJob) throw new ApiError(404, "Job not found.");
   const allowedStatuses = new Set(["draft", "active", "paused", "closed", "expired"]);
   const updates = {};
+  const moderationAction = ["approve", "request_changes", "reject"].includes(
+    req.body.moderationAction
+  )
+    ? req.body.moderationAction
+    : "";
+  const requestedStatus = moderationAction === "approve" ? "active" : req.body.status;
 
-  if (req.body.status !== undefined) {
-    const status = String(req.body.status || "").toLowerCase();
+  const titleFieldsSupplied = ["title", "canonicalRoleId", "titleMode", "customTitle"].some(
+    (field) => req.body[field] !== undefined
+  );
+  if (titleFieldsSupplied) {
+    Object.assign(
+      updates,
+      await normalizeOpportunityTitle({
+        title: req.body.title ?? previousJob.title,
+        canonicalRoleId: req.body.canonicalRoleId,
+        titleMode: req.body.titleMode,
+        customTitle: req.body.customTitle,
+        jobType: previousJob.jobType,
+        allowDisplayVariation: true,
+      })
+    );
+  }
+  if (req.body.category !== undefined) {
+    const allowedCategories = new Set([
+      "chef", "bakery", "kitchen_staff", "hotel", "restaurant",
+      "barista", "housekeeping", "front_office", "other",
+    ]);
+    if (!allowedCategories.has(req.body.category)) {
+      throw new ApiError(400, "Select a valid category.");
+    }
+    updates.category = req.body.category;
+  }
+
+  if (requestedStatus !== undefined) {
+    const status = String(requestedStatus || "").toLowerCase();
     if (!allowedStatuses.has(status)) {
       throw new ApiError(400, "Select a valid job status.");
     }
@@ -1482,6 +1526,14 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
     }
   }
 
+  if (moderationAction === "request_changes") {
+    updates.status = "draft";
+    updates.moderationStatus = "needs_changes";
+  } else if (moderationAction === "reject") {
+    updates.status = "draft";
+    updates.moderationStatus = "rejected";
+  }
+
   if (req.body.isFeatured !== undefined) {
     updates.isFeatured = Boolean(req.body.isFeatured);
   }
@@ -1491,6 +1543,9 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
   if (req.body.moderationNote !== undefined && updates.status !== "active") {
     updates.moderationNote = String(req.body.moderationNote || "").trim().slice(0, 1000);
   }
+  if (["request_changes", "reject"].includes(moderationAction) && !updates.moderationNote) {
+    throw new ApiError(400, "Add a moderation note explaining the decision.");
+  }
 
   if (updates.isFeatured === true && (updates.status || previousJob.status) !== "active") {
     throw new ApiError(400, "Only active jobs can be featured.");
@@ -1498,6 +1553,10 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
 
   if (Object.keys(updates).length === 0) {
     throw new ApiError(400, "No job moderation change provided.");
+  }
+
+  if (updates.status === "active") {
+    validatePublishableJob({ ...previousJob, ...updates });
   }
 
   const job = await Job.findByIdAndUpdate(req.params.jobId, updates, {
@@ -1511,6 +1570,12 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
   if (job.companyId) await refreshCompanyActiveJobs(job.companyId);
   if (updates.status === "active" && previousJob.status !== "active") {
     await enqueueJobMatching(job._id).catch((error) => console.error("[job-alert] Unable to queue matching:", error.message));
+  }
+  if (updates.status && updates.status !== previousJob.status) {
+    await notifyGoogleOpportunityIndex(
+      job,
+      updates.status === "active" ? "URL_UPDATED" : "URL_DELETED"
+    );
   }
 
   if (updates.status && job.postedBy?._id) {

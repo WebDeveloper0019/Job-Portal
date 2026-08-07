@@ -18,7 +18,7 @@ function AdminShell({ children }) {
     : "lg:ml-[90px]";
 
   return (
-    <div className="min-h-screen overflow-x-hidden xl:flex">
+    <div className="min-h-screen overflow-x-clip xl:flex">
       {/* <AppSidebar />
       <Backdrop /> */}
 

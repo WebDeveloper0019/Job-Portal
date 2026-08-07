@@ -13,6 +13,7 @@ import {
   completeLoginNavigation,
   verifyLoginSession,
 } from "@/lib/completeLogin";
+import { getRoleHomePath } from "@/lib/authNavigation";
 
 const tabs = [
   { id: "login", label: "Login" },
@@ -106,7 +107,7 @@ export default function RecruiterHeroAuthCard() {
       dispatch(setCredentials({ user: verifiedUser }));
       completeLoginNavigation({
         user: verifiedUser,
-        destination: "/recruiter/dashboard",
+        destination: getRoleHomePath(verifiedUser),
       });
     } catch (error) {
       setLoginError(

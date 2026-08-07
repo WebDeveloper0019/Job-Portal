@@ -1,6 +1,11 @@
 export const getDashboardPath = (role) =>
   role === "recruiter" ? "/recruiter/dashboard" : "/candidate/dashboard";
 
+export const getRoleHomePath = (user = {}) =>
+  user.role === "recruiter" && user.onboarding?.completed !== true
+    ? "/recruiter/onboarding"
+    : getDashboardPath(user.role);
+
 const allowedJobIntents = new Set(["apply", "save"]);
 const jobOrInternshipDetailPath = /^\/(?:jobs|internships)\/[^/?#]+\/?$/;
 
@@ -19,8 +24,9 @@ export const getSafeCallbackUrl = (value, intent) => {
   }
 };
 
-export const getPostLoginPath = ({ callbackUrl, intent, role }) =>
-  getSafeCallbackUrl(callbackUrl, intent) || getDashboardPath(role);
+export const getPostLoginPath = ({ callbackUrl, intent, role, user }) =>
+  getSafeCallbackUrl(callbackUrl, intent) ||
+  (user ? getRoleHomePath(user) : getDashboardPath(role));
 
 export const getProfileLinks = (role) =>
   role === "recruiter"
@@ -36,6 +42,7 @@ export const getProfileLinks = (role) =>
         { name: "Dashboard", href: "/candidate/dashboard" },
         { name: "My Profile", href: "/candidate/profile" },
         { name: "Applications", href: "/candidate/applications" },
+        { name: "Hiring Inbox", href: "/candidate/inbox" },
         { name: "Saved Jobs", href: "/candidate/saved-jobs" },
         { name: "Resume", href: "/candidate/resume" },
         { name: "Plans", href: "/candidate/plans" },

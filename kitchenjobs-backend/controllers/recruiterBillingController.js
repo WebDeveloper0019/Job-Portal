@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import Recruiter from "../models/Recruiter.js";
 import RecruiterTransaction from "../models/RecruiterTransaction.js";
+import CompanyMembership from "../models/CompanyMembership.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import {
@@ -32,6 +33,24 @@ import {
   releaseOfferReservation,
   reserveOfferRedemption,
 } from "../utils/offerReservations.js";
+import { membershipCan } from "../utils/companyWorkspace.js";
+
+const requireBillingPermission = async (recruiter, userId, permission) => {
+  if (!recruiter?.company) return;
+  const membership = await CompanyMembership.findOne({
+    company: recruiter.company,
+    user: userId,
+    status: "active",
+  }).select("role status");
+  if (!membershipCan(membership, permission)) {
+    throw new ApiError(
+      403,
+      permission === "billing:manage"
+        ? "Your company role does not allow purchases or billing changes."
+        : "Your company role does not allow viewing billing information."
+    );
+  }
+};
 
 const getClientUrl = () =>
   String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -437,6 +456,7 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
       "Complete your recruiter company profile before buying a plan."
     );
   }
+  await requireBillingPermission(recruiter, req.user._id, "billing:manage");
   if (primaryPlan) {
     const configuredPlan = billingCatalog.products.jobPlans.find(
       (plan) => plan.key === primaryPlan.planKey
@@ -650,10 +670,11 @@ export const confirmRecruiterCheckoutSession = asyncHandler(async (req, res) => 
 });
 
 export const getRecruiterBillingTransactions = asyncHandler(async (req, res) => {
-  const recruiter = await Recruiter.findOne({ user: req.user._id }).select("_id");
+  const recruiter = await Recruiter.findOne({ user: req.user._id }).select("_id company");
   if (!recruiter) {
     throw new ApiError(400, "Complete your recruiter company profile first.");
   }
+  await requireBillingPermission(recruiter, req.user._id, "billing:view");
 
   const transactions = await RecruiterTransaction.find({
     user: req.user._id,
@@ -680,6 +701,7 @@ export const getRecruiterBillingInvoice = asyncHandler(async (req, res) => {
   if (!recruiter) {
     throw new ApiError(400, "Complete your recruiter company profile first.");
   }
+  await requireBillingPermission(recruiter, req.user._id, "billing:view");
 
   const transaction = await RecruiterTransaction.findOne({
     _id: req.params.transactionId,
@@ -724,10 +746,11 @@ export const getRecruiterBillingInvoice = asyncHandler(async (req, res) => {
 });
 
 export const requestRecruiterTransactionRefund = asyncHandler(async (req, res) => {
-  const recruiter = await Recruiter.findOne({ user: req.user._id }).select("_id");
+  const recruiter = await Recruiter.findOne({ user: req.user._id }).select("_id company");
   if (!recruiter) {
     throw new ApiError(400, "Complete your recruiter company profile first.");
   }
+  await requireBillingPermission(recruiter, req.user._id, "billing:manage");
 
   const transaction = await RecruiterTransaction.findOne({
     _id: req.params.transactionId,
@@ -768,6 +791,7 @@ export const requestRecruiterPlanCancellation = asyncHandler(async (req, res) =>
   if (!recruiter) {
     throw new ApiError(400, "Complete your recruiter company profile first.");
   }
+  await requireBillingPermission(recruiter, req.user._id, "billing:manage");
 
   const now = new Date();
   const expiry = recruiter.plan?.expiresAt

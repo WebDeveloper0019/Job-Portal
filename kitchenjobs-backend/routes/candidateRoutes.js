@@ -32,6 +32,13 @@ import {
 import { getCandidateJobAlerts, getCandidateJobAlertPreferences, markJobAlertViewed, updateCandidateJobAlertPreferences } from "../controllers/jobAlertController.js";
 import { createCandidateCheckout, getCandidateBillingTransactions, getCandidateInvoice, getCandidatePlans, reconcileCandidatePayment, requestCandidateCancellation, requestCandidateRefund } from "../controllers/candidateBillingController.js";
 import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
+import {
+  getCandidateHiringInbox,
+  getCandidateHiringWorkspace,
+  respondToOfferLetter,
+  sendCandidateHiringMessage,
+  submitCandidateAssignment,
+} from "../controllers/hiringWorkflowController.js";
 
 const router = express.Router();
 
@@ -55,6 +62,20 @@ router.use("/billing", valkeyRateLimit({
 }));
 
 router.get("/dashboard", getCandidateDashboard);
+router.get("/hiring-inbox", getCandidateHiringInbox);
+router.get(
+  "/applications/:applicationId/hiring-workspace",
+  getCandidateHiringWorkspace
+);
+router.post(
+  "/applications/:applicationId/messages",
+  sendCandidateHiringMessage
+);
+router.put(
+  "/assignments/:assignmentId/submission",
+  submitCandidateAssignment
+);
+router.put("/offers/:offerId/respond", respondToOfferLetter);
 router.get("/plans", getCandidatePlans);
 router.post("/billing/checkout", createCandidateCheckout);
 router.get("/billing/transactions", getCandidateBillingTransactions);

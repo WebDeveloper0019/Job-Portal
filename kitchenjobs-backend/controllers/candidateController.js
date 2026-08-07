@@ -42,11 +42,16 @@ const allowedProfileFields = [
   "totalExperienceMonths",
   "skills",
   "languages",
+  "languageProficiencies",
   "bio",
   "openToWork",
   "hospitalityDepartments",
   "cuisineSpecializations",
   "certificates",
+  "certifications",
+  "projects",
+  "workSamples",
+  "achievements",
   "englishLevel",
   "jobPreferences",
   "education",
@@ -87,6 +92,82 @@ const sanitizeText = (value, maxLength = 1000) =>
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLength);
+
+const sanitizePublicUrl = (value) => {
+  const raw = String(value || "").trim().slice(0, 500);
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+};
+
+const sanitizeStructuredProfileFields = (updateData) => {
+  if (Array.isArray(updateData.languageProficiencies)) {
+    updateData.languageProficiencies = updateData.languageProficiencies
+      .slice(0, 15)
+      .map((item) => ({
+        name: sanitizeText(item?.name, 40),
+        level: ["basic", "conversational", "professional", "fluent", "native"].includes(item?.level)
+          ? item.level
+          : "conversational",
+      }))
+      .filter((item) => item.name);
+  }
+  if (Array.isArray(updateData.certifications)) {
+    updateData.certifications = updateData.certifications
+      .slice(0, 20)
+      .map((item) => ({
+        name: sanitizeText(item?.name, 160),
+        issuer: sanitizeText(item?.issuer, 160),
+        credentialId: sanitizeText(item?.credentialId, 120),
+        credentialUrl: sanitizePublicUrl(item?.credentialUrl),
+        issuedAt: item?.issuedAt || undefined,
+        expiresAt: item?.expiresAt || undefined,
+        doesNotExpire: Boolean(item?.doesNotExpire),
+      }))
+      .filter((item) => item.name);
+  }
+  if (Array.isArray(updateData.projects)) {
+    updateData.projects = updateData.projects
+      .slice(0, 20)
+      .map((item) => ({
+        title: sanitizeText(item?.title, 140),
+        role: sanitizeText(item?.role, 120),
+        description: sanitizeText(item?.description, 1200),
+        url: sanitizePublicUrl(item?.url),
+        skills: sanitizeStringArray(item?.skills, 15),
+        startDate: item?.startDate || undefined,
+        endDate: item?.endDate || undefined,
+      }))
+      .filter((item) => item.title);
+  }
+  if (Array.isArray(updateData.workSamples)) {
+    const types = new Set(["portfolio", "menu", "photo", "video", "document", "website", "other"]);
+    updateData.workSamples = updateData.workSamples
+      .slice(0, 20)
+      .map((item) => ({
+        title: sanitizeText(item?.title, 140),
+        type: types.has(item?.type) ? item.type : "portfolio",
+        url: sanitizePublicUrl(item?.url),
+        description: sanitizeText(item?.description, 600),
+      }))
+      .filter((item) => item.title && item.url);
+  }
+  if (Array.isArray(updateData.achievements)) {
+    updateData.achievements = updateData.achievements
+      .slice(0, 20)
+      .map((item) => ({
+        title: sanitizeText(item?.title, 160),
+        description: sanitizeText(item?.description, 800),
+        awardedBy: sanitizeText(item?.awardedBy, 160),
+        awardedAt: item?.awardedAt || undefined,
+      }))
+      .filter((item) => item.title);
+  }
+};
 
 const assertUsableAiResult = (condition) => {
   if (!condition) {
@@ -857,6 +938,8 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
     if (jobTypes.some((type) => !permittedTypes.has(type))) throw new ApiError(400, "One or more employment types are invalid.");
     updates["jobPreferences.jobTypes"] = jobTypes;
   }
+
+  sanitizeStructuredProfileFields(updateData);
   if (settings.jobAlertReminderHours !== undefined) {
     const hours = Number(settings.jobAlertReminderHours);
     if (!Number.isFinite(hours) || hours < 1 || hours > 720) throw new ApiError(400, "Reminder timing must be between 1 and 720 hours.");

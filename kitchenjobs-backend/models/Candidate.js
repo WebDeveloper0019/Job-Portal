@@ -162,6 +162,68 @@ const candidateSettingsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const projectSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 140 },
+    role: { type: String, trim: true, maxlength: 120 },
+    description: { type: String, trim: true, maxlength: 1200 },
+    url: { type: String, trim: true, maxlength: 500 },
+    skills: [{ type: String, trim: true, maxlength: 60 }],
+    startDate: Date,
+    endDate: Date,
+  },
+  { _id: true, timestamps: true }
+);
+
+const certificationSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 160 },
+    issuer: { type: String, trim: true, maxlength: 160 },
+    credentialId: { type: String, trim: true, maxlength: 120 },
+    credentialUrl: { type: String, trim: true, maxlength: 500 },
+    issuedAt: Date,
+    expiresAt: Date,
+    doesNotExpire: { type: Boolean, default: false },
+  },
+  { _id: true, timestamps: true }
+);
+
+const workSampleSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 140 },
+    type: {
+      type: String,
+      enum: ["portfolio", "menu", "photo", "video", "document", "website", "other"],
+      default: "portfolio",
+    },
+    url: { type: String, required: true, trim: true, maxlength: 500 },
+    description: { type: String, trim: true, maxlength: 600 },
+  },
+  { _id: true, timestamps: true }
+);
+
+const achievementSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true, maxlength: 160 },
+    description: { type: String, trim: true, maxlength: 800 },
+    awardedBy: { type: String, trim: true, maxlength: 160 },
+    awardedAt: Date,
+  },
+  { _id: true, timestamps: true }
+);
+
+const languageProficiencySchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 40 },
+    level: {
+      type: String,
+      enum: ["basic", "conversational", "professional", "fluent", "native"],
+      default: "conversational",
+    },
+  },
+  { _id: true }
+);
+
 const candidatePlanSchema = new mongoose.Schema(
   {
     name: { type: String, enum: ["free", "pro", "premium"], default: "free" },
@@ -243,9 +305,14 @@ const candidateSchema = new mongoose.Schema(
     totalExperienceMonths: { type: Number, min: 0, default: 0 },
     skills: [{ type: String, trim: true, maxlength: 60 }],
     languages: [{ type: String, trim: true, maxlength: 40 }],
+    languageProficiencies: [languageProficiencySchema],
     hospitalityDepartments: [{ type: String, trim: true, maxlength: 80 }],
     cuisineSpecializations: [{ type: String, trim: true, maxlength: 80 }],
     certificates: [{ type: String, trim: true, maxlength: 120 }],
+    certifications: [certificationSchema],
+    projects: [projectSchema],
+    workSamples: [workSampleSchema],
+    achievements: [achievementSchema],
     englishLevel: {
       type: String,
       enum: ["", "basic", "good", "fluent"],
