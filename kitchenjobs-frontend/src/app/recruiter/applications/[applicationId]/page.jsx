@@ -2,19 +2,22 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
-  Clock3,
+  ClipboardCheck,
   Download,
-  FileText,
   Loader2,
   Mail,
+  MessageSquare,
   Save,
   Sparkles,
   Star,
+  UserCheck,
+  UserX,
+  X,
   XCircle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
@@ -23,10 +26,8 @@ import RecruiterHiringWorkspace from "@/components/recruiters/RecruiterHiringWor
 
 const statusOptions = [
   ["viewed", "Viewed"],
-  ["under_review", "Under Review"],
   ["shortlisted", "Shortlisted"],
   ["interview_scheduled", "Interview Scheduled"],
-  ["offer", "Offer"],
   ["hired", "Hired"],
   ["rejected", "Rejected"],
 ];
@@ -119,10 +120,15 @@ const formatAnswer = (answer) => {
   return String(answer ?? "-");
 };
 
+const displayApplicationStatus = (application) =>
+  application?.status === "under_review"
+    ? "Viewed"
+    : application?.statusLabel || humanize(application?.status);
+
 function ResumeSection({ title, children }) {
   return (
-    <section className="grid gap-3 border-t border-slate-200 px-5 py-6 first:border-t-0 sm:px-8 md:grid-cols-[160px_minmax(0,1fr)] md:gap-8">
-      <h2 className="text-xs font-black uppercase tracking-[0.16em] text-orange-600">
+    <section className="grid gap-3 border-t border-slate-100 px-5 py-5 first:border-t-0 sm:px-6 md:grid-cols-[150px_minmax(0,1fr)] md:gap-6">
+      <h2 className="text-xs font-black uppercase tracking-[0.14em] text-orange-600">
         {title}
       </h2>
       <div className="min-w-0 text-sm leading-6 text-slate-700">{children}</div>
@@ -149,9 +155,9 @@ function ResumeTags({ items = [] }) {
 
 function Card({ title, children, action }) {
   return (
-    <section className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-bold text-slate-950">{title}</h2>
+        <h2 className="text-base font-black text-slate-950">{title}</h2>
         {action}
       </div>
       {children}
@@ -177,6 +183,7 @@ function InsightList({ title, items = [] }) {
 
 export default function RecruiterApplicationDetailPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const applicationId = params?.applicationId;
   const [application, setApplication] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -187,9 +194,10 @@ export default function RecruiterApplicationDetailPage() {
   const [aiInsight, setAiInsight] = useState(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [resumeLoading, setResumeLoading] = useState(false);
+  const [actionModal, setActionModal] = useState("");
   const [interviewAction, setInterviewAction] = useState("");
   const [form, setForm] = useState({
-    status: "under_review",
+    status: "viewed",
     note: "",
     interviewMode: "online",
     scheduledAt: "",
@@ -249,6 +257,17 @@ export default function RecruiterApplicationDetailPage() {
     return () => window.clearTimeout(timer);
   }, [applicationId]);
 
+  useEffect(() => {
+    if (!application) return;
+    const requestedAction = searchParams.get("action");
+    if (["chat", "assignment"].includes(requestedAction)) {
+      setActionModal(requestedAction);
+    }
+    if (requestedAction === "interview_scheduled") {
+      openStatusModal("interview_scheduled");
+    }
+  }, [application, searchParams]);
+
   const candidate = application?.candidate || {};
   const resume = application?.resume || {};
   const jobId = getJobIdFromApplication(application);
@@ -277,6 +296,15 @@ export default function RecruiterApplicationDetailPage() {
       };
 
       if (needsInterviewFields) {
+        if (!form.scheduledAt) {
+          throw new Error("Choose interview date and time.");
+        }
+        if (form.interviewMode === "online" && !form.meetingLink.trim()) {
+          throw new Error("Add a Google Meet, Zoom, Teams, or other meeting link.");
+        }
+        if (form.interviewMode === "in_person" && !form.location.trim()) {
+          throw new Error("Add the interview location.");
+        }
         payload.interview = {
           mode: form.interviewMode,
           scheduledAt: form.scheduledAt || undefined,
@@ -294,6 +322,7 @@ export default function RecruiterApplicationDetailPage() {
       setApplication(result.data?.application || application);
       setMessage(result.message || "Applicant status updated.");
       setForm((current) => ({ ...current, note: "" }));
+      setActionModal("");
     } catch (requestError) {
       setError(requestError.message || "Unable to update applicant status.");
       setBillingAction(
@@ -353,6 +382,7 @@ export default function RecruiterApplicationDetailPage() {
       const updatedApplication = result.data?.application || application;
       setApplication(updatedApplication);
       setMessage(result.message || "Interview updated successfully.");
+      setActionModal("");
       setForm((current) => ({
         ...current,
         cancelReason: "",
@@ -406,6 +436,22 @@ export default function RecruiterApplicationDetailPage() {
     } finally {
       setAiLoading(false);
     }
+  };
+
+  const openStatusModal = (status) => {
+    setForm((current) => ({
+      ...current,
+      status,
+      note: "",
+      scheduledAt: "",
+      meetingLink: "",
+      location: "",
+      interviewNotes: "",
+    }));
+    setMessage("");
+    setError("");
+    setBillingAction(false);
+    setActionModal(status);
   };
 
   const downloadResume = async () => {
@@ -479,7 +525,7 @@ export default function RecruiterApplicationDetailPage() {
                   statusStyles[application.status] || "bg-gray-100 text-gray-600"
                 }`}
               >
-                {application.statusLabel || application.status}
+                {displayApplicationStatus(application)}
               </span>
             </div>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
@@ -534,16 +580,54 @@ export default function RecruiterApplicationDetailPage() {
         </div>
       ) : null}
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <main className="space-y-6">
-          <article className="overflow-hidden rounded-[10px] border border-slate-200 bg-white shadow-[0_12px_35px_rgba(15,23,42,0.08)]">
-            <header className="px-5 py-7 sm:px-8 sm:py-9">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div>
+            <p className="text-xs font-black uppercase tracking-[0.16em] text-orange-600">
+              Automated Match Scoring
+            </p>
+            {aiInsight ? (
+              <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="flex h-14 w-16 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-xl font-black text-orange-700">
+                  {aiInsight.matchScore}%
+                </div>
+                <p className="max-w-4xl text-sm leading-6 text-slate-600">{aiInsight.resumeSummary}</p>
+              </div>
+            ) : (
+              <p className="mt-1 text-sm text-slate-500">
+                Generate a compact role-fit score with strengths, gaps, and ranking reasons.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={generateAiInsight}
+            disabled={aiLoading}
+            className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-4 text-sm font-bold text-white hover:bg-orange-600 disabled:opacity-60"
+          >
+            {aiLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+            {aiLoading ? "Generating..." : aiInsight ? "Refresh score" : "Generate score"}
+          </button>
+        </div>
+        {aiInsight ? (
+          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+            <InsightList title="Strengths" items={aiInsight.strengths} />
+            <InsightList title="Skill gaps" items={aiInsight.skillGaps} />
+            <InsightList title="Ranking reasons" items={aiInsight.rankingReasons} />
+          </div>
+        ) : null}
+      </div>
+
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <main className="space-y-5">
+          <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <header className="px-5 py-6 sm:px-6">
               <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">
                 Candidate résumé
               </p>
-              <div className="mt-3 flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+              <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0">
-                  <h1 className="text-3xl font-black tracking-tight text-slate-950 sm:text-4xl">
+                  <h1 className="text-2xl font-black tracking-tight text-slate-950 sm:text-3xl">
                     {candidate.name || "Candidate"}
                   </h1>
                   <p className="mt-2 text-base font-semibold text-slate-600">
@@ -582,11 +666,13 @@ export default function RecruiterApplicationDetailPage() {
                 </div>
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-400">Application status</p>
-                  <p className="mt-1 font-bold text-slate-900">{application.statusLabel || humanize(application.status)}</p>
+                  <p className="mt-1 font-bold text-slate-900">{displayApplicationStatus(application)}</p>
                 </div>
               </div>
             </ResumeSection>
 
+            {true ? (
+              <>
             {(candidate.bio || application.coverNote) ? (
               <ResumeSection title="Profile">
                 {candidate.bio ? <p className="whitespace-pre-line">{candidate.bio}</p> : null}
@@ -599,6 +685,74 @@ export default function RecruiterApplicationDetailPage() {
               </ResumeSection>
             ) : null}
 
+            {candidate.skills?.length ? (
+              <ResumeSection title="Skills">
+                <ResumeTags items={candidate.skills} />
+              </ResumeSection>
+            ) : null}
+
+            {(candidate.hospitalityDepartments?.length || candidate.cuisineSpecializations?.length) ? (
+              <ResumeSection title="Hospitality Expertise">
+                {candidate.hospitalityDepartments?.length ? (
+                  <div>
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Departments</p>
+                    <ResumeTags items={candidate.hospitalityDepartments} />
+                  </div>
+                ) : null}
+                {candidate.cuisineSpecializations?.length ? (
+                  <div className={candidate.hospitalityDepartments?.length ? "mt-5" : ""}>
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-400">Cuisine specialisations</p>
+                    <ResumeTags items={candidate.cuisineSpecializations} />
+                  </div>
+                ) : null}
+              </ResumeSection>
+            ) : null}
+
+            {(candidate.languages?.length || candidate.languageProficiencies?.length || candidate.englishLevel) ? (
+              <ResumeSection title="Languages">
+                <ResumeTags
+                  items={[
+                    ...(candidate.languages || []),
+                    ...(candidate.languageProficiencies || []).map(
+                      (language) => `${language.name} - ${humanize(language.level)}`
+                    ),
+                    ...(candidate.englishLevel ? [`English - ${humanize(candidate.englishLevel)}`] : []),
+                  ]}
+                />
+              </ResumeSection>
+            ) : null}
+
+            {(candidate.certificates?.length || candidate.certifications?.length) ? (
+              <ResumeSection title="Training & Certifications">
+                <ul className="space-y-2">
+                  {(candidate.certificates || []).map((certificate) => (
+                    <li key={certificate} className="flex gap-3">
+                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+                      <span>{certificate}</span>
+                    </li>
+                  ))}
+                  {(candidate.certifications || []).map((certificate, index) => (
+                    <li key={certificate._id || `${certificate.name}-${index}`} className="flex gap-3">
+                      <span className="mt-2.5 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+                      <span>
+                        <strong className="text-slate-900">{certificate.name}</strong>
+                        {certificate.issuer ? ` - ${certificate.issuer}` : ""}
+                        {certificate.credentialUrl ? (
+                          <a href={certificate.credentialUrl} target="_blank" rel="noopener noreferrer" className="ml-2 font-bold text-orange-600 underline underline-offset-4">
+                            Verify
+                          </a>
+                        ) : null}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </ResumeSection>
+            ) : null}
+              </>
+            ) : null}
+
+            {true ? (
+              <>
             <ResumeSection title="Work Experience">
               {candidate.experience?.length ? (
                 <div className="space-y-6">
@@ -697,11 +851,7 @@ export default function RecruiterApplicationDetailPage() {
               </ResumeSection>
             ) : null}
 
-            <ResumeSection title="Skills">
-              <ResumeTags items={candidate.skills || []} />
-            </ResumeSection>
-
-            {(candidate.hospitalityDepartments?.length || candidate.cuisineSpecializations?.length) ? (
+            {false && (candidate.hospitalityDepartments?.length || candidate.cuisineSpecializations?.length) ? (
               <ResumeSection title="Hospitality Expertise">
                 {candidate.hospitalityDepartments?.length ? (
                   <div>
@@ -718,7 +868,7 @@ export default function RecruiterApplicationDetailPage() {
               </ResumeSection>
             ) : null}
 
-            {(candidate.languages?.length || candidate.languageProficiencies?.length || candidate.englishLevel) ? (
+            {false && (candidate.languages?.length || candidate.languageProficiencies?.length || candidate.englishLevel) ? (
               <ResumeSection title="Languages">
                 <ResumeTags
                   items={[
@@ -732,7 +882,7 @@ export default function RecruiterApplicationDetailPage() {
               </ResumeSection>
             ) : null}
 
-            {(candidate.certificates?.length || candidate.certifications?.length) ? (
+            {false && (candidate.certificates?.length || candidate.certifications?.length) ? (
               <ResumeSection title="Training & Certifications">
                 <ul className="space-y-2">
                   {(candidate.certificates || []).map((certificate) => (
@@ -772,10 +922,13 @@ export default function RecruiterApplicationDetailPage() {
                 </ul>
               </ResumeSection>
             ) : null}
+              </>
+            ) : null}
 
-            {candidate.jobPreferences && Object.keys(candidate.jobPreferences).length ? (
+            {true ? (
               <ResumeSection title="Job Preferences">
-                <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                {candidate.jobPreferences && Object.keys(candidate.jobPreferences).length ? (
+                  <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                   {candidate.jobPreferences.preferredRoles?.length ? (
                     <div>
                       <dt className="text-xs font-bold uppercase tracking-wide text-slate-400">Preferred roles</dt>
@@ -817,24 +970,32 @@ export default function RecruiterApplicationDetailPage() {
                       <dd className="mt-1 font-semibold text-slate-800">{candidate.jobPreferences.noticePeriod}</dd>
                     </div>
                   ) : null}
-                </dl>
+                  </dl>
+                ) : (
+                  <p className="text-slate-500">No job preferences added yet.</p>
+                )}
               </ResumeSection>
             ) : null}
 
-            {application.screeningAnswers?.length ? (
+            {true ? (
               <ResumeSection title="Screening Answers">
-                <div className="space-y-5">
+                {application.screeningAnswers?.length ? (
+                  <div className="space-y-5">
                   {application.screeningAnswers.map((item, index) => (
                     <div key={item.questionId || `${item.question}-${index}`}>
                       <p className="font-bold text-slate-900">{item.question || `Question ${index + 1}`}</p>
                       <p className="mt-1 whitespace-pre-line text-slate-600">{formatAnswer(item.answer)}</p>
                     </div>
                   ))}
-                </div>
+                  </div>
+                ) : (
+                  <p className="text-slate-500">No screening answers submitted.</p>
+                )}
               </ResumeSection>
             ) : null}
           </article>
 
+          {false ? (
           <Card
             title="Automated Match Scoring"
             action={
@@ -856,7 +1017,7 @@ export default function RecruiterApplicationDetailPage() {
             {!aiInsight ? (
               <div className="rounded-2xl border border-dashed border-orange-200 bg-[#FFFCFA] p-5 text-sm leading-6 text-slate-500">
                 Uses one automated match credit for deterministic candidate scoring,
-                role-fit ranking, skill gaps, and suggested interview questions.
+                role-fit ranking and skill gaps.
               </div>
             ) : (
               <div className="space-y-5">
@@ -876,37 +1037,41 @@ export default function RecruiterApplicationDetailPage() {
                   <InsightList title="Strengths" items={aiInsight.strengths} />
                   <InsightList title="Skill gaps" items={aiInsight.skillGaps} />
                   <InsightList title="Ranking reasons" items={aiInsight.rankingReasons} />
-                  <InsightList title="Suggested questions" items={aiInsight.suggestedQuestions} />
                 </div>
               </div>
             )}
           </Card>
+          ) : null}
 
-          <Card title="Status Timeline">
-            {timeline.length ? (
-              <div className="space-y-4">
-                {timeline.map((item, index) => (
-                  <div key={`${item.status}-${item.at}-${index}`} className="flex gap-3">
-                    <span className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-50 text-orange-600">
-                      <Clock3 className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0 flex-1 rounded-2xl border border-orange-50 bg-white p-4">
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="font-bold text-slate-900">{item.label || item.status}</p>
-                        <p className="text-xs text-slate-400">{formatDate(item.at, true)}</p>
-                      </div>
-                      {item.note ? <p className="mt-2 text-sm leading-6 text-slate-600">{item.note}</p> : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-sm text-slate-500">No recruiter activity yet.</p>
-            )}
-          </Card>
         </main>
 
         <aside className="space-y-6">
+          <Card title="Quick Actions">
+            <div className="grid gap-2">
+              <button type="button" onClick={() => setActionModal("chat")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 hover:border-orange-200 hover:text-orange-600">
+                <MessageSquare className="h-4 w-4" />
+                Chat
+              </button>
+              <button type="button" onClick={() => openStatusModal("interview_scheduled")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 hover:border-orange-200 hover:text-orange-600">
+                <CalendarDays className="h-4 w-4" />
+                Interview
+              </button>
+              <button type="button" onClick={() => setActionModal("assignment")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 text-sm font-black text-slate-700 hover:border-orange-200 hover:text-orange-600">
+                <ClipboardCheck className="h-4 w-4" />
+                Assignment
+              </button>
+              <button type="button" onClick={() => openStatusModal("hired")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-sm font-black text-white hover:bg-emerald-700">
+                <UserCheck className="h-4 w-4" />
+                Hire
+              </button>
+              <button type="button" onClick={() => openStatusModal("rejected")} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-200 px-4 text-sm font-black text-red-600 hover:bg-red-50">
+                <UserX className="h-4 w-4" />
+                Reject
+              </button>
+            </div>
+          </Card>
+
+          {false ? (
           <Card title="Move Candidate">
             <form onSubmit={updateStatus} className="space-y-4">
               <label className="block">
@@ -999,6 +1164,7 @@ export default function RecruiterApplicationDetailPage() {
               </button>
             </form>
           </Card>
+          ) : null}
 
           {hasScheduledInterview ? (
             <Card title="Interview Management">
@@ -1235,34 +1401,126 @@ export default function RecruiterApplicationDetailPage() {
               </div>
             </Card>
           ) : null}
-
-          <Card title="Resume">
-            {resume.hasResume ? (
-              <div className="space-y-3">
-                <p className="text-sm text-slate-600">
-                  {resume.originalName || "Candidate resume"}
-                </p>
-                <button
-                  type="button"
-                  onClick={openResume}
-                  disabled={resumeLoading}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-orange-200 text-sm font-bold text-[#F97316] hover:bg-orange-50"
-                >
-                  {resumeLoading ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <FileText className="h-4 w-4" />
-                  )}
-                  {resumeLoading ? "Opening..." : "Open Resume"}
-                </button>
-              </div>
-            ) : (
-              <p className="text-sm text-slate-500">Candidate has not attached a resume.</p>
-            )}
-          </Card>
         </aside>
       </div>
-      <RecruiterHiringWorkspace applicationId={applicationId} />
+      {actionModal === "chat" || actionModal === "assignment" ? (
+        <div className="fixed inset-0 z-[10000] overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+          <div className="mx-auto my-6 max-w-2xl">
+            <RecruiterHiringWorkspace
+              applicationId={applicationId}
+              initialPanel={actionModal === "assignment" ? "assignments" : "messages"}
+              onClose={() => setActionModal("")}
+              compact
+              candidateName={candidate.name || "Candidate"}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {["interview_scheduled", "hired", "rejected"].includes(actionModal) ? (
+        <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm" role="dialog" aria-modal="true">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (actionModal === "interview_scheduled") {
+                manageInterview("schedule");
+              } else {
+                updateStatus(event);
+              }
+            }}
+            className="w-full max-w-md rounded-2xl bg-white p-4 shadow-2xl sm:p-5"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-black uppercase tracking-[0.16em] text-orange-600">Candidate action</p>
+                <h2 className="mt-1 text-lg font-black text-slate-950">
+                  {actionModal === "interview_scheduled"
+                    ? `Schedule interview with ${candidate.name || "candidate"}`
+                    : actionModal === "hired"
+                      ? `Hire ${candidate.name || "candidate"}`
+                      : `Reject ${candidate.name || "candidate"}`}
+                </h2>
+              </div>
+              <button type="button" onClick={() => setActionModal("")} className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {actionModal === "interview_scheduled" ? (
+              <div className="mt-4 space-y-3">
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-slate-800">Interview mode</span>
+                  <select
+                    value={form.interviewMode}
+                    onChange={(event) => setForm((current) => ({ ...current, interviewMode: event.target.value }))}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                  >
+                    <option value="online">Online</option>
+                    <option value="in_person">In person</option>
+                    <option value="phone">Phone</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-slate-800">Date and time</span>
+                  <input
+                    type="datetime-local"
+                    value={form.scheduledAt}
+                    onChange={(event) => setForm((current) => ({ ...current, scheduledAt: event.target.value }))}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-slate-800">
+                    {form.interviewMode === "online" ? "Meeting link" : "Location"}
+                  </span>
+                  <input
+                    value={form.interviewMode === "online" ? form.meetingLink : form.location}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        [form.interviewMode === "online" ? "meetingLink" : "location"]: event.target.value,
+                      }))
+                    }
+                    placeholder={form.interviewMode === "online" ? "Google Meet, Zoom, or Teams link" : "Interview address"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-slate-800">Notes</span>
+                  <textarea
+                    value={form.interviewNotes}
+                    onChange={(event) => setForm((current) => ({ ...current, interviewNotes: event.target.value }))}
+                    maxLength={1000}
+                    placeholder="Share instructions for the candidate."
+                    className="min-h-20 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                  />
+                </label>
+              </div>
+            ) : (
+              <label className="mt-4 block">
+                <span className="mb-2 block text-sm font-semibold text-slate-800">Note to candidate</span>
+                <textarea
+                  value={form.note}
+                  onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))}
+                  maxLength={500}
+                  placeholder={actionModal === "hired" ? "Add joining or next-step details." : "Add a short rejection note."}
+                  className="min-h-24 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
+                />
+              </label>
+            )}
+
+            <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" onClick={() => setActionModal("")} className="h-11 rounded-xl border border-slate-200 px-5 text-sm font-black text-slate-600 hover:bg-slate-50">
+                Cancel
+              </button>
+              <button type="submit" disabled={saving} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F97316] px-5 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-70">
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
+                {saving ? "Saving..." : "Confirm"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -20,8 +20,8 @@ const isExpectedSalaryQuestion = (question = {}) =>
 
 const normalizeSalaryInput = (value = "") =>
   String(value || "")
-    .replace(/[^\d.,kKlLaApPhHyYrReEmMoOnNtTuU\s]/g, "")
-    .slice(0, 40);
+    .replace(/[^\d]/g, "")
+    .slice(0, 9);
 
 const validateExpectedSalary = (value) => {
   const raw = String(value || "").trim();
@@ -30,13 +30,9 @@ const validateExpectedSalary = (value) => {
     return "Enter salary amount only. Links or HTML are not allowed.";
   }
 
-  const normalized = raw.replace(/,/g, "").toLowerCase();
-  const match = normalized.match(/\d+(?:\.\d+)?/);
-  if (!match) return "Enter a valid expected salary amount.";
+  if (!/^\d+$/.test(raw)) return "Enter salary amount in numbers only.";
 
-  let amount = Number(match[0]);
-  if (/\blpa\b|\blakh\b|\blac\b/.test(normalized)) amount *= 100000;
-  else if (/\bk\b/.test(normalized)) amount *= 1000;
+  const amount = Number(raw);
 
   if (!Number.isFinite(amount) || amount < 0) {
     return "Enter a valid expected salary amount.";
@@ -359,7 +355,7 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
           inputMode={isExpectedSalaryQuestion(question) ? "decimal" : undefined}
           placeholder={
             isExpectedSalaryQuestion(question)
-              ? "e.g. 25000/month or 3 LPA"
+              ? "Expected monthly salary, e.g. 25000"
               : undefined
           }
           value={value || ""}
@@ -373,6 +369,9 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
           className="mt-3 h-12 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 text-sm outline-none focus:border-[#F97316]"
         />
       )}
+      {isExpectedSalaryQuestion(question) ? (
+        <p className="mt-2 text-xs font-semibold text-gray-500">Monthly amount only. No need to type monthly or yearly.</p>
+      ) : null}
     </div>
   );
 }

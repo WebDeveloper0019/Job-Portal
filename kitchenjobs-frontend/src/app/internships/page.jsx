@@ -285,6 +285,7 @@ export default function InternshipsPage() {
       setLoading(true);
       setError("");
       apiFetch(`/jobs?${buildQuery(filters, keyword, sort)}`, {
+        cache: "default",
         signal: controller.signal,
       })
         .then(async (response) => {
@@ -325,7 +326,8 @@ export default function InternshipsPage() {
     setError("");
     try {
       const response = await apiFetch(
-        `/jobs?${buildQuery(filters, keyword, sort, nextCursor)}`
+        `/jobs?${buildQuery(filters, keyword, sort, nextCursor)}`,
+        { cache: "default" }
       );
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message);

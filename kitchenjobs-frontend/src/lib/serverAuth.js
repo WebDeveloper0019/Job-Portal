@@ -3,7 +3,7 @@ import { cache } from "react";
 import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
 
 const SERVER_AUTH_TIMEOUT_MS = Number(
-  process.env.SERVER_AUTH_TIMEOUT_MS || 5000
+  process.env.SERVER_AUTH_TIMEOUT_MS || 12000
 );
 
 const getBackendBaseUrl = () => {

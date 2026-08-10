@@ -21,15 +21,18 @@ const accountLinks = [
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
 ];
 
-export default function RecruiterMobileNav() {
+export default function RecruiterMobileNav({ initialUser }) {
   const pathname = usePathname();
   const router = useRouter();
   const dispatch = useAppDispatch();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const effectiveUser = user?.role === "recruiter" ? user : initialUser?.role === "recruiter" ? initialUser : null;
   const [open, setOpen] = useState(false);
-  const [plan, setPlan] = useState(user?.recruiterContext?.plan || {});
-  const [accountMode, setAccountMode] = useState(user?.recruiterContext?.accountMode || "normal");
-  const isRecruiterLoggedIn = isAuthenticated && user?.role === "recruiter";
+  const [plan, setPlan] = useState(effectiveUser?.recruiterContext?.plan || {});
+  const [accountMode, setAccountMode] = useState(effectiveUser?.recruiterContext?.accountMode || "normal");
+  const isRecruiterLoggedIn =
+    (isAuthenticated && user?.role === "recruiter") || effectiveUser?.role === "recruiter";
+  const onboardingIncomplete = isRecruiterLoggedIn && effectiveUser?.onboarding?.completed !== true;
 
   useEffect(() => {
     if (!isRecruiterLoggedIn) return undefined;
@@ -48,9 +51,9 @@ export default function RecruiterMobileNav() {
   const planName = String(plan?.name || "Free").trim().toLowerCase();
   const hasPaidPlan = planName !== "" && planName !== "free";
   const visiblePrimaryLinks = primaryLinks.filter(
-    (item) => item.entitlement !== "interviews" || hasPaidPlan || Number(plan?.interviewCredits || 0) > 0
+    (item) => !onboardingIncomplete && (item.entitlement !== "interviews" || hasPaidPlan || Number(plan?.interviewCredits || 0) > 0)
   );
-  const visibleAccountLinks = accountLinks;
+  const visibleAccountLinks = onboardingIncomplete ? [] : accountLinks;
 
   if (!isRecruiterLoggedIn) return <MobileNav />;
 
@@ -96,7 +99,7 @@ export default function RecruiterMobileNav() {
           <div className="flex items-center justify-between border-b border-orange-100 px-5 py-4">
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-slate-950">
-                {user?.name || "Recruiter"}
+                {effectiveUser?.name || "Recruiter"}
               </p>
               <p className="truncate text-xs text-slate-500">Recruiter workspace</p>
             </div>
@@ -111,18 +114,20 @@ export default function RecruiterMobileNav() {
           </div>
 
           <nav className="flex-1 overflow-y-auto p-4" aria-label="Recruiter workspace">
-            <Link
-              href="/recruiter/jobs/new"
-              onClick={closeMenu}
-              aria-current={pathname === "/recruiter/jobs/new" ? "page" : undefined}
-              className={`mb-1 flex w-full items-center rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                pathname === "/recruiter/jobs/new"
-                  ? "bg-orange-50 text-[#F97316]"
-                  : "text-slate-700 hover:bg-orange-50 hover:text-[#F97316]"
-              }`}
-            >
-              Post Job/Internship
-            </Link>
+            {!onboardingIncomplete ? (
+              <Link
+                href="/recruiter/jobs/new"
+                onClick={closeMenu}
+                aria-current={pathname === "/recruiter/jobs/new" ? "page" : undefined}
+                className={`mb-1 flex w-full items-center rounded-xl px-4 py-3 text-sm font-semibold transition ${
+                  pathname === "/recruiter/jobs/new"
+                    ? "bg-orange-50 text-[#F97316]"
+                    : "text-slate-700 hover:bg-orange-50 hover:text-[#F97316]"
+                }`}
+              >
+                Post Job/Internship
+              </Link>
+            ) : null}
 
             <div className="space-y-1">
               {visiblePrimaryLinks.map((item) => {
@@ -147,11 +152,13 @@ export default function RecruiterMobileNav() {
               })}
             </div>
 
-            <p className="mb-2 mt-6 px-4 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Account
-            </p>
-            <div className="space-y-1">
-              {visibleAccountLinks.map((item) => {
+            {visibleAccountLinks.length ? (
+              <>
+                <p className="mb-2 mt-6 px-4 text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Account
+                </p>
+                <div className="space-y-1">
+                  {visibleAccountLinks.map((item) => {
                 const Icon = item.icon;
                 const itemName = accountMode === "normal" && item.normalName ? item.normalName : item.name;
                 return (
@@ -165,8 +172,10 @@ export default function RecruiterMobileNav() {
                     {itemName}
                   </Link>
                 );
-              })}
-            </div>
+                  })}
+                </div>
+              </>
+            ) : null}
           </nav>
 
           <div className="border-t border-orange-100 p-4">

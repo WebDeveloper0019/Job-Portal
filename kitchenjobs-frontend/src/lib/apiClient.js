@@ -91,7 +91,7 @@ export const apiFetch = async (path, options = {}) => {
   const requestOptions = {
     ...options,
     headers,
-    cache: "no-store",
+    cache: options.cache || "no-store",
     credentials: "include",
   };
 

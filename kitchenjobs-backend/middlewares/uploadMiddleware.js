@@ -164,6 +164,6 @@ export const uploadCompanyMediaImageFile = createUpload({
 
 export const uploadVerificationDocumentFile = createUpload({
   allowedMimeTypes: verificationDocumentMimeTypes,
-  maxSizeBytes: 1 * 1024 * 1024,
+  maxSizeBytes: 10 * 1024 * 1024,
   fieldName: "document",
 });

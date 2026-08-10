@@ -11,6 +11,7 @@ import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
 import { membershipCanAccessJob } from "../utils/companyWorkspace.js";
 import { assertApplicationTransition } from "../utils/applicationStateMachine.js";
+import { buildR2Key, getR2SignedUrl, uploadBufferToR2 } from "../utils/r2Storage.js";
 
 const cleanText = (value, maxLength) =>
   String(value || "")
@@ -81,19 +82,37 @@ const getOrCreateConversation = ({ application, recruiterUser }) =>
     { new: true, upsert: true, runValidators: true }
   );
 
+const withAssignmentAttachmentUrls = async (assignments = []) =>
+  Promise.all(
+    assignments.map(async (assignment) => {
+      if (!assignment.attachment?.key) return assignment;
+      return {
+        ...assignment,
+        attachment: {
+          ...assignment.attachment,
+          url: await getR2SignedUrl(assignment.attachment.key, 60 * 10, {
+            responseContentDisposition: `inline; filename="${assignment.attachment.originalName || "assignment"}"`,
+            responseContentType: assignment.attachment.fileType || "application/octet-stream",
+          }),
+        },
+      };
+    })
+  );
+
 const buildWorkspace = async (applicationId) => {
   const [conversation, assignments, offer] = await Promise.all([
     HiringConversation.findOne({ application: applicationId }).lean(),
     CandidateAssignment.find({ application: applicationId }).sort({ createdAt: -1 }).lean(),
     OfferLetter.findOne({ application: applicationId }).lean(),
   ]);
+  const signedAssignments = await withAssignmentAttachmentUrls(assignments);
   const messages = conversation
     ? await HiringMessage.find({ conversation: conversation._id })
         .sort({ createdAt: 1 })
         .limit(200)
         .lean()
     : [];
-  return { conversation, messages, assignments, offer };
+  return { conversation, messages, assignments: signedAssignments, offer };
 };
 
 export const getRecruiterHiringWorkspace = asyncHandler(async (req, res) => {
@@ -115,6 +134,36 @@ export const getRecruiterHiringWorkspace = asyncHandler(async (req, res) => {
     ]);
   }
   res.status(200).json({ success: true, data: workspace });
+});
+
+export const getRecruiterHiringInbox = asyncHandler(async (req, res) => {
+  const conversations = await HiringConversation.find({ recruiterUser: req.user._id })
+    .sort({ lastMessageAt: -1, updatedAt: -1 })
+    .limit(100)
+    .lean();
+  const applicationIds = conversations.map((item) => item.application);
+  const [applications, lastMessages] = await Promise.all([
+    Application.find({ _id: { $in: applicationIds } })
+      .select("jobSnapshot candidateSnapshot status appliedAt")
+      .lean(),
+    HiringMessage.aggregate([
+      { $match: { conversation: { $in: conversations.map((item) => item._id) } } },
+      { $sort: { createdAt: -1 } },
+      { $group: { _id: "$conversation", message: { $first: "$$ROOT" } } },
+    ]),
+  ]);
+  const applicationMap = new Map(applications.map((item) => [String(item._id), item]));
+  const messageMap = new Map(lastMessages.map((item) => [String(item._id), item.message]));
+  res.status(200).json({
+    success: true,
+    data: {
+      conversations: conversations.map((conversation) => ({
+        ...conversation,
+        application: applicationMap.get(String(conversation.application)) || null,
+        lastMessage: messageMap.get(String(conversation._id)) || null,
+      })),
+    },
+  });
 });
 
 export const sendRecruiterHiringMessage = asyncHandler(async (req, res) => {
@@ -166,6 +215,34 @@ export const createCandidateAssignment = asyncHandler(async (req, res) => {
   if (dueAt && (!Number.isFinite(dueAt.getTime()) || dueAt <= new Date())) {
     throw new ApiError(400, "Assignment due date must be in the future.");
   }
+  let attachment;
+  if (req.file) {
+    const key = buildR2Key({
+      folder: "assignments",
+      ownerId: application._id,
+      originalName: req.file.originalname,
+    });
+    const uploadedFile = await uploadBufferToR2({
+      key,
+      buffer: req.file.buffer,
+      contentType: req.file.mimetype,
+      contentDisposition: `inline; filename="${req.file.originalname}"`,
+      metadata: {
+        applicationId: String(application._id),
+        recruiterUserId: String(req.user._id),
+        candidateUserId: String(application.candidateUser),
+        originalName: req.file.originalname,
+        securityScan: req.file.securityScan || "unknown",
+      },
+    });
+    attachment = {
+      key: uploadedFile.key,
+      originalName: req.file.originalname,
+      fileType: req.file.mimetype,
+      size: req.file.size,
+      uploadedAt: new Date(),
+    };
+  }
   const assignment = await CandidateAssignment.create({
     application: application._id,
     job: application.job,
@@ -174,6 +251,7 @@ export const createCandidateAssignment = asyncHandler(async (req, res) => {
     title,
     instructions,
     dueAt,
+    attachment,
   });
   await createNotification({
     recipient: application.candidateUser,

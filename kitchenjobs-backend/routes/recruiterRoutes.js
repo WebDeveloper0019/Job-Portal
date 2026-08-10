@@ -57,6 +57,7 @@ import { scheduleRecruiterAccountDeletion } from "../controllers/accountDeletion
 import {
   createCandidateAssignment,
   createOrUpdateOfferLetter,
+  getRecruiterHiringInbox,
   getRecruiterHiringWorkspace,
   reviewCandidateAssignment,
   sendRecruiterHiringMessage,
@@ -161,6 +162,7 @@ router.post("/jobs/:jobId/ai-ranking", getRecruiterJobAiRanking);
 router.get("/jobs/:jobId/applications", getRecruiterJobApplications);
 
 router.get("/interviews", getRecruiterInterviews);
+router.get("/messages", getRecruiterHiringInbox);
 router.get("/applications/:applicationId", getRecruiterApplicationById);
 router.get(
   "/applications/:applicationId/resume-url",
@@ -177,6 +179,7 @@ router.post(
 );
 router.post(
   "/applications/:applicationId/assignments",
+  uploadVerificationDocumentFile,
   createCandidateAssignment
 );
 router.patch(

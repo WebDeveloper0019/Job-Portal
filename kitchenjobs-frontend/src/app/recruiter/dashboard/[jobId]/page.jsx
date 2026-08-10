@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Crown, Search, Sparkles } from "lucide-react";
+import { ChevronDown, Crown, Search, SlidersHorizontal, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import RecruiterJobTalentPool from "@/components/recruiters/RecruiterJobTalentPool";
 import ApplicantResumeSummary from "@/components/recruiters/ApplicantResumeSummary";
@@ -12,20 +12,16 @@ const statusOptions = [
   ["all", "All"],
   ["applied", "New"],
   ["viewed", "Viewed"],
-  ["under_review", "Under Review"],
   ["shortlisted", "Shortlisted"],
   ["interview_scheduled", "Interview"],
-  ["offer", "Offer"],
   ["hired", "Hired"],
   ["rejected", "Rejected"],
 ];
 
 const updateStatusOptions = [
   ["viewed", "Viewed"],
-  ["under_review", "Under Review"],
   ["shortlisted", "Shortlist"],
   ["interview_scheduled", "Interview"],
-  ["offer", "Offer"],
   ["hired", "Hire"],
   ["rejected", "Reject"],
 ];
@@ -93,6 +89,12 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
   const [message, setMessage] = useState("");
   const [rankingLoading, setRankingLoading] = useState(false);
   const [aiRankings, setAiRankings] = useState({});
+  const [filters, setFilters] = useState({
+    topOnly: false,
+    experience: "all",
+    education: "all",
+    gender: "all",
+  });
   const workspaceView = forcedView === "database" ? "database" : "applications";
 
   const selectWorkspaceView = (nextView) => {
@@ -138,12 +140,34 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
       ["applied", "New", applicationCounts.applied || 0],
       ["shortlisted", "Shortlisted", applicationCounts.shortlisted || 0],
       ["interview_scheduled", "Interview", applicationCounts.interviews || 0],
-      ["offer", "Offer", applicationCounts.offers || 0],
       ["hired", "Hired", applicationCounts.hired || 0],
       ["rejected", "Rejected", applicationCounts.rejected || 0],
     ],
     [applicationCounts]
   );
+
+  const filteredApplications = useMemo(() => {
+    return applications.filter((application) => {
+      const candidate = application.candidate || {};
+      const months = Number(candidate.totalExperienceMonths || 0);
+      const education = candidate.education || [];
+      const gender = String(candidate.gender || "").toLowerCase();
+
+      if (filters.topOnly && !aiRankings[application.id]) return false;
+      if (filters.experience === "fresher" && months > 0) return false;
+      if (filters.experience === "experienced" && months <= 0) return false;
+      if (filters.experience === "one_plus" && months < 12) return false;
+      if (filters.experience === "three_plus" && months < 36) return false;
+      if (filters.education !== "all") {
+        const hasLevel = education.some((item) =>
+          String(item.level || item.course || "").toLowerCase().includes(filters.education)
+        );
+        if (!hasLevel) return false;
+      }
+      if (filters.gender !== "all" && gender !== filters.gender) return false;
+      return true;
+    });
+  }, [aiRankings, applications, filters]);
 
   const updateApplicationStatus = async (applicationId, nextStatus) => {
     if (!applicationId || !nextStatus) return;
@@ -352,7 +376,7 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
                 <p className="text-sm text-gray-500">
                   {loading
                     ? "Loading candidates..."
-                    : `${applications.length} candidate${applications.length === 1 ? "" : "s"} shown`}
+                    : `${filteredApplications.length} candidate${filteredApplications.length === 1 ? "" : "s"} shown`}
                 </p>
               </div>
 
@@ -393,14 +417,14 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
             </div>
           )}
 
-          {!loading && !error && applications.length === 0 && (
+          {!loading && !error && filteredApplications.length === 0 && (
             <div className="rounded-2xl border border-orange-100 bg-white p-8 text-center text-sm text-gray-500">
               No applications found for this filter.
             </div>
           )}
 
           <div className="space-y-5">
-            {applications.map((application) => (
+            {filteredApplications.map((application) => (
               <ApplicantResumeSummary
                 key={application.id}
                 application={application}
@@ -419,42 +443,136 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
         </main>
 
         <aside className="space-y-4">
-          <div className="rounded-2xl border border-orange-100 bg-white p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900">Job Health</h2>
-
-            <div className="mt-4 space-y-3 text-sm">
-              <div className="flex justify-between">
-                <span className="text-gray-500">Status</span>
-                <span className="font-semibold capitalize text-gray-900">
-                  {getJobStatusLabel(job)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Applications</span>
-                <span className="font-semibold text-gray-900">
-                  {applicationCounts.received || 0}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Shortlisted</span>
-                <span className="font-semibold text-gray-900">
-                  {applicationCounts.shortlisted || 0}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-500">Interviews</span>
-                <span className="font-semibold text-gray-900">
-                  {applicationCounts.interviews || 0}
-                </span>
-              </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center gap-3 border-b border-slate-200 px-5 py-5">
+              <SlidersHorizontal className="h-5 w-5 text-slate-600" />
+              <h2 className="text-lg font-black text-slate-800">Filters</h2>
             </div>
-          </div>
 
-          <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900">Hiring Tip</h2>
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              Move candidates through stages quickly. Fast recruiter responses improve apply-to-interview conversion.
-            </p>
+            <details open className="group border-b border-slate-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-black text-slate-700">
+                Most Popular
+                <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+              </summary>
+              <div className="space-y-3 px-5 pb-5">
+                <label className="block">
+                  <span className="mb-2 block text-sm font-semibold text-slate-600">Search applicant</span>
+                  <input
+                    value={keyword}
+                    onChange={(event) => setKeyword(event.target.value)}
+                    placeholder="e.g. Rahul"
+                    className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-orange-400"
+                  />
+                </label>
+                <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={filters.topOnly}
+                    onChange={(event) => setFilters((current) => ({ ...current, topOnly: event.target.checked }))}
+                    className="h-4 w-4 accent-[#F97316]"
+                  />
+                  Top candidates only
+                </label>
+              </div>
+            </details>
+
+            <details className="group border-b border-slate-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-black text-slate-700">
+                Experience
+                <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+              </summary>
+              <div className="px-5 pb-5">
+                <select
+                  value={filters.experience}
+                  onChange={(event) => setFilters((current) => ({ ...current, experience: event.target.value }))}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-orange-400"
+                >
+                  <option value="all">Any experience</option>
+                  <option value="fresher">Fresher</option>
+                  <option value="experienced">Experienced</option>
+                  <option value="one_plus">1+ years</option>
+                  <option value="three_plus">3+ years</option>
+                </select>
+              </div>
+            </details>
+
+            <details className="group border-b border-slate-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-black text-slate-700">
+                Education
+                <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+              </summary>
+              <div className="px-5 pb-5">
+                <select
+                  value={filters.education}
+                  onChange={(event) => setFilters((current) => ({ ...current, education: event.target.value }))}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-orange-400"
+                >
+                  <option value="all">Any education</option>
+                  <option value="school">School</option>
+                  <option value="diploma">Diploma</option>
+                  <option value="graduate">Graduate</option>
+                  <option value="degree">Degree</option>
+                </select>
+              </div>
+            </details>
+
+            <details className="group border-b border-slate-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-black text-slate-700">
+                Application Progress
+                <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+              </summary>
+              <div className="px-5 pb-5">
+                <select
+                  value={status}
+                  onChange={(event) => setStatus(event.target.value)}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-orange-400"
+                >
+                  {statusOptions.map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+            </details>
+
+            <details className="group border-b border-slate-200">
+              <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-black text-slate-700">
+                Gender
+                <ChevronDown className="h-4 w-4 transition group-open:rotate-180" />
+              </summary>
+              <div className="px-5 pb-5">
+                <select
+                  value={filters.gender}
+                  onChange={(event) => setFilters((current) => ({ ...current, gender: event.target.value }))}
+                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-orange-400"
+                >
+                  <option value="all">Any gender</option>
+                  <option value="male">Male</option>
+                  <option value="female">Female</option>
+                  <option value="other">Other</option>
+                </select>
+              </div>
+            </details>
+
+            <div className="flex gap-2 px-5 py-4">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setKeyword("");
+                    setStatus("all");
+                    setFilters({ topOnly: false, experience: "all", education: "all", gender: "all" });
+                  }}
+                  className="h-10 flex-1 rounded-xl border border-orange-200 px-4 text-sm font-black text-orange-600 hover:bg-orange-50"
+                >
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fetchApplications({ showLoading: true })}
+                  className="h-10 flex-1 rounded-xl bg-[#F97316] px-4 text-sm font-black text-white hover:bg-orange-600"
+                >
+                  Show results
+                </button>
+            </div>
           </div>
         </aside>
           </>

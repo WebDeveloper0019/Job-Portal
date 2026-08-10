@@ -8,17 +8,18 @@ import {
   BriefcaseBusiness,
   CheckCircle2,
   FileText,
+  GraduationCap,
   IndianRupee,
   Loader2,
   MapPin,
   Plus,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
 import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
+import ConnectedLocationFields from "@/components/location/ConnectedLocationFields";
 
 const customQuestionLimits = {
   free: 0,
@@ -54,15 +55,6 @@ const jobTypeOptions = [
 
 const workModeOptions = [
   { value: "onsite", label: "On-site" },
-];
-
-const INDIA_STATES = [
-  "Andaman and Nicobar Islands", "Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar",
-  "Chandigarh", "Chhattisgarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Goa",
-  "Gujarat", "Haryana", "Himachal Pradesh", "Jammu and Kashmir", "Jharkhand", "Karnataka",
-  "Kerala", "Ladakh", "Lakshadweep", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya",
-  "Mizoram", "Nagaland", "Odisha", "Puducherry", "Punjab", "Rajasthan", "Sikkim",
-  "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal",
 ];
 
 const TAG_SUGGESTIONS = [
@@ -133,7 +125,7 @@ const initialForm = {
   address: "",
   salaryMin: "",
   salaryMax: "",
-  salaryPeriod: "yearly",
+  salaryPeriod: "monthly",
   salaryDisclosed: true,
   experienceLevel: "any",
   experienceMin: "0",
@@ -181,13 +173,19 @@ const toNumberOrUndefined = (value) => {
   return Number.isFinite(number) ? number : undefined;
 };
 
+const toTitleCase = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
 const normalizeMessage = (error) => {
   const message = error?.message || "Unable to publish this job right now.";
   if (/verify|verification/i.test(message)) {
     return {
-      text: "Complete company verification before publishing jobs.",
-      actionLabel: "Go to Verification",
-      actionHref: "/recruiter/verification",
+      text: "Complete recruiter onboarding before publishing jobs.",
+      actionLabel: "Go to Onboarding",
+      actionHref: "/recruiter/onboarding",
     };
   }
   if (/credit|plan|limit|subscription/i.test(message)) {
@@ -242,7 +240,7 @@ function TagInput({ label, value, onChange, placeholder, hint, suggestions = [],
   const [draft, setDraft] = useState("");
 
   const addItem = (nextValue = draft) => {
-    const clean = String(nextValue || "").trim();
+    const clean = toTitleCase(nextValue);
     if (!clean || value.some((item) => item.toLowerCase() === clean.toLowerCase())) return;
     onChange([...value, clean]);
     setDraft("");
@@ -352,18 +350,65 @@ function ListEditor({ label, items, onChange, suggestions, hint }) {
 
 function Section({ title, description, icon: Icon, children }) {
   return (
-    <section className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm sm:p-6">
-      <div className="mb-5 flex items-start gap-3">
-        <span className="rounded-2xl bg-orange-50 p-3 text-orange-600">
+    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span className="rounded-xl bg-orange-50 p-2.5 text-orange-600">
           <Icon className="h-5 w-5" />
         </span>
         <div>
-          <h2 className="text-lg font-bold text-slate-950">{title}</h2>
-          <p className="mt-1 text-sm text-slate-500">{description}</p>
+          <h2 className="text-base font-black text-slate-950">{title}</h2>
+          <p className="mt-1 text-sm leading-6 text-slate-500">{description}</p>
         </div>
       </div>
       {children}
     </section>
+  );
+}
+
+function PostingTypeSwitch({ value, onChange }) {
+  const options = [
+    {
+      value: "job",
+      label: "Job",
+      description: "Full-time, part-time, contract or temporary hiring",
+      icon: BriefcaseBusiness,
+    },
+    {
+      value: "internship",
+      label: "Internship",
+      description: "Training roles with duration and internship benefits",
+      icon: GraduationCap,
+    },
+  ];
+
+  return (
+    <div className="grid gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-2 sm:grid-cols-2">
+      {options.map((option) => {
+        const Icon = option.icon;
+        const active = value === option.value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            className={`flex min-h-20 items-start gap-3 rounded-xl border px-4 py-3 text-left transition ${
+              active
+                ? "border-orange-300 bg-white text-slate-950 shadow-sm"
+                : "border-transparent text-slate-600 hover:bg-white"
+            }`}
+            aria-pressed={active}
+          >
+            <span className={`rounded-lg p-2 ${active ? "bg-orange-50 text-orange-600" : "bg-white text-slate-400"}`}>
+              <Icon className="h-4 w-4" />
+            </span>
+            <span>
+              <span className="block text-sm font-black">{option.label}</span>
+              <span className="mt-1 block text-xs leading-5 text-slate-500">{option.description}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -447,6 +492,33 @@ export default function NewRecruiterJobPage() {
     });
   };
 
+  const switchPostingType = (nextType) => {
+    setForm((current) => {
+      const jobType = nextType === "internship"
+        ? "internship"
+        : current.jobType === "internship"
+          ? "full_time"
+          : current.jobType;
+      return {
+        ...current,
+        jobType,
+        canonicalRoleId: "",
+        titleMode: current.title ? "custom" : current.titleMode,
+        customTitle: current.title,
+      };
+    });
+    setFieldErrors((current) => {
+      const next = { ...current };
+      delete next.durationMonths;
+      return next;
+    });
+    const params = new URLSearchParams(searchParams.toString());
+    if (nextType === "internship") params.set("type", "internship");
+    else params.delete("type");
+    const query = params.toString();
+    router.replace(`/recruiter/jobs/new${query ? `?${query}` : ""}`, { scroll: false });
+  };
+
   const validate = ({ publish = true } = {}) => {
     const errors = {};
     if (!publish) {
@@ -517,8 +589,8 @@ export default function NewRecruiterJobPage() {
         level: form.experienceLevel,
       },
       openings: toNumberOrUndefined(form.openings) ?? 1,
-      skills: form.skills,
-      tags: form.tags,
+      skills: form.skills.map(toTitleCase),
+      tags: form.tags.map(toTitleCase),
       description: form.description.trim(),
       responsibilities: cleanList(form.responsibilities),
       requirements: cleanList(form.requirements),
@@ -608,27 +680,44 @@ export default function NewRecruiterJobPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm sm:p-6 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <Link
-            href="/recruiter/dashboard"
-            className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-600 hover:text-orange-700"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to dashboard
-          </Link>
-          <p className="text-sm font-bold uppercase tracking-[0.22em] text-orange-500">Create job post</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">Post a new opening</h1>
-          <p className="mt-2 max-w-2xl text-sm text-slate-600">
-            Create a clean, searchable job post. Submitted listings go through platform quality review before candidates can see them.
-          </p>
+    <div className="mx-auto max-w-6xl space-y-5">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="min-w-0">
+            <Link
+              href="/recruiter/dashboard"
+              className="mb-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-600 hover:text-orange-700"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to dashboard
+            </Link>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-orange-500">
+              {form.jobType === "internship" ? "Create internship" : "Create job post"}
+            </p>
+            <h1 className="mt-2 text-2xl font-black text-slate-950">
+              {form.jobType === "internship" ? "Post an internship" : "Post a new job"}
+            </h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-600">
+              Keep it clear and focused. You can switch the posting type here if you opened this page by mistake.
+            </p>
+          </div>
+          <div className="rounded-xl border border-orange-100 bg-orange-50 px-3 py-2 text-xs font-bold text-orange-700">
+            Plan and verification checked on publish
+          </div>
         </div>
-        <div className="inline-flex items-center gap-2 rounded-2xl bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-700">
-          <ShieldCheck className="h-5 w-5" />
-          Plan and verification checked on submission
+        <div className="mt-5">
+          <PostingTypeSwitch
+            value={form.jobType === "internship" ? "internship" : "job"}
+            onChange={switchPostingType}
+          />
         </div>
       </div>
+
+      {form.jobType === "internship" ? (
+        <div className="rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3 text-sm font-semibold text-orange-800">
+          Internship mode is active. Duration and internship benefits will appear near the end of the form.
+        </div>
+      ) : null}
 
       {submitError ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm text-red-700 sm:flex-row sm:items-center sm:justify-between">
@@ -644,15 +733,15 @@ export default function NewRecruiterJobPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(320px,360px)]">
-        <div className="space-y-6">
+      <form onSubmit={handleSubmit} className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-5">
           <Section
             title="Role basics"
-            description="Start with the role title, department and employment type."
+            description={form.jobType === "internship" ? "Start with the internship title and department." : "Start with the role title, department and employment type."}
             icon={BriefcaseBusiness}
           >
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="Job title" error={fieldErrors.title}>
+              <Field label={form.jobType === "internship" ? "Internship title" : "Job title"} error={fieldErrors.title}>
                 <OpportunityTitleCombobox
                   value={form.title}
                   canonicalRoleId={form.canonicalRoleId}
@@ -682,24 +771,31 @@ export default function NewRecruiterJobPage() {
                   ))}
                 </SelectInput>
               </Field>
-              <Field label="Job type">
-                <SelectInput value={form.jobType} onChange={(event) => {
-                  const jobType = event.target.value;
-                  setForm((current) => ({
-                    ...current,
-                    jobType,
-                    canonicalRoleId: "",
-                    titleMode: current.title ? "custom" : current.titleMode,
-                    customTitle: current.title,
-                  }));
-                }}>
-                  {jobTypeOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </SelectInput>
-              </Field>
+              {form.jobType !== "internship" ? (
+                <Field label="Employment type">
+                  <SelectInput value={form.jobType} onChange={(event) => {
+                    const jobType = event.target.value;
+                    setForm((current) => ({
+                      ...current,
+                      jobType,
+                      canonicalRoleId: "",
+                      titleMode: current.title ? "custom" : current.titleMode,
+                      customTitle: current.title,
+                    }));
+                  }}>
+                    {jobTypeOptions.filter((option) => option.value !== "internship").map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </SelectInput>
+                </Field>
+              ) : (
+                <div className="rounded-2xl border border-orange-100 bg-orange-50 px-4 py-3">
+                  <p className="text-xs font-bold uppercase tracking-[0.12em] text-orange-600">Posting type</p>
+                  <p className="mt-1 text-sm font-black text-slate-900">Internship</p>
+                </div>
+              )}
               <Field label="Openings" error={fieldErrors.openings}>
                 <TextInput
                   type="number"
@@ -732,36 +828,16 @@ export default function NewRecruiterJobPage() {
                   </Field>
                 </div>
               ) : null}
-              <Field label="State">
-                <TextInput
-                  value={form.state}
-                  onChange={(event) => updateField("state", event.target.value)}
-                  placeholder="Delhi"
-                  maxLength={80}
-                  list="india-state-suggestions"
-                />
-                <datalist id="india-state-suggestions">
-                  {INDIA_STATES.map((state) => <option key={state} value={state} />)}
-                </datalist>
-              </Field>
-              <Field label="City" error={fieldErrors.city}>
-                <TextInput
-                  value={form.city}
-                  onChange={(event) => {
-                    const city = event.target.value;
-                    updateField("city", city);
-                    requestSuggestions("cities", "city", city);
-                    const match = suggestions.cities.find((item) => item.name?.toLowerCase() === city.trim().toLowerCase());
-                    if (match?.state) updateField("state", match.state);
+              <div className="md:col-span-2">
+                <ConnectedLocationFields
+                  value={{ city: form.city, state: form.state, country: "India", countryCode: "IN" }}
+                  errors={{ city: fieldErrors.city, state: fieldErrors.state }}
+                  onChange={(location) => {
+                    updateField("city", location.city || "");
+                    updateField("state", location.state || "");
                   }}
-                  placeholder="New Delhi"
-                  maxLength={80}
-                  list="city-suggestions"
                 />
-                <datalist id="city-suggestions">
-                  {suggestions.cities.map((city) => <option key={`${city.name}-${city.state}`} value={city.name}>{city.state}</option>)}
-                </datalist>
-              </Field>
+              </div>
               <div className="md:col-span-2">
                 <Field label="Address / locality" hint="Keep it short. Full address can be shared after shortlisting.">
                   <TextInput
@@ -794,12 +870,6 @@ export default function NewRecruiterJobPage() {
                   onChange={(event) => updateField("salaryMax", event.target.value)}
                   placeholder="600000"
                 />
-              </Field>
-              <Field label="Salary period">
-                <SelectInput value={form.salaryPeriod} onChange={(event) => updateField("salaryPeriod", event.target.value)}>
-                  <option value="monthly">Per month (monthly)</option>
-                  <option value="yearly">Per year (annual)</option>
-                </SelectInput>
               </Field>
               <Field label="Experience level">
                 <SelectInput
@@ -1097,7 +1167,7 @@ export default function NewRecruiterJobPage() {
                 ) : (
                   <CheckCircle2 className="h-4 w-4" />
                 )}
-                {submitting && submitMode === "publish" ? "Submitting..." : "Submit for Review"}
+                {submitting && submitMode === "publish" ? "Processing..." : "Publish"}
               </button>
               <button
                 type="submit"
@@ -1115,7 +1185,7 @@ export default function NewRecruiterJobPage() {
               </button>
             </div>
             <p className="mt-3 text-center text-xs text-slate-500">
-              Submission uses 1 job credit after backend validation. Drafts do not consume credits or appear publicly.
+              Most jobs and internships become active within 1 to 2 hours. One credit is used only when the post becomes live.
             </p>
           </div>
         </aside>

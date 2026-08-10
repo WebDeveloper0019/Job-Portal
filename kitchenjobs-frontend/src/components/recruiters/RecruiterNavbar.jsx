@@ -6,7 +6,7 @@ import Logo from "../common/Navbar/Logo";
 import RecruiterHeader from "./RecruiterHeader";
 import RecruiterMobileNav from "./RecruiterMobileNav";
 
-export default function RecruiterNavbar() {
+export default function RecruiterNavbar({ initialUser }) {
   return (
     <header
       className="
@@ -33,9 +33,9 @@ export default function RecruiterNavbar() {
 
           {/* Desktop */}
 
-          <RecruiterHeader />
+          <RecruiterHeader initialUser={initialUser} />
 
-          <RecruiterMobileNav />
+          <RecruiterMobileNav initialUser={initialUser} />
         </div>
       </div>
     </header>

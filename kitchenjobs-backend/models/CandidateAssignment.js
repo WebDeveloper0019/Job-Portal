@@ -9,6 +9,14 @@ const candidateAssignmentSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true, maxlength: 160 },
     instructions: { type: String, required: true, trim: true, maxlength: 5000 },
     dueAt: Date,
+    attachment: {
+      key: String,
+      url: String,
+      originalName: { type: String, trim: true, maxlength: 255 },
+      fileType: { type: String, trim: true, maxlength: 120 },
+      size: Number,
+      uploadedAt: Date,
+    },
     status: { type: String, enum: ["assigned", "submitted", "reviewed", "closed"], default: "assigned", index: true },
     submission: {
       response: { type: String, trim: true, maxlength: 5000 },

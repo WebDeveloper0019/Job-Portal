@@ -45,9 +45,15 @@ test("onboarding advances verification, profile, then completion", () => {
     ...modeSelected,
     verification: { status: "pending" },
   };
-  assert.equal(getRecruiterOnboardingStatus(submitted).nextStep, "complete");
+  assert.equal(getRecruiterOnboardingStatus(submitted).nextStep, "submitted");
 
-  const recruiter = { ...submitted };
+  const verified = {
+    ...submitted,
+    verification: { status: "verified" },
+  };
+  assert.equal(getRecruiterOnboardingStatus(verified).nextStep, "complete");
+
+  const recruiter = { ...verified };
   const synced = syncRecruiterOnboardingStatus(recruiter, new Date("2026-08-04T00:00:00Z"));
   assert.equal(synced.completed, true);
   assert.equal(recruiter.onboarding.requiredProfileCompleted, true);

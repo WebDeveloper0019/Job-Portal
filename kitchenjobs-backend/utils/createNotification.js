@@ -8,8 +8,36 @@ export const createNotification = async ({
   entityType = "system",
   entityId,
   actionUrl,
+  dedupe = false,
 }) => {
   if (!recipient) return null;
+
+  if (dedupe && entityId) {
+    return Notification.findOneAndUpdate(
+      {
+        recipient,
+        type,
+        entityType,
+        entityId,
+      },
+      {
+        $set: {
+          title,
+          message,
+          actionUrl,
+          isRead: false,
+          readAt: null,
+        },
+        $setOnInsert: {
+          recipient,
+          type,
+          entityType,
+          entityId,
+        },
+      },
+      { new: true, upsert: true, setDefaultsOnInsert: true }
+    );
+  }
 
   return Notification.create({
     recipient,

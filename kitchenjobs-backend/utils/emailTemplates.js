@@ -124,6 +124,19 @@ const greeting = (name) => `
   </p>
 `;
 
+const formatEmailDate = (value) => {
+  if (!value) return "";
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(value));
+  } catch {
+    return "";
+  }
+};
+
 const textParagraph = (value) => `
   <p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#4b5563">
     ${value}
@@ -222,6 +235,31 @@ export const newApplicationEmail = ({
       : undefined,
   });
 
+export const applicationMilestoneEmail = ({
+  recruiterName,
+  jobTitle,
+  applicationCount,
+  dashboardUrl,
+}) =>
+  layout({
+    eyebrow: "Application update",
+    title: `${applicationCount} applications received for ${jobTitle}`,
+    content: `
+      ${greeting(recruiterName || "Recruiter")}
+      ${textParagraph(
+        `Your opportunity has now received <strong style="color:#111827">${escapeHtml(
+          applicationCount
+        )}</strong> applications. Review candidates from your recruiter dashboard when you are ready.`
+      )}
+      ${textParagraph(
+        "We will avoid emailing you for every single application and send only important application-volume updates."
+      )}
+    `,
+    action: dashboardUrl
+      ? { label: "View applications", href: dashboardUrl }
+      : undefined,
+  });
+
 export const applicationStatusEmail = ({
   candidateName,
   jobTitle,
@@ -245,6 +283,125 @@ export const applicationStatusEmail = ({
       ? { label: "View applications", href: dashboardUrl }
       : undefined,
   });
+
+export const opportunityModerationEmail = ({
+  recruiterName,
+  jobTitle,
+  status,
+  note,
+  dashboardUrl,
+}) => {
+  const statusLabel =
+    status === "approved"
+      ? "Live"
+      : status === "needs_changes"
+        ? "Needs changes"
+        : status === "rejected"
+          ? "Not approved"
+          : status || "Updated";
+  const title =
+    status === "approved"
+      ? `${jobTitle} is now live`
+      : status === "needs_changes"
+        ? `${jobTitle} needs changes`
+        : status === "rejected"
+          ? `${jobTitle} was not approved`
+          : `${jobTitle} status updated`;
+
+  return layout({
+    eyebrow: "Publishing update",
+    title,
+    content: `
+      ${greeting(recruiterName || "there")}
+      ${textParagraph(
+        `Your opportunity status is now <strong style="color:#111827">${escapeHtml(statusLabel)}</strong>.`
+      )}
+      ${
+        status === "approved"
+          ? textParagraph("Candidates can now see and apply to this opportunity while it remains active.")
+          : textParagraph("Please check the admin note, make the required correction, and publish again when ready.")
+      }
+      ${note ? messageBlock("Admin note", note) : ""}
+    `,
+    action: dashboardUrl ? { label: "Open recruiter dashboard", href: dashboardUrl } : undefined,
+  });
+};
+
+export const accountStatusChangedEmail = ({
+  name,
+  status,
+  reason,
+  loginUrl,
+}) =>
+  layout({
+    eyebrow: "Account status",
+    title:
+      status === "blocked"
+        ? "Your KitchenJobs account has been blocked"
+        : "Your KitchenJobs account is active again",
+    content: `
+      ${greeting(name || "there")}
+      ${
+        status === "blocked"
+          ? textParagraph("Your KitchenJobs account access has been blocked by the admin team. Active sessions have been revoked.")
+          : textParagraph("Your KitchenJobs account has been unblocked. You can sign in again and continue using your workspace.")
+      }
+      ${reason ? messageBlock("Admin note", reason) : ""}
+    `,
+    action: status === "active" && loginUrl ? { label: "Sign in", href: loginUrl } : undefined,
+  });
+
+export const planUpdatedEmail = ({
+  name,
+  accountType,
+  planName,
+  expiresAt,
+  plansUrl,
+}) =>
+  layout({
+    eyebrow: "Plan updated",
+    title: `Your ${accountType} plan has been updated`,
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(
+        `Admin has updated your ${escapeHtml(accountType)} plan to <strong style="color:#111827">${escapeHtml(planName || "Free")}</strong>.`
+      )}
+      ${expiresAt ? textParagraph(`Plan access is active until <strong style="color:#111827">${escapeHtml(formatEmailDate(expiresAt))}</strong>.`) : ""}
+    `,
+    action: plansUrl ? { label: "View plans", href: plansUrl } : undefined,
+  });
+
+export const refundStatusEmail = ({
+  name,
+  accountType,
+  planName,
+  amount,
+  currency = "INR",
+  status,
+  note,
+  billingUrl,
+}) => {
+  const statusLabel =
+    status === "approved"
+      ? "approved and pending gateway settlement"
+      : status === "settled"
+        ? "settled"
+        : "rejected";
+
+  return layout({
+    eyebrow: "Refund update",
+    title: `Your refund request is ${statusLabel}`,
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(
+        `Your ${escapeHtml(accountType)} refund request${planName ? ` for <strong style="color:#111827">${escapeHtml(planName)}</strong>` : ""} is now <strong style="color:#111827">${escapeHtml(statusLabel)}</strong>.`
+      )}
+      ${amount ? detailsTable([["Amount", `${currency.toUpperCase()} ${Number(amount).toLocaleString("en-IN")}`]]) : ""}
+      ${note ? messageBlock("Admin note", note) : ""}
+    `,
+    action: billingUrl ? { label: "Open billing", href: billingUrl } : undefined,
+  });
+};
 
 const formatInterviewDate = (value) => {
   if (!value) return "";
@@ -348,6 +505,74 @@ export const welcomeEmail = ({ name, role, dashboardUrl }) =>
     `,
     action: dashboardUrl
       ? { label: "Open dashboard", href: dashboardUrl }
+      : undefined,
+  });
+
+export const recruiterVerificationApprovedEmail = ({
+  name,
+  companyName,
+  dashboardUrl,
+}) =>
+  layout({
+    eyebrow: "Verification approved",
+    title: "Your recruiter account is verified",
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(
+        `Your company verification${companyName ? ` for <strong style="color:#111827">${escapeHtml(companyName)}</strong>` : ""} has been approved. You can now access your recruiter dashboard and hiring tools.`
+      )}
+      ${textParagraph(
+        "You can publish opportunities, manage applicants, and continue from your recruiter workspace."
+      )}
+    `,
+    action: dashboardUrl
+      ? { label: "Open recruiter dashboard", href: dashboardUrl }
+      : undefined,
+  });
+
+export const recruiterVerificationRejectedEmail = ({
+  name,
+  companyName,
+  reason,
+  onboardingUrl,
+}) =>
+  layout({
+    eyebrow: "Verification update",
+    title: "Your recruiter verification needs changes",
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(
+        `We reviewed your company verification${companyName ? ` for <strong style="color:#111827">${escapeHtml(companyName)}</strong>` : ""}, but it needs a correction before approval.`
+      )}
+      ${reason ? messageBlock("Reason", reason) : ""}
+      ${textParagraph(
+        "Please update the required details or documents from your onboarding page and submit again."
+      )}
+    `,
+    action: onboardingUrl
+      ? { label: "Update verification", href: onboardingUrl }
+      : undefined,
+  });
+
+export const recruiterVerificationUpdateEnabledEmail = ({
+  name,
+  companyName,
+  onboardingUrl,
+}) =>
+  layout({
+    eyebrow: "Edit access enabled",
+    title: "You can update your verification details",
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(
+        `Admin has enabled one-time verification edit access${companyName ? ` for <strong style="color:#111827">${escapeHtml(companyName)}</strong>` : ""}.`
+      )}
+      ${textParagraph(
+        "Please update your company verification details or documents and submit them again when ready."
+      )}
+    `,
+    action: onboardingUrl
+      ? { label: "Open onboarding", href: onboardingUrl }
       : undefined,
   });
 

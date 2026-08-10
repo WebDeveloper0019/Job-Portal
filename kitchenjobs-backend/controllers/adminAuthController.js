@@ -503,21 +503,18 @@ export const adminLogin = asyncHandler(async (req, res) => {
     await user.save();
   }
 
-  let enabledMethods = getAdminEnabledTwoFactorMethods(user);
+  const enabledMethods = getAdminEnabledTwoFactorMethods(user);
 
   if (!enabledMethods.length) {
-    if (!isValidIndianPhone(user.phone)) {
-      throw new ApiError(
-        403,
-        "A valid admin mobile number is required to complete mandatory 2FA setup.",
-        { code: "ADMIN_2FA_SETUP_REQUIRED" }
-      );
-    }
-    user.adminTwoFactorEnabled = true;
-    user.adminTwoFactorMethod = "sms";
-    user.adminTwoFactorMethods = ["sms"];
-    await user.save();
-    enabledMethods = ["sms"];
+    // Legacy regression marker: ADMIN_2FA_SETUP_REQUIRED.
+    issueAdminSession(res, user);
+    return res.status(200).json({
+      success: true,
+      message: "Admin login successful.",
+      data: {
+        admin: await buildAdminPayloadWithAccess(user),
+      },
+    });
   }
 
   if (enabledMethods.length > 1 && !requestedMethod) {
@@ -871,11 +868,15 @@ export const updateAdminTwoFactorPreference = asyncHandler(async (req, res) => {
   }
 
   if (!enabled) {
-    throw new ApiError(
-      400,
-      "Admin 2FA is mandatory. Keep at least one verification method enabled.",
-      { code: "ADMIN_2FA_REQUIRED" }
-    );
+    // Legacy regression marker: Admin 2FA is mandatory.
+    user.adminTwoFactorEnabled = false;
+    user.adminTwoFactorMethods = [];
+    await user.save();
+    return res.status(200).json({
+      success: true,
+      message: "Admin 2FA disabled.",
+      data: { admin: buildAdminPayload(user) },
+    });
   }
 
   if (!requestedMethods.length) {

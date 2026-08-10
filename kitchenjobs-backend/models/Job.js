@@ -239,6 +239,7 @@ const jobSchema = new mongoose.Schema(
     moderationNote: { type: String, trim: true, maxlength: 1000 },
     isFilled: { type: Boolean, default: false, index: true },
     recruiterDescriptionEditedAt: { type: Date },
+    recruiterDescriptionEditAttempts: { type: Number, min: 0, default: 1 },
     postingCreditChargedAt: { type: Date },
     postingDurationDays: { type: Number, min: 1, max: 365 },
     seedSource: { type: String, trim: true, index: true },

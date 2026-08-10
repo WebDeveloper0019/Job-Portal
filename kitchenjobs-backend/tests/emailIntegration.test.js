@@ -2,8 +2,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
+  accountStatusChangedEmail,
+  applicationMilestoneEmail,
   applicationStatusEmail,
   contactInquiryEmail,
+  opportunityModerationEmail,
+  planUpdatedEmail,
+  recruiterVerificationApprovedEmail,
+  recruiterVerificationRejectedEmail,
+  refundStatusEmail,
 } from "../utils/emailTemplates.js";
 import { validateInquiry } from "../utils/inquiryValidation.js";
 
@@ -34,6 +41,76 @@ test("application status email renders status and safely escapes notes", () => {
   assert.match(html, /Shortlisted/);
   assert.doesNotMatch(html, /<b>Bring documents<\/b>/);
   assert.match(html, /&lt;b&gt;Bring documents&lt;\/b&gt;/);
+});
+
+test("application milestone email summarizes bulk applications", () => {
+  const html = applicationMilestoneEmail({
+    recruiterName: "Riya",
+    jobTitle: "Commis Chef",
+    applicationCount: 20,
+    dashboardUrl: "https://kitchenjobs.in/recruiter/dashboard/job-id",
+  });
+
+  assert.match(html, /20 applications received for Commis Chef/);
+  assert.match(html, /avoid emailing you for every single application/);
+  assert.match(html, /View applications/);
+});
+
+test("recruiter verification emails render safely", () => {
+  const approved = recruiterVerificationApprovedEmail({
+    name: "Riya",
+    companyName: "Kitchen Crew",
+    dashboardUrl: "https://kitchenjobs.in/recruiter/dashboard",
+  });
+  const rejected = recruiterVerificationRejectedEmail({
+    name: "Riya",
+    companyName: "Kitchen Crew",
+    reason: "<b>GST document is unclear</b>",
+    onboardingUrl: "https://kitchenjobs.in/recruiter/onboarding",
+  });
+
+  assert.match(approved, /Your recruiter account is verified/);
+  assert.match(approved, /Open recruiter dashboard/);
+  assert.match(rejected, /Your recruiter verification needs changes/);
+  assert.doesNotMatch(rejected, /<b>GST document is unclear<\/b>/);
+  assert.match(rejected, /&lt;b&gt;GST document is unclear&lt;\/b&gt;/);
+});
+
+test("important transactional emails render status and escape notes", () => {
+  const moderation = opportunityModerationEmail({
+    recruiterName: "Riya",
+    jobTitle: "Commis Chef",
+    status: "needs_changes",
+    note: "<script>fix salary</script>",
+    dashboardUrl: "https://kitchenjobs.in/recruiter/dashboard",
+  });
+  const account = accountStatusChangedEmail({
+    name: "Riya",
+    status: "blocked",
+  });
+  const plan = planUpdatedEmail({
+    name: "Asha",
+    accountType: "candidate",
+    planName: "premium",
+    expiresAt: "2026-09-10T00:00:00.000Z",
+  });
+  const refund = refundStatusEmail({
+    name: "Asha",
+    accountType: "candidate",
+    planName: "premium",
+    amount: 999,
+    status: "rejected",
+    note: "<b>Outside refund window</b>",
+  });
+
+  assert.match(moderation, /Commis Chef needs changes/);
+  assert.doesNotMatch(moderation, /<script>fix salary<\/script>/);
+  assert.match(moderation, /&lt;script&gt;fix salary&lt;\/script&gt;/);
+  assert.match(account, /account has been blocked/);
+  assert.match(plan, /candidate plan has been updated/);
+  assert.match(refund, /refund request is rejected/);
+  assert.doesNotMatch(refund, /<b>Outside refund window<\/b>/);
+  assert.match(refund, /&lt;b&gt;Outside refund window&lt;\/b&gt;/);
 });
 
 test("email layout does not render a logo image", () => {

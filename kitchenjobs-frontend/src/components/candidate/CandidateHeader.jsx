@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Loader2,
   Crown,
+  MessageSquare,
 } from "lucide-react";
 
 import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
@@ -250,7 +251,14 @@ export default function CandidateHeader() {
               <div className="hidden md:block">
                 <CandidateLanguageSwitcher compact />
               </div>
-              <div className="hidden lg:block">
+              <div className="hidden items-center gap-2 lg:flex">
+                <Link
+                  href="/candidate/inbox"
+                  aria-label="Open messages"
+                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
+                >
+                  <MessageSquare className="h-5 w-5" />
+                </Link>
                 <DashboardNotificationButton activityHref="/notifications" />
               </div>
 

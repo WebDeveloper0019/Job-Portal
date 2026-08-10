@@ -3,6 +3,7 @@ import "./globals.css";
 import {
   plusJakarta,
   inter,
+  outfit,
 } from "@/lib/fonts";
 import NavigationWrapper from "@/components/common/NavigationWrapper";
 import AppProviders from "./providers";
@@ -43,6 +44,7 @@ export default async function RootLayout({
         className={`
           ${plusJakarta.variable}
           ${inter.variable}
+          ${outfit.variable}
           overflow-x-hidden
         `}
       >

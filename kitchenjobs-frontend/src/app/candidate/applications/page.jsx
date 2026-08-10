@@ -41,7 +41,6 @@ const statusTabs = [
   { label: "Offer", value: "offer" },
   { label: "Hired", value: "hired" },
   { label: "Rejected", value: "rejected" },
-  { label: "Withdrawn", value: "withdrawn" },
 ];
 
 const steps = [
@@ -67,7 +66,6 @@ const statusLabelKeys = {
   Rejected: "rejected",
   Shortlisted: "shortlisted",
   Hired: "Hired",
-  Withdrawn: "Withdrawn",
 };
 
 const formatDateTime = (value) => {
@@ -483,7 +481,7 @@ export default function CandidateApplicationsPage() {
                       {t("joinInterview")}
                     </a>
                   ) : null}
-                  {item.canWithdraw ? (
+                  {false && item.canWithdraw ? (
                     <button type="button" onClick={() => withdrawApplication(item)} disabled={withdrawBusy} className="inline-flex h-11 items-center justify-center rounded-xl border border-red-200 bg-white px-5 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60">
                       {withdrawBusy ? "Withdrawing..." : "Withdraw"}
                     </button>
@@ -601,7 +599,7 @@ export default function CandidateApplicationsPage() {
             {selectedApplication.coverNote ? <div className="mt-5"><h3 className="text-sm font-bold text-gray-900">Cover note</h3><p className="mt-2 rounded-2xl bg-orange-50 p-4 text-sm leading-6 text-gray-600">{selectedApplication.coverNote}</p></div> : null}
             {selectedApplication.screeningAnswers?.length ? <div className="mt-5"><h3 className="text-sm font-bold text-gray-900">Screening answers</h3><div className="mt-2 space-y-2">{selectedApplication.screeningAnswers.map((answer) => <div key={answer.questionId || answer.question} className="rounded-2xl border border-gray-100 p-4"><p className="text-xs font-semibold text-gray-500">{answer.question}</p><p className="mt-1 text-sm text-gray-800">{Array.isArray(answer.answer) ? answer.answer.join(", ") : String(answer.answer || "—")}</p></div>)}</div></div> : null}
             {selectedApplication.timeline?.length ? <div className="mt-5"><h3 className="text-sm font-bold text-gray-900">Timeline</h3><div className="mt-3 space-y-3 border-l-2 border-orange-100 pl-4">{selectedApplication.timeline.map((entry, index) => <div key={`${entry.status}-${entry.at}-${index}`}><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold text-gray-800">{entry.label}</p><time className="text-xs text-gray-400">{formatDateTime(entry.at)}</time></div>{entry.note ? <p className="mt-1 text-xs leading-5 text-gray-500">{entry.note}</p> : null}</div>)}</div></div> : null}
-            <div className="mt-6 flex flex-wrap justify-end gap-3"><Link href={selectedApplication.jobSlug ? `/jobs/${selectedApplication.jobSlug}` : "/jobs"} className="inline-flex h-11 items-center rounded-xl border border-orange-200 px-5 text-sm font-semibold text-orange-600">View job</Link>{selectedApplication.canWithdraw ? <button type="button" onClick={() => withdrawApplication(selectedApplication)} disabled={withdrawBusy} className="h-11 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white disabled:opacity-60">{withdrawBusy ? "Withdrawing..." : "Withdraw application"}</button> : null}</div>
+            <div className="mt-6 flex flex-wrap justify-end gap-3"><Link href={selectedApplication.jobSlug ? `/jobs/${selectedApplication.jobSlug}` : "/jobs"} className="inline-flex h-11 items-center rounded-xl border border-orange-200 px-5 text-sm font-semibold text-orange-600">View job</Link></div>
           </div>
         </div>
       ) : null}

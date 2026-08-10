@@ -13,15 +13,17 @@ const formatMonthYear = (value) => {
 const formatPeriod = (item) => {
   const start = formatMonthYear(item?.startDate);
   const end = item?.currentlyWorking ? "Present" : formatMonthYear(item?.endDate);
-  return [start, end].filter(Boolean).join(" – ");
+  return [start, end].filter(Boolean).join(" - ");
 };
 
 const formatEducationYears = (item) => {
   const end = item?.currentlyStudying ? "Present" : item?.endYear;
-  return [item?.startYear, end].filter(Boolean).join(" – ");
+  return [item?.startYear, end].filter(Boolean).join(" - ");
 };
 
 const humanize = (value) => String(value || "").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const displayStatusLabel = (application) =>
+  application?.status === "under_review" ? "Viewed" : application?.statusLabel || humanize(application?.status);
 
 const formatAnswer = (answer) => {
   if (Array.isArray(answer)) return answer.join(", ");
@@ -54,8 +56,8 @@ export default function ApplicantResumeSummary({ application, statusClass, forma
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-xl font-black tracking-tight text-slate-950">{candidate.name || "Candidate"}</h3>
-            <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass}`}>{application.statusLabel}</span>
-            {ranking ? <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-600">Match #{ranking.rank} · {ranking.matchScore}%</span> : null}
+            <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass}`}>{displayStatusLabel(application)}</span>
+            {ranking ? <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-600">Match #{ranking.rank} - {ranking.matchScore}%</span> : null}
           </div>
           <p className="mt-1 font-semibold text-slate-600">{candidate.headline || "Applicant profile"}</p>
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-slate-500 sm:text-sm">
@@ -70,11 +72,11 @@ export default function ApplicantResumeSummary({ application, statusClass, forma
       </header>
 
       <SummaryRow label="Experience">
-        {experience.length ? <div className="space-y-3">{experience.map((item, index) => <div key={item._id || `${item.title}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.title || "Role not added"}</p><p className="text-slate-600">{[item.company, item.city].filter(Boolean).join(" · ") || "Company not added"}</p></div>{formatPeriod(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatPeriod(item)}</p> : null}</div>)}</div> : <p className="text-slate-500">Fresher — no work experience added.</p>}
+        {experience.length ? <div className="space-y-3">{experience.map((item, index) => <div key={item._id || `${item.title}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.title || "Role not added"}</p><p className="text-slate-600">{[item.company, item.city].filter(Boolean).join(" - ") || "Company not added"}</p></div>{formatPeriod(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatPeriod(item)}</p> : null}</div>)}</div> : <p className="text-slate-500">Fresher - no work experience added.</p>}
       </SummaryRow>
 
       <SummaryRow label="Education">
-        {education.length ? <div className="space-y-3">{education.map((item, index) => <div key={item._id || `${item.course}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.course || humanize(item.level) || "Education"}</p><p className="text-slate-600">{[item.institute, item.city].filter(Boolean).join(" · ") || "Institute not added"}{item.score ? ` · ${item.score}` : ""}</p></div>{formatEducationYears(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatEducationYears(item)}</p> : null}</div>)}</div> : <p className="text-slate-500">Education not added.</p>}
+        {education.length ? <div className="space-y-3">{education.map((item, index) => <div key={item._id || `${item.course}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.course || humanize(item.level) || "Education"}</p><p className="text-slate-600">{[item.institute, item.city].filter(Boolean).join(" - ") || "Institute not added"}{item.score ? ` - ${item.score}` : ""}</p></div>{formatEducationYears(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatEducationYears(item)}</p> : null}</div>)}</div> : <p className="text-slate-500">Education not added.</p>}
       </SummaryRow>
 
       <SummaryRow label="Skills">
@@ -91,10 +93,15 @@ export default function ApplicantResumeSummary({ application, statusClass, forma
       ) : null}
 
       <footer className="flex flex-col gap-3 border-t border-slate-200 bg-white px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p className="text-xs font-semibold text-slate-500">Open the full application for contact details, projects, portfolio and the original résumé.</p>
-        <select disabled={updating} defaultValue="" onChange={(event) => { onStatusChange(event.target.value); event.target.value = ""; }} className="h-10 min-w-[190px] rounded-xl border border-orange-200 bg-white px-3 text-sm font-bold text-slate-700 outline-none focus:border-orange-400 disabled:opacity-60">
-          <option value="" disabled>Move candidate</option>
-          {statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/recruiter/applications/${application.id}?action=chat`} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-black text-slate-700 hover:bg-slate-50">Chat</Link>
+          <Link href={`/recruiter/applications/${application.id}?action=assignment`} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-black text-slate-700 hover:bg-slate-50">Assignment</Link>
+          <Link href={`/recruiter/applications/${application.id}?action=interview_scheduled`} className="inline-flex h-10 items-center rounded-xl border border-slate-200 px-3 text-sm font-black text-slate-700 hover:bg-slate-50">Interview</Link>
+          <Link href={`/recruiter/applications/${application.id}`} className="inline-flex h-10 items-center rounded-xl border border-orange-300 px-3 text-sm font-black text-orange-600 hover:bg-orange-50">View</Link>
+        </div>
+        <select disabled={updating} defaultValue="" onChange={(event) => { onStatusChange(event.target.value); event.target.value = ""; }} className="h-10 min-w-[170px] rounded-xl border border-orange-200 bg-white px-3 text-sm font-bold text-slate-700 outline-none focus:border-orange-400 disabled:opacity-60">
+          <option value="" disabled>Hire / Reject</option>
+          {statusOptions.filter(([value]) => ["hired", "rejected", "shortlisted", "viewed"].includes(value)).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </footer>
     </article>

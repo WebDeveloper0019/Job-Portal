@@ -7,7 +7,6 @@ import { apiFetch } from "@/lib/apiClient";
 import { addRecruiterCartItem } from "@/lib/recruiterCart";
 
 const money = (paise) => `₹${Math.round(Number(paise || 0) / 100).toLocaleString("en-IN")}`;
-const annualPrice = (monthly, explicit) => explicit || monthly * 10;
 const allowance = (value) => Number(value) >= 999999 ? "Unlimited" : Number(value || 0).toLocaleString("en-IN");
 const TALENT_POOL_PURCHASES_ENABLED = false;
 const featuresForPlan = (plan) => {
@@ -23,14 +22,10 @@ const featuresForPlan = (plan) => {
 
 const selectClass = "w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-semibold text-gray-800 outline-none focus:border-orange-400";
 
-function CycleToggle({ value, onChange }) {
+function MonthlyOnlyNotice() {
   return (
-    <div className="mx-auto flex w-fit rounded-xl border border-gray-200 bg-white p-1">
-      {["monthly", "annual"].map((cycle) => (
-        <button key={cycle} type="button" onClick={() => onChange(cycle)} className={`rounded-lg px-4 py-2 text-sm font-bold capitalize ${value === cycle ? "bg-gray-900 text-white" : "text-gray-600"}`}>
-          {cycle}{cycle === "annual" ? " · 2 months free" : ""}
-        </button>
-      ))}
+    <div className="mx-auto w-fit rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-700">
+      Monthly plans only
     </div>
   );
 }
@@ -78,7 +73,7 @@ function ProductCard({ title, price, originalPrice, offerLabel, suffix, children
 export default function PricingCatalog({ authenticated = false, currentPlan = "", currentPlanCycle = "" }) {
   const router = useRouter();
   const [catalog, setCatalog] = useState(null);
-  const [cycle, setCycle] = useState("monthly");
+  const cycle = "monthly";
   const [job, setJob] = useState({ jobCredits: 5, featuredCredits: 1, durationDays: 30, customQuestions: 3 });
   const [resume, setResume] = useState({ searches: 100, unlocks: 25 });
   const [ai, setAi] = useState({ credits: 100 });
@@ -103,7 +98,7 @@ export default function PricingCatalog({ authenticated = false, currentPlan = ""
   }, []);
 
   const pricing = catalog?.pricing;
-  const factor = cycle === "annual" ? 10 : 1;
+  const factor = 1;
   const jobPrice = pricing ? factor * (job.jobCredits * (pricing.jobCredit + pricing.duration[job.durationDays] + pricing.customQuestions[job.customQuestions]) + job.featuredCredits * pricing.featuredCredit) : 0;
   const resumePrice = pricing ? factor * (pricing.resumeSearches[resume.searches] + pricing.candidateUnlocks[resume.unlocks]) : 0;
   const aiPrice = pricing ? factor * pricing.aiCredits[ai.credits] : 0;
@@ -122,22 +117,21 @@ export default function PricingCatalog({ authenticated = false, currentPlan = ""
   };
 
   const jobPlans = (catalog?.products?.jobPlans || []).filter(
-    (plan) => plan.enabled && (cycle === "annual" ? plan.annualEnabled : plan.monthlyEnabled)
+    (plan) => plan.enabled && plan.monthlyEnabled
   );
   const options = catalog?.products;
-  const cycleLabel = cycle === "annual" ? "/year" : "/month";
-  const creditMultiplier = cycle === "annual" ? 12 : 1;
+  const cycleLabel = "/month";
 
   return (
     <div className="space-y-12">
-      <CycleToggle value={cycle} onChange={setCycle} />
+      <MonthlyOnlyNotice />
 
       <section>
         <div className="mb-5"><p className="text-sm font-bold uppercase tracking-wide text-orange-600">Job listing plans</p><h2 className="mt-1 text-2xl font-bold text-gray-900">Choose a ready-made plan</h2></div>
         <div className="grid gap-5 md:grid-cols-3">
           {jobPlans.map((plan) => {
-            const pricing = cycle === "annual" ? plan.annualPricing : plan.monthlyPricing;
-            const original = pricing?.originalAmount ?? (cycle === "annual" ? annualPrice(plan.monthlyAmount, plan.annualAmount) : plan.monthlyAmount);
+            const pricing = plan.monthlyPricing;
+            const original = pricing?.originalAmount ?? plan.monthlyAmount;
             const offerActive = Boolean(pricing?.offerApplied);
             const price = pricing?.amount ?? original;
             const isCurrent = String(currentPlan).toLowerCase() === plan.name.toLowerCase() && (!currentPlanCycle || currentPlanCycle === cycle);
@@ -160,7 +154,6 @@ export default function PricingCatalog({ authenticated = false, currentPlan = ""
               </div>
               <label className="block text-sm font-semibold text-gray-700">Listing duration<select className={`${selectClass} mt-1`} value={job.durationDays} onChange={(e) => setJob({ ...job, durationDays: Number(e.target.value) })}>{options.customJob.durationDays.map((value) => <option key={value} value={value}>{value} days</option>)}</select></label>
               <label className="block text-sm font-semibold text-gray-700">Custom questions per job<select className={`${selectClass} mt-1`} value={job.customQuestions} onChange={(e) => setJob({ ...job, customQuestions: Number(e.target.value) })}>{options.customJob.customQuestions.map((value) => <option key={value} value={value}>{value || "Default only"}</option>)}</select></label>
-              {cycle === "annual" ? <p className="text-xs text-gray-500">Includes {job.jobCredits * creditMultiplier} job credits for the year.</p> : null}
             </div>
           </ProductCard> : null}
 

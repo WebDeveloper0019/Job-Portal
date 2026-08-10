@@ -10,6 +10,7 @@ import {
   CreditCard,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Settings,
   ShieldCheck,
   User,
@@ -49,22 +50,25 @@ const workspaceLinks = [
   { name: "Plans", href: "/recruiter/billing" },
 ];
 
-export default function RecruiterHeader() {
+export default function RecruiterHeader({ initialUser }) {
   const router = useRouter();
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
+  const effectiveUser = user?.role === "recruiter" ? user : initialUser?.role === "recruiter" ? initialUser : null;
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [plan, setPlan] = useState(null);
-  const [accountMode, setAccountMode] = useState(user?.recruiterContext?.accountMode || "normal");
+  const [plan, setPlan] = useState(effectiveUser?.recruiterContext?.plan || null);
+  const [accountMode, setAccountMode] = useState(effectiveUser?.recruiterContext?.accountMode || "normal");
   const profileRef = useRef(null);
-  const isRecruiterLoggedIn = isAuthenticated && user?.role === "recruiter";
-  const displayName = user?.name || "Recruiter";
-  const displayEmail = user?.email || "Manage hiring, profile and job posts";
+  const isRecruiterLoggedIn =
+    (isAuthenticated && user?.role === "recruiter") || effectiveUser?.role === "recruiter";
+  const displayName = effectiveUser?.name || "Recruiter";
+  const displayEmail = effectiveUser?.email || "Manage hiring, profile and job posts";
   const avatarInitial = displayName.charAt(0).toUpperCase();
+  const onboardingIncomplete = isRecruiterLoggedIn && effectiveUser?.onboarding?.completed !== true;
   const planName = String(plan?.name || "Free").trim().toLowerCase();
   const hasPaidPlan = planName !== "" && planName !== "free";
-  const visibleProfileLinks = profileLinks.filter((item) => {
+  const visibleProfileLinks = onboardingIncomplete ? [] : profileLinks.filter((item) => {
     if (item.entitlement === "database") {
       return hasPaidPlan || Number(plan?.resumeSearchCredits || 0) > 0 || Number(plan?.candidateUnlocks || 0) > 0;
     }
@@ -73,9 +77,11 @@ export default function RecruiterHeader() {
     }
     return true;
   });
-  const visibleWorkspaceLinks = workspaceLinks.filter(
-    (item) => item.entitlement !== "interviews" || hasPaidPlan || Number(plan?.interviewCredits || 0) > 0
-  );
+  const visibleWorkspaceLinks = onboardingIncomplete
+    ? []
+    : workspaceLinks.filter(
+        (item) => item.entitlement !== "interviews" || hasPaidPlan || Number(plan?.interviewCredits || 0) > 0
+      );
 
   const handleLogout = async () => {
     try {
@@ -147,22 +153,34 @@ export default function RecruiterHeader() {
           })}
         </div>
 
-        <Link
-          href="/recruiter/jobs/new"
-          aria-current={pathname === "/recruiter/jobs/new" ? "page" : undefined}
-          className={`relative rounded-lg px-4 py-3 text-sm font-semibold transition ${
-            pathname === "/recruiter/jobs/new"
-              ? "text-[#F97316]"
-              : "text-slate-600 hover:bg-orange-50 hover:text-[#F97316]"
-          }`}
-        >
-          Post Job/Internship
-          {pathname === "/recruiter/jobs/new" ? (
-            <span className="absolute inset-x-3 -bottom-[18px] h-0.5 rounded-full bg-[#F97316]" />
-          ) : null}
-        </Link>
+        {!onboardingIncomplete ? (
+          <>
+            <Link
+              href="/recruiter/jobs/new"
+              aria-current={pathname === "/recruiter/jobs/new" ? "page" : undefined}
+              className={`relative rounded-lg px-4 py-3 text-sm font-semibold transition ${
+                pathname === "/recruiter/jobs/new"
+                  ? "text-[#F97316]"
+                  : "text-slate-600 hover:bg-orange-50 hover:text-[#F97316]"
+              }`}
+            >
+              Post Job/Internship
+              {pathname === "/recruiter/jobs/new" ? (
+                <span className="absolute inset-x-3 -bottom-[18px] h-0.5 rounded-full bg-[#F97316]" />
+              ) : null}
+            </Link>
 
-        <DashboardNotificationButton activityHref="/recruiter/notifications" />
+            <Link
+              href="/recruiter/messages"
+              aria-label="Open messages"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
+            >
+              <MessageSquare className="h-5 w-5" />
+            </Link>
+
+            <DashboardNotificationButton activityHref="/recruiter/notifications" />
+          </>
+        ) : null}
 
         <div ref={profileRef} className="relative">
           <button
@@ -188,8 +206,9 @@ export default function RecruiterHeader() {
                 <p className="mt-1 text-xs text-gray-500">{displayEmail}</p>
               </div>
 
-              <div className="max-h-[60vh] overflow-y-auto p-2">
-                {visibleProfileLinks.map((item) => {
+              {visibleProfileLinks.length ? (
+                <div className="max-h-[60vh] overflow-y-auto p-2">
+                  {visibleProfileLinks.map((item) => {
                   const Icon = item.icon;
                   const itemName = accountMode === "normal" && item.normalName ? item.normalName : item.name;
 
@@ -204,8 +223,9 @@ export default function RecruiterHeader() {
                       {itemName}
                     </Link>
                   );
-                })}
-              </div>
+                  })}
+                </div>
+              ) : null}
 
               <div className="border-t border-gray-100 p-2">
                 <button

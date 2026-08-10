@@ -1,5 +1,19 @@
 const clean = (value) => String(value || "").trim();
 
+export const getPincodeError = (pincode, country = "India") => {
+  const value = clean(pincode);
+  const normalizedCountry = clean(country).toLowerCase();
+
+  if (!value) return "Pincode is required.";
+  if (normalizedCountry === "india" && !/^[1-9][0-9]{5}$/.test(value)) {
+    return "Enter a valid 6-digit Indian pincode.";
+  }
+  if (normalizedCountry !== "india" && !/^[A-Za-z0-9][A-Za-z0-9 -]{2,11}$/.test(value)) {
+    return "Enter a valid postal code.";
+  }
+  return "";
+};
+
 const allowedBusinessTypes = new Set([
   "hotel",
   "restaurant",
@@ -29,7 +43,8 @@ export const getRequiredRecruiterProfileErrors = (recruiter = {}) => {
   if (!clean(address.city)) errors["address.city"] = "Hiring city is required.";
   if (!clean(address.state)) errors["address.state"] = "State is required.";
   if (!clean(address.country)) errors["address.country"] = "Country is required.";
-  if (!clean(address.pincode)) errors["address.pincode"] = "Pincode is required.";
+  const pincodeError = getPincodeError(address.pincode, address.country);
+  if (pincodeError) errors["address.pincode"] = pincodeError;
 
   return errors;
 };
@@ -38,9 +53,10 @@ export const getRecruiterOnboardingStatus = (recruiter = {}) => {
   const hiringModeSelected = recruiter.onboarding?.hiringModeSelected === true;
   const verificationStatus = clean(recruiter.verification?.status) || "not_started";
   const verificationSubmitted = ["pending", "verified"].includes(verificationStatus);
+  const verificationApproved = verificationStatus === "verified";
   const requiredProfileCompleted =
     Object.keys(getRequiredRecruiterProfileErrors(recruiter)).length === 0;
-  const completed = hiringModeSelected && verificationSubmitted && requiredProfileCompleted;
+  const completed = hiringModeSelected && verificationApproved && requiredProfileCompleted;
 
   return {
     hiringModeSelected,
@@ -52,6 +68,8 @@ export const getRecruiterOnboardingStatus = (recruiter = {}) => {
       ? "hiring_mode"
       : !verificationSubmitted
       ? "verification"
+      : !verificationApproved
+      ? "submitted"
       : !requiredProfileCompleted
         ? "profile"
         : "complete",

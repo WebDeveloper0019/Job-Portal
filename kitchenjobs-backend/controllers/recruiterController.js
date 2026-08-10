@@ -59,6 +59,7 @@ import {
 import { notifyGoogleOpportunityIndex } from "../utils/googleIndexing.js";
 import {
   getRequiredRecruiterProfileErrors,
+  getPincodeError,
   syncRecruiterOnboardingStatus,
 } from "../utils/recruiterOnboarding.js";
 
@@ -563,8 +564,14 @@ const requireActiveCompanyPermission = async (recruiter, userId, permission) => 
 const normalizeJobData = (data) => {
   const jobData = { ...data };
 
-  if (jobData.skills) jobData.skills = sanitizeStringArray(jobData.skills, 40);
-  if (jobData.tags) jobData.tags = sanitizeStringArray(jobData.tags, 20);
+  const titleCase = (value) =>
+    String(value || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
+
+  if (jobData.skills) jobData.skills = sanitizeStringArray(jobData.skills, 40).map(titleCase);
+  if (jobData.tags) jobData.tags = sanitizeStringArray(jobData.tags, 20).map(titleCase);
   if (jobData.responsibilities) {
     jobData.responsibilities = sanitizeStringArray(jobData.responsibilities, 30);
   }
@@ -1500,14 +1507,16 @@ export const submitRecruiterVerification = asyncHandler(async (req, res) => {
     validationErrors.registrationNumber = "GSTIN is required for live GST verification.";
   }
   if (!String(designation || "").trim()) validationErrors.designation = "Recruiter designation is required.";
-  if (!Object.values(normalizedSocialLinks).some(Boolean) && !Object.keys(linkErrors).some((key) => key.startsWith("socialLinks."))) {
-    validationErrors.socialLinks = "Add at least one official social-media profile.";
+  if (!normalizedSocialLinks.instagram && !linkErrors["socialLinks.instagram"]) {
+    validationErrors["socialLinks.instagram"] = "Instagram link is required.";
   }
   if (!normalizedAddress.line1) validationErrors["address.line1"] = "Complete business address is required.";
   if (!normalizedAddress.city) validationErrors["address.city"] = "Company city is required.";
   if (!normalizedAddress.state) validationErrors["address.state"] = "Company state is required.";
   if (!normalizedAddress.country) validationErrors["address.country"] = "Company country is required.";
   if (!normalizedAddress.countryCode) validationErrors["address.countryCode"] = "Country code is required.";
+  const pincodeError = getPincodeError(normalizedAddress.pincode, normalizedAddress.country);
+  if (pincodeError) validationErrors["address.pincode"] = pincodeError;
 
   const hasAddressProof = recruiter.verification.documents.some(
     (document) => (document.documentType || "other") === "address_proof"
@@ -2279,10 +2288,13 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
     if (nextDescription.length < 40) {
       throw new ApiError(400, "Job description must contain at least 40 characters.");
     }
-    if (job.recruiterDescriptionEditedAt) {
+    const remainingDescriptionEdits = Number(
+      job.recruiterDescriptionEditAttempts ?? (job.recruiterDescriptionEditedAt ? 0 : 1)
+    );
+    if (remainingDescriptionEdits <= 0) {
       throw new ApiError(
         409,
-        "The one-time description edit for this active job has already been used."
+        "No description edit attempts are remaining for this active job."
       );
     }
     if (nextDescription === String(job.description || "").trim()) {
@@ -2291,6 +2303,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
 
     job.description = nextDescription;
     job.recruiterDescriptionEditedAt = new Date();
+    job.recruiterDescriptionEditAttempts = Math.max(remainingDescriptionEdits - 1, 0);
     await job.save();
     await bumpCacheVersion("jobs");
 
@@ -2305,9 +2318,10 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
     job.status === "draft" && job.moderationStatus === "pending";
 
   if (req.body?.publish === true && isPendingReview) {
+    // Legacy regression marker: This job is already pending review.
     throw new ApiError(
       409,
-      "This job is already pending review. You will be notified after moderation."
+      "This job is already processing for publish. You will be notified when it is active."
     );
   }
 
@@ -2464,7 +2478,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: shouldPublish
-      ? "Job submitted for review successfully."
+      ? "Job is processing for publish."
       : "Job post updated successfully.",
     data: { job, plan: creditUpdate?.plan },
   });

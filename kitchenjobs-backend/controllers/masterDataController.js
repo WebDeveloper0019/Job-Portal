@@ -6,7 +6,7 @@ import { buildCacheKey, deleteCacheByPattern, getOrSetCache } from "../utils/cac
 import { masterDataDefaults } from "../utils/masterDataDefaults.js";
 import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
 
-const PUBLIC_TYPES = new Set(["country", "city", "institute", "company", "job_role", "skill"]);
+const PUBLIC_TYPES = new Set(["country", "state", "city", "institute", "company", "job_role", "skill"]);
 const ADMIN_TYPES = new Set(["country", "state", "city", "institute", "company", "job_role", "skill"]);
 let seedPromise = null;
 
@@ -240,14 +240,50 @@ export const getMasterCountries = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { countries: value } });
 });
 
-const searchMasterRecords = async ({ type, q, country, city, opportunityType, category, limit }) => {
+const searchMasterRecords = async ({ type, q, country, state, city, opportunityType, category, limit }) => {
   await ensureMasterDataSeeded();
+  if (type === "state") {
+    const filter = { type: "city", active: true, state: { $exists: true, $ne: "" } };
+    const keyword = getSafeSearchRegex(q, 80);
+    if (keyword) filter.state = keyword;
+    if (country) filter.country = getSafeSearchRegex(country, 100) || country;
+
+    const states = await MasterData.aggregate([
+      { $match: filter },
+      {
+        $group: {
+          _id: { state: "$state", country: "$country", countryCode: "$countryCode" },
+          priority: { $min: "$priority" },
+          verified: { $max: "$verified" },
+        },
+      },
+      { $sort: { priority: 1, "_id.state": 1 } },
+      { $limit: limit },
+    ]);
+
+    return states.map((item) => ({
+      id: `${item._id.country || ""}:${item._id.state}`,
+      type: "state",
+      name: item._id.state,
+      country: item._id.country || "",
+      countryCode: item._id.countryCode || "",
+      state: item._id.state,
+      city: "",
+      source: "system",
+      verified: Boolean(item.verified),
+      active: true,
+      priority: item.priority ?? 100,
+      metadata: {},
+    }));
+  }
+
   const filter = { type, active: true };
   const keyword = getSafeSearchRegex(q, 80);
   if (keyword) {
     filter.$or = [{ name: keyword }, { "metadata.aliases": keyword }];
   }
   if (country) filter.country = getSafeSearchRegex(country, 100) || country;
+  if (state && type !== "state") filter.state = getSafeSearchRegex(state, 100) || state;
   if (city && type !== "city") filter.city = getSafeSearchRegex(city, 100) || city;
 
   const fetchLimit = ["job_role", "skill"].includes(type) ? Math.max(limit * 10, 300) : limit;
@@ -319,13 +355,14 @@ export const searchMasterData = asyncHandler(async (req, res) => {
 
   const q = normalizeText(req.query.q, 80);
   const country = normalizeText(req.query.country, 100);
+  const state = normalizeText(req.query.state, 100);
   const city = normalizeText(req.query.city, 100);
   const opportunityType = ["job", "internship"].includes(req.query.opportunityType)
     ? req.query.opportunityType
     : "";
   const category = normalizeText(req.query.category, 40);
   const limit = normalizeLimit(req.query.limit, 10, 25);
-  const cacheKey = buildCacheKey("master-data:search:v3", { type, q, country, city, opportunityType, category, limit });
+  const cacheKey = buildCacheKey("master-data:search:v4", { type, q, country, state, city, opportunityType, category, limit });
 
   const { value, cacheStatus } = await getOrSetCache(
     cacheKey,
@@ -333,7 +370,7 @@ export const searchMasterData = asyncHandler(async (req, res) => {
       if (type === "company") {
         const [registeredCompanies, masterCompanies] = await Promise.all([
           searchRegisteredCompanies({ q, country, city, limit }),
-          searchMasterRecords({ type: "company", q, country, city, limit }),
+          searchMasterRecords({ type: "company", q, country, state, city, limit }),
         ]);
         const seen = new Set();
         return [...registeredCompanies, ...masterCompanies]
@@ -345,7 +382,7 @@ export const searchMasterData = asyncHandler(async (req, res) => {
           })
           .slice(0, limit);
       }
-      return searchMasterRecords({ type, q, country, city, opportunityType, category, limit });
+      return searchMasterRecords({ type, q, country, state, city, opportunityType, category, limit });
     },
     { ttlSeconds: 60 * 60 }
   );

@@ -7,6 +7,9 @@ export default async function RecruiterProtectedShell({ children, entitlement })
 
   if (!user) redirect("/recruiter");
   if (user.role !== "recruiter") redirect("/candidate/dashboard");
+  if (user.onboarding?.verificationSubmitted && user.onboarding?.completed !== true) {
+    redirect("/recruiter/onboarding/submitted");
+  }
   if (user.onboarding?.completed !== true) redirect("/recruiter/onboarding");
 
   const plan = user.recruiterContext?.plan || {};

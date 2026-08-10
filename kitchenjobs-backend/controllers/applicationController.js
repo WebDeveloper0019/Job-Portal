@@ -13,8 +13,8 @@ import { markJobEngagement } from "../services/jobAlerts/service.js";
 import { bumpCacheVersion } from "../utils/cache.js";
 import { sendEmailSafely } from "../utils/sendEmail.js";
 import {
+  applicationMilestoneEmail,
   applicationSubmittedEmail,
-  newApplicationEmail,
 } from "../utils/emailTemplates.js";
 import { getActiveCandidatePlan, getCandidateApplicationDayWindow } from "../utils/candidatePlans.js";
 
@@ -247,6 +247,9 @@ const getScreeningQuestions = (job) => {
 
   return [...defaultQuestions, ...uniqueCustomQuestions];
 };
+
+const shouldSendApplicationMilestoneEmail = (count) =>
+  count >= 20 && count % 20 === 0;
 
 const normalizeQuestionText = (value) => String(value || "")
   .trim()
@@ -542,6 +545,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
 
   await markJobEngagement({ candidateUser: req.user._id, job: job._id, type: "applied" }).catch(() => null);
   await bumpCacheVersion("jobs");
+  const totalApplications = Number(job.applicationsCount || 0) + 1;
 
   if (job.postedBy?._id) {
     await createNotification({
@@ -558,40 +562,40 @@ export const applyToJob = asyncHandler(async (req, res) => {
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   const jobUrl = clientUrl ? `${clientUrl}/jobs/${job.slug}` : undefined;
 
-  await Promise.all([
-    sendEmailSafely(
+  await sendEmailSafely(
+    {
+      to: candidate.user.email,
+      subject: `Application submitted: ${job.title}`,
+      html: applicationSubmittedEmail({
+        name: candidate.user.name,
+        jobTitle: job.title,
+        companyName: job.company.name,
+        jobUrl,
+      }),
+      tags: [{ name: "category", value: "application_submitted" }],
+    },
+    "candidate application confirmation"
+  );
+
+  if (job.postedBy?.email && shouldSendApplicationMilestoneEmail(totalApplications)) {
+    await sendEmailSafely(
       {
-        to: candidate.user.email,
-        subject: `Application submitted: ${job.title}`,
-        html: applicationSubmittedEmail({
-          name: candidate.user.name,
+        to: job.postedBy.email,
+        subject: `${totalApplications} applications for ${job.title}`,
+        html: applicationMilestoneEmail({
+          recruiterName: job.postedBy.name,
           jobTitle: job.title,
-          companyName: job.company.name,
-          jobUrl,
+          applicationCount: totalApplications,
+          dashboardUrl: clientUrl
+            ? `${clientUrl}/recruiter/dashboard/${job._id}`
+            : undefined,
         }),
-        tags: [{ name: "category", value: "application_submitted" }],
+        tags: [{ name: "category", value: "application_milestone" }],
+        idempotencyKey: `application-milestone-${job._id}-${totalApplications}`,
       },
-      "candidate application confirmation"
-    ),
-    job.postedBy?.email
-      ? sendEmailSafely(
-          {
-            to: job.postedBy.email,
-            subject: `New application for ${job.title}`,
-            html: newApplicationEmail({
-              recruiterName: job.postedBy.name,
-              candidateName: candidate.user.name,
-              jobTitle: job.title,
-              dashboardUrl: clientUrl
-                ? `${clientUrl}/recruiter/dashboard/${job._id}`
-                : undefined,
-            }),
-            tags: [{ name: "category", value: "application_received" }],
-          },
-          "recruiter application notification"
-        )
-      : Promise.resolve(null),
-  ]);
+      "recruiter application milestone email"
+    );
+  }
 
   res.status(201).json({
     success: true,

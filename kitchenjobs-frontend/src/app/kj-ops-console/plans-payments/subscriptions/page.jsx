@@ -40,7 +40,7 @@ export default function AdminSubscriptionsPage() {
   const updateCandidatePlan = async (item) => {
     const name = window.prompt("Plan: free, pro or premium", String(item.plan?.name || "free").toLowerCase());
     if (!name) return;
-    const billingCycle = name.toLowerCase() === "free" ? "free" : window.prompt("Billing cycle: monthly or yearly", item.plan?.billingCycle || "monthly");
+    const billingCycle = name.toLowerCase() === "free" ? "free" : "monthly";
     if (!billingCycle) return;
     try { const response = await apiFetch(`/admin/subscriptions/candidates/${item.id}`, { method: "PATCH", body: JSON.stringify({ name, billingCycle }) }); const result = await readApiJson(response, "Unable to update candidate plan."); setSubscriptions((current) => current.map((row) => row.id === item.id ? { ...row, plan: result.data?.plan || row.plan } : row)); }
     catch (requestError) { setError(requestError.message || "Unable to update candidate plan."); }

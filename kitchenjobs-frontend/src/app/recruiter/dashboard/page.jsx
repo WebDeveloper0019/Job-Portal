@@ -260,14 +260,14 @@ export default function RecruiterDashboardPage() {
   const isVerified = recruiter.verificationStatus === "verified";
   const jobCredits = Number(recruiter.plan?.availableJobCredits ?? 0);
   const createJobHref = !isVerified
-    ? "/recruiter/verification"
+    ? "/recruiter/onboarding"
     : jobCredits <= 0
       ? "/recruiter/billing"
       : listingTab === "internships"
         ? "/recruiter/jobs/new?type=internship"
         : "/recruiter/jobs/new";
   const createJobLabel = !isVerified
-    ? "Complete Verification"
+    ? "Verification processing"
     : jobCredits <= 0
       ? "Buy Plan"
       : listingTab === "internships"
@@ -339,11 +339,11 @@ export default function RecruiterDashboardPage() {
 
           <div>
             <Link
-              href="/recruiter/verification"
+              href={isVerified ? "/recruiter/dashboard" : "/recruiter/onboarding"}
               className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${isVerified ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
             >
               <BadgeCheck size={16} />
-              {isVerified ? "Company verified" : "Verification pending"}
+              {isVerified ? "Company verified" : "Onboarding pending"}
             </Link>
           </div>
         </div>

@@ -1,7 +1,6 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
-import { Outfit } from "next/font/google";
 import { usePathname } from "next/navigation";
 import { SidebarProvider, useSidebar } from "@/context/SidebarContext";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -16,9 +15,7 @@ import {
 } from "@/lib/adminAccess";
 import "flatpickr/dist/flatpickr.css";
 
-const outfit = Outfit({
-  subsets: ["latin"],
-});
+const adminFontClassName = "font-outfit";
 
 function ShellContent({ children, initialAdmin }) {
   const { isExpanded, isHovered, isMobileOpen } = useSidebar();
@@ -73,7 +70,7 @@ function ShellContent({ children, initialAdmin }) {
 
   if (isCheckingAdmin || !canAccessRoute) {
     return (
-      <div className={`${outfit.className} grid min-h-screen place-items-center bg-slate-50 px-4`}>
+      <div className={`${adminFontClassName} grid min-h-screen place-items-center bg-slate-50 px-4`}>
         <div className="rounded-3xl border border-orange-100 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-orange-100 border-t-orange-500" />
           <p className="mt-4 text-sm font-bold text-slate-700">
@@ -85,7 +82,7 @@ function ShellContent({ children, initialAdmin }) {
   }
 
   return (
-    <div className={`${outfit.className} min-h-screen overflow-x-hidden xl:flex`}>
+    <div className={`${adminFontClassName} min-h-screen overflow-x-hidden xl:flex`}>
       <AppSidebar admin={admin} />
       <Backdrop />
 

@@ -34,21 +34,26 @@ validateRuntimeConfiguration();
 await connectDB();
 await validateMongoTransactionCapability();
 const valkeyClient = await connectValkey();
-startInterviewReminderScheduler();
-if (valkeyClient) {
-  startJobViewFlusher();
-  await startJobAlertWorkers();
+const backgroundWorkersEnabled = process.env.RUN_BACKGROUND_WORKERS !== "false";
+if (backgroundWorkersEnabled) {
+  startInterviewReminderScheduler();
+  if (valkeyClient) {
+    startJobViewFlusher();
+    await startJobAlertWorkers();
+  } else {
+    console.warn("Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only.");
+  }
+  startCandidatePlanOperations();
+  startInvoiceDeliveryScheduler();
+  startPrivacyOperations();
+  startCandidateAiOperations();
+  startAdminAuditOutbox();
+  startOfferReservationCleanup();
+  startPaymentReconciliation();
+  startJobExpiryOperations();
 } else {
-  console.warn("Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only.");
+  console.log("Background workers disabled for this web process.");
 }
-startCandidatePlanOperations();
-startInvoiceDeliveryScheduler();
-startPrivacyOperations();
-startCandidateAiOperations();
-startAdminAuditOutbox();
-startOfferReservationCleanup();
-startPaymentReconciliation();
-startJobExpiryOperations();
 
 const httpServer = createServer(app);
 

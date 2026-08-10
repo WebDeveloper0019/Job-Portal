@@ -322,7 +322,10 @@ export default function JobsPage() {
       setError("");
       const query = buildApiQuery(filters, keyword, sort);
 
-      apiFetch(`/jobs?${query.toString()}`, { signal: controller.signal })
+      apiFetch(`/jobs?${query.toString()}`, {
+        cache: "default",
+        signal: controller.signal,
+      })
         .then(async (response) => {
           const result = await response.json().catch(() => ({}));
           if (!response.ok) {
@@ -363,7 +366,9 @@ export default function JobsPage() {
 
     try {
       const query = buildApiQuery(filters, keyword, sort, nextCursor);
-      const response = await apiFetch(`/jobs?${query.toString()}`);
+      const response = await apiFetch(`/jobs?${query.toString()}`, {
+        cache: "default",
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         throw new Error(result.message || "Unable to load more jobs.");

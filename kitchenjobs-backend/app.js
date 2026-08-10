@@ -34,6 +34,19 @@ import { isValkeyReady } from "./config/valkey.js";
 import { isMongoTransactionReady } from "./config/mongoTransactionCapability.js";
 
 const app = express();
+const slowApiLogMs = Number(process.env.SLOW_API_LOG_MS || 750);
+const publicCacheableApiPrefixes = [
+  "/api/v1/jobs",
+  "/api/v1/companies/public",
+  "/api/v1/master-data",
+  "/api/v1/billing/recruiter-catalog",
+];
+
+const isPublicCacheableApiRequest = (req) =>
+  req.method === "GET" &&
+  publicCacheableApiPrefixes.some((prefix) =>
+    req.originalUrl.startsWith(prefix)
+  );
 
 const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS || 0);
 app.set("trust proxy", Number.isInteger(trustProxyHops) && trustProxyHops > 0
@@ -45,6 +58,27 @@ app.use(compression());
 app.use(cookieParser());
 app.use(verifiedProxyIp);
 app.use(requestContext);
+app.use((req, res, next) => {
+  const startedAt = process.hrtime.bigint();
+
+  res.on("finish", () => {
+    const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000;
+    if (req.originalUrl?.startsWith("/api/") && durationMs >= slowApiLogMs) {
+      console.warn(
+        JSON.stringify({
+          event: "slow_api_request",
+          method: req.method,
+          path: req.originalUrl,
+          status: res.statusCode,
+          durationMs: Math.round(durationMs),
+          requestId: req.id,
+        })
+      );
+    }
+  });
+
+  next();
+});
 
 app.use(
   cors({
@@ -89,7 +123,14 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 app.use(mongoSanitize());
 app.use(hpp());
 app.use("/api/v1", (req, res, next) => {
-  res.setHeader("Cache-Control", "private, no-store");
+  if (isPublicCacheableApiRequest(req)) {
+    res.setHeader(
+      "Cache-Control",
+      "public, max-age=30, s-maxage=60, stale-while-revalidate=300"
+    );
+  } else {
+    res.setHeader("Cache-Control", "private, no-store");
+  }
   next();
 });
 app.use("/api/v1", csrfMiddleware);

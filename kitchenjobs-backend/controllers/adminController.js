@@ -50,7 +50,16 @@ import {
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
 import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
-import { adminAccessEmail } from "../utils/emailTemplates.js";
+import {
+  accountStatusChangedEmail,
+  adminAccessEmail,
+  opportunityModerationEmail,
+  planUpdatedEmail,
+  recruiterVerificationApprovedEmail,
+  recruiterVerificationRejectedEmail,
+  recruiterVerificationUpdateEnabledEmail,
+  refundStatusEmail,
+} from "../utils/emailTemplates.js";
 import { syncRecruiterOnboardingStatus } from "../utils/recruiterOnboarding.js";
 import {
   isValidEmail,
@@ -576,6 +585,24 @@ export const updateAdminUserStatus = asyncHandler(async (req, res) => {
     metadata: { status, role: user.role },
   });
 
+  await sendEmailSafely(
+    {
+      to: user.email,
+      subject:
+        status === "blocked"
+          ? "Your KitchenJobs account has been blocked"
+          : "Your KitchenJobs account is active again",
+      html: accountStatusChangedEmail({
+        name: user.name,
+        status,
+        loginUrl: `${getClientUrl()}/login`,
+      }),
+      tags: [{ name: "category", value: `account_${status}` }],
+      idempotencyKey: `account-status-${user._id}-${status}-${Date.now()}`,
+    },
+    "account status email"
+  );
+
   res.status(200).json({
     success: true,
     message:
@@ -589,10 +616,23 @@ export const updateAdminUserStatus = asyncHandler(async (req, res) => {
 });
 
 export const approveRecruiterVerification = asyncHandler(async (req, res) => {
-  const recruiter = await Recruiter.findById(req.params.recruiterId);
+  const recruiter = await Recruiter.findById(req.params.recruiterId).populate(
+    "user",
+    "name email"
+  );
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter not found.");
+  }
+
+  if (recruiter.verification?.status === "verified" && !recruiter.verification?.updateAllowed) {
+    return res.status(200).json({
+      success: true,
+      message: "Recruiter verification is already approved.",
+      data: {
+        verification: recruiter.verification,
+      },
+    });
   }
 
   recruiter.verification.status = "verified";
@@ -619,8 +659,24 @@ export const approveRecruiterVerification = asyncHandler(async (req, res) => {
     message: "Your recruiter company verification has been approved.",
     entityType: "verification",
     entityId: recruiter._id,
-    actionUrl: "/recruiter/verification",
+    actionUrl: "/recruiter/dashboard",
+    dedupe: true,
   });
+
+  await sendEmailSafely(
+    {
+      to: recruiter.user?.email || recruiter.contactPerson?.email,
+      subject: "Your KitchenJobs recruiter account is verified",
+      html: recruiterVerificationApprovedEmail({
+        name: recruiter.user?.name || recruiter.contactPerson?.name,
+        companyName: recruiter.companyName,
+        dashboardUrl: `${getClientUrl()}/recruiter/dashboard`,
+      }),
+      tags: [{ name: "category", value: "recruiter_verification_approved" }],
+      idempotencyKey: `recruiter-verification-approved-${recruiter._id}`,
+    },
+    "recruiter verification approval email"
+  );
 
   res.status(200).json({
     success: true,
@@ -712,7 +768,10 @@ export const updateAdminUserContact = asyncHandler(async (req, res) => {
 });
 export const updateRecruiterVerificationAccess = asyncHandler(async (req, res) => {
   const allowed = req.body?.allowed === true;
-  const recruiter = await Recruiter.findById(req.params.recruiterId);
+  const recruiter = await Recruiter.findById(req.params.recruiterId).populate(
+    "user",
+    "name email"
+  );
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter not found.");
@@ -744,8 +803,24 @@ export const updateRecruiterVerificationAccess = asyncHandler(async (req, res) =
       message: "You can now update your company verification details and documents, then resubmit them for review.",
       entityType: "verification",
       entityId: recruiter._id,
-      actionUrl: "/recruiter/verification",
+      actionUrl: "/recruiter/onboarding",
+      dedupe: true,
     });
+
+    await sendEmailSafely(
+      {
+        to: recruiter.user?.email || recruiter.contactPerson?.email,
+        subject: "You can update your KitchenJobs verification details",
+        html: recruiterVerificationUpdateEnabledEmail({
+          name: recruiter.user?.name || recruiter.contactPerson?.name,
+          companyName: recruiter.companyName,
+          onboardingUrl: `${getClientUrl()}/recruiter/onboarding`,
+        }),
+        tags: [{ name: "category", value: "recruiter_verification_update_enabled" }],
+        idempotencyKey: `recruiter-verification-update-enabled-${recruiter._id}-${Date.now()}`,
+      },
+      "recruiter verification update access email"
+    );
   }
 
   res.status(200).json({
@@ -764,7 +839,10 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Rejection reason is required.");
   }
 
-  const recruiter = await Recruiter.findById(req.params.recruiterId);
+  const recruiter = await Recruiter.findById(req.params.recruiterId).populate(
+    "user",
+    "name email"
+  );
 
   if (!recruiter) {
     throw new ApiError(404, "Recruiter not found.");
@@ -795,8 +873,25 @@ export const rejectRecruiterVerification = asyncHandler(async (req, res) => {
     message: reason,
     entityType: "verification",
     entityId: recruiter._id,
-    actionUrl: "/recruiter/verification",
+    actionUrl: "/recruiter/onboarding",
+    dedupe: true,
   });
+
+  await sendEmailSafely(
+    {
+      to: recruiter.user?.email || recruiter.contactPerson?.email,
+      subject: "Your KitchenJobs recruiter verification needs changes",
+      html: recruiterVerificationRejectedEmail({
+        name: recruiter.user?.name || recruiter.contactPerson?.name,
+        companyName: recruiter.companyName,
+        reason,
+        onboardingUrl: `${getClientUrl()}/recruiter/onboarding`,
+      }),
+      tags: [{ name: "category", value: "recruiter_verification_rejected" }],
+      idempotencyKey: `recruiter-verification-rejected-${recruiter._id}-${Date.now()}`,
+    },
+    "recruiter verification rejection email"
+  );
 
   res.status(200).json({
     success: true,
@@ -1594,6 +1689,30 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
       entityId: job._id,
       actionUrl: `/recruiter/dashboard/${job._id}`,
     });
+
+    await sendEmailSafely(
+      {
+        to: job.postedBy.email,
+        subject:
+          job.moderationStatus === "approved"
+            ? `${job.title} is now live on KitchenJobs`
+            : job.moderationStatus === "needs_changes"
+              ? `${job.title} needs changes before publishing`
+              : job.moderationStatus === "rejected"
+                ? `${job.title} was not approved`
+                : `${job.title} status updated`,
+        html: opportunityModerationEmail({
+          recruiterName: job.postedBy.name,
+          jobTitle: job.title,
+          status: job.moderationStatus || job.status,
+          note: job.moderationNote,
+          dashboardUrl: `${getClientUrl()}/recruiter/dashboard`,
+        }),
+        tags: [{ name: "category", value: "opportunity_moderation" }],
+        idempotencyKey: `opportunity-moderation-${job._id}-${job.moderationStatus || job.status}-${Date.now()}`,
+      },
+      "opportunity moderation email"
+    );
   }
 
   await writeAdminAuditLog(req, {
@@ -2262,18 +2381,36 @@ export const getAdminSubscriptions = asyncHandler(async (req, res) => {
 });
 
 export const updateAdminCandidateSubscription = asyncHandler(async (req, res) => {
-  const candidate = await Candidate.findById(req.params.candidateId);
+  const candidate = await Candidate.findById(req.params.candidateId).populate(
+    "user",
+    "name email"
+  );
   if (!candidate) throw new ApiError(404, "Candidate subscription not found.");
   const name = String(req.body?.name || "").toLowerCase();
   if (!CANDIDATE_PLAN_CATALOG[name]) throw new ApiError(400, "Select a valid candidate plan.");
-  const billingCycle = name === "free" ? "free" : String(req.body?.billingCycle || "monthly").toLowerCase();
-  if (name !== "free" && !["monthly", "yearly"].includes(billingCycle)) throw new ApiError(400, "Select monthly or yearly billing.");
+  const billingCycle = name === "free" ? "free" : "monthly";
   const now = new Date();
   const suppliedExpiry = req.body?.expiresAt ? new Date(req.body.expiresAt) : null;
-  const expiresAt = name === "free" ? null : suppliedExpiry && Number.isFinite(suppliedExpiry.getTime()) ? suppliedExpiry : new Date(now.getTime() + (billingCycle === "yearly" ? 365 : 30) * 86400000);
+  const expiresAt = name === "free" ? null : suppliedExpiry && Number.isFinite(suppliedExpiry.getTime()) ? suppliedExpiry : new Date(now.getTime() + 30 * 86400000);
   candidate.plan = { name, billingCycle, startedAt: name === "free" ? null : now, expiresAt, cancellation: { status: "none" } };
   await candidate.save();
   await writeAdminAuditLog(req, { action: "candidate_subscription_updated", entityType: "Candidate", entityId: candidate._id, message: `Candidate plan changed to ${name}.`, metadata: { billingCycle, expiresAt } });
+  await sendEmailSafely(
+    {
+      to: candidate.user?.email,
+      subject: "Your KitchenJobs candidate plan has been updated",
+      html: planUpdatedEmail({
+        name: candidate.user?.name,
+        accountType: "candidate",
+        planName: name,
+        expiresAt,
+        plansUrl: `${getClientUrl()}/candidate/plans`,
+      }),
+      tags: [{ name: "category", value: "candidate_plan_updated" }],
+      idempotencyKey: `candidate-plan-updated-${candidate._id}-${Date.now()}`,
+    },
+    "candidate plan update email"
+  );
   res.json({ success: true, message: "Candidate subscription updated.", data: { plan: candidate.plan } });
 });
 
@@ -2366,6 +2503,31 @@ export const updateAdminCandidateRefund = asyncHandler(async (req, res) => {
 
   const action = decision === "approve" ? "candidate_refund_pending" : decision === "settle" ? "candidate_refund_settled" : "candidate_refund_rejected";
   await writeAdminAuditLog(req, { action, entityType: "CandidateTransaction", entityId: transaction._id, message: `Candidate refund ${decision}.`, metadata: { gatewayReference } });
+  const refundUser = await User.findById(transaction.user).select("name email").lean();
+  await sendEmailSafely(
+    {
+      to: refundUser?.email,
+      subject:
+        decision === "approve"
+          ? "Your KitchenJobs refund request is approved"
+          : decision === "settle"
+            ? "Your KitchenJobs refund has been settled"
+            : "Your KitchenJobs refund request was rejected",
+      html: refundStatusEmail({
+        name: refundUser?.name,
+        accountType: "candidate",
+        planName: transaction.planName,
+        amount: transaction.amount,
+        currency: transaction.currency,
+        status: decision === "approve" ? "approved" : decision === "settle" ? "settled" : "rejected",
+        note: transaction.refund?.adminNote,
+        billingUrl: `${getClientUrl()}/candidate/plans`,
+      }),
+      tags: [{ name: "category", value: `candidate_refund_${decision}` }],
+      idempotencyKey: `candidate-refund-${transaction._id}-${decision}-${Date.now()}`,
+    },
+    "candidate refund status email"
+  );
   const message = decision === "approve"
     ? "Candidate refund approved and marked pending. Settle it only after CCAvenue confirms the refund."
     : decision === "settle"
@@ -3826,6 +3988,32 @@ export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
           : "Refund request rejected.",
     metadata: { adminNote, gatewayReference },
   });
+
+  const refundUser = await User.findById(transaction.user).select("name email").lean();
+  await sendEmailSafely(
+    {
+      to: refundUser?.email,
+      subject:
+        action === "approve"
+          ? "Your KitchenJobs refund request is approved"
+          : action === "settle"
+            ? "Your KitchenJobs refund has been settled"
+            : "Your KitchenJobs refund request was rejected",
+      html: refundStatusEmail({
+        name: refundUser?.name,
+        accountType: "recruiter",
+        planName: transaction.planName,
+        amount: transaction.amount,
+        currency: transaction.currency,
+        status: action === "approve" ? "approved" : action === "settle" ? "settled" : "rejected",
+        note: transaction.refund?.adminNote,
+        billingUrl: `${getClientUrl()}/recruiter/billing`,
+      }),
+      tags: [{ name: "category", value: `recruiter_refund_${action}` }],
+      idempotencyKey: `recruiter-refund-${transaction._id}-${action}-${Date.now()}`,
+    },
+    "recruiter refund status email"
+  );
 
   res.status(200).json({
     success: true,
