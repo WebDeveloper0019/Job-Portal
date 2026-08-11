@@ -53,15 +53,18 @@ export default function RecruiterMessagesPage() {
 
   useEffect(() => {
     let active = true;
-    loadConversations()
-      .catch((requestError) => {
-        if (active) setError(requestError.message || "Unable to load messages.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+    const timer = window.setTimeout(() => {
+      loadConversations()
+        .catch((requestError) => {
+          if (active) setError(requestError.message || "Unable to load messages.");
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [loadConversations]);
 

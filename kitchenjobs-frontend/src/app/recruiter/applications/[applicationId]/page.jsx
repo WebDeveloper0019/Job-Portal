@@ -259,13 +259,28 @@ export default function RecruiterApplicationDetailPage() {
 
   useEffect(() => {
     if (!application) return;
-    const requestedAction = searchParams.get("action");
-    if (["chat", "assignment"].includes(requestedAction)) {
-      setActionModal(requestedAction);
-    }
-    if (requestedAction === "interview_scheduled") {
-      openStatusModal("interview_scheduled");
-    }
+    const timer = window.setTimeout(() => {
+      const requestedAction = searchParams.get("action");
+      if (["chat", "assignment"].includes(requestedAction)) {
+        setActionModal(requestedAction);
+      }
+      if (requestedAction === "interview_scheduled") {
+        setForm((current) => ({
+          ...current,
+          status: "interview_scheduled",
+          note: "",
+          scheduledAt: "",
+          meetingLink: "",
+          location: "",
+          interviewNotes: "",
+        }));
+        setMessage("");
+        setError("");
+        setBillingAction(false);
+        setActionModal("interview_scheduled");
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [application, searchParams]);
 
   const candidate = application?.candidate || {};

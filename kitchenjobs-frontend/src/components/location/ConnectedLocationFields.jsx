@@ -78,7 +78,7 @@ function SuggestionBox({ items, typedValue, onPick, getLabel, getMeta, emptyText
           onClick={() => onPick({ name: typedValue.trim(), custom: true })}
           className="block w-full rounded-lg px-3 py-2 text-left text-sm font-bold text-orange-600 hover:bg-orange-50"
         >
-          Use "{typedValue.trim()}"
+          Use &quot;{typedValue.trim()}&quot;
         </button>
       ) : null}
     </div>
@@ -110,12 +110,24 @@ export default function ConnectedLocationFields({
     [value]
   );
 
-  useEffect(() => setCountryQuery(value.country || DEFAULT_COUNTRY), [value.country]);
-  useEffect(() => setStateQuery(value.state || ""), [value.state]);
-  useEffect(() => setCityQuery(value.city || ""), [value.city]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCountryQuery(value.country || DEFAULT_COUNTRY), 0);
+    return () => window.clearTimeout(timer);
+  }, [value.country]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setStateQuery(value.state || ""), 0);
+    return () => window.clearTimeout(timer);
+  }, [value.state]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setCityQuery(value.city || ""), 0);
+    return () => window.clearTimeout(timer);
+  }, [value.city]);
 
   useEffect(() => {
     let active = true;
+    const timers = timersRef.current;
     const loadCountries = async () => {
       try {
         const response = await apiFetch("/master-data/countries", { cache: "default" });
@@ -133,7 +145,7 @@ export default function ConnectedLocationFields({
     loadCountries();
     return () => {
       active = false;
-      Object.values(timersRef.current).forEach((timer) => window.clearTimeout(timer));
+      Object.values(timers).forEach((timer) => window.clearTimeout(timer));
     };
   }, []);
 
