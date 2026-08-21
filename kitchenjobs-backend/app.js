@@ -172,6 +172,8 @@ app.use(
     "/api/v1/auth/register/verify-otp",
     "/api/v1/auth/password/send-reset-otp",
     "/api/v1/auth/password/reset-with-otp",
+    "/api/v1/auth/password/replace-temporary",
+    "/api/v1/auth/password/change",
     "/api/v1/auth/phone/send-otp",
     "/api/v1/auth/phone/verify-otp",
   ],
@@ -216,12 +218,6 @@ app.get("/", (req, res) => {
     message: "KitchenJobs API running",
   });
 });
-
-
-// routes will come here
-// app.use("/api/v1/auth", authRoutes);
-// app.use("/api/v1/jobs", jobRoutes);
-
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);
 

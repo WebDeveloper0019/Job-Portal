@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -31,6 +31,9 @@ import {
 import { LOCATION_OPTIONS } from "@/constants/jobFilters";
 import { StateMessage } from "@/components/ui/kitchen";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { stripExperienceLocale } from "@/lib/candidateLocale";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const cloneDefaults = () => ({
   ...DEFAULT_INTERNSHIP_FILTERS,
@@ -55,7 +58,7 @@ const readRouteState = (pathname) => {
     typeof window === "undefined" ? "" : window.location.search
   );
   const parsed = parseInternshipFilterPath(
-    params.get("prettyPath") || pathname
+    stripExperienceLocale(params.get("prettyPath") || pathname)
   );
   const value = (key) => parsed[key] ?? queryValue(params, key);
   const stipendMin = Number(value("stipendMin") ?? value("salaryMin"));
@@ -93,11 +96,12 @@ const serialize = (filters, keyword, sort) => ({
   sort: sort === "latest" ? undefined : sort,
 });
 
-const buildQuery = (filters, keyword, sort, cursor = "") => {
+const buildQuery = (filters, keyword, sort, cursor = "", language = "en") => {
   const query = new URLSearchParams({
     jobType: "internship",
     limit: "20",
     sort,
+    language,
   });
   const values = serialize(filters, keyword, sort);
   Object.entries(values).forEach(([key, value]) => {
@@ -119,6 +123,7 @@ function Autocomplete({
   showOnFocus = false,
   useLabel = false,
 }) {
+  const { t, language } = useCandidateLanguage();
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const search = value.trim().toLowerCase();
@@ -126,7 +131,7 @@ function Autocomplete({
     .filter(
       (option) =>
         (showOnFocus || search) &&
-        option.label.toLowerCase().includes(search)
+        (option.label.toLowerCase().includes(search) || translateOpportunityText(option.label, language).toLowerCase().includes(search))
     )
     .slice(0, 7);
 
@@ -167,12 +172,12 @@ function Autocomplete({
               }}
               className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-orange-50 hover:text-[#F97316]"
             >
-              {option.label}
+              {translateOpportunityText(option.label, language)}
             </button>
           ))}
           {!suggestions.length && search && (
             <p className="px-3 py-3 text-center text-xs text-gray-400">
-              No results found
+              {t("noResultsFound")}
             </p>
           )}
         </div>
@@ -182,6 +187,7 @@ function Autocomplete({
 }
 
 function InternshipCardActions({ internship }) {
+  const { t, localeHref } = useCandidateLanguage();
   const {
     authPrompt,
     busy,
@@ -189,7 +195,7 @@ function InternshipCardActions({ internship }) {
     saved,
     toggleSaved,
   } = useJobActions(internship.id, {
-    callbackUrl: `/internships/${internship.slug}`,
+    callbackUrl: localeHref(`/internships/${internship.slug}`),
   });
   return (
     <>
@@ -201,7 +207,7 @@ function InternshipCardActions({ internship }) {
           toggleSaved();
         }}
         disabled={busy === "save"}
-        aria-label={saved ? "Remove saved internship" : "Save internship"}
+        aria-label={t(saved ? "removeSavedInternship" : "saveInternship")}
         className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] hover:bg-orange-50"
       >
         <Bookmark size={18} className={saved ? "fill-current" : ""} />
@@ -215,6 +221,7 @@ function InternshipCardActions({ internship }) {
 }
 
 export default function InternshipsPage() {
+  const { t, language, localeHref } = useCandidateLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
@@ -255,7 +262,7 @@ export default function InternshipsPage() {
       Array.isArray(value) ? value.length : Boolean(value)
     );
     router.replace(
-      active ? buildInternshipFilterPath(values) : "/internships",
+      localeHref(active ? buildInternshipFilterPath(values) : "/internships"),
       { scroll: false }
     );
   };
@@ -272,7 +279,7 @@ export default function InternshipsPage() {
       setKeyword("");
       setHeroLocation("");
       setHeroDuration("");
-      router.replace("/internships", { scroll: false });
+      router.replace(localeHref("/internships"), { scroll: false });
     }
     return cleared;
   };
@@ -284,14 +291,14 @@ export default function InternshipsPage() {
       controller = new AbortController();
       setLoading(true);
       setError("");
-      apiFetch(`/jobs?${buildQuery(filters, keyword, sort)}`, {
+      apiFetch(`/jobs?${buildQuery(filters, keyword, sort, "", language)}`, {
         cache: "default",
         signal: controller.signal,
       })
         .then(async (response) => {
           const result = await response.json().catch(() => ({}));
           if (!response.ok) {
-            throw new Error(result.message || "Unable to load internships.");
+            throw new Error(result.message || t("internshipsLoadError"));
           }
           return result;
         })
@@ -305,7 +312,7 @@ export default function InternshipsPage() {
           setError(
             getUserSafeErrorMessage(
               requestError,
-              "Unable to load internships. Please try again."
+              t("internshipsLoadError")
             )
           );
           setInternships([]);
@@ -318,7 +325,7 @@ export default function InternshipsPage() {
       clearTimeout(timer);
       controller?.abort();
     };
-  }, [filters, keyword, ready, requestKey, sort]);
+  }, [filters, keyword, language, ready, requestKey, sort, t]);
 
   const loadMore = async () => {
     if (!nextCursor || loadingMore) return;
@@ -326,7 +333,7 @@ export default function InternshipsPage() {
     setError("");
     try {
       const response = await apiFetch(
-        `/jobs?${buildQuery(filters, keyword, sort, nextCursor)}`,
+        `/jobs?${buildQuery(filters, keyword, sort, nextCursor, language)}`,
         { cache: "default" }
       );
       const result = await response.json().catch(() => ({}));
@@ -344,7 +351,7 @@ export default function InternshipsPage() {
       setError(
         getUserSafeErrorMessage(
           requestError,
-          "Unable to load more internships. Please try again."
+          t("loadMoreInternshipsError")
         )
       );
     } finally {
@@ -378,22 +385,21 @@ export default function InternshipsPage() {
   );
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#F6FBFF]">
+    <main className="min-h-screen bg-[#F6FBFF]">
       <section className="border-b border-orange-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="relative overflow-visible rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
+          <div className="relative overflow-hidden rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
             <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
             <div className="relative z-10">
               <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
                 <Sparkles size={15} />
-                Hospitality Internship Search
+                {t("internshipSearch")}
               </div>
               <h1 className="mt-4 heading-font text-3xl font-bold tracking-tight text-[#1F2937] lg:text-4xl">
-                Launch your hospitality career
+                {t("findRightInternship")}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-                Discover paid, mentor-led kitchen, cloud kitchen, bakery, QSR and restaurant
-                internships from trusted hospitality employers.
+                {t("internshipsHeroDescription")}
               </p>
               <div className="mt-7 rounded-[24px] border border-orange-100 bg-white p-3 shadow-[0_18px_45px_rgba(249,115,22,0.08)]">
                 <div className="grid gap-3 lg:grid-cols-[1fr_220px_180px_130px]">
@@ -402,21 +408,21 @@ export default function InternshipsPage() {
                     value={keyword}
                     onChange={setKeyword}
                     options={INTERNSHIP_PROFILE_OPTIONS}
-                    placeholder="Internship profile or keyword"
+                    placeholder={t("internshipProfileKeyword")}
                   />
                   <Autocomplete
                     icon={MapPin}
                     value={heroLocation}
                     onChange={setHeroLocation}
                     options={LOCATION_OPTIONS}
-                    placeholder="Search location"
+                    placeholder={t("searchLocation")}
                   />
                   <Autocomplete
                     icon={CalendarDays}
                     value={heroDuration}
                     onChange={setHeroDuration}
                     options={INTERNSHIP_DURATION_OPTIONS}
-                    placeholder="Duration"
+                    placeholder={t("duration")}
                     showOnFocus
                     useLabel
                   />
@@ -425,7 +431,7 @@ export default function InternshipsPage() {
                     onClick={runSearch}
                     className="rounded-2xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
                   >
-                    Search
+                    {t("search")}
                   </button>
                 </div>
               </div>
@@ -438,12 +444,12 @@ export default function InternshipsPage() {
                 ].map(([label, department]) => (
                   <Link
                     key={department}
-                    href={buildInternshipFilterPath({
+                    href={localeHref(buildInternshipFilterPath({
                       departments: [department],
-                    })}
+                    }))}
                     className="rounded-full border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-orange-50 hover:text-[#F97316]"
                   >
-                    {label}
+                    {translateOpportunityText(label, language)}
                   </Link>
                 ))}
               </div>
@@ -463,43 +469,42 @@ export default function InternshipsPage() {
             <div className="rounded-[28px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-5 shadow-sm">
               <GraduationCap size={24} className="text-[#F97316]" />
               <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
-                Improve your selection chances
+                {t("improveSelectionChances")}
               </h3>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Complete your candidate profile and upload a current resume
-                before applying.
+                {t("completeProfileResumeBeforeApplying")}
               </p>
               <Link
-                href="/candidate/profile"
+                href={localeHref("/candidate/profile")}
                 className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white"
               >
-                Complete Profile
+                {t("completeProfile")}
               </Link>
             </div>
           </div>
         </aside>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <div className="rounded-[26px] border border-orange-100 bg-white p-5 shadow-sm">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                  Recommended internships
+                  {t("recommendedInternships")}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
                   {loading
-                    ? "Loading internships..."
-                    : `${internships.length}${hasMore ? "+" : ""} internships loaded`}
+                    ? t("loadingInternships")
+                    : t("internshipsLoaded", { count: `${internships.length}${hasMore ? "+" : ""}` })}
                 </p>
               </div>
-              <div className="flex gap-3">
+              <div className="flex min-w-0 flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => setMobileOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-orange-200 px-4 py-2.5 text-sm font-semibold text-[#F97316] lg:hidden"
                 >
                   <Filter size={17} />
-                  Filters
+                  {t("filters")}
                   {activeCount > 0 && (
                     <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#F97316] px-1 text-[10px] text-white">
                       {activeCount}
@@ -512,11 +517,11 @@ export default function InternshipsPage() {
                     setSort(event.target.value);
                     updateUrl(filters, keyword, event.target.value);
                   }}
-                  className="rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none"
+                  className="min-w-0 max-w-full flex-1 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none sm:flex-none"
                 >
-                  <option value="latest">Sort by: Latest</option>
-                  <option value="salary_high_to_low">Highest Stipend</option>
-                  <option value="most_relevant">Most Relevant</option>
+                  <option value="latest">{t("sortLatest")}</option>
+                  <option value="salary_high_to_low">{t("highestStipend")}</option>
+                  <option value="most_relevant">{t("mostRelevant")}</option>
                 </select>
               </div>
             </div>
@@ -525,15 +530,15 @@ export default function InternshipsPage() {
           {loading && (
             <StateMessage
               type="loading"
-              title="Loading internships"
-              description="Finding current hospitality internships from verified employers."
+              title={t("loadingInternships")}
+              description={t("findingMatchingInternships")}
             />
           )}
 
           {!loading && error && (
             <StateMessage
               type="error"
-              title="Internships could not be loaded"
+              title={t("internshipsLoadError")}
               description={error}
               action={
                 <button
@@ -541,7 +546,7 @@ export default function InternshipsPage() {
                   onClick={() => setRequestKey((current) => current + 1)}
                   className="kj-button-primary"
                 >
-                  Try again
+                  {t("tryAgain")}
                 </button>
               }
             />
@@ -550,15 +555,15 @@ export default function InternshipsPage() {
           {!loading && !error && !internships.length && (
             <StateMessage
               type="empty"
-              title="No internships match your search"
-              description="Try removing a few filters or searching for broader categories like kitchen cleaning, dishwashing, bakery, stewarding, QSR or hotel."
+              title={t("noInternshipsMatch")}
+              description={t("broaderInternshipSearch")}
               action={
                 <button
                   type="button"
                   onClick={() => clearFilters(true)}
                   className="kj-button-secondary"
                 >
-                  Clear filters
+                  {t("clearFilters")}
                 </button>
               }
             />
@@ -567,28 +572,25 @@ export default function InternshipsPage() {
           {!loading && !error && internships.map((internship) => (
             <Link
               key={internship.id}
-              href={`/internships/${internship.slug}`}
+              href={localeHref(`/internships/${internship.slug}`)}
               className="group block rounded-[30px] border border-orange-100 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_20px_55px_rgba(249,115,22,0.12)]"
             >
               <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex gap-4">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
-                    <Image
-                      src={internship.logo}
-                      alt={internship.company}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
+                    <CompanyLogo src={internship.logo} name={internship.company} sizes="64px" />
                   </div>
                   <div>
+                    <span className="mb-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-700">
+                      {t("internship")}
+                    </span>
                     <div className="flex flex-wrap items-center gap-3">
                       <h3 className="heading-font text-xl font-bold text-[#1F2937] group-hover:text-[#F97316]">
-                        {internship.title}
+                        {translateOpportunityText(internship.title, language)}
                       </h3>
                       {internship.certificateProvided && (
                         <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
-                          Certificate
+                          {t("certificate")}
                         </span>
                       )}
                     </div>
@@ -598,19 +600,19 @@ export default function InternshipsPage() {
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-gray-500">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={15} />
-                        {internship.location}
+                        {translateOpportunityText(internship.location, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays size={15} />
-                        {internship.duration || "Flexible duration"}
+                        {translateOpportunityText(internship.duration || "Flexible duration", language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        {internship.posted}
+                        {translateOpportunityText(internship.posted, language)}
                       </span>
                     </div>
                     <p className="mt-4 font-bold text-[#1F2937]">
-                      {internship.salary}
+                      {translateOpportunityText(internship.salary, language)}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {internship.tags?.map((tag) => (
@@ -618,7 +620,7 @@ export default function InternshipsPage() {
                           key={tag}
                           className="rounded-full bg-[#F6FBFF] px-3 py-1.5 text-xs font-semibold text-gray-500"
                         >
-                          {tag}
+                          {translateOpportunityText(tag, language)}
                         </span>
                       ))}
                     </div>
@@ -639,7 +641,7 @@ export default function InternshipsPage() {
                 disabled={loadingMore}
                 className="rounded-xl border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
               >
-                {loadingMore ? "Loading..." : "Load More Internships"}
+                {loadingMore ? t("loading") : t("loadMoreInternships")}
               </button>
             </div>
           )}

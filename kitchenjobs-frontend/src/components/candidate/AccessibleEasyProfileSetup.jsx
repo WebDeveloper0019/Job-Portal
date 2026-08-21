@@ -31,6 +31,7 @@ const SPOKEN_LANGUAGES = [
 ];
 
 const ROLE_CHOICES = [
+  { role: "Chef", image: "/images/simple-profile/roles/cook.png", task: "Lead the kitchen / kitchen sambhalna" },
   { role: "Cook", image: "/images/simple-profile/roles/cook.png", task: "Cook food / khana banana" },
   { role: "Waiter", image: "/images/simple-profile/roles/waiter.png", task: "Serve food / khana dena" },
   { role: "Kitchen Cleaner", image: "/images/simple-profile/roles/kitchen-cleaner.png", task: "Clean kitchen / safai" },
@@ -40,11 +41,12 @@ const ROLE_CHOICES = [
 ];
 
 const ROLE_IMAGE_GROUPS = [
-  [/waiter|steward|service/i, ROLE_CHOICES[1].image],
-  [/clean|housekeep/i, ROLE_CHOICES[2].image],
-  [/dish|utility|washer|scullery/i, ROLE_CHOICES[3].image],
-  [/helper|assistant|prep|vegetable|commis/i, ROLE_CHOICES[4].image],
-  [/pack|dispatch|delivery/i, ROLE_CHOICES[5].image],
+  [/chef|cook|commis|sous/i, ROLE_CHOICES[0].image],
+  [/waiter|steward|service/i, ROLE_CHOICES[2].image],
+  [/clean|housekeep/i, ROLE_CHOICES[3].image],
+  [/dish|utility|washer|scullery/i, ROLE_CHOICES[4].image],
+  [/helper|assistant|prep|vegetable/i, ROLE_CHOICES[5].image],
+  [/pack|dispatch|delivery/i, ROLE_CHOICES[6].image],
 ];
 
 const SALARY_CHOICES = [

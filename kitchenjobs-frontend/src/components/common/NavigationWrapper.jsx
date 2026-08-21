@@ -3,13 +3,17 @@
 import { usePathname } from "next/navigation";
 import Footer from "@/components/common/Footer/Footer";
 import Navbar from "@/components/common/Navbar/Navbar";
+import { isCandidateUiPath } from "@/lib/candidateLocale";
+import { isCandidateLinkedPublicPath } from "@/lib/candidateNavigation";
+import CandidateHeader from "@/components/candidate/CandidateHeader";
+import { CandidateDashboardProvider } from "@/components/candidate/CandidateDashboardProvider";
+import { useAppSelector } from "@/redux/hooks";
 
 export default function NavigationWrapper({ children }) {
   const pathname = usePathname();
+  const { hasHydrated, user } = useAppSelector((state) => state.auth);
 
-  const isCandidateDashboard =
-    pathname === "/candidate" || pathname.startsWith("/candidate/");
-
+  const isCandidateDashboard = isCandidateUiPath(pathname);
   const isRecruiterDashboard =
     pathname === "/recruiter" || pathname.startsWith("/recruiter/");
 
@@ -26,9 +30,24 @@ export default function NavigationWrapper({ children }) {
     isAdminDashboard ||
     isAdminAccessRoute;
 
+  const isCandidateLinkedPublicRoute = isCandidateLinkedPublicPath(pathname);
+
+  // A signed-in candidate should keep the same navigation context while
+  // following destinations exposed by the candidate header itself. Other
+  // public and role-specific routes retain their own navigation layouts.
+  const showCandidateHeader =
+    isCandidateLinkedPublicRoute &&
+    hasHydrated &&
+    user?.role === "candidate";
+
   return (
     <>
-      {!isDashboardRoute && <Navbar />}
+      {!isDashboardRoute && !showCandidateHeader && <Navbar />}
+      {showCandidateHeader ? (
+        <CandidateDashboardProvider>
+          <CandidateHeader />
+        </CandidateDashboardProvider>
+      ) : null}
 
       {children}
 

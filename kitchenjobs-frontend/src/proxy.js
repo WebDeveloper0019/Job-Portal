@@ -4,8 +4,19 @@ import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
 import { assertFrontendRuntimeConfiguration } from "@/lib/frontendRuntimeConfig.mjs";
+import { resolveLocalizedOpportunityRoute } from "@/lib/localizedOpportunityRoute";
+import { accessTokenNeedsRefresh } from "@/lib/sessionExpiry";
+import { isCandidateAllowedPath } from "@/lib/candidateNavigation";
+import {
+  CANDIDATE_LOCALE_COOKIE,
+  getCandidateLocaleFromPathname,
+  localizeCandidatePath,
+  localizeExperiencePath,
+  normalizeCandidateLocale,
+} from "@/lib/candidateLocale";
 
 let runtimeConfigurationValidated = false;
+const requestRefreshes = new Map();
 
 export async function proxy(request) {
   if (!runtimeConfigurationValidated) {
@@ -57,6 +68,61 @@ export async function proxy(request) {
     secure(NextResponse.redirect(new URL(path, request.url)));
   const notFound = () =>
     secure(NextResponse.rewrite(new URL("/__not-found", request.url)));
+
+  const candidateLocale = getCandidateLocaleFromPathname(pathname);
+  if (/^\/candidate(?:\/|$)/.test(pathname)) {
+    const locale = normalizeCandidateLocale(
+      request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value
+    );
+    const url = request.nextUrl.clone();
+    url.pathname = localizeCandidatePath(pathname, locale);
+    return secure(NextResponse.redirect(url));
+  }
+
+  if (/^\/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:\/|$)/.test(pathname)) {
+    const savedLocale = request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value;
+    if (savedLocale) {
+      const url = request.nextUrl.clone();
+      url.pathname = localizeExperiencePath(pathname, savedLocale);
+      return secure(NextResponse.redirect(url));
+    }
+  }
+
+  if (
+    candidateLocale &&
+    /^\/(?:en|hi|hinglish)\/(?:candidate|jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:\/|$)/.test(pathname)
+  ) {
+    const url = request.nextUrl.clone();
+    const localizedRoute = resolveLocalizedOpportunityRoute(pathname);
+    url.pathname = localizedRoute.pathname;
+    if (localizedRoute.prettyPath) {
+      url.searchParams.set("prettyPath", localizedRoute.prettyPath);
+    }
+    const response = NextResponse.rewrite(
+      url,
+      refreshedSession?.requestHeaders
+        ? { request: { headers: refreshedSession.requestHeaders } }
+        : undefined
+    );
+    response.cookies.set(CANDIDATE_LOCALE_COOKIE, candidateLocale, {
+      httpOnly: false,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 365,
+      path: "/",
+    });
+    return secure(response);
+  }
+
+  const requestUserRole = getRequestUserRole(request, refreshedSession?.user);
+  if (requestUserRole === "candidate" && !isCandidateAllowedPath(pathname)) {
+    return redirect(
+      localizeCandidatePath(
+        "/candidate/dashboard",
+        request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value
+      )
+    );
+  }
 
   if (
     pathname === "/" ||
@@ -170,9 +236,7 @@ const mergeCookieHeader = (cookieHeader = "", setCookieHeaders = []) => {
   return [...cookies.entries()].map(([name, value]) => `${name}=${value}`).join("; ");
 };
 
-export const refreshRequestSession = async (request) => {
-  if (request.cookies.get("kj_access_token")?.value) return null;
-  if (!request.cookies.get("kj_refresh_token")?.value) return null;
+const performRequestSessionRefresh = async (request) => {
   const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
   if (!backendUrl) return null;
 
@@ -211,16 +275,46 @@ export const refreshRequestSession = async (request) => {
     setCookieHeaders.push(...refreshCookies);
     cookieHeader = mergeCookieHeader(cookieHeader, refreshCookies);
 
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set("cookie", cookieHeader);
     return {
       user: refreshResult.data?.user || null,
-      requestHeaders,
+      cookieHeader,
       setCookieHeaders,
     };
   } catch {
     return null;
   }
+};
+
+export const refreshRequestSession = async (request) => {
+  const accessToken = request.cookies.get("kj_access_token")?.value || "";
+  const refreshToken = request.cookies.get("kj_refresh_token")?.value || "";
+  if (!accessTokenNeedsRefresh(accessToken) || !refreshToken) return null;
+
+  if (requestRefreshes.has(refreshToken)) {
+    const shared = await requestRefreshes.get(refreshToken);
+    if (!shared) return null;
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("cookie", shared.cookieHeader);
+    return { ...shared, requestHeaders };
+  }
+
+  if (requestRefreshes.size >= 100) {
+    requestRefreshes.delete(requestRefreshes.keys().next().value);
+  }
+  const refresh = performRequestSessionRefresh(request);
+  requestRefreshes.set(refreshToken, refresh);
+  void refresh.finally(() => {
+    setTimeout(() => {
+      if (requestRefreshes.get(refreshToken) === refresh) {
+        requestRefreshes.delete(refreshToken);
+      }
+    }, 2_000);
+  });
+  const result = await refresh;
+  if (!result) return null;
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("cookie", result.cookieHeader);
+  return { ...result, requestHeaders };
 };
 
 const getAuthenticatedDashboardPath = async (request, refreshedUser = null) => {
@@ -229,7 +323,10 @@ const getAuthenticatedDashboardPath = async (request, refreshedUser = null) => {
       ? refreshedUser.onboarding?.completed === true
         ? "/recruiter/dashboard"
         : "/recruiter/onboarding"
-      : "/candidate/dashboard";
+      : localizeCandidatePath(
+          "/candidate/dashboard",
+          request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value
+        );
   }
   const token = request.cookies.get("kj_access_token")?.value;
   const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
@@ -257,7 +354,10 @@ const getAuthenticatedDashboardPath = async (request, refreshedUser = null) => {
       ? user.onboarding?.completed === true
         ? "/recruiter/dashboard"
         : "/recruiter/onboarding"
-      : "/candidate/dashboard";
+      : localizeCandidatePath(
+          "/candidate/dashboard",
+          request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value
+        );
   } catch {
     return fallbackDashboardPath;
   }
@@ -272,8 +372,24 @@ const getDashboardPathFromAccessToken = (token = "") => {
     const decoded = JSON.parse(atob(base64));
 
     if (decoded.role === "recruiter") return "/recruiter/dashboard";
-    if (decoded.role === "candidate") return "/candidate/dashboard";
+    if (decoded.role === "candidate") return "/en/candidate/dashboard";
     return "";
+  } catch {
+    return "";
+  }
+};
+
+const getRequestUserRole = (request, refreshedUser = null) => {
+  if (refreshedUser?.role) return refreshedUser.role;
+
+  const token = request.cookies.get("kj_access_token")?.value || "";
+  if (!token || accessTokenNeedsRefresh(token)) return "";
+
+  try {
+    const [, payload] = token.split(".");
+    if (!payload) return "";
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64))?.role || "";
   } catch {
     return "";
   }

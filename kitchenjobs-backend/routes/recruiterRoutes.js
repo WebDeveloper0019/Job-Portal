@@ -56,7 +56,6 @@ import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import { scheduleRecruiterAccountDeletion } from "../controllers/accountDeletionController.js";
 import {
   createCandidateAssignment,
-  createOrUpdateOfferLetter,
   getRecruiterHiringInbox,
   getRecruiterHiringWorkspace,
   reviewCandidateAssignment,
@@ -185,10 +184,6 @@ router.post(
 router.patch(
   "/assignments/:assignmentId/review",
   reviewCandidateAssignment
-);
-router.put(
-  "/applications/:applicationId/offer",
-  createOrUpdateOfferLetter
 );
 router.patch("/applications/:applicationId/status", updateRecruiterApplicationStatus);
 router.patch(

@@ -8,7 +8,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-const popularTags = ["Chef", "Cook", "Bakery", "Hotel", "Barista"];
+const popularTags = ["Chef", "Sous Chef", "Commis Chef", "Cook", "Baker"];
 
 export default function HeroSection() {
   return (
@@ -20,16 +20,16 @@ export default function HeroSection() {
           <div>
             <div className="kj-eyebrow mb-6">
               <ChefHat size={16} />
-              India&apos;s Hospitality Career Platform
+              India&apos;s Kitchen Workforce Platform
             </div>
 
             <h1 className="kj-heading text-4xl leading-tight sm:text-5xl xl:text-6xl">
-              Find Your Dream <span className="kj-accent">Hospitality Job</span>
+              Find Your Next <span className="kj-accent">Kitchen Job</span>
             </h1>
 
             <p className="kj-body mt-6 max-w-xl text-lg">
-              Discover chef, cook, bakery, hotel, restaurant and cafe jobs from
-              leading hospitality brands across India.
+              Find chef, sous chef, commis chef, cook, baker, kitchen supervisor,
+              packing, helper, cleaner and dishwasher jobs across India.
             </p>
 
             <form action="/jobs" className="kj-card mt-8 bg-white/80 p-4 shadow-xl backdrop-blur-xl">
@@ -102,7 +102,7 @@ export default function HeroSection() {
           <div className="relative flex justify-center">
             <Image
               src="/images/hero-chef.png"
-              alt="KitchenJobs hospitality professional"
+              alt="Kitchen worker finding the right job"
               width={1200}
               height={1400}
               priority

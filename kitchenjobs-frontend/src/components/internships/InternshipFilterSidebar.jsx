@@ -9,8 +9,12 @@ import {
   POSTED_DATE_OPTIONS,
 } from "@/constants/jobFilters";
 import { INTERNSHIP_DURATION_OPTIONS } from "@/constants/internshipFilters";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
-const CheckboxGroup = ({ options, selected, onChange }) => (
+const CheckboxGroup = ({ options, selected, onChange }) => {
+  const { language } = useCandidateLanguage();
+  return (
   <div className="space-y-2.5">
     {options.map((option) => (
       <label
@@ -29,29 +33,31 @@ const CheckboxGroup = ({ options, selected, onChange }) => (
           }
           className="h-4 w-4 rounded border-orange-200 accent-[#F97316]"
         />
-        {option.label}
+        {translateOpportunityText(option.label, language)}
       </label>
     ))}
   </div>
-);
+  );
+};
 
 export function InternshipFilterContent({
   filters,
   onChange,
   idPrefix = "internship-desktop",
 }) {
+  const { t, language } = useCandidateLanguage();
   const update = (key, value) => onChange({ ...filters, [key]: value });
 
   return (
     <div>
-      <FilterSection title="Duration">
+      <FilterSection title={t("duration")}>
         <CheckboxGroup
           options={INTERNSHIP_DURATION_OPTIONS}
           selected={filters.durationBands}
           onChange={(value) => update("durationBands", value)}
         />
       </FilterSection>
-      <FilterSection title="Monthly Stipend">
+      <FilterSection title={t("monthlyStipend")}>
         <StipendRangeSlider
           valueMin={filters.stipendMin}
           valueMax={filters.stipendMax}
@@ -60,15 +66,15 @@ export function InternshipFilterContent({
           }
         />
       </FilterSection>
-      <FilterSection title="Hospitality Category">
+      <FilterSection title={t("kitchenTrainingCategory")}>
         <SearchableMultiSelect
           options={CATEGORY_OPTIONS}
           selected={filters.categories}
           onChange={(value) => update("categories", value)}
-          placeholder="Search category..."
+          placeholder={t("searchCategory")}
         />
       </FilterSection>
-      <FilterSection title="Posted Date">
+      <FilterSection title={t("postedDate")}>
         <div className="space-y-2.5">
           {POSTED_DATE_OPTIONS.map((option) => (
             <label
@@ -82,7 +88,7 @@ export function InternshipFilterContent({
                 onChange={() => update("postedDate", option.value)}
                 className="h-4 w-4 accent-[#F97316]"
               />
-              {option.label}
+              {translateOpportunityText(option.label, language)}
             </label>
           ))}
         </div>
@@ -96,15 +102,16 @@ export default function InternshipFilterSidebar({
   onChange,
   onClear,
 }) {
+  const { t } = useCandidateLanguage();
   return (
     <div className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="heading-font text-lg font-bold text-[#1F2937]">
-            Filters
+            {t("filters")}
           </h2>
           <p className="mt-1 text-xs text-gray-500">
-            Refine internship results
+            {t("refineInternships")}
           </p>
         </div>
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-orange-50 text-[#F97316]">
@@ -116,7 +123,7 @@ export default function InternshipFilterSidebar({
         onClick={onClear}
         className="mt-5 w-full rounded-xl border border-orange-200 px-4 py-2.5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
       >
-        Clear All Filters
+        {t("clearAllFilters")}
       </button>
       <div className="mt-2">
         <InternshipFilterContent filters={filters} onChange={onChange} />

@@ -20,7 +20,6 @@ const notificationSchema = new mongoose.Schema(
         "candidate_invite",
         "hiring_message",
         "candidate_assignment",
-        "offer_letter",
         "plan_expiry",
         "system",
       ],

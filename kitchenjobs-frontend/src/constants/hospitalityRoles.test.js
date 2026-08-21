@@ -41,6 +41,14 @@ test("job catalogue covers the complete kitchen workforce", () => {
   );
 });
 
+test("chef roles are presented before support roles", () => {
+  assert.match(HOSPITALITY_JOB_TITLES[0], /chef|commis|sous/i);
+  assert.ok(
+    HOSPITALITY_JOB_TITLES.indexOf("Executive Chef") <
+      HOSPITALITY_JOB_TITLES.indexOf("Kitchen Helper")
+  );
+});
+
 test("internship catalogue includes practical local-role training", () => {
   for (const title of [
     "Kitchen Helper Trainee",

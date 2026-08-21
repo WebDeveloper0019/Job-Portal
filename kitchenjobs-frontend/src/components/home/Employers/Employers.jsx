@@ -13,12 +13,13 @@ export default function Employers() {
           </div>
 
           <h2 className="kj-heading mt-5 text-3xl">
-            Hire chefs, cooks, hotel staff and restaurant teams faster.
+            Hire reliable kitchen workers for every level, faster.
           </h2>
 
           <p className="kj-body mt-4 max-w-2xl text-sm">
             Post jobs, review applications, shortlist candidates and schedule
-            interviews from one hospitality-focused hiring platform.
+            interviews for chefs, cooks, bakers, supervisors, production staff
+            and helpers from one kitchen-focused platform.
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">

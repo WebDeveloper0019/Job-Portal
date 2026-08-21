@@ -1,4 +1,6 @@
-﻿export const masterDataDefaults = [
+import { verifiedKitchenRoles, verifiedKitchenSkills } from "./verifiedKitchenMasterData.js";
+
+export const masterDataDefaults = [
   { type: "country", name: "India", countryCode: "IN", phoneCode: "+91", priority: 1, verified: true },
   { type: "country", name: "United Arab Emirates", countryCode: "AE", phoneCode: "+971", priority: 2, verified: true },
   { type: "country", name: "Qatar", countryCode: "QA", phoneCode: "+974", priority: 3, verified: true },
@@ -367,3 +369,12 @@
     "Front Office"
   ].map((name, index) => ({ type: "skill", name, priority: index + 1, verified: true })),
 ];
+
+const nonRoleDefaults = masterDataDefaults.filter(({ type }) => type !== "job_role" && type !== "skill");
+masterDataDefaults.splice(
+  0,
+  masterDataDefaults.length,
+  ...nonRoleDefaults,
+  ...verifiedKitchenRoles,
+  ...verifiedKitchenSkills
+);

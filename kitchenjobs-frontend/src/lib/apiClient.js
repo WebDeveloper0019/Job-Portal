@@ -102,6 +102,10 @@ export const apiFetch = async (path, options = {}) => {
 
     if (refreshed) {
       response = await fetchWithTimeout(apiPath(path), requestOptions);
+    } else if (refreshed === null) {
+      throw new Error(
+        "We could not renew your session because the connection was interrupted. Please try again."
+      );
     }
   }
 
@@ -157,22 +161,28 @@ const refreshSession = async () => {
         let response = await makeRefreshRequest();
         let result = await response.clone().json().catch(() => ({}));
 
-        if (response.status === 409 && result.code === "REFRESH_IN_PROGRESS") {
-          // Another tab owns refresh-token rotation. Give it time to publish the
-          // new HttpOnly cookies, then retry once instead of ending this session.
-          await wait(400);
+        for (const delay of [300, 600, 900]) {
+          if (response.status !== 409 || result.code !== "REFRESH_IN_PROGRESS") break;
+          // Another tab owns refresh-token rotation. Wait for the shared cookie
+          // jar to receive the rotated token, then try again without logging out.
+          await wait(delay);
           response = await makeRefreshRequest();
           result = await response.clone().json().catch(() => ({}));
+        }
 
-          if (response.status === 409 && result.code === "REFRESH_IN_PROGRESS") {
-            await wait(400);
-            return true;
-          }
+        if (response.status === 409 && result.code === "REFRESH_IN_PROGRESS") {
+          return null;
         }
 
         if (!response.ok || !result.success) {
-          await clearInvalidClientSession(response);
-          return false;
+          if (
+            response.status === 401 &&
+            invalidSessionCodes.has(result.code)
+          ) {
+            await clearInvalidClientSession(response);
+            return false;
+          }
+          return null;
         }
 
         if (result.data?.user) {
@@ -185,8 +195,9 @@ const refreshSession = async () => {
 
         return true;
       } catch {
-        clearClientSession({ code: "SESSION_REFRESH_FAILED" });
-        return false;
+        // Network timeouts and temporary backend failures are not proof that the
+        // refresh session is invalid. Preserve the signed-in UI and let retry win.
+        return null;
       } finally {
         refreshSessionPromise = null;
       }

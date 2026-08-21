@@ -493,7 +493,14 @@ export const interviewReminderEmail = ({
   });
 };
 
-export const welcomeEmail = ({ name, role, dashboardUrl }) =>
+export const welcomeEmail = ({
+  name,
+  role,
+  dashboardUrl,
+  temporaryPassword,
+  temporaryPasswordExpiresAt,
+  createPasswordUrl,
+}) =>
   layout({
     eyebrow: "Welcome to KitchenJobs",
     title: `Your ${role} account is ready`,
@@ -502,9 +509,19 @@ export const welcomeEmail = ({ name, role, dashboardUrl }) =>
       ${textParagraph(
         "Your account has been created successfully. Complete your profile to get the most from KitchenJobs."
       )}
+      ${temporaryPassword ? `
+        ${textParagraph(
+          `Use this one-time temporary password to create your own password. It expires on ${new Date(temporaryPasswordExpiresAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" })}.`
+        )}
+        <div style="margin:18px 0;padding:16px 18px;border:1px solid #fed7aa;border-radius:14px;background:#fff7ed;font-family:Consolas,Monaco,monospace;font-size:18px;font-weight:800;letter-spacing:0.04em;color:#9a3412;word-break:break-all">${escapeHtml(temporaryPassword)}</div>
+        ${textParagraph("Do not share this temporary password. It can be used only to create your personal password and becomes invalid immediately afterward.")}
+      ` : ""}
+      ${dashboardUrl && temporaryPassword ? `<p style="margin:18px 0 0"><a href="${escapeHtml(dashboardUrl)}" style="color:#f97316;font-weight:700">Open your dashboard</a></p>` : ""}
     `,
-    action: dashboardUrl
-      ? { label: "Open dashboard", href: dashboardUrl }
+    action: temporaryPassword && createPasswordUrl
+      ? { label: "Create my password", href: createPasswordUrl }
+      : dashboardUrl
+        ? { label: "Open dashboard", href: dashboardUrl }
       : undefined,
   });
 

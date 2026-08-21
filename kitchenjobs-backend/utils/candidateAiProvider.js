@@ -36,6 +36,15 @@ export const CANDIDATE_AI_SCHEMAS = Object.freeze({
           required: ["title", "company", "city", "duration", "description"],
         },
       },
+      internships: {
+        type: "ARRAY",
+        maxItems: 8,
+        items: {
+          type: "OBJECT",
+          properties: { title: string, company: string, city: string, duration: string, description: string },
+          required: ["title", "company", "city", "duration", "description"],
+        },
+      },
       education: {
         type: "ARRAY",
         maxItems: 5,
@@ -51,6 +60,18 @@ export const CANDIDATE_AI_SCHEMAS = Object.freeze({
         },
       },
       certifications: stringArray(10),
+      projects: {
+        type: "ARRAY",
+        maxItems: 8,
+        items: {
+          type: "OBJECT",
+          properties: { name: string, role: string, description: string, skills: stringArray(20), date: string },
+          required: ["name", "role", "description", "skills", "date"],
+        },
+      },
+      training: stringArray(20),
+      achievements: stringArray(20),
+      extracurricularActivities: stringArray(20),
     },
     required: [
       "headline",
@@ -61,6 +82,11 @@ export const CANDIDATE_AI_SCHEMAS = Object.freeze({
       "experience",
       "education",
       "certifications",
+      "internships",
+      "projects",
+      "training",
+      "achievements",
+      "extracurricularActivities",
     ],
   },
   coverLetter: {
@@ -134,6 +160,7 @@ const LOCAL_OUTPUT_SCHEMAS = new Map([
               .strict()
           )
           .max(6),
+        internships: z.array(z.object({ title: z.string(), company: z.string(), city: z.string(), duration: z.string(), description: z.string() }).strict()).max(8),
         education: z
           .array(
             z
@@ -147,6 +174,10 @@ const LOCAL_OUTPUT_SCHEMAS = new Map([
           )
           .max(5),
         certifications: zStringArray(10),
+        projects: z.array(z.object({ name: z.string(), role: z.string(), description: z.string(), skills: zStringArray(20), date: z.string() }).strict()).max(8),
+        training: zStringArray(20),
+        achievements: zStringArray(20),
+        extracurricularActivities: zStringArray(20),
       })
       .strict(),
   ],

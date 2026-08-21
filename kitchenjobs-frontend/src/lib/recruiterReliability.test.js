@@ -9,7 +9,8 @@ test("recruiter server navigation restores refresh-only sessions", async () => {
   const proxy = await source("../proxy.js");
   assert.match(proxy, /kj_refresh_token/);
   assert.match(proxy, /\/auth\/refresh/);
-  assert.match(proxy, /requestHeaders\.set\("cookie", cookieHeader\)/);
+  assert.match(proxy, /requestHeaders\.set\("cookie", shared\.cookieHeader\)/);
+  assert.match(proxy, /requestHeaders\.set\("cookie", result\.cookieHeader\)/);
   assert.match(proxy, /response\.headers\.append\("set-cookie", cookie\)/);
 });
 

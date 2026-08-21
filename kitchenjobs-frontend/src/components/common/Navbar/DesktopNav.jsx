@@ -35,23 +35,23 @@ export default function DesktopNav() {
           
           title="Jobs"
           menuData={JOBS_MENU}
-          rightTitle="Popular Roles"
+          rightTitle="Kitchen Roles"
           rightKey="featured"
-          browseText="Browse All Jobs"
+          browseText="Browse All Kitchen Jobs"
           browseHref="/jobs"
           secondaryText="View Hiring Companies"
           secondaryHref="/companies"
-          leftWidth="w-[240px]"
+          leftWidth="w-[220px]"
         />
 
         <MegaMenu
           title="Internships"
           menuData={INTERNSHIP_MENU}
-          rightTitle="Popular Internships"
+          rightTitle="Training Roles"
           rightKey="internships"
-          browseText="Browse All Internships"
+          browseText="Browse All Kitchen Training"
           browseHref="/internships"
-          leftWidth="w-[280px]"
+          leftWidth="w-[220px]"
         />
 
         <Link

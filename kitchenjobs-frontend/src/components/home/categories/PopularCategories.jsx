@@ -14,8 +14,8 @@ export default function PopularCategories() {
             align="center"
             eyebrow="Popular Categories"
             title="Explore jobs by"
-            accent="hospitality category"
-            description="Find opportunities tailored to your skills across hotels, restaurants, cafes, bakeries and cloud kitchens."
+            accent="kitchen role"
+            description="Explore chef roles first, followed by cooks, bakers, supervisors, packing teams, helpers and cleaners."
           />
         </div>
 

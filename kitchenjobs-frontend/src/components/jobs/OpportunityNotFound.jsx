@@ -1,16 +1,19 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import { ArrowRight, BriefcaseBusiness, Clock3, MapPin } from "lucide-react";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function OpportunityNotFound({
   type,
   similar = [],
 }) {
+  const { t, language, localeHref } = useCandidateLanguage();
   const isInternship = type === "internship";
   const listingHref = isInternship ? "/internships" : "/jobs";
-  const noun = isInternship ? "Internship" : "Job";
+  const noun = isInternship ? t("internship") : t("job");
 
   return (
     <main className="min-h-screen bg-[#F6FBFF]">
@@ -20,17 +23,16 @@ export default function OpportunityNotFound({
             <BriefcaseBusiness size={26} />
           </span>
           <h1 className="heading-font mt-5 text-3xl font-bold text-[#1F2937]">
-            {noun} expired or not found
+            {t("opportunityExpired", { opportunity: noun })}
           </h1>
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-gray-500">
-            This opportunity may have closed, expired, or been removed by the
-            employer. Explore currently active opportunities instead.
+            {t("opportunityExpiredText")}
           </p>
           <Link
-            href={listingHref}
+            href={localeHref(listingHref)}
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-bold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
           >
-            Browse all {isInternship ? "internships" : "jobs"}
+            {t(isInternship ? "browseAllInternships" : "browseAllJobs")}
             <ArrowRight size={17} />
           </Link>
         </div>
@@ -38,27 +40,21 @@ export default function OpportunityNotFound({
         {similar.length > 0 && (
           <section className="mt-10">
             <h2 className="heading-font text-2xl font-bold text-[#1F2937]">
-              Similar {isInternship ? "internships" : "jobs"}
+              {t(isInternship ? "similarInternships" : "similarJobs")}
             </h2>
             <div className="mt-5 grid gap-4 md:grid-cols-2">
               {similar.map((item) => (
                 <Link
                   key={item.id}
-                  href={`${listingHref}/${item.slug}`}
+                  href={localeHref(`${listingHref}/${item.slug}`)}
                   className="flex gap-4 rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-orange-200"
                 >
                   <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
-                    <Image
-                      src={item.logo}
-                      alt={item.company}
-                      fill
-                      sizes="56px"
-                      className="object-cover"
-                    />
+                    <CompanyLogo src={item.logo} name={item.company} sizes="56px" />
                   </span>
                   <span className="min-w-0">
                     <span className="heading-font block truncate text-base font-bold text-[#1F2937]">
-                      {item.title}
+                      {translateOpportunityText(item.title, language)}
                     </span>
                     <span className="mt-1 block truncate text-sm text-gray-600">
                       {item.company}
@@ -66,11 +62,11 @@ export default function OpportunityNotFound({
                     <span className="mt-3 flex flex-wrap gap-3 text-xs text-gray-500">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={13} />
-                        {item.location}
+                        {translateOpportunityText(item.location, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={13} />
-                        {item.posted}
+                        {translateOpportunityText(item.posted, language)}
                       </span>
                     </span>
                   </span>

@@ -519,11 +519,22 @@ export default function RecruiterAccountSettingsPage() {
 
             <div className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="font-medium text-gray-900">Reset account password</p>
-                <p className="mt-1 text-sm text-gray-500">Use the secure email verification flow to choose a new password.</p>
+                <p className="font-medium text-gray-900">
+                  {recruiter?.user?.authProvider === "google" && !recruiter?.user?.hasLocalPassword
+                    ? "Create account password"
+                    : "Reset account password"}
+                </p>
+                <p className="mt-1 text-sm text-gray-500">
+                  {recruiter?.user?.authProvider === "google" && !recruiter?.user?.hasLocalPassword
+                    ? "Use the temporary password sent in your Google registration email to create your private password."
+                    : "Use mobile OTP verification to choose a new password."}
+                </p>
               </div>
-              <Link href="/forgot-password" className="inline-flex h-11 items-center justify-center rounded-md border border-[#F97316] px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50">
-                Reset password
+              <Link
+                href={recruiter?.user?.authProvider === "google" && !recruiter?.user?.hasLocalPassword ? "/create-password" : "/forgot-password"}
+                className="inline-flex h-11 items-center justify-center rounded-md border border-[#F97316] px-4 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
+              >
+                {recruiter?.user?.authProvider === "google" && !recruiter?.user?.hasLocalPassword ? "Create password" : "Reset password"}
               </Link>
             </div>
           </section>

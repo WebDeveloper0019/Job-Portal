@@ -1,56 +1,71 @@
 export const INTERNSHIP_MENU = {
-  kitchen: {
-    label: "Kitchen Internship",
+  chefTraining: {
+    label: "Chef & Commis Training",
     internships: [
-      "Kitchen Trainee",
-      "Commis Intern",
-      "Food Production Intern",
-      "Chef Assistant Intern",
-      "Prep Kitchen Intern",
+      "Culinary Intern",
+      "Commis Chef Trainee",
+      "Chef Apprentice",
+      "Chef de Partie Trainee",
     ],
   },
 
-  hotel: {
-    label: "Hotel Internship",
+  cookTraining: {
+    label: "Cook Training",
     internships: [
-      "Front Office Intern",
-      "Kitchen Intern",
-      "F&B Intern",
-      "Operations Intern",
-      "Guest Relations Intern",
+      "Cook Trainee",
+      "Apprentice Cook",
+      "Production Cook Trainee",
+      "Prep Cook Trainee",
     ],
   },
 
-  restaurant: {
-    label: "Restaurant Internship",
+  cuisineTraining: {
+    label: "Cuisine Skill Training",
     internships: [
-      "Restaurant Operations Intern",
-      "Service Intern",
-      "Restaurant Management Intern",
-      "Host Intern",
-      "Food Service Intern",
+      "Indian Cuisine Trainee",
+      "Tandoor Cook Trainee",
+      "Chinese Fast Food Trainee",
+      "South Indian Cooking Trainee",
     ],
   },
 
   bakery: {
-    label: "Bakery Internship",
+    label: "Bakery & Pastry Training",
     internships: [
-      "Pastry Intern",
-      "Bakery Assistant",
-      "Cake Decoration Intern",
-      "Bread Production Intern",
-      "Bakery Operations Intern",
+      "Bakery Trainee",
+      "Pastry Trainee",
+      "Bakery Helper Trainee",
+      "Confectionery Trainee",
     ],
   },
 
-  hospitality: {
-    label: "Hospitality Internship",
+  production: {
+    label: "Production Kitchen Training",
     internships: [
-      "Hospitality Management Intern",
-      "Customer Service Intern",
-      "Hotel Operations Intern",
-      "Travel & Hospitality Intern",
-      "Event Intern",
+      "Production Kitchen Trainee",
+      "Central Kitchen Trainee",
+      "Cloud Kitchen Intern",
+      "Food Packing Intern",
+    ],
+  },
+
+  operations: {
+    label: "Kitchen Operations Training",
+    internships: [
+      "Kitchen Operations Intern",
+      "Kitchen Hygiene Intern",
+      "Store & Inventory Intern",
+      "Food Safety Intern",
+    ],
+  },
+
+  entryLevel: {
+    label: "Helper & Entry Training",
+    internships: [
+      "Kitchen Helper Trainee",
+      "Kitchen Assistant Trainee",
+      "Food Preparation Trainee",
+      "Kitchen Stewarding Trainee",
     ],
   },
 };

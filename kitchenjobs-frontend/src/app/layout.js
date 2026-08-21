@@ -9,15 +9,16 @@ import NavigationWrapper from "@/components/common/NavigationWrapper";
 import AppProviders from "./providers";
 import { Toaster } from "sonner";
 import CookieConsent from "@/components/privacy/CookieConsent";
+import { CandidateLanguageProvider } from "@/components/candidate/CandidateLanguageProvider";
 
 export const metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"),
   title: {
-    default: "KitchenJobs.in - Hospitality Careers & Hiring",
+    default: "KitchenJobs.in - Kitchen Jobs & Hiring",
     template: "%s | KitchenJobs.in",
   },
   description:
-    "KitchenJobs.in connects chefs, cooks, hotel staff, restaurant teams, hospitality candidates, and recruiters across India.",
+    "Find chef, sous chef, commis chef, cook, baker, kitchen supervisor, packing, helper, cleaner and dishwasher jobs from verified employers across India.",
   icons: {
     icon: [
       { url: "/images/logo/logo-icon.svg", type: "image/svg+xml" },
@@ -26,9 +27,9 @@ export const metadata = {
     apple: "/images/logo/logo-icon.svg",
   },
   openGraph: {
-    title: "KitchenJobs.in - Hospitality Careers & Hiring",
+    title: "KitchenJobs.in - Kitchen Jobs & Hiring",
     description:
-      "Find chef, hotel, restaurant, bakery, cafe and hospitality jobs from trusted employers across India.",
+      "Find chef and cook jobs first, plus supervisor, bakery, packing, helper, cleaner and dishwasher roles across India.",
     siteName: "KitchenJobs.in",
     type: "website",
   },
@@ -45,7 +46,6 @@ export default async function RootLayout({
           ${plusJakarta.variable}
           ${inter.variable}
           ${outfit.variable}
-          overflow-x-hidden
         `}
       >
           <a
@@ -55,9 +55,11 @@ export default async function RootLayout({
             Skip to main content
           </a>
           <AppProviders>
-            <NavigationWrapper>
-              <div id="main-content" tabIndex={-1}>{children}</div>
-            </NavigationWrapper>
+            <CandidateLanguageProvider>
+              <NavigationWrapper>
+                <div id="main-content" tabIndex={-1}>{children}</div>
+              </NavigationWrapper>
+            </CandidateLanguageProvider>
             <Toaster richColors position="top-right" />
           </AppProviders>
           <CookieConsent />

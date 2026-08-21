@@ -3,13 +3,13 @@ const siteBase = String(
 ).replace(/\/$/, "");
 
 export const metadata = {
-  title: "Restaurant and Hospitality Jobs in India | KitchenJobs",
+  title: "Kitchen Jobs in India | KitchenJobs",
   description:
-    "Search verified chef, cook, waiter, kitchen helper, restaurant and hospitality jobs across India.",
+    "Search verified chef, sous chef, commis chef, cook, baker, kitchen supervisor, packing, helper, cleaner and dishwasher jobs across India.",
   openGraph: {
-    title: "Restaurant and Hospitality Jobs in India",
+    title: "Kitchen Jobs in India",
     description:
-      "Find current restaurant, hotel and cloud-kitchen jobs on KitchenJobs.",
+      "Find current kitchen jobs at restaurants, hotels, bakeries, canteens, catering businesses and cloud kitchens.",
     url: `${siteBase}/jobs`,
     type: "website",
   },

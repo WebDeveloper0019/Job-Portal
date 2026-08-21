@@ -81,7 +81,6 @@ const getRecruiterCandidateScope = async (recruiter, permission = "candidate:sea
 const buildCandidateFilter = (query) => {
   const filter = {
     openToWork: true,
-    "settings.profileVisibility": "public",
   };
 
   const keyword = getSafeSearchRegex(query.keyword, 80);
@@ -553,7 +552,6 @@ const getCandidateOrThrow = async (candidateId) => {
   const candidate = await Candidate.findOne({
     _id: candidateId,
     openToWork: true,
-    "settings.profileVisibility": "public",
   }).populate("user", "name email phone avatar isEmailVerified emailOtpVerified isPhoneVerified status");
 
   if (!candidate || candidate.user?.status !== "active") {

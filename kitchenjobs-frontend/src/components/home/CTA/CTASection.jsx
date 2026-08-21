@@ -22,9 +22,8 @@ export default function CTASection() {
             </h2>
 
             <p className="mx-auto mt-5 max-w-2xl text-lg leading-8 text-orange-100">
-              Whether you&apos;re looking for your next hospitality opportunity
-              or searching for talented professionals, KitchenJobs is here to
-              help.
+              Whether you&apos;re looking for kitchen work or hiring a complete
+              kitchen team, KitchenJobs is here to help.
             </p>
 
             <div className="mt-10 flex flex-col justify-center gap-4 sm:flex-row">
@@ -48,8 +47,8 @@ export default function CTASection() {
             </div>
 
             <p className="mt-8 text-sm text-orange-100">
-              Built for hospitality professionals, restaurants, hotels, cafes
-              and bakery businesses across India.
+              Built for kitchen workers and food businesses across India—from
+              local outlets and canteens to restaurants, hotels and cloud kitchens.
             </p>
           </div>
         </div>

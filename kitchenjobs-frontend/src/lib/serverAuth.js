@@ -26,23 +26,41 @@ const buildCookieHeader = async () => {
 const fetchServerApi = async (path, cookieHeader) => {
   const baseUrl = getBackendBaseUrl();
 
-  if (!baseUrl || !cookieHeader) return null;
-
-  try {
-    const response = await fetch(`${baseUrl}${path}`, {
-      headers: {
-        Cookie: cookieHeader,
-      },
-      cache: "no-store",
-      signal: AbortSignal.timeout(SERVER_AUTH_TIMEOUT_MS),
-    });
-
-    if (!response.ok) return null;
-
-    return response.json();
-  } catch {
-    return null;
+  if (!baseUrl || !cookieHeader) {
+    return { ok: false, status: 0, data: null, unavailable: true };
   }
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(`${baseUrl}${path}`, {
+        headers: {
+          Cookie: cookieHeader,
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(SERVER_AUTH_TIMEOUT_MS),
+      });
+      const data = await response.json().catch(() => null);
+
+      if (response.status >= 500 && attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        continue;
+      }
+
+      return {
+        ok: response.ok,
+        status: response.status,
+        data,
+        unavailable: response.status >= 500,
+      };
+    } catch {
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        continue;
+      }
+    }
+  }
+
+  return { ok: false, status: 0, data: null, unavailable: true };
 };
 
 const formatExperience = (months) => {
@@ -118,14 +136,23 @@ const mergeRecruiterContext = (user, recruiter) => {
 
 export const getServerAuthUser = cache(async () => {
   const cookieHeader = await buildCookieHeader();
-  const authResult = await fetchServerApi("/auth/me", cookieHeader);
-  const user = authResult?.success ? authResult.data?.user : null;
+  const hasUserSession = /(?:^|;\s*)kj_(?:access|refresh)_token=/.test(cookieHeader);
+  if (!hasUserSession) return null;
+  const authResponse = await fetchServerApi("/auth/me", cookieHeader);
+  if (authResponse.unavailable) {
+    throw new Error("Authentication service is temporarily unavailable.");
+  }
+  const authResult = authResponse.data;
+  const user = authResponse.ok && authResult?.success
+    ? authResult.data?.user
+    : null;
 
   if (!user) return null;
 
   if (user.role === "recruiter") {
-    const recruiterResult = await fetchServerApi("/recruiter/profile", cookieHeader);
-    const recruiter = recruiterResult?.success
+    const recruiterResponse = await fetchServerApi("/recruiter/profile", cookieHeader);
+    const recruiterResult = recruiterResponse.data;
+    const recruiter = recruiterResponse.ok && recruiterResult?.success
       ? recruiterResult.data?.recruiter
       : null;
     return mergeRecruiterContext(user, recruiter);
@@ -133,8 +160,9 @@ export const getServerAuthUser = cache(async () => {
 
   if (user.role !== "candidate") return user;
 
-  const candidateResult = await fetchServerApi("/candidate/me", cookieHeader);
-  const candidate = candidateResult?.success
+  const candidateResponse = await fetchServerApi("/candidate/me", cookieHeader);
+  const candidateResult = candidateResponse.data;
+  const candidate = candidateResponse.ok && candidateResult?.success
     ? candidateResult.data?.candidate
     : null;
 
@@ -143,8 +171,12 @@ export const getServerAuthUser = cache(async () => {
 
 export const getServerAdminUser = cache(async () => {
   const cookieHeader = await buildCookieHeader();
-  const authResult = await fetchServerApi("/admin-auth/me", cookieHeader);
-  const admin = authResult?.success ? authResult.data?.admin : null;
+  if (!/(?:^|;\s*)kj_admin_access_token=/.test(cookieHeader)) return null;
+  const authResponse = await fetchServerApi("/admin-auth/me", cookieHeader);
+  const authResult = authResponse.data;
+  const admin = authResponse.ok && authResult?.success
+    ? authResult.data?.admin
+    : null;
 
   return admin?.role === "admin" ? admin : null;
 });

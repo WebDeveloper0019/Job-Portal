@@ -321,7 +321,6 @@ export default function RecruiterAnalyticsPage() {
       ["Application Rate", formatPercent(summary.applicationRate)],
       ["Shortlisted", summary.shortlisted],
       ["Interviews", summary.interviews],
-      ["Offers", summary.offers],
       ["Hired", summary.hired],
       ["Rejected", summary.rejected],
       ["Revenue", formatCurrency(summary.totalRevenueInPaise)],

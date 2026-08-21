@@ -1,10 +1,8 @@
 ﻿"use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Bell,
   LockKeyhole,
   LogOut,
   Mail,
@@ -13,8 +11,9 @@ import {
   Trash2,
   UserRound,
   Loader2,
-  Globe2,
-  Sparkles,
+  CheckCircle2,
+  Pencil,
+  X,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
@@ -22,31 +21,17 @@ import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 import { StateMessage } from "@/components/ui/kitchen";
 
-const notificationSettings = [
-  {
-    title: "Email job alerts (opt in)",
-    key: "emailJobAlertsConsent",
-    text: "I explicitly consent to personalized job-alert emails. Every email includes an unsubscribe link.",
-  },
-  {
-    title: "WhatsApp job reminders (opt in)",
-    key: "whatsappJobAlertsConsent",
-    text: "I explicitly consent to WhatsApp reminders for matched jobs I have not opened, saved or applied to.",
-  },
-  {
-    titleKey: "jobAlerts",
-    key: "jobAlerts",
-    textKey: "jobAlertsText",
-  },
-  
-  {
-    titleKey: "interviewReminders",
-    key: "emailNotifications",
-    textKey: "interviewRemindersText",
-  },
-  { title: "WhatsApp notifications", key: "whatsappNotifications", text: "Allow operational WhatsApp notifications where available." },
-  { title: "SMS notifications", key: "smsNotifications", text: "Allow essential application and account updates by SMS." },
-];
+const emptyVerification = () => ({
+  stage: "idle",
+  target: "",
+  otp: "",
+  busy: false,
+  error: "",
+  message: "",
+});
+
+const normalizePhone = (value) => String(value || "").replace(/\D/g, "").slice(-10);
+const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
 
 export default function CandidateSettingsPage() {
   const router = useRouter();
@@ -67,9 +52,11 @@ export default function CandidateSettingsPage() {
   const candidateRole = isAuthReady
     ? user?.headline || user?.profileTitle || ""
     : "";
+  const [accountName, setAccountName] = useState(candidateName);
+  const [email, setEmail] = useState(candidateEmail);
+  const [phone, setPhone] = useState(candidatePhone);
   const [headline, setHeadline] = useState(candidateRole);
   const [settings, setSettings] = useState({});
-  const [aiProcessingPolicyVersion, setAiProcessingPolicyVersion] = useState("");
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [securityMessage, setSecurityMessage] = useState("");
@@ -83,6 +70,61 @@ export default function CandidateSettingsPage() {
   const [deleteError, setDeleteError] = useState("");
   const [loadKey, setLoadKey] = useState(0);
   const [roleSuggestions, setRoleSuggestions] = useState([]);
+  const [emailVerification, setEmailVerification] = useState(emptyVerification);
+  const [phoneVerification, setPhoneVerification] = useState(emptyVerification);
+  const [isEditingAccount, setIsEditingAccount] = useState(false);
+  const [accountSnapshot, setAccountSnapshot] = useState(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+
+  const emailChanged = Boolean(normalizeEmail(email)) && normalizeEmail(email) !== normalizeEmail(candidateEmail);
+  const phoneChanged = Boolean(normalizePhone(phone)) && normalizePhone(phone) !== normalizePhone(candidatePhone);
+  const emailNeedsVerification = Boolean(normalizeEmail(email)) && (emailChanged || !(user?.isEmailVerified || user?.emailOtpVerified));
+  const phoneNeedsVerification = Boolean(normalizePhone(phone)) && (phoneChanged || !user?.isPhoneVerified);
+
+  const beginAccountEdit = () => {
+    setAccountSnapshot({
+      accountName,
+      email,
+      phone,
+      headline,
+    });
+    setEmailVerification(emptyVerification());
+    setPhoneVerification(emptyVerification());
+    setMessage("");
+    setIsEditingAccount(true);
+  };
+
+  const cancelAccountEdit = () => {
+    if (accountSnapshot) {
+      setAccountName(accountSnapshot.accountName);
+      setEmail(accountSnapshot.email);
+      setPhone(accountSnapshot.phone);
+      setHeadline(accountSnapshot.headline);
+      setSettings((current) => ({
+        ...current,
+      }));
+    }
+    setEmailVerification(emptyVerification());
+    setPhoneVerification(emptyVerification());
+    setMessage("");
+    setAccountSnapshot(null);
+    setIsEditingAccount(false);
+  };
+
+  useEffect(() => {
+    if (!isAuthReady) return;
+    setAccountName(candidateName);
+    setEmail(candidateEmail);
+    setPhone(candidatePhone);
+    setHeadline((current) => current || candidateRole);
+  }, [candidateEmail, candidateName, candidatePhone, candidateRole, isAuthReady]);
 
   useEffect(() => {
     let active = true;
@@ -92,22 +134,21 @@ export default function CandidateSettingsPage() {
         if (!response.ok) throw new Error(result.message);
         if (!active) return;
         const candidate = result.data?.candidate;
+        if (candidate?.user?.name) setAccountName(candidate.user.name);
+        if (candidate?.user?.email) setEmail(candidate.user.email);
+        if (candidate?.user?.phone) setPhone(candidate.user.phone);
         if (candidate?.headline) setHeadline(candidate.headline);
         if (candidate?.settings) {
           setSettings((current) => ({
             ...current,
             ...candidate.settings,
-            aiProcessingConsent: Boolean(candidate.aiProcessing?.consentCurrent),
           }));
-          setAiProcessingPolicyVersion(
-            candidate.aiProcessing?.policyVersion || ""
-          );
         }
       })
-      .catch((error) => { if (active) setLoadError(error.message || "Unable to load candidate settings."); })
+      .catch((error) => { if (active) setLoadError(error.message || t("settingsLoadError")); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [loadKey]);
+  }, [loadKey, t]);
 
   useEffect(() => {
     let active = true;
@@ -136,6 +177,95 @@ export default function CandidateSettingsPage() {
     };
   }, [headline]);
 
+  const requestContactVerification = async (type) => {
+    const isEmail = type === "email";
+    const target = isEmail ? normalizeEmail(email) : normalizePhone(phone);
+    const setVerification = isEmail ? setEmailVerification : setPhoneVerification;
+    setVerification((current) => ({ ...current, busy: true, error: "", message: "" }));
+
+    try {
+      const response = await apiFetch(`/auth/${type}/send-otp`, {
+        method: "POST",
+        body: JSON.stringify({ [type]: target }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const key = result.code === "EMAIL_ALREADY_USED"
+          ? "emailAlreadyUsed"
+          : result.code === "PHONE_ALREADY_USED"
+            ? "phoneAlreadyUsed"
+            : "";
+        throw new Error(key ? t(key) : result.message || t("verificationRequestFailed"));
+      }
+      setVerification({
+        stage: result.data?.alreadyVerified ? "verified" : "code",
+        target,
+        otp: result.data?.testOtp || "",
+        busy: false,
+        error: "",
+        message: t(isEmail ? "emailCodeSent" : "phoneCodeSent"),
+      });
+      if (result.data?.user) dispatch(updateAuthUser(result.data.user));
+    } catch (error) {
+      setVerification((current) => ({
+        ...current,
+        busy: false,
+        error: error.message || t("verificationRequestFailed"),
+      }));
+    }
+  };
+
+  const verifyContactChange = async (type) => {
+    const isEmail = type === "email";
+    const verification = isEmail ? emailVerification : phoneVerification;
+    const setVerification = isEmail ? setEmailVerification : setPhoneVerification;
+    const otp = String(verification.otp || "").replace(/\D/g, "").slice(0, 6);
+    if (otp.length !== 6) {
+      setVerification((current) => ({ ...current, error: t("enterSixDigitCode") }));
+      return;
+    }
+    setVerification((current) => ({ ...current, busy: true, error: "" }));
+
+    try {
+      const response = await apiFetch(`/auth/${type}/verify-otp`, {
+        method: "POST",
+        body: JSON.stringify({ [type]: verification.target, otp }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const key = result.code === "OTP_INCORRECT"
+          ? "incorrectVerificationCode"
+          : result.code === "EMAIL_ALREADY_USED"
+            ? "emailAlreadyUsed"
+            : result.code === "PHONE_ALREADY_USED"
+              ? "phoneAlreadyUsed"
+              : "verificationFailed";
+        throw new Error(t(key));
+      }
+      if (result.data?.user) dispatch(updateAuthUser(result.data.user));
+      const verifiedTarget = isEmail
+        ? result.data?.user?.email || verification.target
+        : result.data?.user?.phone || verification.target;
+      if (isEmail) setEmail(verifiedTarget);
+      else setPhone(verifiedTarget);
+      setAccountSnapshot((current) => current
+        ? { ...current, [isEmail ? "email" : "phone"]: verifiedTarget }
+        : current);
+      setVerification({
+        ...emptyVerification(),
+        stage: "verified",
+        target: verification.target,
+        message: t(isEmail ? "emailChangedVerified" : "phoneChangedVerified"),
+      });
+    } catch (error) {
+      setVerification((current) => ({
+        ...current,
+        busy: false,
+        error: error.message || t("verificationFailed"),
+      }));
+    }
+  };
+
 
   const endAllSessions = async () => {
     if (endingSessions) return;
@@ -145,16 +275,64 @@ export default function CandidateSettingsPage() {
     setEndingSessions(true);
     setSecurityMessage("");
     try {
-      const response = await apiFetch("/auth/logout", { method: "POST" });
+      const response = await apiFetch("/auth/logout-all", { method: "POST" });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to end all sessions.");
+      if (!response.ok) throw new Error(result.message || t("endSessionsError"));
       clearClientSession({ code: "USER_LOGOUT" });
       dispatch(logout());
       router.replace("/login");
     } catch (error) {
-      setSecurityMessage(error.message || "Unable to end all sessions. Please try again.");
+      setSecurityMessage(error.message || t("endSessionsError"));
     } finally {
       setEndingSessions(false);
+    }
+  };
+
+  const cancelPasswordChange = () => {
+    setIsChangingPassword(false);
+    setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    setPasswordError("");
+  };
+
+  const changePassword = async (event) => {
+    event.preventDefault();
+    if (passwordBusy) return;
+
+    if (passwordForm.newPassword !== passwordForm.confirmPassword) {
+      setPasswordError(t("passwordsDoNotMatch"));
+      return;
+    }
+
+    setPasswordBusy(true);
+    setPasswordError("");
+    try {
+      const response = await apiFetch("/auth/password/change", {
+        method: "POST",
+        body: JSON.stringify({
+          currentPassword: passwordForm.currentPassword,
+          newPassword: passwordForm.newPassword,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const errorKey = result.code === "CURRENT_PASSWORD_INCORRECT"
+          ? "currentPasswordIncorrect"
+          : result.code === "PASSWORD_REUSE_NOT_ALLOWED"
+            ? "passwordReuseNotAllowed"
+            : result.code === "PASSWORD_TOO_WEAK"
+              ? "passwordRequirements"
+              : result.code === "PASSWORD_CHANGE_REQUIRES_OTP"
+                ? "googlePasswordOtpHelp"
+                : "passwordChangeError";
+        throw new Error(t(errorKey));
+      }
+
+      clearClientSession({ code: "PASSWORD_CHANGED" });
+      dispatch(logout());
+      router.replace("/login?passwordChanged=1");
+    } catch (error) {
+      setPasswordError(error.message || t("passwordChangeError"));
+      setPasswordBusy(false);
     }
   };
 
@@ -189,22 +367,10 @@ export default function CandidateSettingsPage() {
     setMessageType("");
     setMessageSection(section);
     try {
-      const editableSettings =
-        section === "ai"
-          ? {
-              aiProcessingConsent: Boolean(settings.aiProcessingConsent),
-              aiProcessingPolicyVersion,
-            }
-          : {
-              headline,
-              profileVisibility: settings.profileVisibility,
-              emailNotifications: settings.emailNotifications,
-              whatsappNotifications: settings.whatsappNotifications,
-              emailJobAlertsConsent: settings.emailJobAlertsConsent,
-              whatsappJobAlertsConsent: settings.whatsappJobAlertsConsent,
-              smsNotifications: settings.smsNotifications,
-              jobAlerts: settings.jobAlerts,
-            };
+      const editableSettings = {
+        name: accountName,
+        headline,
+      };
       const response = await apiFetch("/candidate/settings", {
         method: "PATCH",
         body: JSON.stringify(editableSettings),
@@ -212,26 +378,19 @@ export default function CandidateSettingsPage() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || t("settingsSaveError"));
       if (result.data?.settings) {
-        const aiProcessing = result.data.aiProcessing;
         setSettings((current) => ({
           ...current,
           ...result.data.settings,
-          ...(aiProcessing
-            ? { aiProcessingConsent: Boolean(aiProcessing.consentCurrent) }
-            : {}),
         }));
-        if (aiProcessing?.policyVersion) {
-          setAiProcessingPolicyVersion(aiProcessing.policyVersion);
-        }
-        dispatch(updateAuthUser({
-          aiProcessingConsent: Boolean(
-            aiProcessing?.consentCurrent ??
-              result.data.settings.aiProcessingConsent
-          ),
-        }));
+      }
+      if (result.data?.user) {
+        dispatch(updateAuthUser({ ...result.data.user, headline: result.data.headline }));
+        setAccountName(result.data.user.name || accountName);
       }
       setMessage(t("settingsSaved"));
       setMessageType("success");
+      setAccountSnapshot(null);
+      setIsEditingAccount(false);
     } catch (error) {
       setMessage(error.message || t("settingsSaveError"));
       setMessageType("error");
@@ -244,8 +403,8 @@ export default function CandidateSettingsPage() {
     return (
       <StateMessage
         type="loading"
-        title="Loading account settings"
-        description="Fetching your profile, privacy and notification preferences."
+        title={t("loadingAccountSettings")}
+        description={t("loadingSettingsDescription")}
       />
     );
   }
@@ -254,8 +413,8 @@ export default function CandidateSettingsPage() {
     return (
       <StateMessage
         type="error"
-        title="Unable to load settings"
-        description={loadError}
+        title={t("settingsLoadError")}
+        description={t("settingsFriendlyError")}
         action={
           <button
             type="button"
@@ -266,7 +425,7 @@ export default function CandidateSettingsPage() {
             }}
             className="kj-button-primary"
           >
-            Try again
+            {t("tryAgain")}
           </button>
         }
       />
@@ -274,12 +433,10 @@ export default function CandidateSettingsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       {/* Header */}
-      <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
-        <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
-
-        <div className="relative z-10">
+      <section className="border-b border-slate-200 pb-7">
+        <div>
           <p className="text-sm font-semibold text-[#F97316]">
             {t("candidateSettings")}
           </p>
@@ -295,75 +452,145 @@ export default function CandidateSettingsPage() {
       </section>
 
       {/* {t("accountSettings")} */}
-      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
-            <UserRound size={22} />
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
+              <UserRound size={22} />
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold text-[#1F2937]">
+                {t("accountInformation")}
+              </h2>
+              <p className="text-sm text-gray-500">
+                {isEditingAccount ? t("editAccountHelp") : t("updateBasicDetails")}
+              </p>
+            </div>
           </div>
 
-          <div>
-            <h2 className=" text-xl font-bold text-[#1F2937]">
-              {t("accountInformation")}
-            </h2>
-            <p className="text-sm text-gray-500">
-              {t("updateBasicDetails")}
-            </p>
-          </div>
+          {!isEditingAccount ? (
+            <button type="button" onClick={beginAccountEdit} className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 text-sm font-bold text-orange-600 transition hover:bg-orange-50">
+              <Pencil size={16} /> {t("edit")}
+            </button>
+          ) : (
+            <span className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-3 py-1.5 text-xs font-bold text-orange-700">
+              <Pencil size={13} /> {t("editing")}
+            </span>
+          )}
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+          <div className={`rounded-2xl border p-4 transition ${isEditingAccount ? "border-orange-300 bg-white ring-2 ring-orange-50" : "border-orange-100 bg-[#FFFCFA]"}`}>
             <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
               {t("fullName")}
             </label>
             <div className="mt-2 flex items-center gap-2">
               <UserRound size={17} className="text-gray-400" />
               <input
-                key={`name-${isAuthReady}-${candidateName}`}
                 type="text"
-                defaultValue={candidateName}
-                disabled
-                placeholder="Enter your full name"
+                value={accountName}
+                onChange={(event) => setAccountName(event.target.value)}
+                disabled={!isEditingAccount}
+                autoComplete="name"
+                maxLength={80}
+                placeholder={t("enterFullName")}
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>
           </div>
 
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+          <div className={`rounded-2xl border p-4 transition ${isEditingAccount ? "border-orange-300 bg-white ring-2 ring-orange-50" : "border-orange-100 bg-[#FFFCFA]"}`}>
             <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
               {t("emailAddress")}
             </label>
             <div className="mt-2 flex items-center gap-2">
               <Mail size={17} className="text-gray-400" />
               <input
-                key={`email-${isAuthReady}-${candidateEmail}`}
                 type="email"
-                defaultValue={candidateEmail}
-                disabled
-                placeholder="Enter your email"
+                value={email}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  if (emailVerification.stage !== "idle") setEmailVerification(emptyVerification());
+                }}
+                disabled={!isEditingAccount || emailVerification.stage === "code"}
+                autoComplete="email"
+                placeholder={t("enterEmail")}
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className={`inline-flex items-center gap-1 text-xs font-semibold ${emailNeedsVerification ? "text-amber-700" : "text-emerald-700"}`}>
+                {!emailNeedsVerification && <CheckCircle2 size={14} />}
+                {emailNeedsVerification ? t("verificationRequired") : t("verifiedEmail")}
+              </span>
+              {isEditingAccount && emailNeedsVerification && emailVerification.stage !== "code" ? (
+                <button type="button" onClick={() => requestContactVerification("email")} disabled={emailVerification.busy} className="rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-bold text-orange-600 disabled:opacity-50">
+                  {emailVerification.busy ? t("sendingCode") : t("sendEmailCode")}
+                </button>
+              ) : null}
+            </div>
+            {emailVerification.stage === "code" ? (
+              <div className="mt-3 rounded-xl border border-orange-100 bg-white p-3">
+                <p className="text-xs text-gray-500">{emailVerification.message}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input type="text" inputMode="numeric" maxLength={6} value={emailVerification.otp} onChange={(event) => setEmailVerification((current) => ({ ...current, otp: event.target.value.replace(/\D/g, "").slice(0, 6), error: "" }))} placeholder={t("verificationCode")} className="min-w-0 flex-1 rounded-lg border border-orange-200 px-3 py-2 text-sm outline-none focus:border-orange-400" />
+                  <button type="button" onClick={() => verifyContactChange("email")} disabled={emailVerification.busy} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{emailVerification.busy ? t("verifying") : t("verifyEmail")}</button>
+                  <button type="button" onClick={() => setEmailVerification(emptyVerification())} disabled={emailVerification.busy} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-600 disabled:opacity-50">{t("cancel")}</button>
+                </div>
+              </div>
+            ) : null}
+            {emailVerification.error ? <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{emailVerification.error}</p> : null}
+            {emailVerification.stage === "verified" && emailVerification.message ? <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">{emailVerification.message}</p> : null}
           </div>
 
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+          <div className={`rounded-2xl border p-4 transition ${isEditingAccount ? "border-orange-300 bg-white ring-2 ring-orange-50" : "border-orange-100 bg-[#FFFCFA]"}`}>
             <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
               {t("mobileNumber")}
             </label>
             <div className="mt-2 flex items-center gap-2">
               <Phone size={17} className="text-gray-400" />
               <input
-                key={`phone-${isAuthReady}-${candidatePhone}`}
-                type="text"
-                defaultValue={candidatePhone}
-                disabled
-                placeholder="Enter your phone number"
+                type="tel"
+                inputMode="numeric"
+                value={phone}
+                onChange={(event) => {
+                  setPhone(event.target.value.replace(/\D/g, "").slice(0, 10));
+                  if (phoneVerification.stage !== "idle") setPhoneVerification(emptyVerification());
+                }}
+                disabled={!isEditingAccount || phoneVerification.stage === "code"}
+                autoComplete="tel"
+                maxLength={10}
+                placeholder={t("enterPhone")}
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
             </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+              <span className={`inline-flex items-center gap-1 text-xs font-semibold ${phoneNeedsVerification ? "text-amber-700" : "text-emerald-700"}`}>
+                {!phoneNeedsVerification && <CheckCircle2 size={14} />}
+                {phoneNeedsVerification ? t("verificationRequired") : t("verifiedPhone")}
+              </span>
+              {isEditingAccount && phoneNeedsVerification && phoneVerification.stage !== "code" ? (
+                <button type="button" onClick={() => requestContactVerification("phone")} disabled={phoneVerification.busy} className="rounded-lg border border-orange-200 bg-white px-3 py-1.5 text-xs font-bold text-orange-600 disabled:opacity-50">
+                  {phoneVerification.busy ? t("sendingCode") : t("sendPhoneCode")}
+                </button>
+              ) : null}
+            </div>
+            {phoneVerification.stage === "code" ? (
+              <div className="mt-3 rounded-xl border border-orange-100 bg-white p-3">
+                <p className="text-xs text-gray-500">{phoneVerification.message}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input type="text" inputMode="numeric" maxLength={6} value={phoneVerification.otp} onChange={(event) => setPhoneVerification((current) => ({ ...current, otp: event.target.value.replace(/\D/g, "").slice(0, 6), error: "" }))} placeholder={t("verificationCode")} className="min-w-0 flex-1 rounded-lg border border-orange-200 px-3 py-2 text-sm outline-none focus:border-orange-400" />
+                  <button type="button" onClick={() => verifyContactChange("phone")} disabled={phoneVerification.busy} className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">{phoneVerification.busy ? t("verifying") : t("verifyPhone")}</button>
+                  <button type="button" onClick={() => setPhoneVerification(emptyVerification())} disabled={phoneVerification.busy} className="rounded-lg border border-gray-200 px-3 py-2 text-xs font-bold text-gray-600 disabled:opacity-50">{t("cancel")}</button>
+                </div>
+              </div>
+            ) : null}
+            {phoneVerification.error ? <p role="alert" className="mt-2 text-xs font-semibold text-red-600">{phoneVerification.error}</p> : null}
+            {phoneVerification.stage === "verified" && phoneVerification.message ? <p role="status" className="mt-2 text-xs font-semibold text-emerald-700">{phoneVerification.message}</p> : null}
           </div>
 
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
+          <div className={`rounded-2xl border p-4 transition ${isEditingAccount ? "border-orange-300 bg-white ring-2 ring-orange-50" : "border-orange-100 bg-[#FFFCFA]"}`}>
             <label className="text-xs font-semibold uppercase tracking-wide text-gray-400">
               {t("currentRole")}
             </label>
@@ -373,10 +600,11 @@ export default function CandidateSettingsPage() {
                 type="text"
                 value={headline}
                 onChange={(event) => setHeadline(event.target.value)}
+                disabled={!isEditingAccount}
                 list="current-role-suggestions"
                 autoComplete="off"
                 aria-describedby="current-role-help"
-                placeholder="Search or enter your current role"
+                    placeholder={t("searchCurrentRole")}
                 className="w-full bg-transparent text-sm font-semibold text-[#1F2937] outline-none"
               />
               <datalist id="current-role-suggestions">
@@ -386,43 +614,28 @@ export default function CandidateSettingsPage() {
               </datalist>
             </div>
             <p id="current-role-help" className="mt-2 text-xs leading-5 text-gray-500">
-              Start typing to see role suggestions, or enter your own job title.
+              {t("roleSuggestionsHelp")}
             </p>
           </div>
         </div>
 
-        <label className="mt-4 block rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
-          <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-            <Globe2 size={16} /> Profile visibility
-          </span>
-          <select
-            value={settings.profileVisibility}
-            onChange={(event) =>
-              setSettings((current) => ({
-                ...current,
-                profileVisibility: event.target.value,
-              }))
-            }
-            className="mt-3 w-full rounded-xl border border-orange-200 bg-white px-4 py-3 text-sm font-semibold text-[#1F2937] outline-none focus:border-orange-400"
-          >
-            <option value="public">Visible to recruiters</option>
-            <option value="only_applied_jobs">Only employers I apply to</option>
-            <option value="private">Private</option>
-          </select>
-          <span className="mt-2 block text-sm text-gray-500">
-            Control which employers can discover your candidate profile.
-          </span>
-        </label>
-
-        <button
-          type="button"
-          onClick={() => saveSettings("account")}
-          disabled={saving || loading}
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          {saving ? t("saving") : t("saveChanges")}
-        </button>
+        {isEditingAccount ? (
+          <div className="mt-6 flex flex-wrap gap-3">
+            <button
+              type="button"
+              onClick={() => saveSettings("account")}
+              disabled={saving || loading || emailChanged || phoneChanged}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving && <Loader2 size={16} className="animate-spin" />}
+              {saving ? t("saving") : t("saveChanges")}
+            </button>
+            <button type="button" onClick={cancelAccountEdit} disabled={saving} className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50">
+              <X size={16} /> {t("cancel")}
+            </button>
+          </div>
+        ) : null}
+        {isEditingAccount && (emailChanged || phoneChanged) ? <p className="mt-3 text-xs font-semibold text-amber-700">{t("verifyContactBeforeSaving")}</p> : null}
         {messageSection === "account" && message && (
           <p
             role={messageType === "error" ? "alert" : "status"}
@@ -435,86 +648,8 @@ export default function CandidateSettingsPage() {
         )}
       </section>
 
-      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-        <div className="flex items-start gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-600">
-            <Sparkles size={22} />
-          </div>
-          <div>
-            <h2 className="text-xl font-bold text-[#1F2937]">Google Gemini AI processing</h2>
-            <p className="mt-1 text-sm leading-6 text-gray-500">
-              Optional AI tools send Google Gemini only the data needed for the tool: your submitted role, goal or job details and relevant headline, city, skills, languages, experience, education or resume text. KitchenJobs removes direct contact fields and redacts common contact and identity-number patterns before sending. Do not add sensitive information to free-text fields.
-            </p>
-            <p className="mt-2 text-xs leading-5 text-gray-500">
-              KitchenJobs requires a paid Gemini API service. Google states that paid-service prompts and responses are not used to improve its products. Requests set <code>store: false</code>, which disables optional Gemini request logging for that call. Google may still retain prompts, context and outputs for up to 55 days for abuse monitoring under its terms. Review the{" "}
-              <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="font-bold text-violet-700 underline">Gemini API terms</a>
-              {" "}and{" "}
-              <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="font-bold text-violet-700 underline">Google Privacy Policy</a>.
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 flex items-center justify-between gap-5 rounded-2xl border border-violet-100 bg-violet-50/50 p-5">
-          <div>
-            <h3 className="font-bold text-slate-900">Allow AI processing</h3>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              This consent is off by default and is used only to generate the AI draft or guidance you request. You can withdraw it here at any time; withdrawal blocks future AI requests but cannot undo processing already completed.
-              {aiProcessingPolicyVersion ? ` Notice version ${aiProcessingPolicyVersion}.` : ""}
-            </p>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={Boolean(settings.aiProcessingConsent)}
-            aria-label="Allow third-party AI processing"
-            onClick={() => {
-              const enabling = !settings.aiProcessingConsent;
-              if (
-                enabling &&
-                !window.confirm(
-                  `Allow KitchenJobs to send the listed profile, resume, job and goal data to Google Gemini to generate requested AI drafts under notice ${aiProcessingPolicyVersion}?`
-                )
-              ) {
-                return;
-              }
-              setSettings((current) => ({
-                ...current,
-                aiProcessingConsent: enabling,
-              }));
-            }}
-            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-              settings.aiProcessingConsent ? "bg-violet-600" : "bg-gray-300"
-            }`}
-          >
-            <span
-              className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
-                settings.aiProcessingConsent ? "left-6" : "left-1"
-              }`}
-            />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => saveSettings("ai")}
-          disabled={saving || loading || !aiProcessingPolicyVersion}
-          className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-600 px-6 py-3 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {saving && messageSection === "ai" ? <Loader2 size={16} className="animate-spin" /> : null}
-          {saving && messageSection === "ai" ? "Saving..." : "Save AI preference"}
-        </button>
-        {messageSection === "ai" && message ? (
-          <p
-            role={messageType === "error" ? "alert" : "status"}
-            className={`mt-3 text-sm font-medium ${messageType === "error" ? "text-red-600" : "text-green-700"}`}
-          >
-            {message}
-          </p>
-        ) : null}
-      </section>
-
       {/* {t("security")} */}
-      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
             <LockKeyhole size={22} />
@@ -538,12 +673,109 @@ export default function CandidateSettingsPage() {
             <p className="mt-2 text-sm leading-6 text-gray-500">
               {t("changePasswordText")}
             </p>
-            <Link
-              href="/forgot-password"
-              className="mt-5 inline-flex rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
-            >
-              {t("updatePassword")}
-            </Link>
+            {user?.authProvider === "google" && !user?.hasLocalPassword ? (
+              <>
+                <p className="mt-3 text-sm leading-6 text-gray-600">
+                  {t("googlePasswordOtpHelp")}
+                </p>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <button
+                    type="button"
+                    onClick={() => router.push("/create-password")}
+                    className="inline-flex rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#EA580C]"
+                  >
+                    {t("useTemporaryPassword")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/forgot-password")}
+                    className="inline-flex rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
+                  >
+                    {t("useMobileOtp")}
+                  </button>
+                </div>
+              </>
+            ) : !isChangingPassword ? (
+              <button
+                type="button"
+                onClick={() => setIsChangingPassword(true)}
+                className="mt-5 inline-flex rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
+              >
+                {t("updatePassword")}
+              </button>
+            ) : (
+              <form onSubmit={changePassword} className="mt-5 space-y-4">
+                <label className="block text-sm font-semibold text-gray-700">
+                  {t("currentPassword")}
+                  <input
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    maxLength={72}
+                    value={passwordForm.currentPassword}
+                    onChange={(event) => setPasswordForm((current) => ({
+                      ...current,
+                      currentPassword: event.target.value,
+                    }))}
+                    className="mt-2 block w-full rounded-xl border border-orange-200 bg-white px-4 py-3 font-normal outline-none focus:border-[#F97316]"
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-gray-700">
+                  {t("newPassword")}
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    maxLength={72}
+                    value={passwordForm.newPassword}
+                    onChange={(event) => setPasswordForm((current) => ({
+                      ...current,
+                      newPassword: event.target.value,
+                    }))}
+                    className="mt-2 block w-full rounded-xl border border-orange-200 bg-white px-4 py-3 font-normal outline-none focus:border-[#F97316]"
+                  />
+                </label>
+                <label className="block text-sm font-semibold text-gray-700">
+                  {t("confirmNewPassword")}
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={8}
+                    maxLength={72}
+                    value={passwordForm.confirmPassword}
+                    onChange={(event) => setPasswordForm((current) => ({
+                      ...current,
+                      confirmPassword: event.target.value,
+                    }))}
+                    className="mt-2 block w-full rounded-xl border border-orange-200 bg-white px-4 py-3 font-normal outline-none focus:border-[#F97316]"
+                  />
+                </label>
+                <p className="text-xs leading-5 text-gray-500">{t("passwordRequirements")}</p>
+                {passwordError && (
+                  <p role="alert" className="text-sm font-medium text-red-600">{passwordError}</p>
+                )}
+                <div className="flex flex-wrap gap-3">
+                  <button
+                    type="submit"
+                    disabled={passwordBusy}
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#EA580C] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {passwordBusy && <Loader2 size={16} className="animate-spin" />}
+                    {passwordBusy ? t("changingPassword") : t("saveNewPassword")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelPasswordChange}
+                    disabled={passwordBusy}
+                    className="rounded-xl border border-gray-200 bg-white px-5 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-60"
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
 
           <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
@@ -560,7 +792,7 @@ export default function CandidateSettingsPage() {
               className="mt-5 inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {endingSessions ? <Loader2 size={16} className="animate-spin" /> : <LogOut size={16} />}
-              {endingSessions ? "Ending sessions..." : "End all sessions"}
+              {endingSessions ? t("endingSessions") : t("endAllSessionsLabel")}
             </button>
           </div>
         </div>
@@ -571,86 +803,8 @@ export default function CandidateSettingsPage() {
         )}
       </section>
 
-      {/* {t("notifications")} */}
-      <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
-            <Bell size={22} />
-          </div>
-
-          <div>
-            <h2 className=" text-xl font-bold text-[#1F2937]">
-              {t("notifications")}
-            </h2>
-            <p className="text-sm text-gray-500">
-              {t("notificationSettingsText")}
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          {notificationSettings.map((item) => (
-            <div
-              key={item.key}
-              className="flex items-center justify-between gap-4 rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5"
-            >
-              <div>
-                <h3 className="font-bold text-[#1F2937]">
-                  {item.title || t(item.titleKey)}
-                </h3>
-                <p className="mt-1 text-sm text-gray-500">
-                  {item.text || t(item.textKey)}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={Boolean(settings[item.key])}
-                aria-label={`${item.title || t(item.titleKey)}: ${
-                  settings[item.key] ? "on" : "off"
-                }`}
-                onClick={() =>
-                  setSettings((current) => ({
-                    ...current,
-                    [item.key]: !current[item.key],
-                  }))
-                }
-                className={`relative h-7 w-12 shrink-0 rounded-full transition ${
-                  settings[item.key] ? "bg-[#F97316]" : "bg-gray-200"
-                }`}
-              >
-                <span
-                  className={`absolute top-1 h-5 w-5 rounded-full bg-white transition ${
-                    settings[item.key] ? "left-6" : "left-1"
-                  }`}
-                />
-              </button>
-            </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={() => saveSettings("notifications")}
-          disabled={saving || loading}
-          className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {saving && <Loader2 size={16} className="animate-spin" />}
-          {saving ? t("saving") : "Save notification preferences"}
-        </button>
-        {messageSection === "notifications" && message && (
-          <p
-            role={messageType === "error" ? "alert" : "status"}
-            className={`mt-3 text-sm font-medium ${
-              messageType === "error" ? "text-red-600" : "text-green-700"
-            }`}
-          >
-            {message}
-          </p>
-        )}
-      </section>
 {/* {t("dangerZone")} */}
-      <section className="rounded-[30px] border border-red-100 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-red-200 bg-white p-5 sm:p-6">
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-500">
             <Trash2 size={22} />
@@ -671,19 +825,17 @@ export default function CandidateSettingsPage() {
             {t("deleteAccount")}
           </h3>
           <p className="mt-2 text-sm leading-6 text-gray-500">
-            Schedule your account for permanent deletion in 30 days. Your sessions
-            will end and your profile will become private immediately. Sign in during
-            the recovery period to cancel deletion.
+            {t("accountDeletionScheduleText")}
           </p>
 
           <label className="mt-4 block text-sm font-semibold text-red-700">
-            Reason for leaving <span className="font-normal text-gray-500">(optional)</span>
+            {t("reasonForLeaving")} <span className="font-normal text-gray-500">({t("optional")})</span>
             <textarea
               value={deleteReason}
               onChange={(event) => setDeleteReason(event.target.value)}
               maxLength={300}
               rows={3}
-              placeholder="Tell us what we could improve"
+                placeholder={t("improvementFeedback")}
               className="mt-2 block w-full resize-y rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-normal text-gray-700 outline-none focus:border-red-400"
             />
             <span className="mt-1 block text-right text-xs font-normal text-gray-400">
@@ -698,7 +850,7 @@ export default function CandidateSettingsPage() {
             className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {deletingAccount && <Loader2 size={16} className="animate-spin" />}
-            {deletingAccount ? "Scheduling deletion..." : t("deleteAccount")}
+            {deletingAccount ? t("schedulingDeletion") : t("deleteAccount")}
           </button>
           {deleteError && (
             <p role="alert" className="mt-3 text-sm font-medium text-red-700">

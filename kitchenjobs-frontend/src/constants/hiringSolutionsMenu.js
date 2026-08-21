@@ -15,13 +15,13 @@ export const HIRING_SOLUTIONS_MENU = {
       {
         icon: BriefcaseBusiness,
         label: "Job Posting",
-        description: "Create and publish hospitality jobs",
+        description: "Create and publish kitchen jobs",
         href: "/recruiter/register",
       },
       {
         icon: Search,
         label: "Candidate Search",
-        description: "Find chefs and hospitality professionals",
+        description: "Find workers across every kitchen role",
         href: "/recruiter/register",
       },
       {
@@ -45,7 +45,7 @@ export const HIRING_SOLUTIONS_MENU = {
       {
         icon: Users,
         label: "Bulk Hiring",
-        description: "Hire hospitality teams at scale",
+        description: "Hire complete kitchen teams at scale",
         href: "/contact",
       },
     ],

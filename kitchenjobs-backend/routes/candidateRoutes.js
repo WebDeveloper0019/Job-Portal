@@ -15,6 +15,8 @@ import {
   updateCandidateSettings,
   updateMyCandidateProfile,
   scoreCandidateResume,
+  saveCandidateResumeStudio,
+  downloadCandidateResumeStudio,
 } from "../controllers/candidateController.js";
 import { scheduleCandidateAccountDeletion } from "../controllers/accountDeletionController.js";
 import { getMyJobApplicationStatus } from "../controllers/applicationController.js";
@@ -35,7 +37,6 @@ import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import {
   getCandidateHiringInbox,
   getCandidateHiringWorkspace,
-  respondToOfferLetter,
   sendCandidateHiringMessage,
   submitCandidateAssignment,
 } from "../controllers/hiringWorkflowController.js";
@@ -75,7 +76,6 @@ router.put(
   "/assignments/:assignmentId/submission",
   submitCandidateAssignment
 );
-router.put("/offers/:offerId/respond", respondToOfferLetter);
 router.get("/plans", getCandidatePlans);
 router.post("/billing/checkout", createCandidateCheckout);
 router.get("/billing/transactions", getCandidateBillingTransactions);
@@ -88,6 +88,8 @@ router.get("/me", getMyCandidateProfile);
 router.patch("/me", updateMyCandidateProfile);
 
 router.get("/resume", getCandidateResume);
+router.put("/resume/studio", saveCandidateResumeStudio);
+router.post("/resume/studio/download", downloadCandidateResumeStudio);
 router.post("/resume/ai", candidateAiRateLimit, generateAiResumeDraft);
 router.post("/resume/ats-score", scoreCandidateResume);
 router.post("/resume/print-authorize", authorizeCandidateResumePrint);

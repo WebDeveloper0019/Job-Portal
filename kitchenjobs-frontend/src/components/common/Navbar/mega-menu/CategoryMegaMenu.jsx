@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function CategoryMegaMenu({
   title,
@@ -15,6 +17,7 @@ export default function CategoryMegaMenu({
   secondaryHref,
   leftWidth = "w-[240px]",
 }) {
+  const { language, localeHref } = useCandidateLanguage();
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(
     Object.keys(menuData)[0]
@@ -45,7 +48,10 @@ export default function CategoryMegaMenu({
       onMouseLeave={closeMenu}
     >
       <Link
-        href="/jobs"
+        href={localeHref("/jobs")}
+        aria-expanded={open}
+        aria-haspopup="true"
+        onFocus={openMenu}
         className="flex items-center gap-1 text-[15px] font-medium text-gray-700 transition-colors hover:text-[#F97316]"
       >
         {title}
@@ -59,19 +65,22 @@ export default function CategoryMegaMenu({
       </Link>
 
       {open && (
-        <div className="absolute left-1/2 -translate-x-1/3 top-full mt-2 flex w-[82vw] max-w-[760px] bg-white rounded-2xl shadow-[0_18px_45px_rgba(15,23,42,0.14)] border border-orange-100 overflow-hidden z-[999]">
-          <div className={`${leftWidth} bg-orange-50 p-3`}>
+        <div className="absolute left-1/2 top-full z-[999] mt-2 flex w-[720px] max-w-[calc(100vw-2rem)] -translate-x-1/3 overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.12)]">
+          <div className={`${leftWidth} shrink-0 border-r border-orange-100 bg-orange-50/70 p-2.5`}>
             {Object.entries(menuData).map(([key, category]) => {
               const Icon = category.icon;
 
               return (
-                <div
+                <button
+                  type="button"
                   key={key}
                   onMouseEnter={() => setActiveCategory(key)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl cursor-pointer transition-all ${
+                  onFocus={() => setActiveCategory(key)}
+                  aria-pressed={activeCategory === key}
+                  className={`flex w-full items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-colors ${
                     activeCategory === key
-                      ? "bg-white shadow-sm text-[#F97316]"
-                      : "hover:bg-white"
+                      ? "border-orange-100 bg-white text-[#F97316]"
+                      : "border-transparent text-slate-700 hover:bg-white/80"
                   }`}
                 >
                   {Icon && (
@@ -82,20 +91,20 @@ export default function CategoryMegaMenu({
                     />
                   )}
 
-                  <span className="font-medium">
-                    {category.label}
+                  <span className="whitespace-nowrap leading-5">
+                    {translateOpportunityText(category.label, language)}
                   </span>
-                </div>
+                </button>
               );
             })}
           </div>
 
-          <div className="flex-1 p-5">
-            <h3 className="text-base font-semibold mb-3">
+          <div className="min-w-0 flex-1 p-5">
+            <h3 className="mb-2 text-sm font-bold uppercase tracking-wide text-slate-900">
               {rightTitle}
             </h3>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-1">
               {menuData[activeCategory][rightKey].map((item) => {
                 const label = item.label;
                 const href =
@@ -108,8 +117,8 @@ export default function CategoryMegaMenu({
                 return (
                   <Link
                     key={label}
-                    href={href}
-                    className="flex cursor-pointer items-center text-sm body-font font-medium text-gray-700 gap-2.5 px-3 py-2.5 rounded-xl hover:bg-orange-50 transition"
+                    href={localeHref(href)}
+                    className="body-font flex min-w-0 items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-orange-50 hover:text-orange-700"
                   >
                     {RoleIcon && (
                       <RoleIcon
@@ -118,24 +127,26 @@ export default function CategoryMegaMenu({
                       />
                     )}
 
-                    <span>{label}</span>
+                    <span className="truncate">
+                      {translateOpportunityText(label, language)}
+                    </span>
                   </Link>
                 );
               })}
             </div>
 
-            <div className="mt-4 pt-4 border-t flex items-center justify-between">
+            <div className="mt-3 flex items-center justify-between gap-4 border-t border-slate-100 pt-3">
               <Link
-                href={browseHref}
-                className="text-[#F97316] cursor-pointer font-semibold"
+                href={localeHref(browseHref)}
+                className="text-sm font-semibold text-[#F97316] hover:text-orange-700"
               >
                 {browseText} →
               </Link>
 
               {secondaryText && secondaryHref && (
                 <Link
-                  href={secondaryHref}
-                  className="text-sm text-gray-500 cursor-pointer hover:text-gray-700"
+                  href={localeHref(secondaryHref)}
+                  className="text-sm text-gray-500 hover:text-gray-700"
                 >
                   {secondaryText}
                 </Link>

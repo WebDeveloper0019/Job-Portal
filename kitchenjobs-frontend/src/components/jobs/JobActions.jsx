@@ -9,6 +9,7 @@ import {
   readApiJson,
 } from "@/lib/apiErrors";
 import { useAppSelector } from "@/redux/hooks";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 const readJson = async (response) => {
   return readApiJson(response, "We could not complete that action. Please try again.");
@@ -16,6 +17,7 @@ const readJson = async (response) => {
 
 export default function JobActions({ jobId, title, compact = false }) {
   const router = useRouter();
+  const { t } = useCandidateLanguage();
   const { isAuthenticated, hasHydrated, user } = useAppSelector(
     (state) => state.auth
   );
@@ -55,7 +57,7 @@ export default function JobActions({ jobId, title, compact = false }) {
       return false;
     }
     if (!isCandidate) {
-      setMessage("Only candidate accounts can apply for or save jobs.");
+      setMessage(t("candidateAccountRequired"));
       return false;
     }
     return true;
@@ -72,12 +74,12 @@ export default function JobActions({ jobId, title, compact = false }) {
       });
       const result = await readJson(response);
       setSaved((value) => !value);
-      setMessage(result.message || (saved ? "Job removed." : "Job saved."));
+      setMessage(result.message || t(saved ? "jobRemoved" : "jobSaved"));
     } catch (error) {
       setMessage(
         getFriendlyErrorMessage(
           error,
-          "We could not update your saved jobs. Please try again."
+          t("savedJobsUpdateError")
         )
       );
     } finally {
@@ -97,12 +99,12 @@ export default function JobActions({ jobId, title, compact = false }) {
       });
       const result = await readJson(response);
       setApplied(true);
-      setMessage(result.message || "Application submitted.");
+      setMessage(result.message || t("applicationSubmitted"));
     } catch (error) {
       setMessage(
         getFriendlyErrorMessage(
           error,
-          "We could not submit your application. Please try again."
+          t("applicationSubmitError")
         )
       );
     } finally {
@@ -117,7 +119,7 @@ export default function JobActions({ jobId, title, compact = false }) {
         await navigator.share({ title, url });
       } else {
         await navigator.clipboard.writeText(url);
-        setMessage("Job link copied.");
+        setMessage(t("jobLinkCopied"));
       }
     } catch {
       // The user can cancel the native share dialog.
@@ -129,7 +131,7 @@ export default function JobActions({ jobId, title, compact = false }) {
       <button
         type="button"
         onClick={toggleSaved}
-        aria-label={saved ? "Remove saved job" : "Save job"}
+        aria-label={t(saved ? "removeSavedJobShort" : "saveJob")}
         className={`flex h-11 w-11 items-center justify-center rounded-xl border transition ${
           saved
             ? "border-orange-300 bg-orange-50 text-[#F97316]"
@@ -155,7 +157,7 @@ export default function JobActions({ jobId, title, compact = false }) {
       >
         {busy === "apply" && <LoaderCircle size={17} className="animate-spin" />}
         {applied && <Check size={17} />}
-        {applied ? "Applied" : "Apply Now"}
+        {applied ? t("applied") : t("applyNow")}
       </button>
 
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -170,7 +172,7 @@ export default function JobActions({ jobId, title, compact = false }) {
           ) : (
             <Bookmark size={16} className={saved ? "fill-current" : ""} />
           )}
-          {saved ? "Saved" : "Save"}
+          {saved ? t("saved") : t("save")}
         </button>
         <button
           type="button"
@@ -178,7 +180,7 @@ export default function JobActions({ jobId, title, compact = false }) {
           className="flex h-11 items-center justify-center gap-2 rounded-xl border border-orange-200 bg-white text-sm font-semibold text-[#F97316] hover:bg-orange-50"
         >
           <Share2 size={16} />
-          Share
+          {t("share")}
         </button>
       </div>
 

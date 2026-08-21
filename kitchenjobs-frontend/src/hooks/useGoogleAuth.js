@@ -1,25 +1,14 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
-import { apiFetch } from "@/lib/apiClient";
-import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
-import { useAppDispatch } from "@/redux/hooks";
-import { setCredentials } from "@/redux/slices/authSlice";
-import { getPostLoginPath } from "@/lib/authNavigation";
+import { useCallback, useEffect, useState } from "react";
+import { getFriendlyErrorMessage } from "@/lib/apiErrors";
 import {
-  completeLoginNavigation,
-  verifyLoginSession,
-} from "@/lib/completeLogin";
+  createGoogleAuthAttempt,
+  getGoogleRedirectUri,
+  subscribeToGoogleAuthReturn,
+} from "@/lib/googleAuthRedirect";
 
 const GOOGLE_SCRIPT_SRC = "https://accounts.google.com/gsi/client";
-const GOOGLE_POPUP_TIMEOUT_MS = 45000;
-const silentGoogleErrorTypes = new Set([
-  "popup_closed",
-  "popup_closed_by_user",
-  "popup_closed_by_browser",
-  "popup_failed_to_open",
-]);
-
 let googleScriptPromise;
 
 const loadGoogleScript = () => {
@@ -58,53 +47,12 @@ const loadGoogleScript = () => {
 };
 
 export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", mode = "login", registrationConsents } = {}) => {
-  const dispatch = useAppDispatch();
-  const timeoutRef = useRef(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [googleError, setGoogleError] = useState("");
 
-  const clearGoogleTimeout = useCallback(() => {
-    if (timeoutRef.current) {
-      window.clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-  }, []);
-
-  const stopGoogleLoading = useCallback(() => {
-    clearGoogleTimeout();
-    setIsGoogleLoading(false);
-  }, [clearGoogleTimeout]);
-
-  const authenticateGoogleToken = useCallback(
-    async (accessToken) => {
-      const response = await apiFetch("/auth/google", {
-        method: "POST",
-        body: JSON.stringify({
-          accessToken,
-          role,
-          googleMode: mode,
-          ...(registrationConsents || {}),
-        }),
-      });
-
-      await readApiJson(
-        response,
-        "Google sign-in could not be completed. Please try again."
-      );
-
-      const verifiedUser = await verifyLoginSession();
-      dispatch(setCredentials({ user: verifiedUser }));
-      completeLoginNavigation({
-        user: verifiedUser,
-        destination: getPostLoginPath({
-          callbackUrl: redirectTo,
-          intent,
-          role: verifiedUser.role || role,
-          user: verifiedUser,
-        }),
-      });
-    },
-    [dispatch, intent, mode, redirectTo, role, registrationConsents]
+  useEffect(
+    () => subscribeToGoogleAuthReturn(() => setIsGoogleLoading(false)),
+    []
   );
 
   const startGoogleAuth = useCallback(async () => {
@@ -120,70 +68,26 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", mod
 
       await loadGoogleScript();
 
-      const tokenClient = window.google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: "openid email profile",
-        error_callback: (error) => {
-          stopGoogleLoading();
-
-          const errorText = `${error?.message || ""} ${error?.type || ""}`
-            .trim()
-            .toLowerCase();
-
-          if (
-            silentGoogleErrorTypes.has(error?.type) ||
-            errorText.includes("popup window closed") ||
-            errorText.includes("popup closed")
-          ) {
-            setGoogleError("");
-            return;
-          }
-
-          setGoogleError("Google sign-in could not start. Please try again.");
-        },
-        callback: async (response) => {
-          try {
-            clearGoogleTimeout();
-
-            if (response.error) {
-              throw new Error(response.error_description || response.error);
-            }
-
-            if (!response.access_token) {
-              throw new Error("Google did not return an access token.");
-            }
-
-            await authenticateGoogleToken(response.access_token);
-          } catch (error) {
-            if (error?.code === "GOOGLE_ACCOUNT_NOT_FOUND") {
-              const registrationPath = role === "recruiter" ? "/recruiter/register" : "/register";
-              const query = new URLSearchParams({ from: "google" });
-              if (redirectTo) query.set("callbackUrl", redirectTo);
-              if (intent) query.set("intent", intent);
-              window.location.assign(`${registrationPath}?${query.toString()}`);
-              return;
-            }
-            setGoogleError(
-              getFriendlyErrorMessage(
-                error,
-                "Google sign-in could not be completed. Please try again."
-              )
-            );
-          } finally {
-            stopGoogleLoading();
-          }
-        },
+      const state = createGoogleAuthAttempt({
+        role,
+        mode,
+        redirectTo: redirectTo || "",
+        intent,
+        registrationConsents: registrationConsents || {},
       });
 
-      tokenClient.requestAccessToken({ prompt: "select_account" });
+      const codeClient = window.google.accounts.oauth2.initCodeClient({
+        client_id: clientId,
+        scope: "openid email profile",
+        ux_mode: "redirect",
+        redirect_uri: getGoogleRedirectUri(),
+        state,
+        select_account: true,
+      });
 
-      timeoutRef.current = window.setTimeout(() => {
-        setGoogleError("Google sign-in timed out. Please try again.");
-        setIsGoogleLoading(false);
-        timeoutRef.current = null;
-      }, GOOGLE_POPUP_TIMEOUT_MS);
+      codeClient.requestCode();
     } catch (error) {
-      stopGoogleLoading();
+      setIsGoogleLoading(false);
       setGoogleError(
         getFriendlyErrorMessage(
           error,
@@ -191,7 +95,7 @@ export const useGoogleAuth = ({ role = "candidate", redirectTo, intent = "", mod
         )
       );
     }
-  }, [authenticateGoogleToken, clearGoogleTimeout, intent, redirectTo, role, stopGoogleLoading]);
+  }, [intent, mode, redirectTo, registrationConsents, role]);
 
   return {
     googleError,

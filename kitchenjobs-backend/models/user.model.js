@@ -55,6 +55,21 @@ const userSchema = new mongoose.Schema(
       select: false,
     },
 
+    hasLocalPassword: {
+      type: Boolean,
+      default: false,
+    },
+
+    temporaryPasswordHash: {
+      type: String,
+      select: false,
+    },
+
+    temporaryPasswordExpiresAt: {
+      type: Date,
+      select: false,
+    },
+
     authProvider: {
       type: String,
       enum: ["local", "google"],

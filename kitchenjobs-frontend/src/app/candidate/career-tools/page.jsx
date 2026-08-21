@@ -5,14 +5,16 @@ import { useEffect, useState } from "react";
 import { Bot, Copy, Loader2, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 const tools = [
-  ["cover", "Cover letter", "coverLetterGenerator"],
-  ["interview", "Interview prep", "interviewPrepAi"],
-  ["guidance", "Career guidance", "careerGuidanceAi"],
+  ["cover", "coverLetter", "coverLetterGenerator"],
+  ["interview", "interviewPrep", "interviewPrepAi"],
+  ["guidance", "careerGuidance", "careerGuidanceAi"],
 ];
 
 export default function CandidateCareerToolsPage() {
+  const { t, localeHref } = useCandidateLanguage();
   const [active, setActive] = useState("cover");
   const [plan, setPlan] = useState(null);
   const [aiProcessingConsent, setAiProcessingConsent] = useState(false);
@@ -62,7 +64,7 @@ export default function CandidateCareerToolsPage() {
 
   const generate = async () => {
     if (!aiProcessingConsent) {
-      setError("Enable third-party AI processing in Candidate Settings before using this tool.");
+      setError(t("aiSettingsError"));
       return;
     }
 
@@ -90,11 +92,11 @@ export default function CandidateCareerToolsPage() {
       });
       const payload = await readApiJson(
         response,
-        "Unable to generate this career tool."
+        t("careerToolError")
       );
       setResult(payload.data || null);
     } catch (requestError) {
-      setError(requestError.message || "Unable to generate this career tool.");
+      setError(requestError.message || t("careerToolError"));
     } finally {
       setBusy(false);
     }
@@ -111,13 +113,13 @@ export default function CandidateCareerToolsPage() {
     <div className="space-y-6">
       <section className="rounded-[30px] border border-orange-100 bg-white p-7 shadow-sm">
         <p className="inline-flex items-center gap-2 text-sm font-bold text-orange-600">
-          <Sparkles size={16} /> Premium career tools
+          <Sparkles size={16} /> {t("premiumCareerTools")}
         </p>
         <h1 className="mt-2 text-3xl font-black text-slate-950">
-          Prepare stronger, truthful applications
+          {t("strongerApplications")}
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
-          AI drafts use the content you enter and relevant profile context. That data is sent to our configured third-party AI provider only after you explicitly consent. Review and personalize every result.
+          {t("careerToolsPrivacy")}
         </p>
       </section>
 
@@ -138,47 +140,47 @@ export default function CandidateCareerToolsPage() {
                   : "text-slate-600 hover:bg-slate-50"
               }`}
             >
-              <Bot size={16} /> {label}
+              <Bot size={16} /> {t(label)}
             </button>
           ))}
         </nav>
 
         <section className="rounded-[28px] border border-orange-100 bg-white p-6 shadow-sm">
-          <h2 className="text-2xl font-black text-slate-950">{selected?.[1]}</h2>
+          <h2 className="text-2xl font-black text-slate-950">{t(selected?.[1])}</h2>
 
           {!loadingAccess && !entitled ? (
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
-              This tool requires Premium.{" "}
-              <Link href="/candidate/plans" className="font-black underline">
-                View candidate plans
+              {t("premiumRequired")}{" "}
+              <Link href={localeHref("/candidate/plans")} className="font-black underline">
+                {t("viewCandidatePlans")}
               </Link>
             </div>
           ) : null}
 
           {entitled && !aiProcessingConsent ? (
             <div className="mt-5 rounded-2xl border border-violet-200 bg-violet-50 p-5 text-sm leading-6 text-violet-900">
-              AI requests are blocked until you review and accept third-party AI processing.{" "}
-              <Link href="/candidate/settings" className="font-black underline">
-                Review AI consent
+              {t("aiConsentRequired")}{" "}
+              <Link href={localeHref("/candidate/settings")} className="font-black underline">
+                {t("reviewAiConsent")}
               </Link>
             </div>
           ) : null}
 
           {entitled && active === "cover" ? (
             <div className="mt-5 grid gap-4">
-              <Input label="Job title" value={form.jobTitle} onChange={(value) => update("jobTitle", value)} />
-              <Input label="Company" value={form.company} onChange={(value) => update("company", value)} />
-              <Input label="Job description" textarea value={form.jobDescription} onChange={(value) => update("jobDescription", value)} />
+              <Input label={t("jobTitle")} value={form.jobTitle} onChange={(value) => update("jobTitle", value)} />
+              <Input label={t("company")} value={form.company} onChange={(value) => update("company", value)} />
+              <Input label={t("jobDescription")} textarea value={form.jobDescription} onChange={(value) => update("jobDescription", value)} />
             </div>
           ) : null}
           {entitled && active === "interview" ? (
             <div className="mt-5">
-              <Input label="Interview role" value={form.role} onChange={(value) => update("role", value)} />
+              <Input label={t("interviewRole")} value={form.role} onChange={(value) => update("role", value)} />
             </div>
           ) : null}
           {entitled && active === "guidance" ? (
             <div className="mt-5">
-              <Input label="Your career goal" textarea value={form.goal} onChange={(value) => update("goal", value)} />
+              <Input label={t("yourCareerGoal")} textarea value={form.goal} onChange={(value) => update("goal", value)} />
             </div>
           ) : null}
 
@@ -190,12 +192,12 @@ export default function CandidateCareerToolsPage() {
               className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-              {busy ? "Generating..." : "Generate"}
+              {busy ? t("generating") : t("generate")}
             </button>
           ) : null}
 
           {error ? <p role="alert" className="mt-4 rounded-xl bg-red-50 p-4 text-sm text-red-700">{error}</p> : null}
-          {result ? <Result active={active} result={result} onCopy={copyResult} /> : null}
+          {result ? <Result active={active} result={result} onCopy={copyResult} t={t} /> : null}
         </section>
       </div>
     </div>
@@ -216,13 +218,13 @@ function Input({ label, value, onChange, textarea = false }) {
   );
 }
 
-function Result({ active, result, onCopy }) {
+function Result({ active, result, onCopy, t }) {
   return (
     <div className="mt-6 rounded-2xl border border-emerald-100 bg-emerald-50/40 p-5">
       <div className="flex items-center justify-between">
-        <h3 className="font-black text-slate-900">Generated draft</h3>
+        <h3 className="font-black text-slate-900">{t("generatedDraft")}</h3>
         <button type="button" onClick={onCopy} className="inline-flex items-center gap-1 text-sm font-bold text-emerald-700">
-          <Copy size={15} /> Copy
+          <Copy size={15} /> {t("copy")}
         </button>
       </div>
       {active === "cover" ? (
@@ -241,8 +243,8 @@ function Result({ active, result, onCopy }) {
       ) : (
         <div className="mt-4 space-y-4 text-sm text-slate-700">
           <p>{result.summary}</p>
-          <p><strong>Next roles:</strong> {(result.nextRoles || []).join(", ")}</p>
-          <p><strong>Skill gaps:</strong> {(result.skillGaps || []).join(", ")}</p>
+          <p><strong>{t("nextRoles")}:</strong> {(result.nextRoles || []).join(", ")}</p>
+          <p><strong>{t("skillGaps")}:</strong> {(result.skillGaps || []).join(", ")}</p>
           <ol className="list-decimal space-y-1 pl-5">
             {(result.actionPlan || []).map((item, index) => (
               <li key={index}>{item.step} {item.timeframe ? `(${item.timeframe})` : ""}</li>

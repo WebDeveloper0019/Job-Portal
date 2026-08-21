@@ -55,9 +55,11 @@ async function fetchCurrentUser() {
   const authResponse = await apiFetch("/auth/me");
   const authResult = await authResponse.json().catch(() => ({}));
 
-  if (!authResponse.ok || !authResult.success || !authResult.data?.user) {
+  if (authResponse.status === 401) {
     return null;
   }
+  if (!authResponse.ok) throw new Error("Authentication service unavailable.");
+  if (!authResult.success || !authResult.data?.user) return null;
 
   let user = authResult.data.user;
 
@@ -103,7 +105,11 @@ function AuthHydrator({ children }) {
       try {
         applyUser(await fetchCurrentUser());
       } catch {
-        applyUser(null);
+        // Keep the last confirmed in-memory user during transient network or API
+        // failures. Only a confirmed invalid session may dispatch logout.
+        if (!store.getState().auth.hasHydrated) {
+          store.dispatch(setAuthHydrated());
+        }
       }
     };
 

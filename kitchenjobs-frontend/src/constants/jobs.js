@@ -2,7 +2,7 @@ export const FEATURED_JOBS = [
   {
     id: 1,
     title: "Executive Chef",
-    company: "Taj Hotels",
+    company: "Sample Kitchen Co.",
     location: "Mumbai",
     type: "Full Time",
     salary: "₹45K - ₹60K",

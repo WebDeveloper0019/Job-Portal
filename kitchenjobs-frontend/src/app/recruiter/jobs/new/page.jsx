@@ -20,6 +20,7 @@ import { readApiJson } from "@/lib/apiErrors";
 import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
 import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
 import ConnectedLocationFields from "@/components/location/ConnectedLocationFields";
+import RecruiterDatePicker from "@/components/recruiters/RecruiterDatePicker";
 
 const customQuestionLimits = {
   free: 0,
@@ -1095,11 +1096,14 @@ export default function NewRecruiterJobPage() {
                     placeholder="3"
                   />
                 </Field>
-                <Field label="Application deadline">
-                  <TextInput
-                    type="date"
+                <Field
+                  label="Application deadline"
+                  hint="Choose the last date candidates can apply."
+                >
+                  <RecruiterDatePicker
+                    id="new-internship-application-deadline"
                     value={form.applicationDeadline}
-                    onChange={(event) => updateField("applicationDeadline", event.target.value)}
+                    onChange={(value) => updateField("applicationDeadline", value)}
                   />
                 </Field>
                 {[

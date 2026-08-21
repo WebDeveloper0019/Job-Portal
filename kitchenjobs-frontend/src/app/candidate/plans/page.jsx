@@ -4,25 +4,28 @@ import { useEffect, useState } from "react";
 import { Check, Crown, Sparkles, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 const featureRows = [
-  ["applicationsPerDay", "Job applications", (value) => value == null ? "Unlimited" : `${value} / day`],
-  ["resumeUpload", "Resume upload"],
-  ["resumeTemplateIds", "Resume templates", (value) => `${Array.isArray(value) ? value.length : 0} included`],
-  ["resumePdfPrintsPerMonth", "PDF resume prints", (value) => value ? `${value} / month` : "Paid plans only"],
-  ["aiRequestsPerMonth", "AI requests", (value) => value ? `${value} / billing month` : "Not included"],
-  ["aiResumeBuilder", "AI resume builder"],
-  ["atsResumeScore", "ATS resume score"],
-  ["coverLetterGenerator", "Cover letter generator"],
-  ["interviewPrepAi", "Interview prep AI"],
-  ["careerGuidanceAi", "Career guidance AI"],
-  ["priorityApplications", "Priority applications"],
-  ["premiumProfileBadge", "Premium profile badge"],
+  ["applicationsPerDay", "jobApplications", "daily"],
+  ["resumeUpload", "resumeUpload"],
+  ["resumeTemplateIds", "resumeTemplates", "included"],
+  ["resumePdfPrintsPerMonth", "pdfResumePrints", "monthly"],
+  ["aiRequestsPerMonth", "aiRequests", "billing"],
+  ["aiResumeBuilder", "aiResumeBuilder"],
+  ["atsResumeScore", "atsResumeScore"],
+  ["coverLetterGenerator", "coverLetterGenerator"],
+  ["interviewPrepAi", "interviewPrepAi"],
+  ["careerGuidanceAi", "careerGuidanceAi"],
+  ["priorityApplications", "priorityApplications"],
+  ["premiumProfileBadge", "premiumProfileBadge"],
 ];
 
-const money = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(paise || 0) / 100);
+const money = (paise, locale) => new Intl.NumberFormat(locale, { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(paise || 0) / 100);
 
 export default function CandidatePlansPage() {
+  const { t, language, localeHref } = useCandidateLanguage();
+  const formatLocale = language === "hi" ? "hi-IN" : "en-IN";
   const cycle = "monthly";
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -31,46 +34,54 @@ export default function CandidatePlansPage() {
   const [notice, setNotice] = useState(() => {
     if (typeof window === "undefined") return "";
     const payment = new URLSearchParams(window.location.search).get("payment");
-    if (payment === "success") return "Payment successful. Your candidate plan is active.";
-    if (["failed", "cancelled"].includes(payment)) return "Payment was not completed. Your current plan has not changed.";
+    if (payment === "success") return "success";
+    if (["failed", "cancelled"].includes(payment)) return "failed";
     return "";
   });
 
   useEffect(() => {
     Promise.all([apiFetch("/candidate/plans"), apiFetch("/candidate/billing/transactions")])
       .then(async ([plansResponse, transactionsResponse]) => { const [plansResult, transactionsResult] = await Promise.all([plansResponse.json().catch(() => ({})), transactionsResponse.json().catch(() => ({}))]); if (!plansResponse.ok) throw new Error(plansResult.message); setData(plansResult.data); if (transactionsResponse.ok) setTransactions(transactionsResult.data?.transactions || []); })
-      .catch((requestError) => setError(requestError.message || "Unable to load candidate plans."))
+      .catch((requestError) => setError(requestError.message || t("candidatePlansLoadError")))
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     const receivePaymentResult = (event) => {
       if (event.origin !== window.location.origin || event.data?.type !== "kitchenjobs:candidate-payment-result") return;
       const payment = ["success", "failed", "cancelled"].includes(event.data.payment) ? event.data.payment : "failed";
-      window.location.assign(`/candidate/plans?payment=${payment}`);
+      window.location.assign(localeHref(`/candidate/plans?payment=${payment}`));
     };
     window.addEventListener("message", receivePaymentResult);
     return () => window.removeEventListener("message", receivePaymentResult);
-  }, []);
+  }, [localeHref]);
 
   const checkout = (plan) => {
-    window.location.assign(`/candidate/checkout?plan=${encodeURIComponent(plan.key)}&cycle=${encodeURIComponent(cycle)}`);
+    window.location.assign(localeHref(`/candidate/checkout?plan=${encodeURIComponent(plan.key)}&cycle=${encodeURIComponent(cycle)}`));
   };
 
 
-  if (loading) return <StateMessage type="loading" title="Loading candidate plans" />;
-  if (!data) return <StateMessage type="error" title="Unable to load candidate plans" description={error} />;
+  const formatEntitlement = (formatter, value) => {
+    if (formatter === "daily") return value == null ? t("unlimited") : t("perDay", { value });
+    if (formatter === "included") return t("includedCount", { value: Array.isArray(value) ? value.length : 0 });
+    if (formatter === "monthly") return value ? `${value} ${t("perMonth")}` : t("paidPlansOnly");
+    if (formatter === "billing") return value ? t("perBillingMonth", { value }) : t("notIncluded");
+    return "";
+  };
+
+  if (loading) return <StateMessage type="loading" title={t("loadingCandidatePlans")} />;
+  if (!data) return <StateMessage type="error" title={t("plansLoadError")} description={error} />;
 
   return <div className="space-y-7">
     <section className="overflow-hidden rounded-[32px] border border-orange-100 bg-white p-7 shadow-sm">
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"><div><p className="inline-flex items-center gap-2 text-sm font-bold text-orange-600"><Sparkles size={16} />Candidate plans</p><h1 className="mt-2 text-3xl font-black text-slate-950">Choose support for your job search</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">Application allowances reset every day. Your resume remains yours on every plan.</p></div><div className="inline-flex w-fit rounded-xl bg-slate-100 px-5 py-2 text-sm font-bold text-slate-700">Monthly plans only</div></div>
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between"><div><p className="inline-flex items-center gap-2 text-sm font-bold text-orange-600"><Sparkles size={16} />{t("candidatePlans")}</p><h1 className="mt-2 text-3xl font-black text-slate-950">{t("chooseJobSearchSupport")}</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{t("plansDescription")}</p></div><div className="inline-flex w-fit rounded-xl bg-slate-100 px-5 py-2 text-sm font-bold text-slate-700">{t("monthlyPlansOnly")}</div></div>
     </section>
-    {notice ? <p className={`rounded-2xl border p-4 text-sm font-semibold ${notice.startsWith("Payment successful") ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{notice}</p> : null}
+    {notice ? <p className={`rounded-2xl border p-4 text-sm font-semibold ${notice === "success" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"}`}>{t(notice === "success" ? "paymentSuccessNotice" : "paymentFailureNotice")}</p> : null}
     {error ? <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p> : null}
     <section className="grid gap-5 xl:grid-cols-3">
-      {data.plans.map((plan) => { const current = data.currentPlan?.key === plan.key && data.currentPlan?.billingCycle === cycle; const featured = plan.key === "pro"; const pricing = plan.monthlyPricing; const price = pricing?.amount ?? plan.monthlyAmount; const originalPrice = pricing?.originalAmount ?? price; return <article key={plan.key} className={`relative rounded-[28px] border bg-white p-6 shadow-sm ${featured ? "border-orange-400 ring-4 ring-orange-50" : "border-slate-200"}`}>{featured ? <span className="absolute right-5 top-5 rounded-full bg-orange-100 px-3 py-1 text-xs font-black text-orange-700">POPULAR</span> : null}<div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">{plan.key === "premium" ? <Crown size={21} /> : <Sparkles size={21} />}</div><h2 className="mt-4 text-2xl font-black text-slate-950">{plan.name}</h2>{pricing?.offerApplied ? <p className="mt-3 text-sm font-bold text-emerald-700">{pricing.offerLabel}<span className="ml-2 text-slate-400 line-through">{money(originalPrice)}</span></p> : null}<p className={`${pricing?.offerApplied ? "mt-1" : "mt-3"} text-3xl font-black text-slate-950`}>{money(price)}<span className="text-sm font-semibold text-slate-400">/month</span></p><ul className="mt-6 space-y-3">{featureRows.map(([key, label, formatter]) => { const value = plan.entitlements[key]; const enabled = typeof value === "boolean" ? value : Array.isArray(value) ? value.length > 0 : value !== 0; return <li key={key} className="flex items-start gap-3 text-sm text-slate-600">{enabled ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />}<span>{label}{formatter ? `: ${formatter(value)}` : ""}</span></li>; })}</ul><button type="button" disabled={current || plan.key === "free"} onClick={() => checkout(plan)} className={`mt-7 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-black ${current || plan.key === "free" ? "bg-slate-100 text-slate-500" : "bg-orange-500 text-white hover:bg-orange-600"} disabled:cursor-not-allowed disabled:opacity-70`}>{current ? "Current monthly plan" : plan.key === "free" ? "Included" : `Choose ${plan.name}`}</button></article>; })}
+      {data.plans.map((plan) => { const current = data.currentPlan?.key === plan.key && data.currentPlan?.billingCycle === cycle; const featured = plan.key === "pro"; const pricing = plan.monthlyPricing; const price = pricing?.amount ?? plan.monthlyAmount; const originalPrice = pricing?.originalAmount ?? price; return <article key={plan.key} className={`relative rounded-[28px] border bg-white p-6 shadow-sm ${featured ? "border-orange-400 ring-4 ring-orange-50" : "border-slate-200"}`}>{featured ? <span className="absolute right-5 top-5 rounded-full bg-orange-100 px-3 py-1 text-xs font-black text-orange-700">{t("popular")}</span> : null}<div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-orange-600">{plan.key === "premium" ? <Crown size={21} /> : <Sparkles size={21} />}</div><h2 className="mt-4 text-2xl font-black text-slate-950">{plan.name}</h2>{pricing?.offerApplied ? <p className="mt-3 text-sm font-bold text-emerald-700">{pricing.offerLabel}<span className="ml-2 text-slate-400 line-through">{money(originalPrice, formatLocale)}</span></p> : null}<p className={`${pricing?.offerApplied ? "mt-1" : "mt-3"} text-3xl font-black text-slate-950`}>{money(price, formatLocale)}<span className="text-sm font-semibold text-slate-400">/{t("month")}</span></p><ul className="mt-6 space-y-3">{featureRows.map(([key, labelKey, formatter]) => { const value = plan.entitlements[key]; const enabled = typeof value === "boolean" ? value : Array.isArray(value) ? value.length > 0 : value !== 0; return <li key={key} className="flex items-start gap-3 text-sm text-slate-600">{enabled ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />}<span>{t(labelKey)}{formatter ? `: ${formatEntitlement(formatter, value)}` : ""}</span></li>; })}</ul><button type="button" disabled={current || plan.key === "free"} onClick={() => checkout(plan)} className={`mt-7 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm font-black ${current || plan.key === "free" ? "bg-slate-100 text-slate-500" : "bg-orange-500 text-white hover:bg-orange-600"} disabled:cursor-not-allowed disabled:opacity-70`}>{current ? t("currentMonthlyPlan") : plan.key === "free" ? t("included") : t("choosePlan", { plan: plan.name })}</button></article>; })}
     </section>
-    <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm"><h2 className="text-xl font-black text-slate-950">Billing history</h2><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500">{["Plan", "Cycle", "Amount", "Status", "Date"].map((label) => <th key={label} className="px-3 py-3">{label}</th>)}</tr></thead><tbody>{transactions.length ? transactions.map((item) => <tr key={item.id} className="border-b"><td className="px-3 py-4 font-bold">{item.planName}</td><td className="px-3 py-4 capitalize">{item.billingCycle}</td><td className="px-3 py-4">{money(item.amount)}</td><td className="px-3 py-4 capitalize">{String(item.status).replaceAll("_", " ")}</td><td className="px-3 py-4">{new Date(item.createdAt).toLocaleDateString("en-IN")}</td></tr>) : <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500">No candidate payments yet.</td></tr>}</tbody></table></div></section>
-    <p className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800"><strong>Trust note:</strong> Premium provides a membership badge. Identity and contact verification remain separate and require successful OTP verification.</p>
+    <section className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm"><h2 className="text-xl font-black text-slate-950">{t("billingHistory")}</h2><div className="mt-4 overflow-x-auto"><table className="w-full min-w-[640px] text-left text-sm"><thead><tr className="border-b text-xs uppercase text-slate-500">{["plan", "cycle", "amount", "status", "date"].map((key) => <th key={key} className="px-3 py-3">{t(key)}</th>)}</tr></thead><tbody>{transactions.length ? transactions.map((item) => <tr key={item.id} className="border-b"><td className="px-3 py-4 font-bold">{item.planName}</td><td className="px-3 py-4 capitalize">{item.billingCycle}</td><td className="px-3 py-4">{money(item.amount, formatLocale)}</td><td className="px-3 py-4 capitalize">{String(item.status).replaceAll("_", " ")}</td><td className="px-3 py-4">{new Date(item.createdAt).toLocaleDateString(formatLocale)}</td></tr>) : <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-500">{t("noCandidatePayments")}</td></tr>}</tbody></table></div></section>
+    <p className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800"><strong>{t("trustNote")}:</strong> {t("trustNoteText")}</p>
   </div>;
 }

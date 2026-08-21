@@ -14,50 +14,68 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import { SimpleLoader } from "@/components/ui/kitchen";
 import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateCandidateSystemText } from "@/lib/opportunityTranslation";
 
 const notificationMeta = {
   interview_reminder: {
     icon: Clock3,
     tone: "bg-emerald-50 text-emerald-700",
-    label: "Interview reminder",
+    labelKey: "interviewReminder",
   },
   application_status_updated: {
     icon: CheckCircle2,
     tone: "bg-blue-50 text-blue-700",
-    label: "Application update",
+    labelKey: "applicationUpdate",
   },
   application_received: {
     icon: UsersRound,
     tone: "bg-orange-50 text-orange-700",
-    label: "New application",
+    labelKey: "newApplication",
   },
   verification_approved: {
     icon: ShieldCheck,
     tone: "bg-emerald-50 text-emerald-700",
-    label: "Verification",
+    labelKey: "verificationApproved",
   },
   verification_rejected: {
     icon: ShieldCheck,
     tone: "bg-red-50 text-red-700",
-    label: "Verification",
+    labelKey: "verificationRejected",
+  },
+  candidate_assignment: {
+    icon: BriefcaseBusiness,
+    tone: "bg-violet-50 text-violet-700",
+    labelKey: "assignment",
+  },
+  hiring_message: {
+    icon: BriefcaseBusiness,
+    tone: "bg-sky-50 text-sky-700",
+    labelKey: "newMessage",
   },
   system: {
     icon: BriefcaseBusiness,
     tone: "bg-slate-100 text-slate-700",
-    label: "System",
+    labelKey: "system",
   },
 };
 
-const formatTimeAgo = (value) => {
+const formatTimeAgo = (value, language) => {
   if (!value) return "";
-  const diff = Date.now() - new Date(value).getTime();
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return "";
+  const diff = Date.now() - timestamp;
   const minutes = Math.max(0, Math.floor(diff / 60000));
-  if (minutes < 1) return "Just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  const formatter = new Intl.RelativeTimeFormat(
+    language === "hi" ? "hi-IN" : "en-IN",
+    { numeric: "auto" }
+  );
+  if (minutes < 1) return formatter.format(0, "minute");
+  if (minutes < 60) return formatter.format(-minutes, "minute");
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
+  if (hours < 24) return formatter.format(-hours, "hour");
   const days = Math.floor(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
+  return formatter.format(-days, "day");
 };
 
 export default function DashboardNotificationButton({
@@ -65,6 +83,7 @@ export default function DashboardNotificationButton({
   buttonClassName = "",
   activityHref = "/notifications",
 }) {
+  const { t, language, localeHref } = useCandidateLanguage();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -81,15 +100,15 @@ export default function DashboardNotificationButton({
     try {
       const response = await apiFetch("/notifications?limit=10");
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to load notifications.");
+      if (!response.ok) throw new Error(result.message || t("notificationsLoadError"));
       setNotifications(result.data?.notifications || []);
       setUnreadCount(Number(result.data?.unreadCount || 0));
     } catch (requestError) {
-      if (!silent) setError(requestError.message || "Unable to load notifications.");
+      if (!silent) setError(requestError.message || t("notificationsLoadError"));
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useVisibilityPolling(() => loadNotifications({ silent: true }));
 
@@ -144,7 +163,7 @@ export default function DashboardNotificationButton({
           if (!open) loadNotifications();
         }}
         className={`relative grid h-11 w-11 place-items-center rounded-xl border border-orange-100 bg-white text-gray-700 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316] ${buttonClassName}`}
-        aria-label="Notifications"
+        aria-label={t("notifications")}
       >
         <Bell size={20} />
         {unreadCount > 0 ? (
@@ -160,16 +179,18 @@ export default function DashboardNotificationButton({
         >
           <div className="flex items-center justify-between border-b border-orange-100 px-4 py-4">
             <div>
-              <h3 className="text-base font-black text-slate-950">Notifications</h3>
+              <h3 className="text-base font-black text-slate-950">{t("notifications")}</h3>
               <p className="text-xs text-slate-500">
-                {unreadCount ? `${unreadCount} unread` : "You are all caught up"}
+                {unreadCount
+                  ? t("unreadNotificationsCount", { count: unreadCount })
+                  : t("allCaughtUp")}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="grid h-9 w-9 place-items-center rounded-xl text-slate-400 hover:bg-orange-50 hover:text-[#F97316]"
-              aria-label="Close notifications"
+              aria-label={t("closeNotifications")}
             >
               <X size={18} />
             </button>
@@ -177,7 +198,7 @@ export default function DashboardNotificationButton({
 
           <div className="max-h-[420px] overflow-y-auto p-2">
             {loading ? (
-              <SimpleLoader label="Loading notifications..." />
+              <SimpleLoader label={t("loadingNotifications")} />
             ) : null}
 
             {!loading && error ? (
@@ -192,10 +213,10 @@ export default function DashboardNotificationButton({
                   <Bell size={20} />
                 </div>
                 <p className="mt-3 text-sm font-bold text-slate-800">
-                  No notifications yet
+                  {t("noNotificationsYet")}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
-                  Interview reminders and hiring updates will appear here.
+                  {t("notificationsEmptyText")}
                 </p>
               </div>
             ) : null}
@@ -219,17 +240,20 @@ export default function DashboardNotificationButton({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center justify-between gap-2">
                         <span className="truncate text-sm font-black text-slate-900">
-                          {notification.title || meta.label}
+                          {translateCandidateSystemText(
+                            notification.title || t(meta.labelKey),
+                            language
+                          )}
                         </span>
                         {!notification.isRead ? (
                           <span className="h-2 w-2 shrink-0 rounded-full bg-[#F97316]" />
                         ) : null}
                       </span>
                       <span className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">
-                        {notification.message}
+                        {translateCandidateSystemText(notification.message, language)}
                       </span>
                       <span className="mt-2 block text-[11px] font-bold text-slate-400">
-                        {meta.label} · {formatTimeAgo(notification.createdAt)}
+                        {t(meta.labelKey)} · {formatTimeAgo(notification.createdAt, language)}
                       </span>
                     </span>
                   </div>
@@ -238,7 +262,7 @@ export default function DashboardNotificationButton({
                 return href && href !== "#" ? (
                   <Link
                     key={notification._id}
-                    href={href}
+                    href={localeHref(href)}
                     onClick={() => {
                       markRead(notification);
                       setOpen(false);
@@ -267,14 +291,14 @@ export default function DashboardNotificationButton({
               className="text-xs font-black text-[#F97316] disabled:text-slate-300"
               disabled={!unreadCount}
             >
-              Mark all as read
+              {t("markAllRead")}
             </button>
             <Link
-              href={activityHref}
+              href={localeHref(activityHref)}
               onClick={() => setOpen(false)}
               className="text-xs font-bold text-slate-500 hover:text-[#F97316]"
             >
-              View activity
+              {t("viewActivity")}
             </Link>
           </div>
         </div>

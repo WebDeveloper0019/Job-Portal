@@ -18,12 +18,12 @@ import RecruiterHeroAuthCard from "@/components/recruiters/RecruiterHeroAuthCard
 const solutions = [
   {
     title: "Post Jobs in Minutes",
-    text: "Publish chef, hotel, restaurant and kitchen jobs quickly.",
+    text: "Publish chef, cook, bakery, supervisor, packing, helper and cleaner jobs quickly.",
     icon: BriefcaseBusiness,
   },
   {
     title: "Candidate Search",
-    text: "Find hospitality candidates with profile, resume and skills.",
+    text: "Find kitchen workers by role, profile, resume and practical skills.",
     icon: ShieldCheck,
   },
   {
@@ -72,12 +72,12 @@ const faqs = [
   {
     question: "How do I post a job?",
     answer:
-      "Create a recruiter account, complete your company profile and publish your hospitality jobs in minutes.",
+      "Create a recruiter account, complete your company profile and publish your kitchen jobs in minutes.",
   },
   {
-    question: "Can I hire chefs and hotel staff?",
+    question: "Can I hire entry-level and experienced kitchen staff?",
     answer:
-      "Yes. KitchenJobs is built specifically for hospitality recruitment.",
+      "Yes. KitchenJobs supports chefs, cooks and supervisors as well as food makers, helpers and cleaners.",
   },
 ];
 export default function RecruitersLandingPage() {
@@ -92,17 +92,17 @@ export default function RecruitersLandingPage() {
           <div className="relative z-10 min-w-0">
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={16} />
-              Hospitality Hiring Made Simple
+              Kitchen Hiring Made Simple
             </span>
 
             <h2 className="mt-6 text-3xl font-bold leading-tight text-[#1F2937] sm:text-5xl lg:text-5xl">
-              Hire hospitality talent faster.
+              Hire kitchen talent faster.
               <span className="block text-[#F97316]">Find the right staff.</span>
             </h2>
 
             <p className="mt-6 max-w-2xl text-base leading-8 text-gray-600">
-              Connect with chefs, cooks, bakers, stewards, hotel staff,
-              restaurant managers and hospitality interns across India.
+              Connect with chefs, cooks, bakers, supervisors, food makers,
+              trainees, packing staff, helpers and cleaners across India.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-4">
@@ -154,8 +154,8 @@ export default function RecruitersLandingPage() {
 >
   <SectionHeading
     label="Our Solutions"
-    title="Everything you need to hire hospitality staff"
-    text="From posting roles to shortlisting candidates, KitchenJobs gives recruiters a focused hiring platform for the hospitality industry."
+    title="Everything you need to hire kitchen staff"
+    text="From posting entry-level roles to hiring kitchen leaders, KitchenJobs keeps the complete kitchen workforce in one focused platform."
   />
 
   <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -513,12 +513,12 @@ export default function RecruitersLandingPage() {
             </p>
 
             <h2 className="mt-3 text-3xl font-bold lg:text-4xl">
-              Ready to hire better hospitality talent?
+              Ready to hire a better kitchen team?
             </h2>
 
             <p className="mt-4 text-sm leading-7 text-orange-50">
-              Post your first job and connect with skilled chefs, cooks,
-              bakers, hotel staff and restaurant professionals.
+              Post your first job and connect with chefs, cooks, bakers,
+              supervisors, packing staff, helpers and cleaners.
             </p>
 
             <div className="mt-8 flex flex-wrap gap-4">

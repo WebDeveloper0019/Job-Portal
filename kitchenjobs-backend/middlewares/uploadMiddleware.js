@@ -5,7 +5,10 @@ import { scanBufferWithClamAv } from "../utils/clamAvScanner.js";
 
 const storage = multer.memoryStorage();
 
-const resumeMimeTypes = ["application/pdf"];
+const resumeMimeTypes = [
+  "application/pdf",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+];
 const imageMimeTypes = ["image/jpeg", "image/png", "image/webp"];
 const verificationDocumentMimeTypes = [
   "application/pdf",
@@ -17,6 +20,8 @@ const verificationDocumentMimeTypes = [
 const fileSignatures = {
   "application/pdf": (buffer) =>
     buffer.length >= 4 && buffer.subarray(0, 4).toString("ascii") === "%PDF",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (buffer) =>
+    buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04,
   "image/jpeg": (buffer) =>
     buffer.length >= 3 &&
     buffer[0] === 0xff &&
@@ -133,7 +138,7 @@ const createUpload = ({
 
 export const uploadResumeFile = createUpload({
   allowedMimeTypes: resumeMimeTypes,
-  maxSizeBytes: 1 * 1024 * 1024,
+  maxSizeBytes: 5 * 1024 * 1024,
   fieldName: "resume",
 });
 

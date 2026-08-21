@@ -21,6 +21,20 @@ try {
   );
   await connectDB();
 
+  const AuthOtp = mongoose.model("AuthOtp");
+  const authOtpIndexes = await AuthOtp.collection.indexes();
+  for (const index of authOtpIndexes) {
+    const isOtpContactIndex =
+      index.key?.purpose === 1 &&
+      (index.key?.phone === 1 || index.key?.email === 1);
+    const contactField = index.key?.phone === 1 ? "phone" : "email";
+    const hasSafePartialFilter =
+      index.partialFilterExpression?.[contactField]?.$type === "string";
+    if (isOtpContactIndex && index.unique && !hasSafePartialFilter) {
+      await AuthOtp.collection.dropIndex(index.name);
+    }
+  }
+
   const results = [];
   for (const modelName of mongoose.modelNames().sort()) {
     const model = mongoose.model(modelName);

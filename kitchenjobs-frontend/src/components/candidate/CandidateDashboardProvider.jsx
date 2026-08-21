@@ -2,10 +2,12 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/apiClient";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 const CandidateDashboardContext = createContext(null);
 
 export function CandidateDashboardProvider({ children }) {
+  const { language, t } = useCandidateLanguage();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -14,11 +16,11 @@ export function CandidateDashboardProvider({ children }) {
   useEffect(() => {
     let active = true;
 
-    apiFetch("/candidate/dashboard")
+    apiFetch(`/candidate/dashboard?language=${encodeURIComponent(language)}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.success) {
-          throw new Error(result.message || "Unable to load your dashboard.");
+          throw new Error(result.message || t("dashboardLoadError"));
         }
         return result.data || {};
       })
@@ -30,7 +32,7 @@ export function CandidateDashboardProvider({ children }) {
       .catch((requestError) => {
         if (!active) return;
         setData(null);
-        setError(requestError.message || "Unable to load your dashboard.");
+        setError(requestError.message || t("dashboardLoadError"));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -39,7 +41,7 @@ export function CandidateDashboardProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [requestKey]);
+  }, [language, requestKey, t]);
 
   const retry = useCallback(() => {
     setLoading(true);

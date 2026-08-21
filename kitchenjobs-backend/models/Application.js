@@ -115,7 +115,6 @@ const applicationSchema = new mongoose.Schema(
         "under_review",
         "shortlisted",
         "interview_scheduled",
-        "offer",
         "hired",
         "rejected",
         "withdrawn",
@@ -178,6 +177,7 @@ const applicationSchema = new mongoose.Schema(
 
 applicationSchema.index({ candidate: 1, job: 1 }, { unique: true });
 applicationSchema.index({ candidateUser: 1, status: 1, appliedAt: -1 });
+applicationSchema.index({ candidateUser: 1, "jobSnapshot.jobType": 1, appliedAt: -1 });
 applicationSchema.index({ job: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: -1 });
 

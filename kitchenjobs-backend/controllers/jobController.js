@@ -1,5 +1,6 @@
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { normalizeCompanyLogo } from "../utils/companyLogo.js";
 import ApiError from "../utils/ApiError.js";
 import {
   buildCacheKey,
@@ -14,6 +15,11 @@ import {
   getJobSortDefinition,
 } from "../utils/jobCursor.js";
 import { recordJobView } from "../utils/jobViewCounter.js";
+import {
+  isSupportedOpportunityLanguage,
+  translateOpportunityCards,
+  translateOpportunityContent,
+} from "../utils/opportunityTranslator.js";
 import { getSafePagination } from "../utils/querySafety.js";
 import {
   extractPublicJobId,
@@ -237,7 +243,7 @@ export const formatJobCard = (job) => ({
   createdAt: job.createdAt,
   rating: job.company.rating?.toFixed?.(1) || "0.0",
   reviews: formatReviews(job.company.reviewsCount),
-  logo: job.company.logo || "/images/dashboard/company-logo1.svg",
+  logo: normalizeCompanyLogo(job.company.logo),
   tags: job.tags?.length ? job.tags : job.skills?.slice(0, 3) || [],
   isFeatured: job.isFeatured,
   isUrgent: job.isUrgent,
@@ -780,7 +786,32 @@ export const getJobs = asyncHandler(async (req, res) => {
     "Cache-Control",
     "public, max-age=0, s-maxage=30, stale-while-revalidate=120"
   );
-  res.status(200).json(response);
+  const requestedLanguage = String(req.query.language || "en").toLowerCase();
+  let localizedResponse = response;
+  if (isSupportedOpportunityLanguage(requestedLanguage)) {
+    try {
+      const translatedCards = await translateOpportunityCards(
+        response.data?.jobs || [],
+        requestedLanguage
+      );
+      if (translatedCards) {
+        localizedResponse = {
+          ...response,
+          data: {
+            ...response.data,
+            jobs: response.data.jobs.map((job, index) => ({
+              ...job,
+              title: translatedCards[index]?.title || job.title,
+              tags: translatedCards[index]?.tags || job.tags,
+            })),
+          },
+        };
+      }
+    } catch (error) {
+      console.error("Opportunity card translation unavailable:", error.message);
+    }
+  }
+  res.status(200).json(localizedResponse);
 });
 
 export const getJobBySlug = asyncHandler(async (req, res) => {
@@ -853,11 +884,54 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
     console.error("Unable to record job view:", error.message);
   });
 
+  const formattedJob = formatJobDetails(job);
+  const requestedLanguage = String(req.query.language || "en").toLowerCase();
+  if (isSupportedOpportunityLanguage(requestedLanguage)) {
+    try {
+      const translated = await translateOpportunityContent(
+        job,
+        requestedLanguage,
+        formattedJob.screeningQuestions
+      );
+      if (translated) {
+        formattedJob.title = translated.title || formattedJob.title;
+        formattedJob.description = translated.description || formattedJob.description;
+        formattedJob.responsibilities = translated.responsibilities;
+        formattedJob.requirements = translated.requirements;
+        formattedJob.benefits = translated.benefits;
+        formattedJob.skills = translated.skills;
+        formattedJob.aboutCompany = translated.aboutCompany || formattedJob.aboutCompany;
+        formattedJob.hiringTimeline = translated.hiringTimeline || formattedJob.hiringTimeline;
+        formattedJob.screeningQuestions = formattedJob.screeningQuestions.map(
+          (question, index) => ({
+            ...question,
+            translatedQuestion:
+              translated.screeningQuestions?.[index]?.question ||
+              question.question,
+            translatedOptions:
+              translated.screeningQuestions?.[index]?.options?.length ===
+              question.options.length
+                ? translated.screeningQuestions[index].options
+                : undefined,
+          })
+        );
+        if (formattedJob.internshipDetails) {
+          formattedJob.internshipDetails = {
+            ...formattedJob.internshipDetails,
+            learningOutcomes: translated.learningOutcomes,
+          };
+        }
+      }
+    } catch (error) {
+      console.error("Opportunity translation unavailable:", error.message);
+    }
+  }
+
   res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60");
   res.status(200).json({
     success: true,
     data: {
-      job: formatJobDetails(job),
+      job: formattedJob,
     },
   });
 });

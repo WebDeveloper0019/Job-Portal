@@ -15,7 +15,9 @@ const authOtpSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: true,
+      required() {
+        return this.purpose !== "email_verification";
+      },
       index: true,
     },
     user: {

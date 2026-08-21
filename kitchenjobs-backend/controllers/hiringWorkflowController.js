@@ -5,7 +5,6 @@ import CompanyMembership from "../models/CompanyMembership.js";
 import HiringConversation from "../models/HiringConversation.js";
 import HiringMessage from "../models/HiringMessage.js";
 import CandidateAssignment from "../models/CandidateAssignment.js";
-import OfferLetter from "../models/OfferLetter.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
@@ -100,10 +99,9 @@ const withAssignmentAttachmentUrls = async (assignments = []) =>
   );
 
 const buildWorkspace = async (applicationId) => {
-  const [conversation, assignments, offer] = await Promise.all([
+  const [conversation, assignments] = await Promise.all([
     HiringConversation.findOne({ application: applicationId }).lean(),
     CandidateAssignment.find({ application: applicationId }).sort({ createdAt: -1 }).lean(),
-    OfferLetter.findOne({ application: applicationId }).lean(),
   ]);
   const signedAssignments = await withAssignmentAttachmentUrls(assignments);
   const messages = conversation
@@ -112,7 +110,7 @@ const buildWorkspace = async (applicationId) => {
         .limit(200)
         .lean()
     : [];
-  return { conversation, messages, assignments: signedAssignments, offer };
+  return { conversation, messages, assignments: signedAssignments };
 };
 
 export const getRecruiterHiringWorkspace = asyncHandler(async (req, res) => {
@@ -280,66 +278,6 @@ export const reviewCandidateAssignment = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: "Assignment reviewed.", data: { assignment } });
 });
 
-export const createOrUpdateOfferLetter = asyncHandler(async (req, res) => {
-  const { application } = await getRecruiterApplication(
-    req.params.applicationId,
-    req.user._id,
-    "application:manage"
-  );
-  const title = cleanText(req.body?.title, 180);
-  const terms = cleanText(req.body?.terms, 8000);
-  if (!title || !terms) throw new ApiError(400, "Offer title and terms are required.");
-  if (application.status !== "offer") {
-    assertApplicationTransition(application.status, "offer", {
-      offer: { title, terms },
-    });
-  }
-  const expiresAt = req.body?.expiresAt ? new Date(req.body.expiresAt) : undefined;
-  if (expiresAt && (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date())) {
-    throw new ApiError(400, "Offer expiry must be in the future.");
-  }
-  const offer = await OfferLetter.findOneAndUpdate(
-    { application: application._id },
-    {
-      $set: {
-        job: application.job,
-        recruiterUser: req.user._id,
-        candidateUser: application.candidateUser,
-        title,
-        terms,
-        salaryAmount: Math.max(Number(req.body?.salaryAmount) || 0, 0),
-        salaryPeriod: ["monthly", "yearly", "daily", "hourly"].includes(req.body?.salaryPeriod)
-          ? req.body.salaryPeriod
-          : "monthly",
-        startDate: req.body?.startDate || undefined,
-        expiresAt,
-        status: "sent",
-        sentAt: new Date(),
-      },
-    },
-    { new: true, upsert: true, runValidators: true }
-  );
-  if (application.status !== "offer") {
-    await Application.updateOne(
-      { _id: application._id },
-      {
-        $set: { status: "offer", "recruiterActivity.lastActionAt": new Date(), "recruiterActivity.lastActionLabel": "Offer sent" },
-        $push: { timeline: { status: "offer", label: "Offer sent", at: new Date(), by: req.user._id } },
-      }
-    );
-  }
-  await createNotification({
-    recipient: application.candidateUser,
-    type: "offer_letter",
-    title: `Offer received: ${title}`,
-    message: `Review and respond to your offer for ${application.jobSnapshot?.title || "the role"}.`,
-    entityType: "application",
-    entityId: application._id,
-    actionUrl: `/candidate/inbox?application=${application._id}`,
-  });
-  res.status(200).json({ success: true, message: "Offer sent.", data: { offer } });
-});
-
 export const getCandidateHiringInbox = asyncHandler(async (req, res) => {
   const applications = await Application.find({ candidateUser: req.user._id })
     .select("status jobSnapshot appliedAt")
@@ -347,14 +285,13 @@ export const getCandidateHiringInbox = asyncHandler(async (req, res) => {
     .limit(100)
     .lean();
   const applicationIds = applications.map((item) => item._id);
-  const [conversations, assignments, offers] = await Promise.all([
+  const [conversations, assignments] = await Promise.all([
     HiringConversation.find({ application: { $in: applicationIds } }).sort({ lastMessageAt: -1 }).lean(),
     CandidateAssignment.find({ application: { $in: applicationIds } }).sort({ createdAt: -1 }).lean(),
-    OfferLetter.find({ application: { $in: applicationIds } }).sort({ sentAt: -1 }).lean(),
   ]);
   res.status(200).json({
     success: true,
-    data: { applications, conversations, assignments, offers },
+    data: { applications, conversations, assignments },
   });
 });
 
@@ -431,48 +368,3 @@ export const submitCandidateAssignment = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, message: "Assignment submitted.", data: { assignment } });
 });
 
-export const respondToOfferLetter = asyncHandler(async (req, res) => {
-  const offer = await OfferLetter.findOne({
-    _id: req.params.offerId,
-    candidateUser: req.user._id,
-  });
-  if (!offer) throw new ApiError(404, "Offer not found.");
-  if (offer.status !== "sent") throw new ApiError(409, "This offer has already been answered.");
-  if (offer.expiresAt && offer.expiresAt <= new Date()) {
-    offer.status = "expired";
-    await offer.save();
-    throw new ApiError(409, "This offer has expired.");
-  }
-  const decision = req.body?.decision;
-  if (!["accepted", "declined"].includes(decision)) {
-    throw new ApiError(400, "Choose accepted or declined.");
-  }
-  offer.status = decision;
-  offer.respondedAt = new Date();
-  offer.responseNote = cleanText(req.body?.note, 1000);
-  await offer.save();
-  await Application.updateOne(
-    { _id: offer.application },
-    {
-      $set: { status: decision === "accepted" ? "hired" : "rejected" },
-      $push: {
-        timeline: {
-          status: decision === "accepted" ? "hired" : "rejected",
-          label: decision === "accepted" ? "Offer accepted" : "Offer declined",
-          at: new Date(),
-          by: req.user._id,
-        },
-      },
-    }
-  );
-  await createNotification({
-    recipient: offer.recruiterUser,
-    type: "offer_letter",
-    title: `Offer ${decision}`,
-    message: `The candidate has ${decision} the offer.`,
-    entityType: "application",
-    entityId: offer.application,
-    actionUrl: `/recruiter/applications/${offer.application}`,
-  });
-  res.status(200).json({ success: true, message: `Offer ${decision}.`, data: { offer } });
-});

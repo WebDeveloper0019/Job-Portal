@@ -18,7 +18,7 @@ export default function RecruiterHiringWorkspace({
   compact = false,
   candidateName = "Candidate",
 }) {
-  const [workspace, setWorkspace] = useState({ messages: [], assignments: [], offer: null });
+  const [workspace, setWorkspace] = useState({ messages: [], assignments: [] });
   const [messageBody, setMessageBody] = useState("");
   const [assignment, setAssignment] = useState(emptyAssignment);
   const [assignmentFile, setAssignmentFile] = useState(null);
@@ -31,7 +31,7 @@ export default function RecruiterHiringWorkspace({
     if (!applicationId) return;
     const response = await apiFetch(`/recruiter/applications/${applicationId}/hiring-workspace`);
     const result = await readApiJson(response, "Unable to load the hiring workspace.");
-    setWorkspace(result.data || { messages: [], assignments: [], offer: null });
+    setWorkspace(result.data || { messages: [], assignments: [] });
   }, [applicationId]);
 
   useEffect(() => {

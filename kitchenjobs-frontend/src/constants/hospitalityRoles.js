@@ -86,15 +86,29 @@ export const PROFESSIONAL_HOSPITALITY_ROLES = [
   "Nutritionist - Food Service", "Dietitian - Kitchen", "Menu Planner",
 ];
 
-export const HOSPITALITY_JOB_TITLES = [
-  ...new Set([
-    ...ENTRY_LEVEL_HOSPITALITY_ROLES,
-    ...LOCAL_FOOD_ROLES,
-    ...PROFESSIONAL_HOSPITALITY_ROLES,
-  ]),
-];
+const roleTier = (role) => {
+  const name = String(role || "").toLowerCase();
+  if (/chef|commis|sous|garde manger|saucier/.test(name)) return 0;
+  if (/cook|baker|bakery|pastry|halwai|food maker/.test(name)) return 1;
+  if (/manager|supervisor|captain|operations|food safety|quality/.test(name)) return 2;
+  return 3;
+};
 
-export const HOSPITALITY_INTERNSHIP_TITLES = [
+export const sortChefRolesFirst = (roles = []) =>
+  roles
+    .map((role, index) => ({ role, index }))
+    .sort((a, b) => roleTier(a.role) - roleTier(b.role) || a.index - b.index)
+    .map(({ role }) => role);
+
+export const HOSPITALITY_JOB_TITLES = sortChefRolesFirst([
+  ...new Set([
+    ...PROFESSIONAL_HOSPITALITY_ROLES,
+    ...LOCAL_FOOD_ROLES,
+    ...ENTRY_LEVEL_HOSPITALITY_ROLES,
+  ]),
+]);
+
+export const HOSPITALITY_INTERNSHIP_TITLES = sortChefRolesFirst([
   "Kitchen Helper Trainee", "Kitchen Operations Intern", "Culinary Intern",
   "Food Production Intern", "Commis Chef Trainee", "Tandoor Trainee",
   "Bakery & Pastry Intern", "Bakery Helper Trainee", "Momos Making Trainee",
@@ -117,4 +131,4 @@ export const HOSPITALITY_INTERNSHIP_TITLES = [
   "Quality Control - Food Intern", "HACCP Intern", "Menu Planning Intern",
   "Food Cost Control Intern", "Purchase & Procurement Intern",
   "Catering Kitchen Intern", "Flight Kitchen Intern",
-];
+]);

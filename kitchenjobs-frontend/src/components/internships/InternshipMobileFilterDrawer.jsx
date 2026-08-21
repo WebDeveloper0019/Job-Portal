@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { InternshipFilterContent } from "./InternshipFilterSidebar";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 export default function InternshipMobileFilterDrawer({
   open,
@@ -23,6 +24,7 @@ export default function InternshipMobileFilterDrawer({
 }
 
 function Drawer({ filters, onClose, onApply, onClear }) {
+  const { t } = useCandidateLanguage();
   const [draft, setDraft] = useState(filters);
 
   useEffect(() => {
@@ -38,21 +40,21 @@ function Drawer({ filters, onClose, onApply, onClear }) {
         <header className="flex items-center justify-between border-b border-orange-100 px-5 py-4">
           <div>
             <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-              Internship Filters
+              {t("internshipFilters")}
             </h2>
             <button
               type="button"
               onClick={() => setDraft(onClear(false))}
               className="mt-1 text-xs font-semibold text-[#F97316]"
             >
-              Clear All
+              {t("clearAll")}
             </button>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="grid h-10 w-10 place-items-center rounded-xl bg-gray-50 text-gray-600"
-            aria-label="Close filters"
+            aria-label={t("closeFilters")}
           >
             <X size={20} />
           </button>
@@ -70,7 +72,7 @@ function Drawer({ filters, onClose, onApply, onClear }) {
             onClick={() => onApply(draft)}
             className="w-full rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] px-5 py-3.5 text-sm font-bold text-white shadow-lg shadow-orange-200"
           >
-            Apply Filters
+            {t("applyFilters")}
           </button>
         </div>
       </div>

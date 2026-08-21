@@ -1,4 +1,5 @@
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import {
   ArrowRight,
   BadgeCheck,
@@ -19,8 +20,8 @@ export default function JobCard({ job }) {
       <div className="relative z-10 flex h-full flex-col">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-base font-bold text-orange-500 ring-1 ring-orange-100">
-              {job.company?.charAt(0) || "K"}
+            <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-orange-50 text-base font-bold text-orange-500 ring-1 ring-orange-100">
+              <CompanyLogo src={job.logo} name={job.company} sizes="48px" />
             </div>
 
             <div>

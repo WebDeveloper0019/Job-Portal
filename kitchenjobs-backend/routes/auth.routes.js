@@ -1,5 +1,6 @@
 import express from "express";
 import {
+  changePassword,
   getMe,
   getCsrfToken,
   googleAuth,
@@ -7,6 +8,7 @@ import {
   logout,
   logoutAll,
   refreshSession,
+  replaceTemporaryPassword,
   register,
   resetPasswordWithOtp,
   sendLoginOtp,
@@ -31,6 +33,8 @@ router.post("/login/send-otp", sendLoginOtp);
 router.post("/login/verify-otp", verifyLoginOtp);
 router.post("/password/send-reset-otp", sendPasswordResetOtp);
 router.post("/password/reset-with-otp", resetPasswordWithOtp);
+router.post("/password/replace-temporary", replaceTemporaryPassword);
+router.post("/password/change", protect, changePassword);
 router.post("/phone/send-otp", protect, sendPhoneVerificationOtp);
 router.post("/phone/verify-otp", protect, verifyPhoneVerificationOtp);
 router.post("/email/send-otp", protect, sendEmailVerificationOtp);

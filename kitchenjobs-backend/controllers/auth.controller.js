@@ -22,6 +22,7 @@ import {
   isValidName,
   isValidOtp,
   isStrongEnoughPassword,
+  sanitizeEmail,
   sanitizeLoginInput,
   sanitizeName,
   sanitizeOtpInput,
@@ -38,7 +39,7 @@ import {
 import { clearCsrfCookie, setCsrfCookie } from "../utils/csrfToken.js";
 import { getVerifiedRequestIp } from "../middlewares/verifiedProxyIp.js";
 import { isMsg91OtpConfigured, sendOtp } from "../utils/msg91.js";
-import { hashPassword } from "../utils/passwordSecurity.js";
+import { hashPassword, verifyPassword } from "../utils/passwordSecurity.js";
 import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
 import { welcomeEmail } from "../utils/emailTemplates.js";
 import { syncCompanyFromRecruiter } from "../utils/companyWorkspace.js";
@@ -54,6 +55,10 @@ import { syncRecruiterOnboardingStatus } from "../utils/recruiterOnboarding.js";
 
 const PUBLIC_ROLES = ["candidate", "recruiter"];
 const OTP_EXPIRY_MINUTES = Number(process.env.REGISTRATION_OTP_EXPIRY_MINUTES || 5);
+const GOOGLE_TEMPORARY_PASSWORD_DAYS = Math.max(
+  1,
+  Math.min(7, Number(process.env.GOOGLE_TEMPORARY_PASSWORD_DAYS || 3))
+);
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const hashOtp = (phone, otp) => {
@@ -187,13 +192,18 @@ const buildUserPayload = (user) => ({
   role: user.role,
   avatar: user.avatar || (user.avatarKey ? "/api/v1/candidate/avatar" : ""),
   authProvider: user.authProvider,
+  hasLocalPassword: Boolean(
+    user.hasLocalPassword ||
+    user.authProvider === "local" ||
+    user.consents?.registrationSource === "phone_otp"
+  ),
   isPhoneVerified: Boolean(user.isPhoneVerified),
   isEmailVerified: Boolean(user.isEmailVerified),
   emailOtpVerified: Boolean(user.emailOtpVerified),
 });
 
-const createAndSendEmailVerificationOtp = async (user) => {
-  const email = String(user.email || "").trim().toLowerCase();
+const createAndSendEmailVerificationOtp = async (user, targetEmail = user.email) => {
+  const email = sanitizeEmail(targetEmail);
   const otp = String(crypto.randomInt(100000, 1000000));
   const otpHash = hashOtp(email, otp);
   const otpExpiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
@@ -210,7 +220,7 @@ const createAndSendEmailVerificationOtp = async (user) => {
     text: `Your KitchenJobs email verification code is ${otp}. It expires in ${OTP_EXPIRY_MINUTES} minutes. Do not share this code.`,
     html: `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;padding:28px"><h2 style="color:#111827">Verify your email</h2><p style="color:#4b5563">Enter this code in KitchenJobs to verify your email address:</p><p style="font-size:34px;font-weight:800;letter-spacing:8px;color:#f97316">${otp}</p><p style="color:#6b7280">This code expires in ${OTP_EXPIRY_MINUTES} minutes. Do not share it with anyone.</p></div>`,
     tags: [{ name: "category", value: "email_verification" }],
-    idempotencyKey: `email-verification-${user._id}-${Math.floor(Date.now() / 30000)}`,
+    idempotencyKey: `email-verification-${user._id}-${crypto.createHash("sha256").update(email).digest("hex").slice(0, 12)}-${Math.floor(Date.now() / 30000)}`,
   });
 
   return process.env.NODE_ENV !== "production" && process.env.EXPOSE_TEST_OTP === "true" ? { testOtp: otp } : {};
@@ -306,9 +316,35 @@ const verifyGoogleAccessToken = async (accessToken) => {
   };
 };
 
-const verifyGoogleCredential = async ({ idToken, accessToken }) => {
+const verifyGoogleAuthorizationCode = async ({ authorizationCode, redirectUri }) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const expectedRedirectUri = `${String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/$/, "")}/auth/google/callback`;
+
+  if (!clientId || !clientSecret) {
+    throw new Error("Google redirect sign-in is not configured.");
+  }
+  if (!authorizationCode || redirectUri !== expectedRedirectUri) {
+    throw new Error("Invalid Google redirect request.");
+  }
+
+  const codeClient = new OAuth2Client(clientId, clientSecret, expectedRedirectUri);
+  const { tokens } = await codeClient.getToken({
+    code: authorizationCode,
+    redirect_uri: expectedRedirectUri,
+  });
+
+  if (tokens.id_token) return verifyGoogleIdToken(tokens.id_token);
+  if (tokens.access_token) return verifyGoogleAccessToken(tokens.access_token);
+  throw new Error("Google did not return a usable sign-in token.");
+};
+
+const verifyGoogleCredential = async ({ idToken, accessToken, authorizationCode, redirectUri }) => {
   if (idToken) return verifyGoogleIdToken(idToken);
   if (accessToken) return verifyGoogleAccessToken(accessToken);
+  if (authorizationCode) {
+    return verifyGoogleAuthorizationCode({ authorizationCode, redirectUri });
+  }
   throw new Error("Google token is required.");
 };
 
@@ -561,6 +597,7 @@ export const verifyRegistrationOtp = async (req, res) => {
     phone: pendingRegistration.phone,
     password: pendingRegistration.passwordHash,
     passwordAlreadyHashed: true,
+    hasLocalPassword: true,
     role: pendingRegistration.role,
     isPhoneVerified: true,
     consents: pendingRegistration.consents,
@@ -797,14 +834,187 @@ export const resetPasswordWithOtp = async (req, res) => {
 
   user.password = await hashPassword(password);
   user.passwordAlreadyHashed = true;
+  user.hasLocalPassword = true;
+  user.temporaryPasswordHash = undefined;
+  user.temporaryPasswordExpiresAt = undefined;
   user.tokenVersion = Number(user.tokenVersion || 0) + 1;
   await user.save();
+  await revokeUserRefreshSessions(user._id);
 
   await AuthOtp.deleteOne({ _id: verified.otpRecord._id });
 
   return res.status(200).json({
     success: true,
     message: "Password reset successfully. Please sign in with your new password.",
+  });
+};
+
+export const changePassword = async (req, res) => {
+  const currentPassword =
+    typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword =
+    typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({
+      success: false,
+      code: "PASSWORD_FIELDS_REQUIRED",
+      message: "Enter your current password and a new password.",
+    });
+  }
+
+  if (!isStrongEnoughPassword(newPassword)) {
+    return res.status(400).json({
+      success: false,
+      code: "PASSWORD_TOO_WEAK",
+      message:
+        "Password must be 8 to 72 characters and include uppercase, lowercase, number and special character.",
+    });
+  }
+
+  const user = await User.findById(req.user._id).select(
+    "+password +passwordAlreadyHashed +tokenVersion"
+  );
+
+  if (!user || user.status !== "active") {
+    return res.status(401).json({
+      success: false,
+      code: "ACCOUNT_UNAVAILABLE",
+      message: "This account is no longer available. Please contact KitchenJobs support.",
+    });
+  }
+
+  const hasUserManagedPassword = Boolean(
+    user.hasLocalPassword ||
+    user.authProvider === "local" ||
+    user.consents?.registrationSource === "phone_otp"
+  );
+  if (user.authProvider === "google" && !hasUserManagedPassword) {
+    return res.status(409).json({
+      success: false,
+      code: "PASSWORD_CHANGE_REQUIRES_OTP",
+      message: "Use mobile OTP verification to set a new password for this account.",
+    });
+  }
+
+  const currentPasswordResult = await user.comparePassword(currentPassword);
+  if (!currentPasswordResult.valid) {
+    return res.status(401).json({
+      success: false,
+      code: "CURRENT_PASSWORD_INCORRECT",
+      message: "Your current password is incorrect.",
+    });
+  }
+
+  const reusedPasswordResult = await user.comparePassword(newPassword);
+  if (reusedPasswordResult.valid) {
+    return res.status(400).json({
+      success: false,
+      code: "PASSWORD_REUSE_NOT_ALLOWED",
+      message: "Your new password must be different from your current password.",
+    });
+  }
+
+  user.password = await hashPassword(newPassword);
+  user.passwordAlreadyHashed = true;
+  user.hasLocalPassword = true;
+  user.temporaryPasswordHash = undefined;
+  user.temporaryPasswordExpiresAt = undefined;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+  await revokeUserRefreshSessions(user._id);
+
+  clearAccessCookie(res);
+  clearRefreshCookie(res);
+  clearCsrfCookie(res);
+
+  return res.status(200).json({
+    success: true,
+    message: "Password changed successfully. Please sign in again.",
+  });
+};
+
+export const replaceTemporaryPassword = async (req, res) => {
+  const email = sanitizeEmail(req.body?.email);
+  const temporaryPassword =
+    typeof req.body?.temporaryPassword === "string" ? req.body.temporaryPassword : "";
+  const newPassword =
+    typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+
+  if (!isValidEmail(email) || !temporaryPassword || !newPassword) {
+    return res.status(400).json({
+      success: false,
+      code: "TEMPORARY_PASSWORD_FIELDS_REQUIRED",
+      message: "Enter your email, temporary password and new password.",
+    });
+  }
+
+  if (!isStrongEnoughPassword(newPassword)) {
+    return res.status(400).json({
+      success: false,
+      code: "PASSWORD_TOO_WEAK",
+      message:
+        "Password must be 8 to 72 characters and include uppercase, lowercase, number and special character.",
+    });
+  }
+
+  const user = await User.findOne({ email }).select(
+    "+temporaryPasswordHash +temporaryPasswordExpiresAt +tokenVersion"
+  );
+  const invalidTemporaryPassword = () => res.status(401).json({
+    success: false,
+    code: "TEMPORARY_PASSWORD_INVALID",
+    message: "The temporary password is invalid or has expired.",
+  });
+
+  if (
+    !user ||
+    user.status !== "active" ||
+    !user.temporaryPasswordHash ||
+    !user.temporaryPasswordExpiresAt
+  ) {
+    return invalidTemporaryPassword();
+  }
+
+  const temporaryPasswordResult = await verifyPassword(
+    temporaryPassword,
+    user.temporaryPasswordHash
+  );
+  if (
+    !temporaryPasswordResult.valid ||
+    user.temporaryPasswordExpiresAt.getTime() <= Date.now()
+  ) {
+    return invalidTemporaryPassword();
+  }
+
+  const reusedTemporaryPassword = await verifyPassword(
+    newPassword,
+    user.temporaryPasswordHash
+  );
+  if (reusedTemporaryPassword.valid) {
+    return res.status(400).json({
+      success: false,
+      code: "PASSWORD_REUSE_NOT_ALLOWED",
+      message: "Choose a new password instead of reusing the temporary password.",
+    });
+  }
+
+  user.password = await hashPassword(newPassword);
+  user.passwordAlreadyHashed = true;
+  user.hasLocalPassword = true;
+  user.temporaryPasswordHash = undefined;
+  user.temporaryPasswordExpiresAt = undefined;
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+  await revokeUserRefreshSessions(user._id);
+
+  clearAccessCookie(res);
+  clearRefreshCookie(res);
+  clearCsrfCookie(res);
+
+  return res.status(200).json({
+    success: true,
+    message: "Your password was created successfully. Please sign in.",
   });
 };
 
@@ -850,14 +1060,24 @@ export const sendPhoneVerificationOtp = async (req, res) => {
 
 export const sendEmailVerificationOtp = async (req, res) => {
   const user = await User.findById(req.user._id);
-  if (!user?.email || !isValidEmail(user.email)) {
-    return res.status(400).json({ success: false, message: "Add a valid email address before verification." });
+  const email = sanitizeEmail(req.body?.email ?? user?.email);
+  if (!user || !isValidEmail(email)) {
+    return res.status(400).json({ success: false, message: "Enter a valid email address." });
   }
-  if (user.emailOtpVerified) {
+  const existingUser = await User.findOne({ email, _id: { $ne: req.user._id } }).select("_id");
+  if (existingUser) {
+    return res.status(409).json({
+      success: false,
+      code: "EMAIL_ALREADY_USED",
+      message: "This email address is already linked to another KitchenJobs account.",
+    });
+  }
+  const isCurrentEmail = email === String(user.email || "").trim().toLowerCase();
+  if (isCurrentEmail && user.emailOtpVerified) {
     return res.status(200).json({ success: true, message: "Your email is already verified.", data: { alreadyVerified: true, user: buildUserPayload(user) } });
   }
-  const otpMeta = await createAndSendEmailVerificationOtp(user);
-  return res.status(200).json({ success: true, message: "Verification code sent to your email.", data: { email: user.email, expiresInMinutes: OTP_EXPIRY_MINUTES, ...otpMeta } });
+  const otpMeta = await createAndSendEmailVerificationOtp(user, email);
+  return res.status(200).json({ success: true, message: "Verification code sent to your email.", data: { email, expiresInMinutes: OTP_EXPIRY_MINUTES, ...otpMeta } });
 };
 
 export const verifyEmailVerificationOtp = async (req, res) => {
@@ -865,7 +1085,8 @@ export const verifyEmailVerificationOtp = async (req, res) => {
   if (!isValidOtp(otp)) return res.status(400).json({ success: false, message: "Enter the 6-digit verification code." });
 
   const user = await User.findById(req.user._id);
-  const email = String(user?.email || "").trim().toLowerCase();
+  const email = sanitizeEmail(req.body?.email ?? user?.email);
+  if (!user || !isValidEmail(email)) return res.status(400).json({ success: false, message: "Enter a valid email address." });
   const otpRecord = await AuthOtp.findOne({ purpose: "email_verification", email }).select("+otpHash");
   if (!otpRecord) return res.status(404).json({ success: false, message: "No verification code found. Request a new code." });
   if (otpRecord.otpExpiresAt < new Date()) { await AuthOtp.deleteOne({ _id: otpRecord._id }); return res.status(410).json({ success: false, message: "Verification code expired. Request a new code." }); }
@@ -873,6 +1094,17 @@ export const verifyEmailVerificationOtp = async (req, res) => {
   if (String(otpRecord.user) !== String(req.user._id)) { await AuthOtp.deleteOne({ _id: otpRecord._id }); return res.status(403).json({ success: false, message: "This code does not belong to your account." }); }
   if (!isMatchingOtpHash(otpRecord.otpHash, hashOtp(email, otp))) { otpRecord.attempts += 1; await otpRecord.save(); return res.status(401).json({ success: false, code: "OTP_INCORRECT", message: "That verification code is incorrect." }); }
 
+  const existingUser = await User.findOne({ email, _id: { $ne: req.user._id } }).select("_id");
+  if (existingUser) {
+    await AuthOtp.deleteOne({ _id: otpRecord._id });
+    return res.status(409).json({
+      success: false,
+      code: "EMAIL_ALREADY_USED",
+      message: "This email address is already linked to another KitchenJobs account.",
+    });
+  }
+
+  user.email = email;
   user.isEmailVerified = true;
   user.emailOtpVerified = true;
   await user.save();
@@ -1051,12 +1283,16 @@ export const googleAuth = async (req, res) => {
     const {
       idToken,
       accessToken: googleAccessToken,
+      authorizationCode,
+      redirectUri,
     } = req.body;
     const googleMode = req.body.googleMode === "signup" ? "signup" : "login";
     const role = sanitizeRole(req.body.role);
     const googleUser = await verifyGoogleCredential({
       idToken,
       accessToken: googleAccessToken,
+      authorizationCode,
+      redirectUri,
     });
 
     if (!googleUser?.email || !googleUser?.sub) {
@@ -1106,6 +1342,7 @@ export const googleAuth = async (req, res) => {
       }
 
       if (user.authProvider !== "google") {
+        user.hasLocalPassword = true;
         user.authProvider = "google";
         shouldSave = true;
       }
@@ -1139,16 +1376,25 @@ export const googleAuth = async (req, res) => {
         return res.status(400).json({ success: false, code: "TERMS_CONSENT_REQUIRED", message: "Accept the Terms and Conditions before creating an account with Google." });
       }
 
+      const temporaryPassword = `${crypto.randomBytes(12).toString("base64url")}Aa1!`;
+      const temporaryPasswordExpiresAt = new Date(
+        Date.now() + GOOGLE_TEMPORARY_PASSWORD_DAYS * 24 * 60 * 60 * 1000
+      );
       user = await User.create({
         name: sanitizeName(googleUser.name || normalizedEmail.split("@")[0]),
         email: normalizedEmail,
         password: crypto.randomBytes(32).toString("hex"),
         role,
         authProvider: "google",
+        hasLocalPassword: false,
+        temporaryPasswordHash: await hashPassword(temporaryPassword),
+        temporaryPasswordExpiresAt,
         googleId: googleUser.sub,
         isEmailVerified: true,
         consents,
       });
+      user.$locals.googleTemporaryPassword = temporaryPassword;
+      user.$locals.googleTemporaryPasswordExpiresAt = temporaryPasswordExpiresAt;
       isNewGoogleUser = true;
     }
 
@@ -1165,6 +1411,11 @@ export const googleAuth = async (req, res) => {
             role: user.role,
             dashboardUrl: clientUrl
               ? `${clientUrl}/${user.role}/dashboard`
+              : undefined,
+            temporaryPassword: user.$locals.googleTemporaryPassword,
+            temporaryPasswordExpiresAt: user.$locals.googleTemporaryPasswordExpiresAt,
+            createPasswordUrl: clientUrl
+              ? `${clientUrl}/create-password`
               : undefined,
           }),
           tags: [{ name: "category", value: "welcome" }],

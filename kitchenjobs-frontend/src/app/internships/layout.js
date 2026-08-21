@@ -3,13 +3,13 @@ const siteBase = String(
 ).replace(/\/$/, "");
 
 export const metadata = {
-  title: "Culinary and Hospitality Internships in India | KitchenJobs",
+  title: "Kitchen Training and Internships in India | KitchenJobs",
   description:
-    "Find culinary, hotel management, food service and hospitality internships with clear duration and stipend details.",
+    "Find kitchen helper, cook, cuisine, bakery, production, hygiene and food operations training with clear duration and stipend details.",
   openGraph: {
-    title: "Culinary and Hospitality Internships in India",
+    title: "Kitchen Training and Internships in India",
     description:
-      "Explore current culinary and hospitality internships on KitchenJobs.",
+      "Explore current kitchen training and internship opportunities on KitchenJobs.",
     url: `${siteBase}/internships`,
     type: "website",
   },

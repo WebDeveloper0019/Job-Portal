@@ -9,21 +9,21 @@ import {
 const FEATURES = [
   {
     icon: BriefcaseBusiness,
-    title: "Hospitality Focused",
-    description: "Chef, cook, bakery, restaurant and hotel jobs in one place.",
+    title: "Kitchen Work Focused",
+    description: "Chef, cooking, bakery, operations, packing, helper and cleaning jobs in one place.",
   },
   {
     icon: ShieldCheck,
     title: "Verified Employers",
-    description: "Apply to trusted hospitality brands with confidence.",
+    description: "Apply to trusted kitchens and food businesses with confidence.",
   },
 ];
 
 const BENEFITS = [
-  "Create a professional hospitality profile",
+  "Create a professional kitchen-work profile",
   "Apply to reviewed job listings",
   "Easy applications without repeated forms",
-  "Get discovered by hotels and restaurants",
+  "Get discovered by kitchens and food businesses",
 ];
 
 export default function WhyKitchenJobs() {
@@ -40,7 +40,7 @@ export default function WhyKitchenJobs() {
             <div className="kj-card relative overflow-hidden bg-orange-50/40 p-4 shadow-[0_25px_80px_rgba(15,23,42,0.10)]">
               <Image
                 src="/images/why-kitchenjobs.webp"
-                alt="KitchenJobs hospitality career illustration"
+                alt="KitchenJobs career support for kitchen workers"
                 width={1200}
                 height={900}
                 sizes="(max-width: 1024px) 92vw, 560px"
@@ -54,14 +54,14 @@ export default function WhyKitchenJobs() {
             <span className="kj-eyebrow">Why KitchenJobs</span>
 
             <h2 className="kj-heading mt-6 text-3xl leading-tight">
-              Build your hospitality career
+              Build your kitchen career
               <span className="kj-accent block">with the right employers.</span>
             </h2>
 
             <p className="kj-body mt-5 text-base">
-              KitchenJobs helps chefs, cooks, bakers and hotel professionals
-              create better profiles, apply faster and connect with verified
-              hospitality employers across India.
+              KitchenJobs helps chefs, cooks, bakers, supervisors, food makers,
+              packing staff, helpers and cleaners create better profiles and
+              connect with verified employers across India.
             </p>
 
             <div className="mt-7 grid gap-4 sm:grid-cols-2">

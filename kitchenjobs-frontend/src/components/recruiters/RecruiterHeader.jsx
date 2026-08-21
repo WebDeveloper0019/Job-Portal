@@ -248,7 +248,7 @@ export default function RecruiterHeader({ initialUser }) {
     <nav className="hidden items-center gap-8 lg:flex">
       <RecruiterMegaMenu
         title="Hiring Solutions"
-        promoTitle="Hire hospitality talent faster"
+        promoTitle="Hire kitchen talent faster"
         promoText="Post jobs, discover candidates and manage recruitment from one platform."
         promoCta="Explore Solutions"
         promoHref="/recruiter#solutions"
@@ -259,13 +259,13 @@ export default function RecruiterHeader({ initialUser }) {
 
       <RecruiterMegaMenu
         title="Hire By Role"
-        promoTitle="Find specialized hospitality talent"
-        promoText="Hire chefs, cooks, bakers, baristas and hotel staff faster."
+        promoTitle="Find workers for every kitchen role"
+        promoText="Hire chefs, cooks, bakers, supervisors, packing staff, helpers and cleaners."
         promoCta="Explore Hiring"
         promoHref="/recruiter/register"
         menuData={HIRE_BY_ROLE_MENU}
         leftTitle="Popular Roles"
-        rightTitle="Hospitality Teams"
+        rightTitle="Kitchen Teams"
       />
 
       <div className="group relative">

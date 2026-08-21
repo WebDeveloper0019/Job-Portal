@@ -64,9 +64,9 @@ export default function FeaturedJobs() {
         <div className="mb-12">
           <SectionHeader
             eyebrow="Latest Jobs"
-            title="Current hospitality"
+            title="Current kitchen"
             accent="opportunities"
-            description="Explore active chef, restaurant, hotel and cloud-kitchen roles published by employers on KitchenJobs."
+            description="Explore active chef, cook, bakery, kitchen supervisor, production, packing and helper roles published by employers."
             action={
               <div className="flex items-center gap-3">
                 <SliderButton label="Previous featured jobs" onClick={scrollLeft}>
@@ -99,7 +99,7 @@ export default function FeaturedJobs() {
           ))}
           {!loading && jobs.length === 0 ? (
             <div className="w-full rounded-2xl border border-dashed border-orange-200 bg-white p-8 text-center text-sm font-semibold text-gray-500">
-              New hospitality jobs will appear here after employers publish them.
+              New kitchen jobs will appear here after employers publish them.
             </div>
           ) : null}
           {loading ? (

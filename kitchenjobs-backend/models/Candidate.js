@@ -16,6 +16,8 @@ const educationSchema = new mongoose.Schema(
       default: "other",
     },
     course: { type: String, trim: true, maxlength: 120 },
+    board: { type: String, trim: true, maxlength: 160 },
+    university: { type: String, trim: true, maxlength: 160 },
     institute: { type: String, trim: true, maxlength: 160 },
     city: { type: String, trim: true, maxlength: 80 },
     startYear: Number,
@@ -30,6 +32,7 @@ const experienceSchema = new mongoose.Schema(
   {
     title: { type: String, trim: true, maxlength: 120 },
     company: { type: String, trim: true, maxlength: 160 },
+    reportingTo: { type: String, trim: true, maxlength: 160 },
     city: { type: String, trim: true, maxlength: 80 },
     startDate: Date,
     endDate: Date,
@@ -37,6 +40,67 @@ const experienceSchema = new mongoose.Schema(
     description: { type: String, trim: true, maxlength: 1000 },
   },
   { _id: true, timestamps: true }
+);
+
+const resumeEntrySchema = new mongoose.Schema(
+  {
+    title: { type: String, trim: true, maxlength: 160 },
+    company: { type: String, trim: true, maxlength: 180 },
+    department: { type: String, trim: true, maxlength: 120 },
+    city: { type: String, trim: true, maxlength: 100 },
+    startDate: { type: String, trim: true, maxlength: 30 },
+    endDate: { type: String, trim: true, maxlength: 30 },
+    duration: { type: String, trim: true, maxlength: 80 },
+    currentlyWorking: { type: Boolean, default: false },
+    description: { type: String, trim: true, maxlength: 2000 },
+    achievements: [{ type: String, trim: true, maxlength: 400 }],
+    skills: [{ type: String, trim: true, maxlength: 80 }],
+  },
+  { _id: true }
+);
+
+const resumeEducationSchema = new mongoose.Schema(
+  {
+    course: { type: String, trim: true, maxlength: 160 },
+    institute: { type: String, trim: true, maxlength: 180 },
+    city: { type: String, trim: true, maxlength: 100 },
+    year: { type: String, trim: true, maxlength: 40 },
+  },
+  { _id: true }
+);
+
+const resumeProjectSchema = new mongoose.Schema(
+  {
+    name: { type: String, trim: true, maxlength: 180 },
+    role: { type: String, trim: true, maxlength: 140 },
+    description: { type: String, trim: true, maxlength: 2000 },
+    skills: [{ type: String, trim: true, maxlength: 80 }],
+    date: { type: String, trim: true, maxlength: 40 },
+    achievements: [{ type: String, trim: true, maxlength: 400 }],
+  },
+  { _id: true }
+);
+
+const resumeStudioDraftSchema = new mongoose.Schema(
+  {
+    name: { type: String, trim: true, maxlength: 100 },
+    headline: { type: String, trim: true, maxlength: 160 },
+    city: { type: String, trim: true, maxlength: 100 },
+    phone: { type: String, trim: true, maxlength: 40 },
+    email: { type: String, trim: true, maxlength: 160 },
+    summary: { type: String, trim: true, maxlength: 2000 },
+    skills: [{ type: String, trim: true, maxlength: 80 }],
+    languages: [{ type: String, trim: true, maxlength: 80 }],
+    experience: [resumeEntrySchema],
+    internships: [resumeEntrySchema],
+    education: [resumeEducationSchema],
+    projects: [resumeProjectSchema],
+    certifications: [{ type: String, trim: true, maxlength: 180 }],
+    training: [{ type: String, trim: true, maxlength: 300 }],
+    achievements: [{ type: String, trim: true, maxlength: 400 }],
+    extracurricularActivities: [{ type: String, trim: true, maxlength: 400 }],
+  },
+  { _id: false }
 );
 
 const resumeSchema = new mongoose.Schema(
@@ -50,6 +114,22 @@ const resumeSchema = new mongoose.Schema(
     views: { type: Number, default: 0 },
     downloads: { type: Number, default: 0 },
     uploadedAt: Date,
+    studio: {
+      templateId: {
+        type: String,
+        enum: ["classic", "compact", "modern", "minimal"],
+        default: "classic",
+      },
+      status: {
+        type: String,
+        enum: ["draft", "completed", "downloaded"],
+        default: "draft",
+      },
+      revision: { type: Number, min: 0, default: 0 },
+      data: { type: resumeStudioDraftSchema, default: () => ({}) },
+      savedAt: Date,
+      downloadedAt: Date,
+    },
   },
   { _id: false }
 );
@@ -148,6 +228,11 @@ const candidateSettingsSchema = new mongoose.Schema(
     whatsappJobAlertsConsentedAt: Date,
     jobAlertReminderHours: { type: Number, min: 1, max: 720, default: 24 },
     timezone: { type: String, trim: true, maxlength: 80, default: "Asia/Kolkata" },
+    uiLanguage: {
+      type: String,
+      enum: ["en", "hi", "hinglish"],
+      default: "en",
+    },
     smsNotifications: { type: Boolean, default: true },
     jobAlerts: { type: Boolean, default: true },
     recruiterMessages: { type: Boolean, default: true },
@@ -347,6 +432,11 @@ const candidateSchema = new mongoose.Schema(
     resumePrintUsage: {
       type: resumePrintUsageSchema,
       default: () => ({ count: 0 }),
+    },
+    resumeDailyUsage: {
+      dayKey: { type: String, default: "" },
+      pdfDownloads: { type: Number, min: 0, default: 0 },
+      aiGenerations: { type: Number, min: 0, default: 0 },
     },
     applicationQuota: {
       dayKey: { type: String, default: "" },

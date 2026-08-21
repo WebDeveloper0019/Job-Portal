@@ -3,6 +3,7 @@ import Application from "../models/Application.js";
 import Candidate from "../models/Candidate.js";
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { normalizeCompanyLogo } from "../utils/companyLogo.js";
 import ApiError from "../utils/ApiError.js";
 import {
   getSafePagination,
@@ -17,6 +18,10 @@ import {
   applicationSubmittedEmail,
 } from "../utils/emailTemplates.js";
 import { getActiveCandidatePlan, getCandidateApplicationDayWindow } from "../utils/candidatePlans.js";
+import {
+  isSupportedOpportunityLanguage,
+  translateOpportunityCards,
+} from "../utils/opportunityTranslator.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -33,7 +38,6 @@ const statusLabels = {
   under_review: "Under Review",
   shortlisted: "Shortlisted",
   interview_scheduled: "Interview Scheduled",
-  offer: "Offer",
   hired: "Hired",
   rejected: "Rejected",
   withdrawn: "Withdrawn",
@@ -92,7 +96,6 @@ const getProgressStep = (status) => {
     under_review: 2,
     shortlisted: 2,
     interview_scheduled: 3,
-    offer: 4,
     hired: 4,
     rejected: 2,
     withdrawn: 1,
@@ -331,7 +334,7 @@ const formatApplicationCard = (application) => ({
   jobSlug: application.jobSnapshot.slug,
   jobTitle: application.jobSnapshot.title,
   company: application.jobSnapshot.companyName,
-  logo: application.jobSnapshot.companyLogo || "/images/dashboard/company-logo1.svg",
+  logo: normalizeCompanyLogo(application.jobSnapshot.companyLogo),
   location: application.jobSnapshot.location,
   appliedDate: formatDate(application.appliedAt),
   status: statusLabels[application.status] || application.status,
@@ -372,7 +375,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
   ]);
 
   if (!job) {
-    throw new ApiError(404, "Active job not found.");
+    throw new ApiError(404, "This job or internship is no longer available.");
   }
 
   const activePlan = getActiveCandidatePlan(candidate.plan);
@@ -443,7 +446,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
       }).session(session);
 
       if (existingApplication) {
-        throw new ApiError(409, "You have already applied to this job.");
+        throw new ApiError(409, "You have already applied to this opportunity.");
       }
 
       if (applicationLimit !== null) {
@@ -467,7 +470,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
         if (existingCount >= applicationLimit) {
           throw new ApiError(
             403,
-            `Your ${activePlan.name} plan includes ${applicationLimit} job applications per day. Upgrade your plan to apply to more jobs.`,
+            `Your ${activePlan.name} plan includes ${applicationLimit} applications per day. Upgrade your plan to apply to more opportunities.`,
             {
               code: "CANDIDATE_APPLICATION_LIMIT_REACHED",
               details: {
@@ -517,7 +520,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
         if (!reservedCandidate) {
           throw new ApiError(
             403,
-            `Your ${activePlan.name} plan includes ${applicationLimit} job applications per day. Upgrade your plan to apply to more jobs.`,
+            `Your ${activePlan.name} plan includes ${applicationLimit} applications per day. Upgrade your plan to apply to more opportunities.`,
             {
               code: "CANDIDATE_APPLICATION_LIMIT_REACHED",
               details: {
@@ -560,7 +563,9 @@ export const applyToJob = asyncHandler(async (req, res) => {
   }
 
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
-  const jobUrl = clientUrl ? `${clientUrl}/jobs/${job.slug}` : undefined;
+  const jobUrl = clientUrl
+    ? `${clientUrl}/${job.jobType === "internship" ? "internships" : "jobs"}/${job.slug}`
+    : undefined;
 
   await sendEmailSafely(
     {
@@ -599,7 +604,9 @@ export const applyToJob = asyncHandler(async (req, res) => {
 
   res.status(201).json({
     success: true,
-    message: "Applied to job successfully.",
+    message: job.jobType === "internship"
+      ? "Internship application submitted successfully."
+      : "Job application submitted successfully.",
     data: {
       application: formatApplicationCard(application),
     },
@@ -613,6 +620,12 @@ export const getMyApplications = asyncHandler(async (req, res) => {
 
   if (req.query.status && req.query.status !== "all") {
     filter.status = req.query.status;
+  }
+
+  if (req.query.opportunityType === "internships") {
+    filter["jobSnapshot.jobType"] = { $in: ["Internship", "internship"] };
+  } else if (req.query.opportunityType === "jobs") {
+    filter["jobSnapshot.jobType"] = { $nin: ["Internship", "internship"] };
   }
 
   const dateRanges = { "7d": 7, "30d": 30, "90d": 90 };
@@ -646,6 +659,43 @@ export const getMyApplications = asyncHandler(async (req, res) => {
     acc[item._id] = item.count;
     return acc;
   }, {});
+  const formattedApplications = applications.map(formatApplicationCard);
+  const formattedUpcomingInterview = upcomingInterview
+    ? formatApplicationCard(upcomingInterview)
+    : null;
+  const requestedLanguage = String(req.query.language || "en").toLowerCase();
+  let localizedApplications = formattedApplications;
+  let localizedUpcomingInterview = formattedUpcomingInterview;
+  if (isSupportedOpportunityLanguage(requestedLanguage)) {
+    try {
+      const cards = [
+        ...formattedApplications.map((application) => ({
+          title: application.jobTitle,
+          tags: [],
+        })),
+        ...(formattedUpcomingInterview
+          ? [{ title: formattedUpcomingInterview.jobTitle, tags: [] }]
+          : []),
+      ];
+      const translatedCards = await translateOpportunityCards(cards, requestedLanguage);
+      if (translatedCards) {
+        localizedApplications = formattedApplications.map((application, index) => ({
+          ...application,
+          jobTitle: translatedCards[index]?.title || application.jobTitle,
+        }));
+        if (formattedUpcomingInterview) {
+          localizedUpcomingInterview = {
+            ...formattedUpcomingInterview,
+            jobTitle:
+              translatedCards[formattedApplications.length]?.title ||
+              formattedUpcomingInterview.jobTitle,
+          };
+        }
+      }
+    } catch (error) {
+      console.error("Candidate application translation unavailable:", error.message);
+    }
+  }
 
   res.status(200).json({
     success: true,
@@ -654,10 +704,9 @@ export const getMyApplications = asyncHandler(async (req, res) => {
         totalApplications: Object.values(statsMap).reduce((sum, count) => sum + count, 0),
         shortlisted: statsMap.shortlisted || 0,
         interviews: statsMap.interview_scheduled || 0,
-        offers: statsMap.offer || 0,
       },
-      applications: applications.map(formatApplicationCard),
-      upcomingInterview: upcomingInterview ? formatApplicationCard(upcomingInterview) : null,
+      applications: localizedApplications,
+      upcomingInterview: localizedUpcomingInterview,
       pagination: {
         page,
         limit,

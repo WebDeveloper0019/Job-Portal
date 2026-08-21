@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   usePathname,
@@ -34,6 +34,9 @@ import {
 } from "@/constants/jobFilters";
 import { StateMessage } from "@/components/ui/kitchen";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { stripExperienceLocale } from "@/lib/candidateLocale";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const cloneDefaultFilters = () => ({
   ...DEFAULT_JOB_FILTERS,
@@ -59,7 +62,7 @@ const queryValue = (params, key) => {
 
 const getRouteState = (pathname = "/jobs", searchString = "") => {
   const params = new URLSearchParams(searchString);
-  const prettyPath = params.get("prettyPath") || pathname;
+  const prettyPath = stripExperienceLocale(params.get("prettyPath") || pathname);
   const pretty = parseJobFilterPath(prettyPath);
   const value = (key) => pretty[key] ?? queryValue(params, key);
   const salaryMinLpa = Number(value("salaryMinLpa"));
@@ -106,13 +109,14 @@ const serializeFilterState = (filters, keyword, sort) => {
   return serialized;
 };
 
-const buildApiQuery = (filters, keyword, sort, cursor = "") => {
+const buildApiQuery = (filters, keyword, sort, cursor = "", language = "en") => {
   const serialized = serializeFilterState(filters, keyword, sort);
   const query = new URLSearchParams({
     limit: "20",
     sort,
     opportunityType: "jobs",
     jobType: "full_time,part_time,contract,freelance,temporary",
+    language,
   });
 
   Object.entries(serialized).forEach(([key, value]) => {
@@ -136,6 +140,7 @@ const buildApiQuery = (filters, keyword, sort, cursor = "") => {
 };
 
 function JobCardActions({ job }) {
+  const { t, localeHref } = useCandidateLanguage();
   const {
     authPrompt,
     busy,
@@ -143,7 +148,7 @@ function JobCardActions({ job }) {
     saved,
     toggleSaved,
   } = useJobActions(job.id, {
-    callbackUrl: `/jobs/${job.slug}`,
+    callbackUrl: localeHref(`/jobs/${job.slug}`),
   });
 
   return (
@@ -157,7 +162,7 @@ function JobCardActions({ job }) {
         }}
         disabled={busy === "save"}
         className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-[#F97316] transition hover:bg-orange-50"
-        aria-label={saved ? "Remove saved job" : "Save job"}
+        aria-label={t(saved ? "removeSavedJobShort" : "saveJob")}
       >
         <Bookmark size={18} className={saved ? "fill-current" : ""} />
       </button>
@@ -178,6 +183,7 @@ function HeroAutocomplete({
   showOnFocus = false,
   useOptionLabel = false,
 }) {
+  const { t, language } = useCandidateLanguage();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const normalizedValue = value.trim().toLowerCase();
@@ -185,7 +191,8 @@ function HeroAutocomplete({
     .filter(
       (option) =>
         (showOnFocus || normalizedValue) &&
-        option.label.toLowerCase().includes(normalizedValue)
+        (option.label.toLowerCase().includes(normalizedValue) ||
+          translateOpportunityText(option.label, language).toLowerCase().includes(normalizedValue))
     )
     .slice(0, 7);
 
@@ -227,12 +234,12 @@ function HeroAutocomplete({
               }}
               className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 transition hover:bg-orange-50 hover:text-[#F97316]"
             >
-              {option.label}
+              {translateOpportunityText(option.label, language)}
             </button>
           ))}
           {suggestions.length === 0 && normalizedValue && (
             <p className="px-3 py-3 text-center text-xs text-gray-400">
-              No results found
+              {t("noResultsFound")}
             </p>
           )}
         </div>
@@ -242,6 +249,7 @@ function HeroAutocomplete({
 }
 
 export default function JobsPage() {
+  const { t, language, localeHref } = useCandidateLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
@@ -290,7 +298,7 @@ export default function JobsPage() {
       Array.isArray(value) ? value.length > 0 : Boolean(value)
     );
     router.replace(
-      hasFilters ? buildJobFilterPath(serialized) : "/jobs",
+      localeHref(hasFilters ? buildJobFilterPath(serialized) : "/jobs"),
       { scroll: false }
     );
   };
@@ -320,7 +328,7 @@ export default function JobsPage() {
       controller = new AbortController();
       setLoading(true);
       setError("");
-      const query = buildApiQuery(filters, keyword, sort);
+      const query = buildApiQuery(filters, keyword, sort, "", language);
 
       apiFetch(`/jobs?${query.toString()}`, {
         cache: "default",
@@ -329,7 +337,7 @@ export default function JobsPage() {
         .then(async (response) => {
           const result = await response.json().catch(() => ({}));
           if (!response.ok) {
-            throw new Error(result.message || "Unable to load jobs.");
+            throw new Error(result.message || t("jobsLoadError"));
           }
           return result;
         })
@@ -343,7 +351,7 @@ export default function JobsPage() {
           setError(
             getUserSafeErrorMessage(
               requestError,
-              "Unable to load jobs. Please try again."
+              t("jobsLoadError")
             )
           );
           setJobs([]);
@@ -357,7 +365,7 @@ export default function JobsPage() {
       clearTimeout(timer);
       controller?.abort();
     };
-  }, [filters, keyword, ready, requestKey, sort]);
+  }, [filters, keyword, language, ready, requestKey, sort, t]);
 
   const loadMoreJobs = async () => {
     if (!nextCursor || loadingMore) return;
@@ -365,13 +373,13 @@ export default function JobsPage() {
     setError("");
 
     try {
-      const query = buildApiQuery(filters, keyword, sort, nextCursor);
+      const query = buildApiQuery(filters, keyword, sort, nextCursor, language);
       const response = await apiFetch(`/jobs?${query.toString()}`, {
         cache: "default",
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(result.message || "Unable to load more jobs.");
+        throw new Error(result.message || t("loadMoreJobsError"));
       }
 
       setJobs((current) => {
@@ -389,7 +397,7 @@ export default function JobsPage() {
       setError(
         getUserSafeErrorMessage(
           requestError,
-          "Unable to load more jobs. Please try again."
+          t("loadMoreJobsError")
         )
       );
     } finally {
@@ -427,22 +435,21 @@ export default function JobsPage() {
   }, [filters]);
 
   return (
-    <main className="min-h-screen overflow-x-hidden bg-[#F6FBFF]">
+    <main className="min-h-screen bg-[#F6FBFF]">
       <section className="border-b border-orange-100 bg-white">
         <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="relative rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
+          <div className="relative overflow-hidden rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
             <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
             <div className="relative z-10">
               <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
                 <Sparkles size={15} />
-                Hospitality Job Search
+                {t("kitchenJobSearch")}
               </div>
               <h1 className="mt-4 heading-font text-3xl font-bold tracking-tight text-[#1F2937] lg:text-4xl">
-                Find the right kitchen & hospitality job
+                {t("findRightKitchenJob")}
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-                Search kitchen cleaner, dishwasher, helper, chef, bakery, cafe and cloud kitchen
-                jobs from trusted employers.
+                {t("jobsHeroDescription")}
               </p>
 
               <div className="mt-7 rounded-[24px] border border-orange-100 bg-white p-3 shadow-[0_18px_45px_rgba(249,115,22,0.08)]">
@@ -452,7 +459,7 @@ export default function JobsPage() {
                     value={keyword}
                     onChange={setKeyword}
                     options={JOB_PROFILE_OPTIONS}
-                    placeholder="Job profile or keyword"
+                    placeholder={t("jobProfileKeyword")}
                   />
 
                   <HeroAutocomplete
@@ -460,7 +467,7 @@ export default function JobsPage() {
                     value={heroLocation}
                     onChange={setHeroLocation}
                     options={LOCATION_OPTIONS}
-                    placeholder="Search location"
+                    placeholder={t("searchLocation")}
                   />
 
                   <HeroAutocomplete
@@ -468,7 +475,7 @@ export default function JobsPage() {
                     value={heroExperience}
                     onChange={setHeroExperience}
                     options={EXPERIENCE_OPTIONS}
-                    placeholder="Experience"
+                    placeholder={t("experience")}
                     showOnFocus
                     useOptionLabel
                   />
@@ -478,26 +485,26 @@ export default function JobsPage() {
                     onClick={runHeroSearch}
                     className="rounded-2xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
                   >
-                    Search
+                    {t("search")}
                   </button>
                 </div>
               </div>
 
               <div className="mt-5 flex flex-wrap gap-2">
                 {[
-                  ["Kitchen Jobs", "kitchen_operations"],
-                  ["Hotel Jobs", "hotel_operations"],
-                  ["Restaurant Jobs", "restaurant_management"],
-                  ["Bakery Jobs", "bakery_pastry"],
-                ].map(([label, department]) => (
+                  ["kitchenJobs", "kitchen_operations"],
+                  ["hotelJobs", "hotel_operations"],
+                  ["restaurantJobs", "restaurant_management"],
+                  ["bakeryJobs", "bakery_pastry"],
+                ].map(([labelKey, department]) => (
                   <Link
                     key={department}
-                    href={buildJobFilterPath({
+                    href={localeHref(buildJobFilterPath({
                       departments: [department],
-                    })}
+                    }))}
                     className="rounded-full border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-600 transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
                   >
-                    {label}
+                    {t(labelKey)}
                   </Link>
                 ))}
               </div>
@@ -520,44 +527,43 @@ export default function JobsPage() {
                 <Building2 size={22} />
               </div>
               <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
-                Get noticed faster
+                {t("getNoticedFaster")}
               </h3>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Complete your profile and upload your resume to appear higher in
-                recruiter searches.
+                {t("completeProfileSearchText")}
               </p>
               <Link
-                href="/candidate/profile"
+                href={localeHref("/candidate/profile")}
                 className="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-[#F97316] px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
               >
-                Complete Profile
+                {t("completeProfile")}
               </Link>
             </div>
           </div>
         </aside>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <div className="rounded-[26px] border border-orange-100 bg-white p-5 shadow-sm">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                  Recommended jobs
+                  {t("recommendedJobsHeading")}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500">
                   {loading
-                    ? "Loading jobs..."
-                    : `${jobs.length}${hasMore ? "+" : ""} jobs loaded`}
+                    ? t("loadingJobs")
+                    : t("jobsLoaded", { count: `${jobs.length}${hasMore ? "+" : ""}` })}
                 </p>
               </div>
 
-              <div className="flex gap-3">
+              <div className="flex min-w-0 flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => setMobileFiltersOpen(true)}
                   className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-semibold text-[#F97316] lg:hidden"
                 >
                   <Filter size={17} />
-                  Filters
+                  {t("filters")}
                   {activeFilterCount > 0 && (
                     <span className="grid h-5 min-w-5 place-items-center rounded-full bg-[#F97316] px-1 text-[10px] text-white">
                       {activeFilterCount}
@@ -572,13 +578,13 @@ export default function JobsPage() {
                     setSort(nextSort);
                     updateUrl(filters, keyword, nextSort);
                   }}
-                  className="rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none"
+                  className="min-w-0 max-w-full flex-1 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none sm:flex-none"
                 >
-                  <option value="latest">Sort by: Latest</option>
+                  <option value="latest">{t("sortLatest")}</option>
                   <option value="salary_high_to_low">
-                    Salary High to Low
+                    {t("salaryHighToLow")}
                   </option>
-                  <option value="most_relevant">Most Relevant</option>
+                  <option value="most_relevant">{t("mostRelevant")}</option>
                 </select>
               </div>
             </div>
@@ -587,15 +593,15 @@ export default function JobsPage() {
           {loading && (
             <StateMessage
               type="loading"
-              title="Loading jobs"
-              description="Finding the latest hospitality jobs that match your search."
+              title={t("loadingJobsTitle")}
+              description={t("findingMatchingJobs")}
             />
           )}
 
           {!loading && error && (
             <StateMessage
               type="error"
-              title="Jobs could not be loaded"
+              title={t("jobsLoadError")}
               description={error}
               action={
                 <button
@@ -603,7 +609,7 @@ export default function JobsPage() {
                   onClick={() => setRequestKey((current) => current + 1)}
                   className="kj-button-primary"
                 >
-                  Try again
+                  {t("tryAgain")}
                 </button>
               }
             />
@@ -612,15 +618,15 @@ export default function JobsPage() {
           {!loading && !error && jobs.length === 0 && (
             <StateMessage
               type="empty"
-              title="No jobs match your search"
-              description="Try removing a few filters or searching for broader roles like kitchen cleaner, dishwasher, helper, steward, bakery, QSR or restaurant."
+              title={t("noJobsMatch")}
+              description={t("broaderJobSearch")}
               action={
                 <button
                   type="button"
                   onClick={() => clearFilters(true)}
                   className="kj-button-secondary"
                 >
-                  Clear filters
+                  {t("clearFilters")}
                 </button>
               }
             />
@@ -629,27 +635,21 @@ export default function JobsPage() {
           {!loading && !error && jobs.map((job) => (
             <Link
               key={job.id}
-              href={`/jobs/${job.slug}`}
+              href={localeHref(`/jobs/${job.slug}`)}
               className="group block rounded-[30px] border border-orange-100 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_20px_55px_rgba(249,115,22,0.12)]"
             >
               <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex gap-4">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
-                    <Image
-                      src={job.logo}
-                      alt={job.company}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
+                    <CompanyLogo src={job.logo} name={job.company} sizes="64px" />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-3">
                       <h3 className="heading-font text-xl font-bold text-[#1F2937] group-hover:text-[#F97316]">
-                        {job.title}
+                        {translateOpportunityText(job.title, language)}
                       </h3>
                       <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-[#F97316]">
-                        {job.type}
+                        {translateOpportunityText(job.type, language)}
                       </span>
                     </div>
                     <p className="mt-1 text-sm font-medium text-gray-600">
@@ -658,19 +658,19 @@ export default function JobsPage() {
                     <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-gray-500">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={15} />
-                        {job.location}
+                        {translateOpportunityText(job.location, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <BriefcaseBusiness size={15} />
-                        {job.experience}
+                        {translateOpportunityText(job.experience, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        {job.posted}
+                        {translateOpportunityText(job.posted, language)}
                       </span>
                     </div>
                     <p className="mt-4 font-bold text-[#1F2937]">
-                      {job.salary}
+                      {translateOpportunityText(job.salary, language)}
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {job.tags?.map((tag) => (
@@ -678,7 +678,7 @@ export default function JobsPage() {
                           key={tag}
                           className="rounded-full bg-[#F6FBFF] px-3 py-1.5 text-xs font-semibold text-gray-500"
                         >
-                          {tag}
+                          {translateOpportunityText(tag, language)}
                         </span>
                       ))}
                     </div>
@@ -700,7 +700,7 @@ export default function JobsPage() {
                 disabled={loadingMore}
                 className="rounded-xl border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50 disabled:opacity-60"
               >
-                {loadingMore ? "Loading..." : "Load More Jobs"}
+                {loadingMore ? t("loading") : t("loadMoreJobs")}
               </button>
             </div>
           )}

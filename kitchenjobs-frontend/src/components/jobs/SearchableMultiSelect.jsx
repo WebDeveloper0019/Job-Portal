@@ -3,15 +3,18 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import FilterChip from "./FilterChip";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function SearchableMultiSelect({
   options,
   selected,
   onChange,
   placeholder,
-  emptyText = "No results found",
+  emptyText,
   maxSuggestions = 7,
 }) {
+  const { t, language } = useCandidateLanguage();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -25,14 +28,18 @@ export default function SearchableMultiSelect({
 
   const suggestions = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    if (!normalizedQuery) return [];
     return options
       .filter((option) => !selected.includes(option.value))
-      .filter((option) =>
-        option.label.toLowerCase().includes(normalizedQuery)
+      .filter(
+        (option) =>
+          !normalizedQuery ||
+          option.label.toLowerCase().includes(normalizedQuery) ||
+          translateOpportunityText(option.label, language)
+            .toLowerCase()
+            .includes(normalizedQuery)
       )
       .slice(0, maxSuggestions);
-  }, [maxSuggestions, options, query, selected]);
+  }, [language, maxSuggestions, options, query, selected]);
 
   useEffect(() => {
     const closeOnOutsideClick = (event) => {
@@ -81,7 +88,7 @@ export default function SearchableMultiSelect({
           {selected.map((value) => (
             <FilterChip
               key={value}
-              label={optionMap.get(value)?.label || value}
+              label={translateOpportunityText(optionMap.get(value)?.label || value, language)}
               onRemove={() => removeOption(value)}
             />
           ))}
@@ -108,7 +115,7 @@ export default function SearchableMultiSelect({
         />
       </label>
 
-      {open && query.trim() && (
+      {open && (
         <div
           id={listboxId}
           role="listbox"
@@ -128,12 +135,12 @@ export default function SearchableMultiSelect({
                   : "text-gray-700 hover:bg-orange-50 hover:text-[#F97316]"
               }`}
             >
-              {option.label}
+              {translateOpportunityText(option.label, language)}
             </button>
           ))}
           {suggestions.length === 0 && (
             <p className="px-3 py-4 text-center text-xs text-gray-400">
-              {emptyText}
+              {emptyText || t("noResultsFound")}
             </p>
           )}
         </div>

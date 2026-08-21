@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { buildInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   Menu,
@@ -95,6 +95,8 @@ export default function MobileNav() {
     (state) => state.auth
   );
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef(null);
+  const closeRef = useRef(null);
 
   const [jobsOpen, setJobsOpen] = useState(false);
   const [internshipOpen, setInternshipOpen] = useState(false);
@@ -109,11 +111,27 @@ export default function MobileNav() {
 
   const closeMenu = () => setOpen(false);
 
+  useEffect(() => {
+    if (!open) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    const triggerElement = triggerRef.current;
+    document.body.style.overflow = "hidden";
+    const focusFrame = window.requestAnimationFrame(() => closeRef.current?.focus());
+
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.body.style.overflow = previousOverflow;
+      triggerElement?.focus();
+    };
+  }, [open]);
+
   return (
     <>
       {/* Trigger */}
 
       <button
+        ref={triggerRef}
         onClick={() => setOpen(true)}
         type="button"
         aria-label="Open navigation menu"
@@ -138,10 +156,19 @@ export default function MobileNav() {
       {/* Overlay */}
 
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Navigation menu"
+        aria-hidden={!open}
+        onClick={closeMenu}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") closeMenu();
+        }}
         className={`
           fixed
           inset-0
           z-[999]
+          overflow-hidden
 lg:hidden
           transition-all
           duration-300
@@ -149,13 +176,17 @@ lg:hidden
           ${
             open
               ? "visible bg-black/40"
-              : "invisible bg-transparent"
+              : "hidden bg-transparent"
           }
         `}
       >
         {/* Drawer */}
 
         <div
+          onClick={(event) => event.stopPropagation()}
+          onTransitionEnd={(event) => {
+            if (open && event.target === event.currentTarget) closeRef.current?.focus();
+          }}
           className={`
             absolute
             top-0
@@ -202,7 +233,13 @@ lg:hidden
               />
             </Link>
 
-            <button onClick={() => setOpen(false)}>
+            <button
+              ref={closeRef}
+              type="button"
+              aria-label="Close navigation menu"
+              onClick={closeMenu}
+              className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+            >
               <X size={24} />
             </button>
           </div>

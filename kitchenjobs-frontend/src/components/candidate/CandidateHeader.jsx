@@ -6,9 +6,6 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
-  BriefcaseBusiness,
-  Bookmark,
-  FileText,
   UserRound,
   Settings,
   LogOut,
@@ -17,59 +14,36 @@ import {
   ChevronDown,
   Sparkles,
   Search,
-  ShieldCheck,
   Loader2,
   Crown,
   MessageSquare,
+  FileText,
+  Bookmark,
+  Bell,
+  GraduationCap,
 } from "lucide-react";
 
-import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
-import { JOBS_MENU } from "@/constants/jobsMegaMenu";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
-import Dropdown from "../common/Navbar/dropdowns/Dropdown";
-import MegaMenu from "../common/Navbar/mega-menu/MegaMenu";
-import CategoryMegaMenu from "../common/Navbar/mega-menu/CategoryMegaMenu";
 import DashboardNotificationButton from "../common/DashboardNotificationButton";
 import { CandidateLanguageSwitcher, useCandidateLanguage } from "./CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 import { useCandidateDashboard } from "./CandidateDashboardProvider";
+import { resolveCandidateDisplayRole } from "@/lib/candidateDisplayRole";
 
-const companyLinks = [
-  { name: "Top Hotels", href: "/companies?businessType=hotel" },
-  { name: "Restaurants", href: "/companies?businessType=restaurant" },
-  { name: "Cloud Kitchens", href: "/companies?businessType=cloud_kitchen" },
-  { name: "Cafes & Bakeries", href: "/companies?businessType=cafe_bakery" },
-  { name: "Hiring Companies", href: "/companies" },
-];
-
-const resourceLinks = [
-  { name: "Career Guide", href: "/career-guide" },
-  { name: "Resume Tips", href: "/resume-tips" },
-  { name: "Interview Tips", href: "/interview-tips" },
-  { name: "Blog", href: "/blog" },
-  { name: "Contact Us", href: "/contact" },
+const primaryLinks = [
+  { key: "home", href: "/candidate/dashboard" },
+  { key: "jobs", href: "/jobs" },
+  { key: "internships", href: "/internships" },
+  { key: "applications", href: "/candidate/applications" },
+  { key: "resume", href: "/candidate/resume" },
+  { key: "profile", href: "/candidate/profile" },
 ];
 
 const drawerLinks = [
-  {
-    key: "dashboard",
-    descriptionKey: "overviewRecommendations",
-    href: "/candidate/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    key: "applications",
-    descriptionKey: "trackAppliedJobs",
-    href: "/candidate/applications",
-    icon: BriefcaseBusiness,
-  },
-  {
-    key: "savedJobs",
-    descriptionKey: "jobsToReviewLater",
-    href: "/candidate/saved-jobs",
-    icon: Bookmark,
-  },
+  { key: "savedJobs", descriptionKey: "jobsToReviewLater", href: "/candidate/saved-jobs", icon: Bookmark },
+  { key: "notifications", descriptionKey: "notificationSettingsText", href: "/candidate/notifications", icon: Bell },
   {
     key: "plans",
     descriptionKey: "candidatePlansDescription",
@@ -96,14 +70,14 @@ export default function CandidateHeader() {
   const openerRef = useRef(null);
   const drawerRef = useRef(null);
   const closeButtonRef = useRef(null);
-  const { data: dashboardData } = useCandidateDashboard();
+  const { data: dashboardData, loading: dashboardLoading } = useCandidateDashboard();
   const dashboardStats = {
     totalApplications: Number(dashboardData?.stats?.totalApplications) || 0,
     shortlisted: Number(dashboardData?.stats?.shortlisted) || 0,
     savedJobs: Number(dashboardData?.stats?.savedJobs) || 0,
     profileCompletion: Number(dashboardData?.profile?.profileCompletion) || 0,
   };
-  const { t } = useCandidateLanguage();
+  const { t, language, localeHref } = useCandidateLanguage();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isClient = useSyncExternalStore(
     subscribeToClientRuntime,
@@ -117,26 +91,36 @@ export default function CandidateHeader() {
         user?.fullName ||
         user?.username ||
         user?.email?.split("@")[0] ||
-        "Candidate"
+        t("candidate")
       : "";
-  const candidateRole =
-    isAuthReady
-      ? user?.headline ||
-        user?.profileTitle ||
-        (user?.role === "candidate" ? "Job seeker" : "Candidate")
-      : "";
+  const resolvedCandidateRole = isAuthReady
+    ? resolveCandidateDisplayRole(user, dashboardData?.profile)
+    : "";
+  const candidateRole = resolvedCandidateRole
+    ? translateOpportunityText(resolvedCandidateRole, language)
+    : dashboardLoading
+      ? t("pleaseWait")
+      : t("roleNotAdded");
   const candidateAvatar = isAuthReady
     ? user?.avatar
     : null;
   const quickStats = [
-    { label: t("applied"), value: String(dashboardStats.totalApplications || 0) },
-    { label: t("shortlisted"), value: String(dashboardStats.shortlisted || 0) },
-    { label: t("saved"), value: String(dashboardStats.savedJobs || 0) },
+    {
+      label: t("applied"),
+      value: String(dashboardStats.totalApplications || 0),
+      href: "/candidate/applications?status=applied",
+    },
+    {
+      label: t("shortlisted"),
+      value: String(dashboardStats.shortlisted || 0),
+      href: "/candidate/applications?status=shortlisted",
+    },
+    {
+      label: t("saved"),
+      value: String(dashboardStats.savedJobs || 0),
+      href: "/candidate/saved-jobs",
+    },
   ];
-  const countByName = {
-    applications: dashboardStats.totalApplications || 0,
-    savedJobs: dashboardStats.savedJobs || 0,
-  };
   const initials = candidateName
     .split(" ")
     .map((part) => part[0])
@@ -206,9 +190,9 @@ export default function CandidateHeader() {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-20 min-w-0 items-center justify-between">
             <Link
-              href="/candidate/dashboard"
+              href={localeHref("/candidate/dashboard")}
               className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
-              aria-label="KitchenJobs candidate dashboard"
+              aria-label={t("dashboard")}
             >
               <Image
         src="/images/logo/kitchenjobs.svg"
@@ -220,31 +204,26 @@ export default function CandidateHeader() {
       />
             </Link>
 
-            <nav className="hidden items-center gap-4 lg:flex xl:gap-7">
-              <CategoryMegaMenu
-                title="Jobs"
-                menuData={JOBS_MENU}
-                rightTitle="Popular Roles"
-                rightKey="featured"
-                browseText="Browse All Jobs"
-                browseHref="/jobs"
-                secondaryText="View Hiring Companies"
-                secondaryHref="/companies"
-                leftWidth="w-[240px]"
-              />
-
-              <MegaMenu
-                title="Internships"
-                menuData={INTERNSHIP_MENU}
-                rightTitle="Popular Internships"
-                rightKey="internships"
-                browseText="Browse All Internships"
-                browseHref="/internships"
-                leftWidth="w-[280px]"
-              />
-
-              <Dropdown title="Companies" links={companyLinks} width="w-72" />
-              <Dropdown title="Resources" links={resourceLinks} width="w-64" />
+            <nav aria-label={t("candidateNavigation")} className="hidden items-center gap-1 lg:flex">
+              {primaryLinks.map((item) => {
+                const localizedHref = localeHref(item.href);
+                const normalizedPath = pathname.replace(/^\/(?:en|hi|hinglish)(?=\/)/, "");
+                const active = ["/jobs", "/internships"].includes(item.href)
+                  ? normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`)
+                  : normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.key}
+                    href={localizedHref}
+                    aria-current={active ? "page" : undefined}
+                    className={`rounded-xl px-3 py-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 ${
+                      active ? "bg-orange-50 text-[#F97316]" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950"
+                    }`}
+                  >
+                    {t(item.key)}
+                  </Link>
+                );
+              })}
             </nav>
 
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
@@ -253,8 +232,8 @@ export default function CandidateHeader() {
               </div>
               <div className="hidden items-center gap-2 lg:flex">
                 <Link
-                  href="/candidate/inbox"
-                  aria-label="Open messages"
+                  href={localeHref("/candidate/inbox")}
+                  aria-label={t("openMessages")}
                   className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
                 >
                   <MessageSquare className="h-5 w-5" />
@@ -291,7 +270,7 @@ export default function CandidateHeader() {
                   active:translate-y-0
                   active:scale-[0.98]
                 "
-                aria-label="Open candidate profile menu"
+                aria-label={t("openCandidateMenu")}
               >
                 <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-sm font-black text-white shadow-md shadow-orange-100">
                   {!isAuthReady ? (
@@ -324,11 +303,11 @@ export default function CandidateHeader() {
                         />
                       </>
                     ) : (
-                      <span className="text-xs font-semibold text-gray-400">Loading</span>
+                      <span className="text-xs font-semibold text-gray-400">{t("loading")}</span>
                     )}
                   </span>
                   <span className="mt-1.5 block truncate text-[11px] font-semibold leading-none text-gray-500">
-                    {isAuthReady ? candidateRole : "Please wait"}
+                    {isAuthReady ? candidateRole : t("pleaseWait")}
                   </span>
                 </span>
 
@@ -351,7 +330,7 @@ export default function CandidateHeader() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          aria-label="Close candidate menu"
+          aria-label={t("closeCandidateMenu")}
           tabIndex={open ? 0 : -1}
           className={`
             absolute inset-0 bg-black/40 backdrop-blur-[2px]
@@ -366,14 +345,14 @@ export default function CandidateHeader() {
           aria-modal="true"
           aria-labelledby="candidate-menu-title"
           className={`
-            absolute right-0 top-0 flex h-full w-[380px] max-w-[92vw] flex-col
+            absolute right-0 top-0 flex h-full w-[360px] max-w-[92vw] flex-col
             bg-white
             shadow-2xl
             transition-transform duration-300 ease-out
             ${open ? "translate-x-0" : "translate-x-full"}
           `}
         >
-          <div className="border-b  bg-white px-5 py-5">
+          <div className="border-b border-slate-200 bg-white px-6 py-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 id="candidate-menu-title" className="text-lg font-bold text-[#111827]">
@@ -388,7 +367,7 @@ export default function CandidateHeader() {
               ref={closeButtonRef}
               type="button"
               onClick={() => setOpen(false)}
-              aria-label="Close candidate menu"
+              aria-label={t("closeCandidateMenu")}
               className="flex h-10 w-10 items-center justify-center rounded-xl  text-[#F97316] transition hover:bg-orange-100"
             >
               <X size={20} />
@@ -396,11 +375,11 @@ export default function CandidateHeader() {
           </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-5 py-5">
-          <div className="mb-5 overflow-hidden rounded-3xl border  bg-white ">
-            <div className=" via-white to-amber-50 p-5">
+          <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="mb-5 border-b border-slate-200 pb-5">
+            <div>
             <div className="flex items-center gap-3">
-              <div className="relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-base font-black text-white shadow-lg shadow-orange-200">
+              <div className="relative flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-slate-800 text-sm font-bold text-white">
                 {!isAuthReady ? (
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                 ) : candidateAvatar ? (
@@ -431,9 +410,9 @@ export default function CandidateHeader() {
 
 
             <Link
-              href="/candidate/profile"
+              href={localeHref("/candidate/profile")}
               onClick={() => setOpen(false)}
-              className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white transition hover:bg-orange-600"
+              className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-[#F97316] transition hover:text-orange-700"
             >
               {t("viewProfile")}
               <ChevronRight size={16} />
@@ -441,44 +420,47 @@ export default function CandidateHeader() {
             </div>
           </div>
 
-          <div className="mb-5 grid grid-cols-3 gap-2">
+          <div className="mb-5 grid grid-cols-3 divide-x divide-slate-200 border-y border-slate-200 py-3">
             {quickStats.map((item) => (
-              <div
+              <Link
                 key={item.label}
-                className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3 text-center"
+                href={localeHref(item.href)}
+                onClick={() => setOpen(false)}
+                aria-label={`${item.label}: ${item.value}`}
+                className="group px-2 py-1 text-center transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
               >
-                <p className="text-base font-black text-[#111827]">
+                <p className="text-base font-bold text-slate-900 transition group-hover:text-[#F97316]">
                   {item.value}
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-gray-500">
+                <p className="mt-1 text-[11px] font-semibold text-gray-500 transition group-hover:text-orange-700">
                   {item.label}
                 </p>
-              </div>
+              </Link>
             ))}
           </div>
 
-          <Link
-            href="/jobs"
-            onClick={() => setOpen(false)}
-            className="mb-5 flex items-center justify-between rounded-2xl border  bg-orange-50/70 px-4 py-3 text-sm font-bold text-[#F97316] transition hover:border-orange-200 hover:bg-orange-100"
-          >
-            <span className="flex items-center gap-2">
-              <Search size={18} />
-              {t("browseJobs")}
-            </span>
-            <ChevronRight size={17} />
-          </Link>
-
-          <div className="mb-3 flex items-center justify-between px-1">
-            <p className="text-xs font-black uppercase tracking-wide text-gray-400">
-              {t("workspace")}
+          <div className="mb-2 px-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">
+              {t("candidateNavigation")}
             </p>
-            <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-600">
-              Active
-            </span>
           </div>
 
-          <nav className="space-y-2">
+          <nav className="space-y-1">
+            {primaryLinks.map((item) => {
+              const Icon = item.key === "home" ? LayoutDashboard : item.key === "jobs" ? Search : item.key === "internships" ? GraduationCap : item.key === "applications" ? FileText : item.key === "resume" ? FileText : UserRound;
+              const normalizedPath = pathname.replace(/^\/(?:en|hi|hinglish)(?=\/)/, "");
+              const isActive = ["/jobs", "/internships"].includes(item.href)
+                ? normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`)
+                : normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`);
+              return (
+                <Link key={item.key} href={localeHref(item.href)} onClick={() => setOpen(false)} aria-current={isActive ? "page" : undefined} className={`group flex items-center gap-3 rounded-lg border-l-2 px-3 py-3 transition-colors ${isActive ? "border-l-[#F97316] bg-orange-50/70 text-[#F97316]" : "border-l-transparent text-slate-700 hover:bg-slate-50 hover:text-slate-950"}`}>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${isActive ? "bg-white text-[#F97316]" : "bg-slate-100 text-slate-500"}`}><Icon size={18} /></span>
+                  <span className="text-sm font-bold">{t(item.key)}</span>
+                </Link>
+              );
+            })}
+
+            <p className="px-1 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-400">{t("more")}</p>
             {drawerLinks.map((item) => {
               const Icon = item.icon;
               const isActive =
@@ -487,19 +469,19 @@ export default function CandidateHeader() {
               return (
                 <Link
                   key={item.key}
-                  href={item.href}
+                  href={localeHref(item.href)}
                   onClick={() => setOpen(false)}
-                  className={`group flex items-center gap-3 rounded-2xl border px-4 py-3 transition-all ${
+                  className={`group flex items-center gap-3 rounded-lg border-l-2 px-3 py-3 transition-colors ${
                     isActive
-                      ? " bg-orange-50 text-[#F97316] shadow-sm"
-                      : "border-transparent text-gray-700 hover:border-gray-300 hover:bg-orange-50 hover:text-[#F97316]"
+                      ? "border-l-[#F97316] bg-orange-50/70 text-[#F97316]"
+                      : "border-l-transparent text-slate-700 hover:bg-slate-50 hover:text-slate-950"
                   }`}
                 >
                   <span
-                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${
+                    className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg transition ${
                       isActive
                         ? "bg-white text-[#F97316]"
-                        : "bg-gray-50 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
+                        : "bg-slate-100 text-slate-500 group-hover:text-slate-700"
                     }`}
                   >
                     <Icon size={18} />
@@ -512,42 +494,25 @@ export default function CandidateHeader() {
                       {t(item.descriptionKey)}
                     </span>
                   </span>
-                  {countByName[item.key] !== undefined ? (
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-black ${
-                        isActive
-                          ? "bg-white text-[#F97316]"
-                          : "bg-gray-100 text-gray-500 group-hover:bg-white group-hover:text-[#F97316]"
-                      }`}
-                    >
-                      {countByName[item.key]}
-                    </span>
-                  ) : (
-                    <ChevronRight
-                      size={16}
-                      className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#F97316]"
-                    />
-                  )}
+                  <ChevronRight
+                    size={16}
+                    className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#F97316]"
+                  />
                 </Link>
               );
             })}
           </nav>
           </div>
 
-          <div className="border-t border-gray-100 bg-white px-5 py-4">
-            <div className="mb-3 flex items-center gap-2 rounded-2xl bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-700">
-              <ShieldCheck size={17} />
-              Your account security is active
-            </div>
-
+          <div className="border-t border-slate-200 bg-white px-6 py-4">
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center justify-between rounded-2xl px-4 py-3 text-sm font-bold text-red-500 transition hover:bg-red-50"
+              className="flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50"
             >
               <span className="flex items-center gap-3">
                 <LogOut size={18} />
-                Logout
+                {t("logout")}
               </span>
               <ChevronRight size={16} />
             </button>

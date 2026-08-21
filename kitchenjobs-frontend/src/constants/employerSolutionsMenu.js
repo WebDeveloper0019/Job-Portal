@@ -12,10 +12,10 @@ export const EMPLOYER_SOLUTIONS_MENU = {
     title: "Job Posting",
     icon: BriefcaseBusiness,
     featured: [
-      { label: "Post Hospitality Jobs", href: "/recruiter/register" },
-      { label: "Post Chef Jobs", href: "/recruiter/register" },
-      { label: "Post Hotel Jobs", href: "/recruiter/register" },
-      { label: "Post Restaurant Jobs", href: "/recruiter/register" },
+      { label: "Post Kitchen Jobs", href: "/recruiter/register" },
+      { label: "Post Helper & Cleaner Jobs", href: "/recruiter/register" },
+      { label: "Post Cook & Baker Jobs", href: "/recruiter/register" },
+      { label: "Post Chef & Supervisor Jobs", href: "/recruiter/register" },
     ],
   },
 
@@ -23,10 +23,10 @@ export const EMPLOYER_SOLUTIONS_MENU = {
     title: "Candidate Search",
     icon: Search,
     featured: [
-      { label: "Search Chefs", href: "/recruiter/register" },
-      { label: "Search Cooks", href: "/recruiter/register" },
-      { label: "Search Hotel Staff", href: "/recruiter/register" },
-      { label: "Search Freshers", href: "/recruiter/register" },
+      { label: "Search Kitchen Helpers", href: "/recruiter/register" },
+      { label: "Search Cooks & Food Makers", href: "/recruiter/register" },
+      { label: "Search Bakers & Chefs", href: "/recruiter/register" },
+      { label: "Search Freshers & Trainees", href: "/recruiter/register" },
     ],
   },
 
@@ -67,8 +67,8 @@ export const EMPLOYER_SOLUTIONS_MENU = {
     title: "Bulk Hiring",
     icon: Users,
     featured: [
-      { label: "Hotel Team Hiring", href: "/recruiter/register" },
-      { label: "Restaurant Team Hiring", href: "/recruiter/register" },
+      { label: "Complete Kitchen Hiring", href: "/recruiter/register" },
+      { label: "Entry-level Bulk Hiring", href: "/recruiter/register" },
       { label: "Cloud Kitchen Hiring", href: "/recruiter/register" },
       { label: "Multi-location Hiring", href: "/recruiter/register" },
     ],

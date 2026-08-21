@@ -48,7 +48,9 @@ export const createContentSecurityPolicy = ({ nonce, isDevelopment }) =>
       "https://*.google.com",
       "https://ep1.adtrafficquality.google",
       isDevelopment && "http://localhost:*",
+      isDevelopment && "http://127.0.0.1:*",
       isDevelopment && "ws://localhost:*",
+      isDevelopment && "ws://127.0.0.1:*",
       isDevelopment && "wss://*.ngrok-free.dev",
     ]),
     joinDirective("frame-src", [

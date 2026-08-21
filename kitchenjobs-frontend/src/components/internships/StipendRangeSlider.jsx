@@ -1,5 +1,7 @@
 "use client";
 
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+
 const marks = [0, 10000, 20000, 30000, 40000, 50000];
 const format = (value) =>
   value === 0 ? "\u20B90" : `\u20B9${Math.round(value / 1000)}k`;
@@ -9,6 +11,7 @@ export default function StipendRangeSlider({
   valueMax,
   onChange,
 }) {
+  const { t, language } = useCandidateLanguage();
   const min = 0;
   const max = 50000;
   const step = 1000;
@@ -26,7 +29,7 @@ export default function StipendRangeSlider({
       <div className="mb-4 flex items-center justify-between rounded-xl bg-orange-50 px-3 py-2 text-sm font-bold text-[#F97316]">
         <span>{format(numericMin)}</span>
         <span className="text-orange-300">-</span>
-        <span>{format(numericMax)}/month</span>
+        <span>{format(numericMax)}{language === "hi" ? "/माह" : "/month"}</span>
       </div>
       <div className="relative h-7">
         <div className="absolute left-0 right-0 top-3 h-1.5 rounded-full bg-orange-100" />
@@ -46,7 +49,7 @@ export default function StipendRangeSlider({
               max: numericMax,
             })
           }
-          aria-label="Minimum monthly stipend"
+          aria-label={t("minimumMonthlyStipend")}
           className="job-range-input absolute inset-0 w-full"
         />
         <input
@@ -61,7 +64,7 @@ export default function StipendRangeSlider({
               max: Math.max(Number(event.target.value), numericMin + step),
             })
           }
-          aria-label="Maximum monthly stipend"
+          aria-label={t("maximumMonthlyStipend")}
           className="job-range-input absolute inset-0 w-full"
         />
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -29,10 +29,12 @@ import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useAppSelector } from "@/redux/hooks";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const fallbackJob = {
   title: "Sous Chef",
-  company: "Taj Hotels",
+  company: "Sample Kitchen Co.",
   location: "Delhi",
   salary: "₹35k - ₹50k/month",
   experience: "2-4 years",
@@ -41,7 +43,7 @@ const fallbackJob = {
   applicationsCount: 0,
   openings: "4 Openings",
  
-  logo: "/images/dashboard/company-logo1.svg",
+  logo: "",
   skills: ["Indian Cuisine", "Kitchen Operations", "Food Safety", "Menu Planning"],
   companyLinks: [],
 };
@@ -95,6 +97,7 @@ const formatApplicantCount = (count = 0) => {
 };
 
 export default function JobDetailsPage() {
+  const { t, language } = useCandidateLanguage();
   const { slug } = useParams();
   const router = useRouter();
   const { hasHydrated } = useAppSelector((state) => state.auth);
@@ -136,7 +139,7 @@ export default function JobDetailsPage() {
       return;
     }
     let mounted = true;
-    apiFetch(`/jobs/${encodeURIComponent(slug)}`)
+    apiFetch(`/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(language)}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (response.status === 404) {
@@ -144,7 +147,7 @@ export default function JobDetailsPage() {
           return null;
         }
         if (!response.ok) {
-          throw new Error(result.message || "Unable to load job.");
+          throw new Error(result.message || t("jobUnavailable"));
         }
         return result;
       })
@@ -161,7 +164,7 @@ export default function JobDetailsPage() {
           setError(
             getUserSafeErrorMessage(
               requestError,
-              "Unable to load this job. Please try again."
+              t("jobUnavailable")
             )
           );
         }
@@ -173,7 +176,7 @@ export default function JobDetailsPage() {
     return () => {
       mounted = false;
     };
-  }, [requestKey, router, slug]);
+  }, [language, requestKey, router, slug, t]);
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);
@@ -228,8 +231,8 @@ export default function JobDetailsPage() {
           <div className="rounded-[32px] border border-orange-100 bg-white p-8 text-sm text-gray-500 shadow-sm">
             <StateMessage
               type="loading"
-              title="Loading job details"
-              description="Fetching the latest job information and applicant count."
+              title={t("loadingJobDetails")}
+              description={t("fetchingJobDetails")}
             />
           </div>
         </section>
@@ -252,8 +255,8 @@ export default function JobDetailsPage() {
         <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
           <StateMessage
             type="error"
-            title="Job could not be loaded"
-            description={error || "This job may have expired or is no longer available."}
+            title={t("jobsLoadError")}
+            description={error || t("jobUnavailable")}
             action={
               <button
                 type="button"
@@ -265,7 +268,7 @@ export default function JobDetailsPage() {
                 }}
                 className="kj-button-primary"
               >
-                Try again
+                {t("tryAgain")}
               </button>
             }
           />
@@ -284,18 +287,12 @@ export default function JobDetailsPage() {
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex gap-4">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
-                    <Image
-                      src={job.logo}
-                      alt={job.company}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
+                    <CompanyLogo src={job.logo} name={job.company} sizes="64px" />
                   </div>
 
                   <div>
                     <h1 className="heading-font text-3xl font-bold text-[#1F2937]">
-                      {job.title}
+                      {translateOpportunityText(job.title, language)}
                     </h1>
 
                     <p className="mt-2 text-sm font-semibold text-gray-600">
@@ -305,22 +302,22 @@ export default function JobDetailsPage() {
                     <div className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={15} />
-                        {job.location}
+                        {translateOpportunityText(job.location, language)}
                       </span>
 
                       <span className="inline-flex items-center gap-1">
                         <BriefcaseBusiness size={15} />
-                        {job.experience}
+                        {translateOpportunityText(job.experience, language)}
                       </span>
 
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        {postedLabel}
+                        {translateOpportunityText(postedLabel, language)}
                       </span>
 
                       <span className="inline-flex items-center gap-1">
                         <Users size={15} />
-                        {applicantLabel}
+                        {translateOpportunityText(applicantLabel, language)}
                       </span>
                     </div>
                   </div>
@@ -346,16 +343,16 @@ export default function JobDetailsPage() {
               </div>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                <InfoCard icon={Wallet} label="Salary" value={job.salary} />
-                <InfoCard icon={BriefcaseBusiness} label="Job Type" value={job.type} />
-                <InfoCard icon={Building2} label="Openings" value={job.openings} />
+                <InfoCard icon={Wallet} label={t("salary")} value={translateOpportunityText(job.salary, language)} />
+                <InfoCard icon={BriefcaseBusiness} label={t("jobType")} value={translateOpportunityText(job.type, language)} />
+                <InfoCard icon={Building2} label={t("openings")} value={translateOpportunityText(job.openings, language)} />
               </div>
             </section>
 
             {/* Job Description */}
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                Job Description
+                {t("jobDescription")}
               </h2>
 
               <FormattedJobDescription value={job.description} className="mt-4" />
@@ -379,7 +376,7 @@ export default function JobDetailsPage() {
             {/* Skills */}
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                Required Skills
+                {t("requiredSkills")}
               </h2>
 
               <div className="mt-5 flex flex-wrap gap-3">
@@ -388,7 +385,7 @@ export default function JobDetailsPage() {
                     key={skill}
                     className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]"
                   >
-                    {skill}
+                    {translateOpportunityText(skill, language)}
                   </span>
                 ))}
               </div>
@@ -397,12 +394,12 @@ export default function JobDetailsPage() {
             {/* About Company */}
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                About Company
+                {t("aboutCompany")}
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-gray-500">
                 {job.aboutCompany ||
-                  "Company information will be shared by the recruiter."}
+                  t("companyInfoLater")}
               </p>
             </section>
           </div>
@@ -418,7 +415,7 @@ export default function JobDetailsPage() {
                 disabled={applied || busy === "apply"}
                 className="flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
               >
-                {applied ? "Applied" : busy === "apply" ? "Applying..." : "Apply Now"}
+                {applied ? t("applied") : busy === "apply" ? t("applying") : t("applyNow")}
               </button>
 
               <button
@@ -427,21 +424,21 @@ export default function JobDetailsPage() {
                 disabled={busy === "save"}
                 className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-orange-200 bg-white text-sm font-semibold text-[#F97316] hover:bg-orange-50"
               >
-                {saved ? "Saved" : busy === "save" ? "Saving..." : "Save Job"}
+                {saved ? t("saved") : busy === "save" ? t("saving") : t("saveJobButton")}
               </button>
 
               <p className="mt-4 text-center text-xs text-gray-400">
-                {message || "Apply safely through KitchenJobs"}
+                {message || t("applySafely")}
               </p>
             </section>
 
           <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
   <h3 className="heading-font text-lg font-bold text-[#1F2937]">
-    Company Social Media
+    {t("companySocialMedia")}
   </h3>
 
   <p className="mt-2 text-sm leading-6 text-gray-500">
-    Follow {job.company} for hiring updates, company culture and career opportunities.
+    {t("companySocialText", { company: job.company })}
   </p>
 
   <div className="mt-5 grid grid-cols-2 gap-3">
@@ -463,7 +460,7 @@ export default function JobDetailsPage() {
       })
     ) : (
       <div className="lg:col-span-2 rounded-2xl border border-dashed border-orange-200 bg-orange-50/50 px-4 py-4 text-sm text-gray-500">
-        The company has not added verified social links yet.
+        {t("noSocialLinks")}
       </div>
     )}
   </div>
@@ -473,11 +470,11 @@ export default function JobDetailsPage() {
               <CalendarDays size={24} className="text-[#F97316]" />
 
               <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
-                Hiring Timeline
+                {t("hiringTimeline")}
               </h3>
 
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                {job.hiringTimeline || "Recruiter usually responds within 3-5 working days."}
+                {job.hiringTimeline || t("recruiterResponseTime")}
               </p>
             </section>
           </aside>

@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
 import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
+import RecruiterDatePicker from "@/components/recruiters/RecruiterDatePicker";
 
 const customQuestionLimits = { free: 0, starter: 3, growth: 5, professional: 8, enterprise: 15 };
 const getCustomQuestionLimit = (planName) =>
@@ -740,8 +741,15 @@ export default function EditRecruiterJobPage() {
               <Field label="Duration in months" error={fieldErrors.durationMonths}>
                 <Input type="number" min="1" max="24" value={form.durationMonths} onChange={(event) => updateField("durationMonths", event.target.value)} />
               </Field>
-              <Field label="Application deadline">
-                <Input type="date" value={form.applicationDeadline} onChange={(event) => updateField("applicationDeadline", event.target.value)} />
+              <Field
+                label="Application deadline"
+                hint="Choose the last date candidates can apply."
+              >
+                <RecruiterDatePicker
+                  id="edit-internship-application-deadline"
+                  value={form.applicationDeadline}
+                  onChange={(value) => updateField("applicationDeadline", value)}
+                />
               </Field>
               {[
                 ["certificateProvided", "Certificate provided"],

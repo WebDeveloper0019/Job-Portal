@@ -4,6 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { FileText, Upload, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
+import {
+  translateScreeningOption,
+  translateScreeningQuestion,
+} from "@/lib/screeningQuestionTranslation";
 
 const initialResumeState = {
   resume: null,
@@ -53,6 +59,7 @@ export default function ApplyOpportunityModal({
   onClose,
   onSubmit,
 }) {
+  const { t, language } = useCandidateLanguage();
   const questions = useMemo(
     () => opportunity?.screeningQuestions || [],
     [opportunity?.screeningQuestions]
@@ -99,7 +106,7 @@ export default function ApplyOpportunityModal({
 
   if (!open || !opportunity) return null;
 
-  const noun = type === "internship" ? "Internship" : "Job";
+  const noun = type === "internship" ? t("internship") : t("job");
 
   const updateAnswer = (question, value) => {
     setAnswers((current) => ({ ...current, [question.id]: value }));
@@ -164,7 +171,11 @@ export default function ApplyOpportunityModal({
     });
 
     if (missingQuestion) {
-      setError(`Please answer: ${missingQuestion.question}`);
+      setError(
+        t("pleaseAnswerQuestion", {
+          question: translateScreeningQuestion(missingQuestion, language),
+        })
+      );
       return;
     }
 
@@ -195,20 +206,20 @@ export default function ApplyOpportunityModal({
         <header className="shrink-0 flex items-start justify-between gap-4 border-b border-orange-100 px-5 py-4 md:px-6">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-[#F97316]">
-              Apply to {noun}
+              {t("applyToOpportunity", { opportunity: noun })}
             </p>
             <h2 className="mt-1 heading-font text-xl font-bold text-[#1F2937]">
-              {opportunity.title}
+              {translateOpportunityText(opportunity.title, language)}
             </h2>
             <p className="mt-1 text-sm text-gray-500">
-              {opportunity.company} · {opportunity.location}
+              {opportunity.company} · {translateOpportunityText(opportunity.location, language)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
             className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-500 hover:bg-orange-50 hover:text-[#F97316]"
-            aria-label="Close apply form"
+            aria-label={t("closeApplyForm")}
           >
             <X size={20} />
           </button>
@@ -228,15 +239,15 @@ export default function ApplyOpportunityModal({
                   <FileText size={20} />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-[#1F2937]">Resume</h3>
+                  <h3 className="text-sm font-bold text-[#1F2937]">{t("resume")}</h3>
                   <p className="mt-1 text-sm text-gray-500">
                     {resumeState.loading
-                      ? "Checking your resume..."
-                      : resumeState.resume?.originalName || "No resume uploaded yet"}
+                      ? t("checkingResume")
+                      : resumeState.resume?.originalName || t("noResumeUploaded")}
                   </p>
                   {!resumeState.resume && !resumeState.loading && (
                     <p className="mt-1 text-xs text-gray-400">
-                      You can still apply, but uploading a resume improves recruiter response.
+                      {t("resumeImprovesResponse")}
                     </p>
                   )}
                 </div>
@@ -245,10 +256,10 @@ export default function ApplyOpportunityModal({
               <label className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2.5 text-sm font-bold text-[#F97316] hover:bg-orange-50">
                 <Upload size={16} />
                 {resumeState.uploading
-                  ? "Uploading..."
+                  ? t("uploading")
                   : resumeState.resume
-                    ? "Replace Resume"
-                    : "Upload Resume"}
+                    ? t("replaceResume")
+                    : t("uploadResume")}
                 <input
                   type="file"
                   accept="application/pdf"
@@ -262,7 +273,7 @@ export default function ApplyOpportunityModal({
 
           <section>
             <h3 className="heading-font text-lg font-bold text-[#1F2937]">
-              Screening Questions
+              {t("screeningQuestions")}
             </h3>
             <div className="mt-4 space-y-4">
               {questions.map((question, index) => (
@@ -273,6 +284,8 @@ export default function ApplyOpportunityModal({
                   value={answers[question.id]}
                   onChange={(value) => updateAnswer(question, value)}
                   onToggle={(option) => toggleMultiAnswer(question, option)}
+                  t={t}
+                  language={language}
                 />
               ))}
             </div>
@@ -286,7 +299,7 @@ export default function ApplyOpportunityModal({
             disabled={busy === "apply" || resumeState.uploading}
             className="flex h-12 w-full items-center justify-center rounded-xl bg-gradient-to-r from-[#F97316] to-[#EA580C] text-sm font-bold text-white shadow-lg shadow-orange-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {busy === "apply" ? "Submitting..." : "Submit Application"}
+            {busy === "apply" ? t("submitting") : t("submitApplication")}
           </button>
         </footer>
       </div>
@@ -294,11 +307,11 @@ export default function ApplyOpportunityModal({
   );
 }
 
-function QuestionField({ index, question, value, onChange, onToggle }) {
+function QuestionField({ index, question, value, onChange, onToggle, t, language }) {
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-4">
       <label className="text-sm font-bold text-[#1F2937]">
-        {index + 1}. {question.question}
+        {index + 1}. {translateScreeningQuestion(question, language)}
         {question.required && <span className="text-[#F97316]"> *</span>}
       </label>
 
@@ -311,7 +324,7 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
         />
       ) : question.type === "single_select" || question.type === "yes_no" ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {(question.type === "yes_no" ? ["Yes", "No"] : question.options || []).map((option) => (
+          {(question.type === "yes_no" ? ["Yes", "No"] : question.options || []).map((option, optionIndex) => (
             <button
               key={option}
               type="button"
@@ -322,13 +335,17 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
                   : "border-gray-200 text-gray-600 hover:border-orange-200"
               }`}
             >
-              {option}
+              {translateScreeningOption(
+                option,
+                language,
+                question.translatedOptions?.[optionIndex]
+              )}
             </button>
           ))}
         </div>
       ) : question.type === "multi_select" ? (
         <div className="mt-3 flex flex-wrap gap-2">
-          {(question.options || []).map((option) => (
+          {(question.options || []).map((option, optionIndex) => (
             <button
               key={option}
               type="button"
@@ -339,7 +356,11 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
                   : "border-gray-200 text-gray-600 hover:border-orange-200"
               }`}
             >
-              {option}
+              {translateScreeningOption(
+                option,
+                language,
+                question.translatedOptions?.[optionIndex]
+              )}
             </button>
           ))}
         </div>
@@ -355,7 +376,7 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
           inputMode={isExpectedSalaryQuestion(question) ? "decimal" : undefined}
           placeholder={
             isExpectedSalaryQuestion(question)
-              ? "Expected monthly salary, e.g. 25000"
+              ? t("expectedMonthlySalaryExample")
               : undefined
           }
           value={value || ""}
@@ -370,7 +391,7 @@ function QuestionField({ index, question, value, onChange, onToggle }) {
         />
       )}
       {isExpectedSalaryQuestion(question) ? (
-        <p className="mt-2 text-xs font-semibold text-gray-500">Monthly amount only. No need to type monthly or yearly.</p>
+        <p className="mt-2 text-xs font-semibold text-gray-500">{t("monthlyAmountOnly")}</p>
       ) : null}
     </div>
   );

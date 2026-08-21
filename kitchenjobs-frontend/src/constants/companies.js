@@ -1,7 +1,7 @@
 export const TOP_COMPANIES = [
   {
   id: 1,
-  name: "Taj Hotels",
+  name: "Sample Kitchen Co.",
   slug: "taj-hotels",
   industry: "Luxury Hotels",
   jobs: 24,

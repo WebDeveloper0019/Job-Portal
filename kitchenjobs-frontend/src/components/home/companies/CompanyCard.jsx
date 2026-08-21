@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -20,18 +20,7 @@ export default function CompanyCard({ company }) {
         <div className="mb-6 flex items-start justify-between gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-orange-100 bg-orange-50 text-2xl font-bold text-orange-500">
-              {company.image ? (
-                <Image
-                  src={company.image}
-                  alt={company.name}
-                  fill
-                  unoptimized
-                  sizes="64px"
-                  className="object-cover"
-                />
-              ) : (
-                company.logo
-              )}
+              <CompanyLogo src={company.image} name={company.name} sizes="64px" />
             </div>
 
             <div className="min-w-0">

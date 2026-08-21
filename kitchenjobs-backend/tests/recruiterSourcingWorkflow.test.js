@@ -67,18 +67,15 @@ test("application resumes use an authorized short-lived signed URL", () => {
   assert.match(controller, /Cache-Control", "private, no-store/);
 });
 
-test("sourcing workflow persists invitations, messages, assignments and offers", () => {
+test("sourcing workflow persists invitations, messages and assignments", () => {
   const recruiterRoutes = source("routes/recruiterRoutes.js");
   const candidateRoutes = source("routes/candidateRoutes.js");
   const workflow = source("controllers/hiringWorkflowController.js");
   assert.match(recruiterRoutes, /candidateId\/invite/);
   assert.match(recruiterRoutes, /applicationId\/messages/);
   assert.match(recruiterRoutes, /applicationId\/assignments/);
-  assert.match(recruiterRoutes, /applicationId\/offer/);
   assert.match(candidateRoutes, /hiring-inbox/);
   assert.match(candidateRoutes, /assignmentId\/submission/);
-  assert.match(candidateRoutes, /offerId\/respond/);
   assert.match(workflow, /HiringConversation/);
   assert.match(workflow, /CandidateAssignment/);
-  assert.match(workflow, /OfferLetter/);
 });

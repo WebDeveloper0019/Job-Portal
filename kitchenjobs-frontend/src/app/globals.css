@@ -906,10 +906,13 @@ span.flatpickr-weekday,
   outline-offset: 2px !important;
 }
 
-/* Recruiter forms already provide border/ring focus states. Prevent the
-   universal accessibility outline from drawing a second square border inside
-   rounded inputs, selects and textareas. */
-.recruiter-workspace :is(input, select, textarea):focus-visible {
+/* Form fields already provide their own border/ring focus state. Prevent the
+   universal accessibility outline from stacking on top as a second border. */
+:is(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea
+):focus-visible {
   outline: none !important;
   outline-offset: 0 !important;
 }

@@ -74,6 +74,7 @@ export default function AdminJobsClient({
   const [keyword, setKeyword] = useState("");
   const [status, setStatus] = useState(defaultStatus);
   const [moderationStatus, setModerationStatus] = useState(defaultModerationStatus);
+  const [listingKind, setListingKind] = useState(kind);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -84,7 +85,7 @@ export default function AdminJobsClient({
     setError("");
     try {
       const query = new URLSearchParams({ limit: "50" });
-      if (kind !== "all") query.set("kind", kind);
+      if (listingKind !== "all") query.set("kind", listingKind);
       if (keyword.trim()) query.set("keyword", keyword.trim());
       if (status !== "all") query.set("status", status);
       if (moderationStatus !== "all") query.set("moderationStatus", moderationStatus);
@@ -100,7 +101,7 @@ export default function AdminJobsClient({
     } finally {
       setLoading(false);
     }
-  }, [featuredOnly, keyword, kind, moderationStatus, status]);
+  }, [featuredOnly, keyword, listingKind, moderationStatus, status]);
 
   useEffect(() => {
     const timer = window.setTimeout(loadJobs, 250);
@@ -160,6 +161,15 @@ export default function AdminJobsClient({
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        {kind === "all" ? (
+          <div className="mb-5 flex flex-wrap gap-2" aria-label="Opportunity type">
+            {[["all", "All"], ["job", "Jobs"], ["internship", "Internships"]].map(([value, label]) => (
+              <button key={value} type="button" onClick={() => setListingKind(value)} aria-pressed={listingKind === value} className={`rounded-xl px-4 py-2 text-sm font-bold ${listingKind === value ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg font-black text-gray-900">Jobs database</h2>

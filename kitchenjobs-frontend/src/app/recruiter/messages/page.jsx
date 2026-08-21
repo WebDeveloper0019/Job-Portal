@@ -19,7 +19,7 @@ const buildThreadItems = (workspace) => [
 export default function RecruiterMessagesPage() {
   const [conversations, setConversations] = useState([]);
   const [selectedApplicationId, setSelectedApplicationId] = useState("");
-  const [workspace, setWorkspace] = useState({ messages: [], assignments: [], offer: null });
+  const [workspace, setWorkspace] = useState({ messages: [], assignments: [] });
   const [query, setQuery] = useState("");
   const [jobFilter, setJobFilter] = useState("all");
   const [messageBody, setMessageBody] = useState("");
@@ -43,7 +43,7 @@ export default function RecruiterMessagesPage() {
     try {
       const response = await apiFetch(`/recruiter/applications/${selectedApplicationId}/hiring-workspace`);
       const result = await readApiJson(response, "Unable to load this conversation.");
-      setWorkspace(result.data || { messages: [], assignments: [], offer: null });
+      setWorkspace(result.data || { messages: [], assignments: [] });
     } catch (requestError) {
       setError(requestError.message || "Unable to load this conversation.");
     } finally {

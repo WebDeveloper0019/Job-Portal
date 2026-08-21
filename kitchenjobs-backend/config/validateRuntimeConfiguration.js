@@ -140,6 +140,7 @@ export const validateRuntimeConfiguration = () => {
     "MSG91_RESET_PASSWORD_OTP_TEMPLATE_ID",
     "CLAMAV_HOST",
     "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
     "GSTVERIFY_API_KEY",
   ]) {
     assertConfigured(name, process.env[name]);

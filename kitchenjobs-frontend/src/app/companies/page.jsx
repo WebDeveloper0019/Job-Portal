@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { BadgeCheck, Building2, Loader2, MapPin, Search, Star } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import CompanyLogo from "@/components/company/CompanyLogo";
 
 const businessLabels = {
   hotel: "Hotel",
@@ -92,7 +92,7 @@ export default function CompaniesPage() {
             {companies.map((company) => (
               <Link key={company.id} href={`/companies/${company.slug}`} className="group rounded-2xl border border-orange-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-orange-300 hover:shadow-lg">
                 <div className="flex items-start gap-4">
-                  {company.logo ? <Image src={company.logo} alt="" width={56} height={56} unoptimized className="h-14 w-14 rounded-xl border border-gray-100 object-contain" /> : <div className="grid h-14 w-14 place-items-center rounded-xl bg-orange-50 text-xl font-black text-orange-600">{company.name?.[0]}</div>}
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-orange-50 text-xl font-black text-orange-600"><CompanyLogo src={company.logo} name={company.name} sizes="56px" /></div>
                   <div className="min-w-0 flex-1">
                     <h2 className="flex items-center gap-1.5 truncate text-lg font-black group-hover:text-orange-600">{company.name}{company.verified ? <BadgeCheck className="shrink-0 text-blue-600" size={17} /> : null}</h2>
                     <p className="mt-1 text-sm text-gray-500">{businessLabels[company.businessType] || company.industry}</p>

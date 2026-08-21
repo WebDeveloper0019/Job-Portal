@@ -5,7 +5,7 @@ export const adminApplications = [
     email: "rahul.sharma@example.com",
     phone: "+91 98765 43210",
     job: "Sous Chef",
-    company: "Taj Hotels",
+    company: "Sample Kitchen Co.",
     location: "Delhi",
     applied: "2 Hours Ago",
     experience: "6 Years",

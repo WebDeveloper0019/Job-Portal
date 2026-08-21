@@ -12,49 +12,51 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { SimpleLoader } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateCandidateSystemText } from "@/lib/opportunityTranslation";
 
 const filterOptions = [
-  ["all", "All"],
-  ["unread", "Unread"],
-  ["read", "Read"],
+  ["all", "all"],
+  ["unread", "unread"],
+  ["read", "read"],
 ];
 
 const notificationMeta = {
   interview_reminder: {
     icon: Clock3,
     tone: "bg-emerald-50 text-emerald-700",
-    label: "Interview reminder",
+    labelKey: "interviewReminder",
   },
   application_status_updated: {
     icon: CheckCircle2,
     tone: "bg-blue-50 text-blue-700",
-    label: "Application update",
+    labelKey: "applicationUpdate",
   },
   application_received: {
     icon: UsersRound,
     tone: "bg-orange-50 text-orange-700",
-    label: "New application",
+    labelKey: "newApplication",
   },
   verification_approved: {
     icon: ShieldCheck,
     tone: "bg-emerald-50 text-emerald-700",
-    label: "Verification approved",
+    labelKey: "verificationApproved",
   },
   verification_rejected: {
     icon: ShieldCheck,
     tone: "bg-red-50 text-red-700",
-    label: "Verification rejected",
+    labelKey: "verificationRejected",
   },
   system: {
     icon: BriefcaseBusiness,
     tone: "bg-slate-100 text-slate-700",
-    label: "System",
+    labelKey: "system",
   },
 };
 
-const formatDateTime = (value) => {
+const formatDateTime = (value, language) => {
   if (!value) return "";
-  return new Intl.DateTimeFormat("en-IN", {
+  return new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -69,6 +71,7 @@ export default function NotificationsHistoryPage({
   backHref = "/",
   backLabel = "Back",
 }) {
+  const { t, language, localeHref } = useCandidateLanguage();
   const [filter, setFilter] = useState("all");
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -86,17 +89,17 @@ export default function NotificationsHistoryPage({
 
       const response = await apiFetch(`/notifications?${query.toString()}`);
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to load notifications.");
+      if (!response.ok) throw new Error(result.message || t("notificationsLoadError"));
       setNotifications(result.data?.notifications || []);
       setUnreadCount(Number(result.data?.unreadCount || 0));
       setPagination(result.data?.pagination || {});
     } catch (requestError) {
-      setError(requestError.message || "Unable to load notifications.");
+      setError(requestError.message || t("notificationsLoadError"));
       setNotifications([]);
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, t]);
 
   useEffect(() => {
     const timer = window.setTimeout(fetchNotifications, 200);
@@ -128,10 +131,10 @@ export default function NotificationsHistoryPage({
   };
 
   const totalLabel = useMemo(() => {
-    if (loading) return "Loading notifications...";
+    if (loading) return t("loadingNotifications");
     const total = pagination.total ?? notifications.length;
-    return `${total} notification${total === 1 ? "" : "s"} shown`;
-  }, [loading, notifications.length, pagination.total]);
+    return t("notificationsShown", { count: total });
+  }, [loading, notifications.length, pagination.total, t]);
 
   return (
     <div className="space-y-6">
@@ -139,7 +142,7 @@ export default function NotificationsHistoryPage({
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-black uppercase tracking-[0.22em] text-[#F97316]">
-              Notification Center
+              {t("notificationCenter")}
             </p>
             <h1 className="mt-2 text-3xl font-black text-slate-950">{title}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
@@ -153,7 +156,7 @@ export default function NotificationsHistoryPage({
               disabled={!unreadCount}
               className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 bg-white px-4 text-sm font-bold text-[#F97316] transition hover:bg-orange-50 disabled:border-slate-200 disabled:text-slate-300"
             >
-              Mark all as read
+              {t("markAllRead")}
             </button>
             <Link
               href={backHref}
@@ -167,19 +170,19 @@ export default function NotificationsHistoryPage({
 
       <section className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-bold text-slate-500">Unread</p>
+          <p className="text-sm font-bold text-slate-500">{t("unread")}</p>
           <p className="mt-3 text-3xl font-black text-slate-950">{unreadCount}</p>
         </div>
         <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-bold text-slate-500">Showing</p>
+          <p className="text-sm font-bold text-slate-500">{t("showing")}</p>
           <p className="mt-3 text-3xl font-black text-slate-950">
             {notifications.length}
           </p>
         </div>
         <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-bold text-slate-500">Filter</p>
+          <p className="text-sm font-bold text-slate-500">{t("filter")}</p>
           <p className="mt-3 text-3xl font-black capitalize text-slate-950">
-            {filter}
+            {t(filter)}
           </p>
         </div>
       </section>
@@ -187,7 +190,7 @@ export default function NotificationsHistoryPage({
       <section className="rounded-[32px] border border-orange-100 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-orange-100 px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-xl font-black text-slate-950">History</h2>
+            <h2 className="text-xl font-black text-slate-950">{t("history")}</h2>
             <p className="mt-1 text-sm text-slate-500">{totalLabel}</p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -202,7 +205,7 @@ export default function NotificationsHistoryPage({
                     : "border border-orange-100 text-slate-600 hover:bg-orange-50"
                 }`}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -215,7 +218,7 @@ export default function NotificationsHistoryPage({
         ) : null}
 
         <div className="divide-y divide-orange-50">
-          {loading ? <SimpleLoader label="Loading notifications..." /> : null}
+          {loading ? <SimpleLoader label={t("loadingNotifications")} /> : null}
 
           {!loading && !error && notifications.length === 0 ? (
             <div className="p-10 text-center">
@@ -223,10 +226,10 @@ export default function NotificationsHistoryPage({
                 <Bell size={24} />
               </div>
               <h3 className="mt-4 text-lg font-black text-slate-950">
-                No notifications found
+                {t("noNotificationsFound")}
               </h3>
               <p className="mt-2 text-sm text-slate-500">
-                Interview reminders and hiring updates will appear here.
+                {t("notificationsEmptyText")}
               </p>
             </div>
           ) : null}
@@ -245,29 +248,29 @@ export default function NotificationsHistoryPage({
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-black text-slate-950">
-                        {notification.title || meta.label}
+                        {translateCandidateSystemText(notification.title || t(meta.labelKey), language)}
                       </h3>
                       {!notification.isRead ? (
                         <span className="rounded-full bg-[#F97316] px-2.5 py-1 text-[11px] font-black text-white">
-                          New
+                          {t("new")}
                         </span>
                       ) : null}
                     </div>
                     <p className="mt-2 text-sm leading-6 text-slate-600">
-                      {notification.message}
+                      {translateCandidateSystemText(notification.message, language)}
                     </p>
                     <p className="mt-3 text-xs font-bold text-slate-400">
-                      {meta.label} · {formatDateTime(notification.createdAt)}
+                      {t(meta.labelKey)} · {formatDateTime(notification.createdAt, language)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 sm:justify-end">
                     {notification.actionUrl ? (
                       <Link
-                        href={notification.actionUrl}
+                        href={localeHref(notification.actionUrl)}
                         onClick={() => markRead(notification)}
                         className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F97316] px-4 text-sm font-bold text-white hover:bg-orange-600"
                       >
-                        Open
+                        {t("open")}
                       </Link>
                     ) : null}
                     {!notification.isRead ? (
@@ -276,7 +279,7 @@ export default function NotificationsHistoryPage({
                         onClick={() => markRead(notification)}
                         className="inline-flex h-10 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-bold text-[#F97316] hover:bg-orange-50"
                       >
-                        Mark read
+                        {t("markRead")}
                       </button>
                     ) : null}
                   </div>

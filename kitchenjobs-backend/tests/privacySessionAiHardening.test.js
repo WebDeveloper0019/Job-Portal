@@ -352,14 +352,12 @@ test("candidate AI contact fields are merged locally instead of sent in profile 
   assert.match(controller, /claimCandidateAiUsage\(candidate, "resumeDraft"\)/);
 });
 
-test("unrelated candidate settings saves do not submit AI consent", () => {
+test("candidate settings no longer exposes or submits removed AI consent controls", () => {
   const settingsPage = source("../kitchenjobs-frontend/src/app/candidate/settings/page.jsx");
-  assert.match(settingsPage, /section === "ai"/);
-  assert.match(settingsPage, /aiProcessingPolicyVersion/);
+  assert.doesNotMatch(settingsPage, /section === "ai"/);
+  assert.doesNotMatch(settingsPage, /aiProcessingPolicyVersion/);
   const payloadStart = settingsPage.indexOf("const editableSettings");
   const requestStart = settingsPage.indexOf("const response =", payloadStart);
   const payload = settingsPage.slice(payloadStart, requestStart);
-  const branches = payload.split(": {");
-  assert.match(branches[0], /aiProcessingConsent/);
-  assert.doesNotMatch(branches.at(-1), /aiProcessingConsent/);
+  assert.doesNotMatch(payload, /aiProcessingConsent/);
 });

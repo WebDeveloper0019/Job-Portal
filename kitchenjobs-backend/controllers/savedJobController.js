@@ -1,9 +1,15 @@
 import SavedJob from "../models/SavedJob.js";
 import Job from "../models/Job.js";
+import Application from "../models/Application.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { normalizeCompanyLogo } from "../utils/companyLogo.js";
 import ApiError from "../utils/ApiError.js";
 import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
 import { markJobEngagement } from "../services/jobAlerts/service.js";
+import {
+  isSupportedOpportunityLanguage,
+  translateOpportunityCards,
+} from "../utils/opportunityTranslator.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -64,10 +70,11 @@ const formatSavedJob = (savedJob) => ({
     title: savedJob.job.title,
     company: savedJob.job.company.name,
     logo:
-      savedJob.job.company.logo || "/images/dashboard/company-logo1.svg",
+      normalizeCompanyLogo(savedJob.job.company.logo),
     rating: savedJob.job.company.rating?.toFixed?.(1) || "0.0",
     location: savedJob.job.location.city,
     type: jobTypeLabels[savedJob.job.jobType] || savedJob.job.jobType,
+    jobType: savedJob.job.jobType,
     salary: formatSalary(savedJob.job.salary),
     status: savedJob.job.status,
     available: savedJob.isAvailable ?? isJobAvailable(savedJob.job),
@@ -161,11 +168,49 @@ export const getMySavedJobs = asyncHandler(async (req, res) => {
   const savedJobs = result?.rows || [];
   const total = result?.meta?.[0]?.total || 0;
   const unavailableCount = result?.unavailable?.[0]?.count || 0;
+  const formattedSavedJobs = savedJobs.map(formatSavedJob);
+  const jobIds = formattedSavedJobs.map((item) => item.job.id);
+  const applications = jobIds.length
+    ? await Application.find({
+      candidateUser: req.user._id,
+      job: { $in: jobIds },
+    }).select("_id job status").lean()
+    : [];
+  const applicationByJob = new Map(
+    applications.map((application) => [String(application.job), application])
+  );
+
+  const requestedLanguage = String(req.query.language || "en").toLowerCase();
+  let translatedCards = null;
+  if (isSupportedOpportunityLanguage(requestedLanguage)) {
+    try {
+      translatedCards = await translateOpportunityCards(
+        formattedSavedJobs.map((item) => item.job),
+        requestedLanguage
+      );
+    } catch (error) {
+      console.error("Saved job translation unavailable:", error.message);
+    }
+  }
+
+  const localizedSavedJobs = formattedSavedJobs.map((item, index) => {
+    const application = applicationByJob.get(String(item.job.id));
+    return {
+      ...item,
+      job: {
+        ...item.job,
+        title: translatedCards?.[index]?.title || item.job.title,
+        applied: Boolean(application),
+        applicationId: application?._id || null,
+        applicationStatus: application?.status || null,
+      },
+    };
+  });
 
   res.status(200).json({
     success: true,
     data: {
-      savedJobs: savedJobs.map(formatSavedJob),
+      savedJobs: localizedSavedJobs,
       unavailableCount,
       pagination: {
         page,

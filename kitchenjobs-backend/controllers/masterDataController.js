@@ -9,17 +9,24 @@ import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
 const PUBLIC_TYPES = new Set(["country", "state", "city", "institute", "company", "job_role", "skill"]);
 const ADMIN_TYPES = new Set(["country", "state", "city", "institute", "company", "job_role", "skill"]);
 let seedPromise = null;
+let seedCompleted = false;
 
 
 const DEFAULT_ROLE_SUGGESTION_ORDER = [
-  "Kitchen Helper",
-  "Kitchen Cleaner",
-  "Dishwasher",
-  "Utility Staff",
+  "Executive Chef",
+  "Head Chef",
+  "Sous Chef",
+  "Chef de Partie",
   "Commis Chef",
   "Tandoor Chef",
   "Continental Chef",
   "Bakery Chef",
+  "Cook",
+  "Canteen Cook",
+  "Biryani Cook",
+  "Baker",
+  "Kitchen Manager",
+  "Kitchen Supervisor",
   "Steward",
   "QSR Crew",
   "Food Packing Staff",
@@ -31,15 +38,23 @@ const DEFAULT_ROLE_SUGGESTION_ORDER = [
   "Tea Maker",
   "Juice Maker",
   "Street Food Cook",
-  "Kitchen Supervisor",
-  "Kitchen Manager",
-  "Sous Chef",
-  "Executive Chef",
   "Restaurant Manager",
   "Cloud Kitchen Manager",
   "Food Safety Executive",
   "Operations Manager",
+  "Kitchen Helper",
+  "Kitchen Cleaner",
+  "Dishwasher",
+  "Utility Staff",
 ];
+
+const roleSuggestionTier = (name) => {
+  const value = String(name || "").toLowerCase();
+  if (/chef|commis|sous|garde manger|saucier/.test(value)) return 0;
+  if (/cook|baker|bakery|pastry|halwai|food maker/.test(value)) return 1;
+  if (/manager|supervisor|captain|operations|food safety|quality/.test(value)) return 2;
+  return 3;
+};
 
 const DEFAULT_SKILL_SUGGESTION_ORDER = [
   "Food Preparation",
@@ -58,9 +73,11 @@ const DEFAULT_SKILL_SUGGESTION_ORDER = [
   "Team Handling",
 ];
 
-const rankByPreferredOrder = (records, preferredNames = []) => {
+const rankByPreferredOrder = (records, preferredNames = [], tierForName = () => 0) => {
   const rankMap = new Map(preferredNames.map((name, index) => [name.toLowerCase(), index]));
   return [...records].sort((a, b) => {
+    const tierDifference = tierForName(a.name) - tierForName(b.name);
+    if (tierDifference) return tierDifference;
     const aRank = rankMap.has(String(a.name).toLowerCase()) ? rankMap.get(String(a.name).toLowerCase()) : 9999;
     const bRank = rankMap.has(String(b.name).toLowerCase()) ? rankMap.get(String(b.name).toLowerCase()) : 9999;
     if (aRank !== bRank) return aRank - bRank;
@@ -185,9 +202,11 @@ const buildRecord = (payload, actorId) => {
 };
 
 export const ensureMasterDataSeeded = async () => {
+  if (seedCompleted) return false;
   if (seedPromise) return seedPromise;
 
   seedPromise = (async () => {
+    const authoritativeTypes = new Set(["job_role", "skill"]);
     const operations = masterDataDefaults.map((item) => ({
       updateOne: {
         filter: {
@@ -197,23 +216,57 @@ export const ensureMasterDataSeeded = async () => {
           state: item.state || "",
           city: item.city || "",
         },
-        update: {
-          $setOnInsert: {
-            ...item,
-            normalizedName: String(item.name).toLowerCase(),
-            source: item.source || "system",
-            active: item.active !== false,
+        update: authoritativeTypes.has(item.type)
+          ? {
+            $set: {
+              ...item,
+              normalizedName: String(item.name).toLowerCase(),
+              source: item.source || "imported",
+              active: true,
+            },
+          }
+          : {
+            $setOnInsert: {
+              ...item,
+              normalizedName: String(item.name).toLowerCase(),
+              source: item.source || "system",
+              active: item.active !== false,
+            },
           },
-        },
         upsert: true,
       },
     }));
 
     if (!operations.length) return false;
     const result = await MasterData.bulkWrite(operations, { ordered: false });
-    const inserted = result?.upsertedCount || 0;
-    if (inserted > 0) await deleteCacheByPattern("master-data:*");
-    return inserted > 0;
+    const verifiedNamesByType = new Map(
+      ["job_role", "skill"].map((type) => [
+        type,
+        masterDataDefaults
+          .filter((item) => item.type === type)
+          .map((item) => String(item.name).toLowerCase()),
+      ])
+    );
+    const staleResults = await Promise.all(
+      [...verifiedNamesByType].map(([type, normalizedNames]) =>
+        MasterData.updateMany(
+          {
+            type,
+            source: { $in: ["system", "imported"] },
+            normalizedName: { $nin: normalizedNames },
+            active: true,
+          },
+          { $set: { active: false } }
+        )
+      )
+    );
+    const changed =
+      (result?.upsertedCount || 0) +
+      (result?.modifiedCount || 0) +
+      staleResults.reduce((total, staleResult) => total + (staleResult?.modifiedCount || 0), 0);
+    if (changed > 0) await deleteCacheByPattern("master-data:*");
+    seedCompleted = true;
+    return changed > 0;
   })().finally(() => {
     seedPromise = null;
   });
@@ -305,7 +358,13 @@ const searchMasterRecords = async ({ type, q, country, state, city, opportunityT
   }
 
   let rankedRecords = rankSearchResults(eligibleRecords, q);
-  if (!q && type === "job_role") rankedRecords = rankByPreferredOrder(eligibleRecords, DEFAULT_ROLE_SUGGESTION_ORDER);
+  if (!q && type === "job_role") {
+    rankedRecords = rankByPreferredOrder(
+      eligibleRecords,
+      DEFAULT_ROLE_SUGGESTION_ORDER,
+      roleSuggestionTier
+    );
+  }
   if (!q && type === "skill") rankedRecords = rankByPreferredOrder(eligibleRecords, DEFAULT_SKILL_SUGGESTION_ORDER);
 
   return rankedRecords.slice(0, limit).map(formatMasterData);
@@ -352,6 +411,8 @@ export const searchMasterData = asyncHandler(async (req, res) => {
   if (!PUBLIC_TYPES.has(type) || type === "country") {
     throw new ApiError(400, "Invalid autocomplete type.");
   }
+
+  await ensureMasterDataSeeded();
 
   const q = normalizeText(req.query.q, 80);
   const country = normalizeText(req.query.country, 100);

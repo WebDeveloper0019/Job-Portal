@@ -118,7 +118,6 @@ const recruiterApplicationStatuses = [
   "under_review",
   "shortlisted",
   "interview_scheduled",
-  "offer",
   "hired",
   "rejected",
 ];
@@ -153,7 +152,6 @@ const statusLabels = {
   under_review: "Under Review",
   shortlisted: "Shortlisted",
   interview_scheduled: "Interview Scheduled",
-  offer: "Offer",
   hired: "Hired",
   rejected: "Rejected",
 };
@@ -178,11 +176,6 @@ const atsPipelineStages = [
     key: "interview_scheduled",
     label: "Interview",
     description: "Candidates with interview action.",
-  },
-  {
-    key: "offer",
-    label: "Offer",
-    description: "Candidates moved to offer stage.",
   },
   {
     key: "hired",
@@ -497,7 +490,7 @@ const getOrCreateRecruiter = async (user) => {
         phone: user.phone,
       },
     });
-    recruiter = await recruiter.populate("user", "name email phone role avatar isEmailVerified emailOtpVerified isPhoneVerified");
+    recruiter = await recruiter.populate("user", "name email phone role avatar authProvider hasLocalPassword isEmailVerified emailOtpVerified isPhoneVerified");
   }
 
   const currentCompletion = calculateRecruiterCompletion(recruiter);
@@ -684,7 +677,6 @@ const buildApplicationCounts = async (jobId) => {
     underReview: countMap.under_review || 0,
     shortlisted: countMap.shortlisted || 0,
     interviews: countMap.interview_scheduled || 0,
-    offers: countMap.offer || 0,
     hired: countMap.hired || 0,
     rejected: countMap.rejected || 0,
   };
@@ -719,9 +711,7 @@ const formatRecruiterApplication = (application) => ({
   recruiterActivity: application.recruiterActivity,
   interview: application.interview,
   timeline: application.timeline,
-  allowedNextStatuses: getAllowedApplicationTransitions(application.status).filter(
-    (nextStatus) => nextStatus !== "offer"
-  ),
+  allowedNextStatuses: getAllowedApplicationTransitions(application.status),
 });
 
 const formatRecruiterApplicationDetail = (application) => {
@@ -1078,6 +1068,7 @@ export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
       },
     }
   );
+  await bumpCacheVersion("jobs");
 
   res.status(200).json({
     success: true,
@@ -1129,14 +1120,26 @@ export const uploadRecruiterCompanyLogo = asyncHandler(async (req, res) => {
   await recruiter.save();
   const company = await syncCompanyFromRecruiter(recruiter, req.user);
 
+  const companyJobFilter = {
+    $or: [{ postedBy: req.user._id }, { companyId: company._id }],
+  };
+  const companyJobIds = await Job.distinct("_id", companyJobFilter);
+
   await Job.updateMany(
-    { $or: [{ postedBy: req.user._id }, { companyId: company._id }] },
+    companyJobFilter,
     {
       $set: {
         "company.logo": logoUrl,
       },
     }
   );
+  if (companyJobIds.length) {
+    await Application.updateMany(
+      { job: { $in: companyJobIds } },
+      { $set: { "jobSnapshot.companyLogo": logoUrl } }
+    );
+  }
+  await bumpCacheVersion("jobs");
 
   res.status(200).json({
     success: true,
@@ -1161,14 +1164,26 @@ export const deleteRecruiterCompanyLogo = asyncHandler(async (req, res) => {
   await recruiter.save();
   const company = await syncCompanyFromRecruiter(recruiter, req.user);
 
+  const companyJobFilter = {
+    $or: [{ postedBy: req.user._id }, { companyId: company._id }],
+  };
+  const companyJobIds = await Job.distinct("_id", companyJobFilter);
+
   await Job.updateMany(
-    { $or: [{ postedBy: req.user._id }, { companyId: company._id }] },
+    companyJobFilter,
     {
       $unset: {
         "company.logo": "",
       },
     }
   );
+  if (companyJobIds.length) {
+    await Application.updateMany(
+      { job: { $in: companyJobIds } },
+      { $unset: { "jobSnapshot.companyLogo": "" } }
+    );
+  }
+  await bumpCacheVersion("jobs");
 
   res.status(200).json({
     success: true,
@@ -1668,7 +1683,6 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
         newApplications: applicationStatsMap.applied || 0,
         shortlisted: applicationStatsMap.shortlisted || 0,
         interviews: applicationStatsMap.interview_scheduled || 0,
-        offers: applicationStatsMap.offer || 0,
         hired: applicationStatsMap.hired || 0,
         rejected: applicationStatsMap.rejected || 0,
       },
@@ -1899,8 +1913,7 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
     (sum, count) => sum + count,
     0
   );
-  const successfulOutcomes =
-    Number(applicationStatusMap.hired || 0) + Number(applicationStatusMap.offer || 0);
+  const successfulOutcomes = Number(applicationStatusMap.hired || 0);
   const totalRevenueInPaise = Number(billingMap.paid?.amount || 0);
 
   const pipeline = atsPipelineStages.map((stage) => ({
@@ -1974,7 +1987,6 @@ export const getRecruiterAnalytics = asyncHandler(async (req, res) => {
         applicationRate: safeRate(totalApplications, totalViews),
         shortlisted: applicationStatusMap.shortlisted || 0,
         interviews: applicationStatusMap.interview_scheduled || 0,
-        offers: applicationStatusMap.offer || 0,
         hired: applicationStatusMap.hired || 0,
         rejected: applicationStatusMap.rejected || 0,
         outcomeRate: safeRate(successfulOutcomes, totalApplications),
@@ -3145,13 +3157,6 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
   if (application.status === "withdrawn") {
     throw new ApiError(409, "This application was withdrawn by the candidate and cannot be reopened.");
-  }
-
-  if (status === "offer") {
-    throw new ApiError(
-      409,
-      "Create and send the offer letter from the hiring workspace so required offer details are recorded."
-    );
   }
 
   assertApplicationTransition(application.status, status, { interview });

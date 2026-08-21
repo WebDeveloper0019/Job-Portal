@@ -1,0 +1,632 @@
+type	name	category	work_settings	skills
+job_role	Kitchen Helper	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Assistant	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	General Kitchen Worker	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Hand	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Porter	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Utility Worker	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Attendant	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Back-of-House Team Member	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Cook Helper	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Chef Helper	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Food Preparation Assistant	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Prep Kitchen Assistant	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Vegetable Preparation Worker	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Vegetable Preparation; Kitchen Support; Basic Food Safety; Cleaning; Teamwork, Knife Skills
+job_role	Ingredient Preparation Worker	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Vegetable Preparation; Kitchen Support; Basic Food Safety; Cleaning; Teamwork, Knife Skills
+job_role	Kitchen Runner	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Coordination; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Food Plating Assistant	Chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Basic Plating; Kitchen Support; Basic Food Safety; Cleaning; Teamwork, Garnish
+job_role	Portioning Worker	Chef/Waiter	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Portion Control; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Food Packing Worker	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Food Packing; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Order Packing Associate	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Order Packing; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Food Labeling Worker	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Food Labeling; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Dispatch Assistant	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Order Dispatch; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Catering Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Banquet Kitchen Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Canteen Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Mess Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Langar Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Central Kitchen Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Commissary Kitchen Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Hospital,Fast Food Outlet,Cloud Kitchen,Cruise	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Production Kitchen Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Cloud Kitchen Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	QSR Kitchen Crew Member	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Quick-Service Restaurant	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Food Court Kitchen Crew Member	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Food Court	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Mobile Catering Helper	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Mobile Catering	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Food Truck Kitchen Assistant	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Food Truck	Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Raw Material Handler - Kitchen	kitchen_staff	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Material Handling; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Kitchen Store Helper	Sales & Purchase	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Stock Handling; Kitchen Support; Basic Food Safety; Cleaning; Teamwork
+job_role	Dishwasher	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Dishwashing; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Dish Room Attendant	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Dishroom Operations; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Pot Washer	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pot Washing; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Pan Washer	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pan Washing; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Utensil Washer	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Utensil Washing; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Glass Washer - Kitchen	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Glass Washing; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Kitchen Steward	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Stewarding; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Kitchen Cleaner	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Cleaning; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Deep Cleaning Operative - Kitchen	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Deep Cleaning; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Equipment Cleaning Operative	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Equipment Cleaning; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Kitchen Sanitation Worker	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Surface Sanitization; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Garbage Porter	House Keeping	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Waste Removal; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Food Waste Sorting Worker	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Waste Segregation; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Organic Waste Handler	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Organic Waste Handling; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Grease Trap Cleaning Technician	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Grease Trap Cleaning; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Kitchen Hood Cleaning Technician	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Hood Cleaning; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Kitchen Duct Cleaning Technician	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Duct Cleaning; Cleaning; Sanitization; Chemical Safety; Waste Handling
+job_role	Kitchen Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Culinary Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Culinary Intern	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Food Production Intern	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Industrial Trainee - Kitchen	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Apprentice Cook	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Apprentice Chef	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Culinary Apprentice	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Prep Cook Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Line Cook Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Garde Manger Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Cold Kitchen Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Butchery Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Butchery Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Fish Preparation Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Fish Preparation; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Tandoor Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Tandoor Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Wok Cook Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Wok Cooking Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Sushi Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Sushi Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Pizzeria Trainee	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Pizza Making Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Bakery Trainee	bakery	Restaurant; Hotel; Culinary School; Training Kitchen	Baking Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Pastry Trainee	bakery	Restaurant; Hotel; Culinary School; Training Kitchen	Pastry Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Confectionery Trainee	bakery	Restaurant; Hotel; Culinary School; Training Kitchen	Confectionery Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Chocolate Trainee	bakery	Restaurant; Hotel; Culinary School; Training Kitchen	Chocolate Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Catering Kitchen Intern	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Catering Operations; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Commissary Kitchen Intern	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Commissary Operations; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Institutional Kitchen Intern	chef	Restaurant; Hotel; Culinary School; Training Kitchen	Institutional Food Service; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Flight Kitchen Intern	chef	Restaurant; Hotel; Culinary School; Training Kitchen; Flight Kitchen	Flight Catering Basics; Basic Cooking; Mise en Place; Knife Safety; Food Safety; Learning Agility
+job_role	Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Junior Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Senior Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Multi-Skilled Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Line Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Junior Line Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Senior Line Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Station Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Prep Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Food Preparation; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	À La Carte Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	À La Carte Service; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Table d'Hôte Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Set Menu Production; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Breakfast Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Breakfast Cooking; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Weekend Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Breakfast Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Breakfast Production; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Banquet Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Banquet Kitchen	Banquet Production; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Catering Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Event Catering	Catering Production; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Bulk Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Bulk Cooking; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Live-Cooking Station Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Guest-Facing Cooking; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene; Teamwork
+job_role	Commis Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork
+job_role	Commis Chef III	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork
+job_role	Commis Chef II	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork
+job_role	Commis Chef I	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork, Training
+job_role	Demi Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork, Training
+job_role	Demi Chef de Partie	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork, Training
+job_role	Chef de Partie	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Section Management
+job_role	Senior Chef de Partie	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Section Leadership
+job_role	Chef Tournant	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Multi-Station Cooking
+job_role	Junior Sous Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Shift Supervision
+job_role	Sous Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Kitchen Supervision; Team Leadership, Training
+job_role	Senior Sous Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Kitchen Leadership; Cost Control, Inventory Management
+job_role	Executive Sous Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Kitchen Leadership; Menu Execution; Cost Control
+job_role	Chef de Cuisine	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Kitchen Leadership; Menu Planning
+job_role	Head Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Kitchen Leadership; Menu Planning; Cost Control
+job_role	Executive Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Culinary Strategy; Kitchen Leadership; Budget Management
+job_role	Chef Patron	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Culinary Entrepreneurship; Concept Development
+job_role	Master Chef	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Advanced Culinary Technique; Mentoring
+job_role	Aboyeur	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Order Calling; Service Coordination
+job_role	Kitchen Expeditor	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Order Accuracy; Service Coordination
+job_role	Chef de Pass	chef	Hotel; Fine-Dining Restaurant; Resort; Cruise Ship	Mise en Place; Section Operations; Recipe Execution; Food Safety; Teamwork; Quality Checking; Order Coordination
+job_role	Saucier	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Sauce Making; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Poissonnier	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Fish Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Rôtisseur	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Roasting; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Grillardin	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Grilling; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Friturier	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Deep Frying; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Entremetier	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Vegetable and Egg Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Potager	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Soup Making; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Légumier	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Vegetable Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Garde Manger	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cold Kitchen; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Hors d'Oeuvrier	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cold Appetizers; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Boucher de Cuisine	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Butchery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Broiler Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Broiling; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Grill Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Grilling; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Chargrill Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Chargrilling; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Fry Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Deep Frying; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Sauté Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Sautéing; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Pan Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pan Cooking; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Roast Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Roasting; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Rotisserie Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Rotisserie Cooking; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Sauce Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Sauce Production; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Vegetable Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Vegetable Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Rice Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Rice Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Egg Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Egg Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Pasta Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pasta Cookery; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Pantry Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pantry Operations; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Cold Kitchen Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cold Food Production; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Larder Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Larder Operations; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Salad Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Salad Preparation; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Sandwich Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Sandwich Making; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Raw Bar Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Raw Seafood Preparation; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Carvery Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Carving; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Buffet Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Buffet Production; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Room Service Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,Motel	Room Service Production; Station Operations; Mise en Place; Temperature Control; Food Safety
+job_role	Egyptian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Egyptian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Middle Eastern Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Middle Eastern Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Arabic Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Arabic Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Levantine Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Levantine Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Lebanese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Lebanese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Gulf Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Khaleeji Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Emirati Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Emirati Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Saudi Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Saudi Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Yemeni Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Yemeni Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Omani Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Omani Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Qatari Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Qatari Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Kuwaiti Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Kuwaiti Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Bahraini Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Bahraini Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Iraqi Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Iraqi Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Persian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Persian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Turkish Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Turkish Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Indian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Indian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	North Indian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	North Indian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	South Indian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	South Indian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Punjabi Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Punjabi Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Mughlai Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Mughlai Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Awadhi Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Awadhi Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Hyderabadi Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Hyderabadi Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Kashmiri Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Kashmiri Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Rajasthani Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Rajasthani Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Gujarati Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Gujarati Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Maharashtrian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Maharashtrian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Goan Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Goan Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Konkani Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Konkani Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Kerala Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Kerala Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Malabar Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Malabar Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Tamil Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Tamil Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Chettinad Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Chettinad Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Andhra Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Andhra Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Telangana Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Telangana Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Kannada Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Karnataka Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Udupi Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Udupi Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Bengali Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Bengali Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Assamese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Assamese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Odia Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Odia Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Bihari Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Bihari Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Northeast Indian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Northeast Indian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Jain Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Jain Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Satvik Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Satvik Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Sri Lankan Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Sri Lankan Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Nepalese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Nepalese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Bhutanese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Bhutanese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	East Asian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	East Asian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Asian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Asian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Pan-Asian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Pan-Asian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Chinese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Chinese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Cantonese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Cantonese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Sichuan Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Sichuan Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Hunan Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Hunan Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Shanghainese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Shanghainese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Taiwanese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Taiwanese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Hong Kong Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Hong Kong Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Japanese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Japanese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Kaiseki Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Kaiseki Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Teppanyaki Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Teppanyaki; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Korean Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Korean Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Mongolian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Mongolian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Southeast Asian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Southeast Asian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Thai Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Thai Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Vietnamese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Vietnamese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Indonesian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Indonesian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Balinese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Balinese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Malaysian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Malaysian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Singaporean Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Singaporean Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Peranakan Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Peranakan Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Filipino Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Filipino Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Burmese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Myanmar Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Cambodian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Khmer Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Lao Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Lao Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	European Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	European Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Continental Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Continental Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	French Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	French Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Italian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Italian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Spanish Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Spanish Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Portuguese Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Portuguese Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Greek Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Greek Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Mediterranean Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Mediterranean Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	British Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	British Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Irish Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Irish Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	German Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	German Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Austrian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Austrian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Swiss Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Swiss Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Belgian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Belgian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Dutch Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Dutch Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Scandinavian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Scandinavian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Swedish Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Swedish Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Danish Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Danish Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Norwegian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Norwegian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Finnish Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Finnish Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Eastern European Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Eastern European Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Russian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Russian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	American Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	American Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Southern American Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Southern US Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Cajun Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Cajun Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Creole Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Creole Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Tex-Mex Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Tex-Mex Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Mexican Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Mexican Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Latin American Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Latin American Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Peruvian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Peruvian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Brazilian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Brazilian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Argentinian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Argentinian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Chilean Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Chilean Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Colombian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Colombian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Venezuelan Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Venezuelan Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Caribbean Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Caribbean Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Jamaican Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Jamaican Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Cuban Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Cuban Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Puerto Rican Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Puerto Rican Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Dominican Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Dominican Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Australian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Australian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	New Zealand Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	New Zealand Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Pacific Island Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Pacific Island Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Hawaiian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Hawaiian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Polynesian Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Polynesian Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Fusion Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Fusion Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Multi-Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	Multi-Cuisine Cooking; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	International Cuisine Chef	chef	Restaurant; Hotel; Resort; Catering Kitchen; Private Kitchen	International Cuisine; Mise en Place; Traditional Techniques; Recipe Execution; Food Safety; Plating
+job_role	Tandoor Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Hotel,Multi Cuisine Restaurant	Tandoor Cooking; Mise en Place; Portion Control; Food Safety; Speed and Consistency, Safety Practices
+job_role	Tandoor Master	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Hotel,Multi Cuisine Restaurant	Advanced Tandoor Cooking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Naan Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Naan Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Roti Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Roti Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Paratha Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Paratha Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Puri Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Puri Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Dosa Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Dosa Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Idli Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Idli Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Vada Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Vada Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Appam Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Appam Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Puttu Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Puttu Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Biryani Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Biryani Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pulao Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Pulao Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Curry Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Curry Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Kebab Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Kebab Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Seekh Kebab Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Seekh Kebab Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency, Meat Grinding 
+job_role	Chaat Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Chaat Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pani Puri Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Pani Puri Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Samosa Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Samosa Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Kachori Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Kachori Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pakora Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Pakora Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Mithai Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Indian Sweet Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Halwai	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Sweets&Confectionery	Indian Sweets and Snacks; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Namkeen Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Sweets&Confectionery	Savory Snack Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Momo Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Momo Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Dumpling Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Dumpling Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Dim Sum Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Chinese Cuisine	Dim Sum Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Wok Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Wok Cooking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Chinese Barbecue Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Chinese Cuisine	Chinese Barbecue; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Hot Pot Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Hot Pot Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Noodle Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Chinese Cuisine	Noodle Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Chow Mein Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Chow Mein Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Ramen Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Ramen Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Udon Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Udon Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Soba Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Soba Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Sushi Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Japanese Cuisine	Sushi Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Sushi Roller	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Japanese Cuisine	Sushi Rolling; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Tempura Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Japanese Cuisine	Tempura Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Yakitori Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen,Japanese Cuisine	Yakitori Grilling; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Kimbap Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Korean Cuisine	Kimbap Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Korean Barbecue Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Korean Cuisine	Korean Barbecue; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Kimchi Production Worker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Korean Cuisine	Kimchi Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pho Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Vietnamese Cuisine	Pho Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Bánh Mì Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Vietnamese Cuisine	Banh Mi Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Satay Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Indonesian Cuisine	Satay Grilling; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Shawarma Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Turkish Cuisine	Shawarma Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Döner Kebab Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Turkish Cuisine	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen
+job_role	Falafel Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Middle Eastern Cuisine	Falafel Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pide Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Pide Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Manakish Baker	bakery	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Middle Eastern Cuisine	Manakish Baking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Mezze Chef	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Middle Eastern Cuisine	Mezze Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Hummus Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Middle Eastern Cuisine	Hummus Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pizzaiolo	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Italian Cuisine	Pizza Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pizza Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Italian Cuisine	Pizza Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Gelato Maker	bakery	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Italian Cuisine	Gelato Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Crêpe Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, French Cuisine	Crepe Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Waffle Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Waffle Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Burger Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, American Cuisine	Burger Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Fried Chicken Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Fried Chicken Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Fish and Chips Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, British Cusine	Fish Frying; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Taco Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Mexican Cooking	Taco Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Tortilla Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Mexican Cooking	Tortilla Making; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Burrito Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Mexican Cooking	Burrito Preparation; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Empanada Maker	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen, Mexican Cooking	Empanada Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Pitmaster	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Barbecue Smoking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Barbecue Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Barbecue Cooking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Smokehouse Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Meat Smoking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Carvery Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Meat Carving; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Street Food Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Street Food Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Food Cart Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Mobile Food Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Food Stall Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Stall Food Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Dhaba Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Dhaba Cooking; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Snack Cook	chef	Restaurant; Quick-Service Restaurant; Street Food; Catering Kitchen	Snack Production; Mise en Place; Portion Control; Food Safety; Speed and Consistency
+job_role	Bakery Helper	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Bakery Assistant	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Bread Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Bread Making; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Fermentation Control
+job_role	Artisan Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Artisan Bread Making; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Dough Shaping
+job_role	Master Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Advanced Baking; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Boulanger	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	French Bread Making; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Sourdough Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Sourdough Fermentation; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Viennoiserie Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Laminated Dough; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Croissant Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Croissant Production; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Bagel Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Bagel Production; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Flatbread Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Flatbread Production; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Gluten-Free Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Gluten-Free Baking; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Vegan Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Vegan Baking; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Specialty Diet Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Allergen-Aware Baking; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Cake Baker	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Cake Baking; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Cake Decoration, Frosting, Cake Designing
+job_role	Cake Decorator	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Cake Decoration; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Cake Designing
+job_role	Wedding Cake Decorator	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Wedding Cake Design; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Fondant Cutting&Shaping
+job_role	Fondant Artist	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Fondant Work; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Fondant Cutting&Designing
+job_role	Icing Artist	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Royal Icing; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning,Designing Skills
+job_role	Sugarcraft Artist	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Sugarcraft; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Hot Sugar Handling, Candy Making
+job_role	Bakery Oven Operator	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Bakery Oven Operation; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Equipment Safety
+job_role	Dough Mixer Operator	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Industrial Dough Mixing; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Equipment Safety
+job_role	Dough Sheeter Operator	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Dough Sheeting; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Sheet Lamination, Layering
+job_role	Bakery Proofer Operator	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Proofing Control; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning, Fermentation Control
+job_role	Bakery Production Operative	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Bakery Line Operations; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Bakery Packing Operative	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Bakery Packing; Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning
+job_role	Bakery Shift Supervisor	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning; Shift Supervision, Training
+job_role	Bakery Production Supervisor	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning; Production Supervision, Training
+job_role	Bakery Manager	Front Office	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning; Bakery Operations; Team Leadership; Cost Control
+job_role	Bakery Production Manager	bakery	Bakery; Hotel; Restaurant; Central Production Kitchen; Food Factory	Baking; Ingredient Scaling; Dough Handling; Food Safety; Production Planning; Yield Control
+job_role	Pastry Assistant	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Pastry Cook	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Pastry Chef	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation, Dough Sheet Making, Lamination
+job_role	Pastry Chef de Partie	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation; Pastry Section Management, Cost Control
+job_role	Pastry Sous Chef	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation; Pastry Team Leadership, Training, Cost Control
+job_role	Executive Pastry Chef	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation; Pastry Program Leadership; Menu Development
+job_role	Corporate Pastry Chef	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation; Pastry Standardization; Multi-Unit Training
+job_role	Dessert Chef	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Plated Desserts; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Confectioner	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Confectionery; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Chocolatier	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Chocolate Tempering; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Chocolate Production Operative	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Chocolate Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Chocolate Moulder	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Chocolate Moulding; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation, Chocolate Handling
+job_role	Praline Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Praline Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Truffle Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Chocolate Truffle Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Candy Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Sugar Confectionery; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Fudge Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Fudge Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Marzipan Artist	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Marzipan Modelling; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Sugar Artist	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pulled and Blown Sugar; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Dessert Plating Artist	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Dessert Plating; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Ice Cream Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Ice Cream Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Gelatiere	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Artisan Gelato; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation, Food Hygiene
+job_role	Frozen Dessert Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Frozen Dessert Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Sorbet Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Sorbet Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Doughnut Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Doughnut Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation, Frying
+job_role	Cookie Baker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Cookie and Biscuit Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Pie Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pie Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation, Baking, Short Dough Making
+job_role	Tart Maker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Tart Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Cupcake Baker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Cupcake Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Muffin Baker	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Muffin Production; Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation
+job_role	Dessert Production Supervisor	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation; Production Supervision
+job_role	Confectionery Production Manager	bakery	Patisserie; Bakery; Hotel; Restaurant; Chocolate Shop	Pastry Production; Ingredient Scaling; Temperature Control; Food Safety; Presentation; Confectionery Operations; Yield Control
+job_role	Butchery Helper	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Butchery Support; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Assistant Butcher	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Basic Butchery; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control, Equipment Safety Practices
+job_role	Butcher	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Meat Cutting; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control, Wastage Control
+job_role	Master Butcher	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Advanced Butchery; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control, Waste Control, Training, Hygiene, Safety
+job_role	Halal Butcher	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Halal Butchery; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Kosher Butcher	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Kosher Meat Preparation; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Poultry Butcher	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Poultry Cutting; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Meat Deboner	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Deboning; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Meat Trimmer	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Meat Trimming; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Meat Portion Cutter	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Meat Portioning; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Meat Slicer Operator	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Meat Slicing Equipment; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Sausage Maker	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Sausage Production; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control, Salting, Smoking, Encasing
+job_role	Charcutier	Cold Kitchen	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Charcuterie; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control, Meat Grinding, Salting, Smoking
+job_role	Cold Kitchen	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Meat Curing; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Meat Preparation Cook	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Meat Preparation; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Butchery Supervisor	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control; Butchery Supervision, Training
+job_role	Butchery Manager	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control; Butchery Operations; Yield Management, Training
+job_role	Fish Preparation Assistant	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Fish Cleaning; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control, Temparature Control
+job_role	Fish Filleter	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Fish Filleting; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Seafood Preparation Cook	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Seafood Preparation; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Lobster Preparation Cook	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Lobster Preparation; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Seafood Counter Specialist	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Seafood Handling; Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control
+job_role	Seafood Production Supervisor	chef	Restaurant; Hotel; Butchery; Seafood Market; Food Production Facility	Knife Skills; Portion Control; Cold Chain; Food Safety; Yield Control; Seafood Production Supervision
+job_role	Institutional Cook	chef	Institutional Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	School Cafeteria Cook	chef	Institutional Kitchen; School	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management, Nutrition
+job_role	Nursery Cook	chef	Institutional Kitchen; Nursery; Preschool	Child Nutrition; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management, Nutrition Planning
+job_role	Daycare Cook	chef	Institutional Kitchen; Daycare	Child Nutrition; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management, Nutrition Planning
+job_role	College Cafeteria Cook	chef	Institutional Kitchen; College	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management, Nutrition
+job_role	University Dining Cook	chef	Institutional Kitchen; University	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Dormitory Cook	chef	Institutional Kitchen; Hostel; Dormitory	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Hospital Cook	chef	Institutional Kitchen; Hospital	Therapeutic Diet Production; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Patient Meal Cook	chef	Institutional Kitchen; Hospital	Patient Meal Production; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Diet Cook	chef	Institutional Kitchen; Hospital; Care Home	Therapeutic Diets; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management, Nutrition Planning
+job_role	Care Home Cook	chef	Institutional Kitchen; Care Home	Texture-Modified Diets; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Aged Care Cook	chef	Institutional Kitchen; Aged Care Facility	Older Adult Nutrition; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Rehabilitation Center Cook	chef	Institutional Kitchen; Rehabilitation Center	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Correctional Facility Cook	chef	Institutional Kitchen; Correctional Facility	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Military Cook	chef	Institutional Kitchen; Military Base; Field Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management, Field Cooking
+job_role	Field Kitchen Cook	chef	Institutional Kitchen; Field Kitchen	Mobile Field Cooking; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Community Kitchen Cook	chef	Institutional Kitchen; Community Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Soup Kitchen Cook	chef	Institutional Kitchen; Soup Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Temple Kitchen Cook	chef	Institutional Kitchen; Temple Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Monastery Cook	chef	Institutional Kitchen; Monastery Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Employee Cafeteria Cook	chef	Institutional Kitchen; Corporate Cafeteria	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Factory Canteen Cook	chef	Institutional Kitchen; Factory Canteen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Cruise Ship Cook	chef	Institutional Kitchen; Cruise Ship	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Chief Cook - Merchant Marine	chef	Institutional Kitchen; Merchant Ship	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management; Galley Supervision
+job_role	Second Cook - Merchant Marine	chef	Institutional Kitchen; Merchant Ship	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Ferry Cook	chef	Institutional Kitchen; Ferry	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Yacht Cook	chef	Institutional Kitchen; Yacht	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Yacht Chef	chef	Institutional Kitchen; Yacht	Luxury Yacht Catering; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Superyacht Chef	chef	Institutional Kitchen; Superyacht	Luxury Private Dining; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Naval Cook	chef	Institutional Kitchen; Naval Vessel	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Flight Kitchen Cook	chef	Institutional Kitchen; Flight Kitchen	Flight Catering Production; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Airline Meal Assembly Cook	chef	Institutional Kitchen; Flight Kitchen	Airline Meal Assembly; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Airport Lounge Cook	chef	Institutional Kitchen; Airport Lounge	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Railway Catering Cook	chef	Institutional Kitchen; Railway Catering Kitchen	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Onboard Train Cook	chef	Institutional Kitchen; Passenger Train	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Stadium Kitchen Cook	chef	Institutional Kitchen; Stadium	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Safari Lodge Cook	chef	Institutional Kitchen; Safari Lodge	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Retreat Center Cook	chef	Institutional Kitchen; Retreat Center	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Spa Cuisine Cook	chef	Institutional Kitchen; Wellness Resort; Spa	Wellness Cuisine; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Private Household Cook	chef	Institutional Kitchen; Private Household	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Personal Cook	chef	Institutional Kitchen; Private Household	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Personal Chef	chef	Institutional Kitchen; Private Household; Private Events	Customized Menu Planning; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Private Chef	chef	Institutional Kitchen; Private Household; Private Events	Customized Menu Planning; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Family Cook	chef	Institutional Kitchen; Private Household	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Live-In Cook	chef	Institutional Kitchen; Private Household	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Estate Chef	chef	Institutional Kitchen; Private Estate	Estate Food Service; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Chalet Chef	chef	Institutional Kitchen; Private Chalet; Ski Resort	Private Group Catering; Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Villa Chef	chef	Institutional Kitchen; Private Villa; Resort	Bulk Cooking; Menu Execution; Dietary Compliance; Food Safety; Time Management
+job_role	Kitchen Team Leader	kitchen_staff	Restaurant; Hotel; Central Kitchen; Institutional Kitchen	Kitchen Operations; Team Leadership; Scheduling; Food Safety; Cost Control; Inventory Management, Training
+job_role	Kitchen Shift Leader	kitchen_staff	Restaurant; Hotel; Central Kitchen; Institutional Kitchen	Kitchen Operations; Team Leadership; Scheduling; Food Safety; Cost Control; Inventory Management
+job_role	Kitchen Supervisor	kitchen_staff	Restaurant; Hotel; Central Kitchen; Institutional Kitchen	Kitchen Operations; Team Leadership; Scheduling; Food Safety; Cost Control; Inventory Management
+job_role	Assistant Kitchen Supervisor	kitchen_staff	Restaurant; Hotel; Central Kitchen; Institutional Kitchen	Kitchen Operations; Team Leadership; Scheduling; Food Safety; Cost Control; Inventory Management
+job_role	Shift Supervisor - Kitchen	kitchen_staff	Restaurant; Hotel; Central Kitchen; Institutional Kitchen	Kitchen Operations; Team Leadership; Scheduling; Food Safety; Cost Control; Inventory Management
+job_role	Kitchen Captain	kitchen_staff	Restaurant; Hotel; Central Kitchen; Institutional Kitchen	Kitchen Operations; Team Leadership; Scheduling; Food Safety; Cost Control; Inventory Management
+job_role	Corporate Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Cluster Executive Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Regional Executive Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Area Executive Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Group Executive Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Concept Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance; Concept Development
+job_role	Brand Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance; Brand Standards
+job_role	Opening Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance; Kitchen Opening
+job_role	Task Force Chef	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance; Operational Troubleshooting
+job_role	Culinary Director	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Director of Culinary Operations	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Director of Food Production	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Chief Culinary Officer	chef	Restaurant Group; Hotel Group; Resort Group; Food Service Company	Culinary Strategy; Menu Development; Multi-Unit Operations; Team Development; Cost Control; Food Safety Governance
+job_role	Dishroom Team Leader	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Dishwashing Supervisor	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Stewarding Supervisor	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Assistant Stewarding Manager	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Stewarding Manager	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Executive Steward	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Chief Steward	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Sanitation Supervisor - Kitchen	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Kitchen Cleaning Supervisor	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Waste Management Supervisor - Kitchen	Kitchen Stewarding	Hotel; Restaurant; Resort; Banquet Kitchen; Cruise Ship	Stewarding Operations; Chemical Safety; Sanitation; Waste Management; Team Supervision
+job_role	Food Safety Assistant	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Food Safety Technician	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Food Safety Officer	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Food Safety Executive	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Food Safety Supervisor	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Food Safety Manager	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Kitchen Hygiene Officer	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Kitchen Hygiene Supervisor	Hygiene	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	Hygiene Manager	Hygiene	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions, FSSAI
+job_role	HACCP Coordinator	Hygiene	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions
+job_role	HACCP Manager	Hygiene	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions
+job_role	Quality Control Assistant - Food	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Quality Inspection, FSSAI Compliance
+job_role	Food Quality Control Technician	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Quality Inspection, FSSAI Compliance
+job_role	Quality Control Executive - Food	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Quality Control
+job_role	Quality Assurance Executive - Food	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Quality Assurance
+job_role	Food Quality Supervisor	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Quality Supervision
+job_role	Food Quality Manager	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Quality Management Systems
+job_role	Allergen Coordinator - Kitchen	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Allergen Management
+job_role	Food Label Compliance Coordinator	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Food Labeling Compliance
+job_role	Kitchen Compliance Auditor	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Compliance Auditing
+job_role	Supplier Quality Auditor - Food	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Supplier Auditing
+job_role	Food Safety Trainer	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Food Safety Training
+job_role	Sanitation Verification Technician	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Sanitation Verification
+job_role	Environmental Swabbing Technician - Food	other	Central Kitchen; Food Production Facility; Hotel; Institutional Kitchen; Flight Kitchen	Food Safety; HACCP; Auditing; Documentation; Corrective Actions; Environmental Sampling
+job_role	Dietary Aide	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation; Meal Tray Assembly
+job_role	Nutrition Kitchen Assistant	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Dietetic Assistant - Food Service	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Menu Planning Assistant	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Menu Planner	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Institutional Menu Planner	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Kitchen Dietitian	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Clinical Food Service Dietitian	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Food Service Nutritionist	other	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation
+job_role	Sports Nutrition Chef	chef	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation; Sports Nutrition Cooking
+job_role	Wellness Cuisine Chef	chef	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation; Wellness Cuisine
+job_role	Vegetarian Chef	chef	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation; Vegetarian Cooking
+job_role	Raw Food Chef	chef	Hospital; Care Facility; School; Wellness Kitchen; Institutional Kitchen	Menu Planning; Nutrition Standards; Allergen Management; Food Safety; Dietary Documentation; Raw Food Preparation
+job_role	Research and Development Chef	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety
+job_role	Senior Development Chef	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety
+job_role	Corporate Research Chef	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety
+job_role	Test Kitchen Cook	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety
+job_role	Culinary Brand Ambassador	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Product Demonstration
+job_role	Food Styling Chef	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Food Styling
+job_role	Culinary Content Chef	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Recipe Writing; On-Camera Cooking
+job_role	Kitchen Trainer	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; On-the-Job Training
+job_role	Culinary Trainer	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Culinary Training
+job_role	Culinary Instructor	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Teaching
+job_role	Chef Instructor	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Teaching
+job_role	Culinary Lecturer	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Culinary Education
+job_role	Kitchen Assessor	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Competency Assessment
+job_role	Culinary Training Manager	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Training Program Management
+job_role	Kitchen Equipment Demonstration Chef	chef	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Equipment Demonstration
+job_role	Sensory Evaluation Technician	other	Test Kitchen; Food Manufacturer; Culinary School; Restaurant Group; Equipment Company	Recipe Development; Recipe Testing; Sensory Evaluation; Documentation; Food Safety; Sensory Testing
+job_role	Kitchen Store Assistant	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Kitchen Storekeeper	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Senior Kitchen Storekeeper	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Food Store Supervisor	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Kitchen Stores Manager	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Goods Receiving Clerk - Food	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Food Receiving Officer	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Receiving Supervisor - Food	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Kitchen Inventory Assistant	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Kitchen Inventory Controller	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Food Stock Controller	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Cold Storage Controller	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Cold Storage Supervisor	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Food Purchasing Assistant	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Food Purchasing Executive	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness
+job_role	Food Buyer	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Supplier Negotiation
+job_role	Fresh Produce Buyer	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Produce Quality Assessment
+job_role	Meat and Seafood Buyer	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Protein Procurement
+job_role	Kitchen Procurement Officer	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Procurement
+job_role	Food Procurement Manager	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Strategic Sourcing
+job_role	Kitchen Supply Chain Coordinator	Purchase	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Supply Chain Coordination
+job_role	Food Production Planner	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Production Planning
+job_role	Kitchen Demand Planner	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Demand Forecasting
+job_role	Kitchen Cost Controller	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Food Cost Control
+job_role	Food Cost Analyst	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Cost Analysis
+job_role	Menu Costing Analyst	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Recipe Costing
+job_role	Kitchen Accountant	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Inventory Accounting
+job_role	Yield Control Analyst - Food	other	Hotel; Restaurant Group; Central Kitchen; Food Production Facility; Institutional Kitchen	Inventory Management; Food Storage; Documentation; Food Safety; Cost Awareness; Yield Analysis
+job_role	Tea Maker	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Tea Preparation; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Tea Stall Worker	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Tea Stall Operations; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Chai Maker	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Chai Preparation; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Juice Maker	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Fresh Juice Preparation; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Beverage Maker	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Barista	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Coffee Preparation; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Senior Barista	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Advanced Coffee Preparation; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Coffee Roastery Production Assistant	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Coffee Production Support; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Beverage Production Worker	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Beverage Batch Production; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Beverage Station Cook	barista	Café; Restaurant; Hotel; Beverage Kiosk; Canteen	Hot and Cold Beverage Service; Beverage Preparation; Equipment Cleaning; Ingredient Control; Food Safety; Customer Order Accuracy
+job_role	Kitchen Staff	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Kitchen Washer	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Washing; Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Utility Staff	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Garbage Handler	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Waste Removal; Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Waste Management Staff - Kitchen	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Waste Segregation; Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Food Counter Helper	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Counter Food Preparation; Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Pantry Helper	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pantry Operations; Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Fast-Food Crew Member	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Quick-Service Restaurant	QSR Kitchen Operations; Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Food Court Kitchen Staff	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Food Court	Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Catering Kitchen Staff	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Banquet Kitchen Staff	Kitchen Stewarding	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen; Banquet Kitchen	Kitchen Support; Cleaning; Basic Food Safety; Teamwork
+job_role	Food Production Associate	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Food Production Worker	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Packaging Staff - Food	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Food Packaging; Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Food Dispatch Executive	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Dispatch Coordination; Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Food Production Executive	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Production Coordination; Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Food Production Line Leader	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Line Supervision; Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Packing Line Leader - Food	kitchen_staff	Central Kitchen; Commissary; Food Production Facility; Cloud Kitchen	Packing Supervision; Food Production; Food Safety; Portion Control; Traceability; Teamwork
+job_role	Indian Curry Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Indian Curry Preparation; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Indian Curry Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Indian Curry Preparation; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Pantry Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Pantry Operations; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Garde Manger Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen	Cold Kitchen; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Burger Chef	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	Burger Production; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Roll Maker	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	Filled Roll Production; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Kathi Roll Maker	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	Kathi Roll Preparation; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Tikki Maker	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	Tikki Preparation; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Noodles Maker	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	Noodle Preparation; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Chinese Fast-Food Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	Indo-Chinese Fast Food; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Fast-Food Cook	chef	Restaurant; Hotel; Catering Kitchen; Institutional Kitchen,QSR	QSR Cooking; Cooking; Mise en Place; Recipe Execution; Food Safety; Kitchen Hygiene
+job_role	Cost Controller - Food	other	Hotel; Restaurant; Central Kitchen; Food Production Facility	Food Cost Control; Documentation; Inventory Control; Food Storage; Supplier Coordination; Food Safety
+job_role	Quality Controller - Food	other	Hotel; Restaurant; Central Kitchen; Food Production Facility	Food Quality Control; Documentation; Inventory Control; Food Storage; Supplier Coordination; Food Safety
+job_role	Food Store Assistant	other	Hotel; Restaurant; Central Kitchen; Food Production Facility	Food Store Operations; Documentation; Inventory Control; Food Storage; Supplier Coordination; Food Safety
+job_role	Receiving Executive - Food	other	Hotel; Restaurant; Central Kitchen; Food Production Facility	Goods Receiving; Documentation; Inventory Control; Food Storage; Supplier Coordination; Food Safety

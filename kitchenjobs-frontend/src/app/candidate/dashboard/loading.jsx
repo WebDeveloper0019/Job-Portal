@@ -1,5 +1,9 @@
-﻿import { SimpleLoader } from "@/components/ui/kitchen";
+"use client";
+
+import { SimpleLoader } from "@/components/ui/kitchen";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 export default function CandidateDashboardLoading() {
-  return <SimpleLoader label="Loading your dashboard..." fullHeight />;
+  const { t } = useCandidateLanguage();
+  return <SimpleLoader label={t("loadingDashboard")} fullHeight />;
 }

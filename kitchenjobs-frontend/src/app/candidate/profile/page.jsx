@@ -38,9 +38,12 @@ import {
   describeCandidateVoicePatch,
   parseCandidateVoice,
 } from "@/lib/candidateVoiceParser";
-import { HOSPITALITY_JOB_TITLES } from "@/constants/hospitalityRoles";
+import {
+  HOSPITALITY_JOB_TITLES,
+  sortChefRolesFirst,
+} from "@/constants/hospitalityRoles";
 
-const roleSuggestions = [
+const roleSuggestions = sortChefRolesFirst([
   "Kitchen Helper",
   "Kitchen Cleaner",
   "Dishwasher",
@@ -149,7 +152,7 @@ const roleSuggestions = [
   "Food Cart Cook",
   "Dhaba Cook",
   "Sweet Maker",
-];
+]);
 
 const countryOptions = ["India", "United Arab Emirates", "Qatar", "Saudi Arabia", "Kuwait", "Oman", "Bahrain"];
 const cityByCountry = {
@@ -162,18 +165,11 @@ const cityByCountry = {
   Bahrain: ["Manama", "Riffa", "Muharraq"],
 };
 
-const experienceOptions = Array.from({ length: 101 }, (_, years) => ({
-  label: years === 0 ? "Fresher" : `${years} ${years === 1 ? "Year" : "Years"}`,
-  value: years === 0 ? "Fresher" : `${years} Years`,
-}));
-
 const yearOptions = Array.from({ length: 60 }, (_, index) => String(new Date().getFullYear() - index));
-const departmentSuggestions = ["Kitchen Operations", "Food Production", "Cloud Kitchen", "QSR Operations", "Bakery & Pastry", "Tandoor", "Indian Kitchen", "Continental Kitchen", "Pantry", "Utility & Stewarding", "Stores & Inventory", "F&B Service", "Restaurant Management", "Hotel Operations", "Housekeeping", "Front Office"];
-const cuisineSuggestions = ["Indian", "Tandoor", "Continental", "Chinese", "Bakery", "Pastry", "South Indian", "Italian", "Food Safety"];
-const workplaceSuggestions = ["Hotel", "Restaurant", "Cloud Kitchen", "Central Kitchen", "Cafe", "Bakery", "QSR", "Resort", "Catering", "Banquet", "Food Court", "Canteen", "Mess", "Cruise Kitchen"];
 const skillSuggestions = ["Kitchen Cleaning", "Dishwashing", "Pot Washing", "Utensil Washing", "Scullery Operations", "Stewarding", "Garbage Handling", "Floor Cleaning", "Surface Sanitization", "Vegetable Washing", "Vegetable Cutting", "Food Preparation", "Kitchen Hygiene", "Tandoor", "Indian Cuisine", "Continental", "Bakery", "Food Packing", "Order Dispatch", "Inventory", "Store Management", "Guest Service", "Food Safety", "FSSAI"];
+const languageSuggestions = ["Hindi", "English", "Bengali", "Marathi", "Telugu", "Tamil", "Gujarati", "Urdu", "Kannada", "Malayalam", "Punjabi", "Odia", "Assamese", "Nepali", "Arabic"];
 
-const simpleRoleOptions = [
+const simpleRoleOptions = sortChefRolesFirst([
   "Kitchen Helper",
   "Dishwasher",
   "Kitchen Cleaner",
@@ -196,7 +192,7 @@ const simpleRoleOptions = [
   "Tea Maker",
   "Juice Maker",
   "Street Food Cook",
-];
+]);
 
 const simpleSkillOptions = [
   "Cleaning",
@@ -220,7 +216,6 @@ const simpleSkillOptions = [
   "Street Food Preparation",
 ];
 
-const simpleSalaryOptions = [10000, 12000, 15000, 18000, 20000, 25000, 30000, 40000, 50000];
 const simpleOptionLabels = {
   hi: {
     "Kitchen Helper": "किचन हेल्पर",
@@ -329,16 +324,6 @@ const getSimpleOptionLabel = (value, language) => {
   return simpleOptionLabels[language]?.[raw] || raw;
 };
 
-const formatSimpleSalaryLabel = (amount, language) => {
-  const formatted = formatSalaryAmount(amount, "monthly");
-  if (language === "hi") return `${formatted.replace("/month", "")}/महीना`;
-  if (language === "hinglish") return `${formatted.replace("/month", "")}/mahina`;
-  return formatted;
-};
-const simpleNoticeOptions = ["Immediate", "7 days", "15 days", "30 days"];
-
-const monthlySalaryOptions = Array.from({ length: 41 }, (_, index) => index * 5000);
-const yearlySalaryOptions = Array.from({ length: 51 }, (_, index) => index * 100000);
 const salaryPeriodOptions = [
   { label: "Monthly", value: "monthly" },
   { label: "Yearly / LPA", value: "yearly" },
@@ -395,20 +380,17 @@ const defaultProfile = {
   expectedSalaryMin: "",
   expectedSalaryMax: "",
   salaryPeriod: "monthly",
-  jobType: "full_time",
+  jobType: "",
+  jobTypes: [],
   availabilityStatus: "actively_looking",
   noticePeriod: "",
   availableFrom: "",
   preferredShift: "",
-  department: "",
-  cuisineSpecialization: "",
-  preferredWorkplace: "",
   currentSalary: "",
   currentSalaryPeriod: "monthly",
   openToRelocate: false,
   openToLiveIn: false,
-  languagesText: "",
-  englishLevel: "",
+  languageEntries: [],
   certificatesText: "",
   currentRole: "",
   currentCompany: "",
@@ -416,6 +398,7 @@ const defaultProfile = {
   experienceStartDate: "",
   experienceEndDate: "",
   experienceDescription: "",
+  reportingTo: "",
   experience: "Fresher",
   bio: "",
   educationEntries: [],
@@ -443,13 +426,25 @@ const normalizeJobType = (jobType = "") => {
 const parseExperienceMonths = (experience = "") => {
   const raw = String(experience || "").toLowerCase();
   if (!raw || raw.includes("fresh")) return 0;
-  const value = raw.match(/\d+/)?.[0];
-  return value ? Number(value) * 12 : 0;
+  const value = raw.match(/\d+(?:\.\d+)?/)?.[0];
+  return value ? Math.round(Number(value) * 12) : 0;
 };
 
 const formatExperienceMonths = (months = 0) => {
-  const years = Math.floor((Number(months) || 0) / 12);
-  return years <= 0 ? "Fresher" : `${years} ${years === 1 ? "Year" : "Years"}`;
+  const totalMonths = Number(months) || 0;
+  if (totalMonths <= 0) return "Fresher";
+  const years = Number((totalMonths / 12).toFixed(1));
+  return `${years} ${years === 1 ? "Year" : "Years"}`;
+};
+
+const experienceYearsValue = (experience = "") => {
+  const months = parseExperienceMonths(experience);
+  return months ? String(Number((months / 12).toFixed(1))) : "";
+};
+
+const noticePeriodDaysValue = (noticePeriod = "") => {
+  const value = String(noticePeriod || "").match(/\d+/)?.[0];
+  return value || "";
 };
 
 const normalizeAvatarUrl = (value = "") => {
@@ -465,10 +460,18 @@ const createEducationEntry = () => ({
   id: `education-${Date.now()}-${Math.random().toString(16).slice(2)}`,
   level: "certification",
   course: "",
+  board: "",
+  university: "",
   institute: "",
   city: "",
   startYear: "",
   endYear: "",
+});
+
+const createLanguageEntry = () => ({
+  id: `language-${Date.now()}-${Math.random().toString(16).slice(2)}`,
+  name: "",
+  level: "conversational",
 });
 
 const formatSalaryPreference = (preferences = {}) =>
@@ -482,10 +485,12 @@ const normalizeSalaryValue = (value = "") => {
 
 const normalizeEducationEntries = (entries = []) =>
   entries
-    .filter((entry) => entry.course || entry.institute)
+    .filter((entry) => entry.course || entry.institute || entry.board || entry.university)
     .map((entry) => ({
       level: entry.level || "other",
       course: entry.course || "",
+      board: entry.board || "",
+      university: entry.university || "",
       institute: entry.institute || "",
       city: entry.city || "",
       startYear: entry.startYear ? Number(entry.startYear) : undefined,
@@ -501,12 +506,27 @@ const mapCandidateToForm = (candidate, authUser) => {
           id: item._id || `education-${index}`,
           level: item.level || "other",
           course: item.course || "",
+          board: item.board || "",
+          university: item.university || "",
           institute: item.institute || "",
           city: item.city || "",
           startYear: item.startYear ? String(item.startYear) : "",
           endYear: item.endYear ? String(item.endYear) : "",
         }))
       : [];
+  const languageEntries = Array.isArray(candidate?.languageProficiencies) && candidate.languageProficiencies.length
+    ? candidate.languageProficiencies.map((item, index) => ({
+        id: item._id || `language-${index}`,
+        name: item.name || "",
+        level: item.level || "conversational",
+      }))
+    : (candidate?.languages || []).map((name, index) => ({
+        id: `language-${index}`,
+        name,
+        level: String(name).toLowerCase() === "english"
+          ? ({ basic: "basic", good: "professional", fluent: "fluent" }[candidate?.englishLevel] || "conversational")
+          : "conversational",
+      }));
   const firstExperience = Array.isArray(candidate?.experience) ? candidate.experience[0] || {} : {};
   return {
     ...defaultProfile,
@@ -525,19 +545,16 @@ const mapCandidateToForm = (candidate, authUser) => {
     expectedSalaryMax: preferences.expectedSalaryMax ? String(preferences.expectedSalaryMax) : "",
     salaryPeriod: preferences.salaryPeriod || "monthly",
     jobType: preferences.jobTypes?.[0] || defaultProfile.jobType,
+    jobTypes: preferences.jobTypes?.length ? preferences.jobTypes : defaultProfile.jobTypes,
     availabilityStatus: preferences.availabilityStatus || defaultProfile.availabilityStatus,
     noticePeriod: preferences.noticePeriod || "",
     availableFrom: formatDateInput(preferences.availableFrom),
     preferredShift: preferences.shiftTypes?.[0] || "",
-    department: joinList(candidate?.hospitalityDepartments),
-    cuisineSpecialization: joinList(candidate?.cuisineSpecializations),
-    preferredWorkplace: joinList(preferences.preferredWorkplaces),
     currentSalary: preferences.currentSalary ? String(preferences.currentSalary) : "",
     currentSalaryPeriod: preferences.currentSalaryPeriod || "monthly",
     openToRelocate: Boolean(preferences.willingToRelocate),
     openToLiveIn: Boolean(preferences.openToLiveIn),
-    languagesText: joinList(candidate?.languages),
-    englishLevel: candidate?.englishLevel || "",
+    languageEntries,
     certificatesText: joinList(candidate?.certificates),
     currentRole: candidate?.headline || firstExperience.title || "",
     currentCompany: firstExperience.company || "",
@@ -545,6 +562,7 @@ const mapCandidateToForm = (candidate, authUser) => {
     experienceStartDate: formatDateInput(firstExperience.startDate),
     experienceEndDate: formatDateInput(firstExperience.endDate),
     experienceDescription: firstExperience.description || "",
+    reportingTo: firstExperience.reportingTo || "",
     experience: formatExperienceMonths(candidate?.totalExperienceMonths),
     bio: candidate?.bio || "",
     educationEntries,
@@ -560,17 +578,15 @@ const buildChecklist = (data) => [
   { label: "Add job title", points: 8, target: "experience", done: Boolean(data.currentRole) },
   { label: "Add preferred role", points: 8, target: "preferences", done: Boolean(data.preferredRole) },
   { label: "Add preferred location", points: 8, target: "preferences", done: Boolean(data.preferredLocation) },
-  { label: "Choose job type", points: 5, target: "preferences", done: Boolean(data.jobType) },
+  { label: "Choose what you are looking for", points: 5, target: "preferences", done: Boolean(data.jobTypes?.length) },
   { label: "Add expected salary", points: 6, target: "preferences", done: Boolean(data.expectedSalaryMin || data.expectedSalaryMax) },
   { label: "Add notice period or availability date", points: 6, target: "preferences", done: Boolean(data.noticePeriod || data.availableFrom) },
   { label: "Add preferred shift", points: 4, target: "preferences", done: Boolean(data.preferredShift) },
   { label: "Add relocation/live-in preference", points: 4, target: "preferences", done: Boolean(data.openToRelocate || data.openToLiveIn) },
-  { label: "Add department", points: 6, target: "languages", done: Boolean(data.department) },
-  { label: "Add cuisine specialization", points: 6, target: "languages", done: Boolean(data.cuisineSpecialization) },
   { label: "Add key skills", points: 10, target: "skills", done: Boolean(data.skills?.length) },
   { label: "Add work experience", points: 8, target: "experience", done: Boolean(data.currentRole || data.currentCompany || parseExperienceMonths(data.experience)) },
   { label: "Add education", points: 6, target: "education", done: Boolean(data.educationEntries?.some((entry) => entry.course || entry.institute)) },
-  { label: "Add language or English level", points: 4, target: "languages", done: Boolean(data.languagesText || data.englishLevel) },
+  { label: "Add language and fluency", points: 4, target: "languages", done: Boolean(data.languageEntries?.some((entry) => entry.name)) },
   { label: "Add certificates", points: 3, target: "languages", done: Boolean(data.certificatesText) },
   { label: "Upload resume", points: 15, target: "resume", done: Boolean(data.resume?.originalName || data.resume?.url || data.resume?.signedUrl) },
 ];
@@ -612,7 +628,7 @@ const hasData = (section, data) => {
     case "summary":
       return Boolean(data.bio);
     case "languages":
-      return Boolean(data.languagesText || data.englishLevel || data.certificatesText);
+      return Boolean(data.languageEntries?.some((entry) => entry.name) || data.certificatesText);
     case "resume":
       return Boolean(data.resume?.originalName);
     default:
@@ -847,7 +863,7 @@ export default function CandidateProfilePage() {
         ]);
         const profileResult = await profileResponse.json().catch(() => ({}));
         const resumeResult = await resumeResponse.json().catch(() => ({}));
-        if (!profileResponse.ok || !profileResult.success) throw new Error(profileResult.message || "Unable to load candidate profile.");
+        if (!profileResponse.ok || !profileResult.success) throw new Error(profileResult.message || t("candidateProfileLoadError"));
         const resume = resumeResponse.ok ? resumeResult.data?.resume || null : null;
         const nextData = mapCandidateToForm({ ...(profileResult.data?.candidate || {}), resume }, user);
         if (!active) return;
@@ -931,18 +947,18 @@ export default function CandidateProfilePage() {
     const expectedSalaryMin = normalizeSalaryValue(nextData.expectedSalaryMin);
     const expectedSalaryMax = normalizeSalaryValue(nextData.expectedSalaryMax);
     if (expectedSalaryMin !== undefined && expectedSalaryMax !== undefined && expectedSalaryMax < expectedSalaryMin) {
-      throw new Error("Maximum expected salary must be higher than minimum expected salary.");
+      throw new Error(t("salaryRangeValidation"));
     }
     const today = new Date().toISOString().slice(0, 10);
     if (nextData.dateOfBirth && nextData.dateOfBirth > today) {
-      throw new Error("Birthday cannot be in the future.");
+      throw new Error(t("birthdayFutureValidation"));
     }
     if (
       nextData.experienceStartDate &&
       nextData.experienceEndDate &&
       nextData.experienceEndDate < nextData.experienceStartDate
     ) {
-      throw new Error("Work end date cannot be earlier than the start date.");
+      throw new Error(t("workDateValidation"));
     }
     const invalidEducation = nextData.educationEntries?.some(
       (entry) =>
@@ -951,7 +967,7 @@ export default function CandidateProfilePage() {
         Number(entry.endYear) < Number(entry.startYear)
     );
     if (invalidEducation) {
-      throw new Error("Education end year cannot be earlier than the start year.");
+      throw new Error(t("educationDateValidation"));
     }
     const currentSalary = normalizeSalaryValue(nextData.currentSalary);
     setIsSavingProfile(true);
@@ -968,11 +984,17 @@ export default function CandidateProfilePage() {
           bio: nextData.bio,
           totalExperienceMonths: parseExperienceMonths(nextData.experience),
           skills: nextData.skills,
-          languages: splitList(nextData.languagesText),
-          hospitalityDepartments: splitList(nextData.department),
-          cuisineSpecializations: splitList(nextData.cuisineSpecialization),
+          languages: nextData.languageEntries.map((entry) => entry.name.trim()).filter(Boolean),
+          languageProficiencies: nextData.languageEntries
+            .map((entry) => ({ name: entry.name.trim(), level: entry.level }))
+            .filter((entry) => entry.name),
           certificates: splitList(nextData.certificatesText),
-          englishLevel: nextData.englishLevel || "",
+          englishLevel: (() => {
+            const english = nextData.languageEntries.find((entry) => entry.name.trim().toLowerCase() === "english");
+            return english
+              ? ({ basic: "basic", conversational: "good", professional: "good", fluent: "fluent", native: "fluent" }[english.level] || "good")
+              : "";
+          })(),
           education: normalizeEducationEntries(nextData.educationEntries),
           experience:
             nextData.currentRole || nextData.currentCompany
@@ -980,6 +1002,7 @@ export default function CandidateProfilePage() {
                   {
                     title: nextData.currentRole,
                     company: nextData.currentCompany,
+                    reportingTo: nextData.reportingTo,
                     city: nextData.experienceCity,
                     startDate: nextData.experienceStartDate || undefined,
                     endDate: nextData.experienceEndDate || undefined,
@@ -991,9 +1014,8 @@ export default function CandidateProfilePage() {
           jobPreferences: {
             preferredRoles: nextData.preferredRole ? [nextData.preferredRole] : [],
             preferredLocations: nextData.preferredLocation ? [nextData.preferredLocation] : [],
-            jobTypes: [normalizeJobType(nextData.jobType)],
+            jobTypes: (nextData.jobTypes || []).map(normalizeJobType),
             shiftTypes: nextData.preferredShift ? [nextData.preferredShift] : [],
-            preferredWorkplaces: splitList(nextData.preferredWorkplace),
             currentSalary,
             currentSalaryPeriod: nextData.currentSalaryPeriod || "monthly",
             noticePeriod: nextData.noticePeriod || undefined,
@@ -1008,7 +1030,7 @@ export default function CandidateProfilePage() {
         }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success) throw new Error(result.message || "Unable to save profile changes.");
+      if (!response.ok || !result.success) throw new Error(result.message || t("profileSaveError"));
       const savedData = result.data?.candidate ? mapCandidateToForm(result.data.candidate, user) : nextData;
       setFormData((current) => ({ ...savedData, resume: current.resume || savedData.resume }));
       const nextUser = {
@@ -1063,6 +1085,15 @@ export default function CandidateProfilePage() {
     }));
   const removeEducationEntry = (id) =>
     setFormData((current) => ({ ...current, educationEntries: current.educationEntries.filter((entry) => entry.id !== id) }));
+  const addLanguageEntry = () =>
+    setFormData((current) => ({ ...current, languageEntries: [...current.languageEntries, createLanguageEntry()] }));
+  const updateLanguageEntry = (id, field, value) =>
+    setFormData((current) => ({
+      ...current,
+      languageEntries: current.languageEntries.map((entry) => (entry.id === id ? { ...entry, [field]: value } : entry)),
+    }));
+  const removeLanguageEntry = (id) =>
+    setFormData((current) => ({ ...current, languageEntries: current.languageEntries.filter((entry) => entry.id !== id) }));
 
   const handleAvatarChange = async (event) => {
     const file = event.target.files?.[0];
@@ -1088,11 +1119,11 @@ export default function CandidateProfilePage() {
       const response = await apiFetch("/candidate/avatar/upload", { method: "POST", body: uploadData });
       const result = await response.json().catch(() => ({}));
       if (response.status === 401) {
-        const error = new Error("Your session expired. Please login again.");
+        const error = new Error(t("sessionExpiredLogin"));
         error.code = "SESSION_EXPIRED";
         throw error;
       }
-      if (!response.ok || !result.success) throw new Error(result.message || "Unable to upload profile image.");
+      if (!response.ok || !result.success) throw new Error(result.message || t("profileImageUploadError"));
       const approvedAvatar = normalizeAvatarUrl(result.data?.avatar || user?.avatar || "");
       const avatarReview = result.data?.avatarReview || { status: "pending", hasPendingAvatar: true };
       const nextUser = { ...(user || {}), avatar: approvedAvatar };
@@ -1127,7 +1158,7 @@ export default function CandidateProfilePage() {
       uploadData.append("resume", file);
       const response = await apiFetch("/candidate/resume/upload", { method: "POST", body: uploadData });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success) throw new Error(result.message || "Unable to upload resume.");
+      if (!response.ok || !result.success) throw new Error(result.message || t("resumeUploadError"));
       setFormData((current) => ({
         ...current,
         resume: result.data?.resume || null,
@@ -1184,7 +1215,7 @@ export default function CandidateProfilePage() {
                   type="button"
                   onClick={() => setActiveModal("basic")}
                   className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:bg-orange-50 hover:text-[#F97316]"
-                  aria-label="Edit basic details"
+                  aria-label={t("editBasicDetails")}
                 >
                   <Pencil size={16} />
                 </button>
@@ -1274,7 +1305,7 @@ export default function CandidateProfilePage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)]">
         <aside className="hidden lg:sticky lg:top-24 lg:block lg:self-start">
-          <nav className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-slate-100 bg-white p-4 shadow-sm" aria-label="Profile quick links">
+          <nav className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-slate-100 bg-white p-4 shadow-sm" aria-label={t("profileQuickLinks")}>
             <p className="px-3 py-2 text-sm font-black text-slate-950">{t("quickLinks")}</p>
             <div className="space-y-1">
               {profileQuickLinks.map((item) => {
@@ -1303,7 +1334,7 @@ export default function CandidateProfilePage() {
         <main className="space-y-4">
           <ProfileSection id="preferences" title={t("careerPreferences")} hasData={hasData("preferences", formData)} onAction={() => setActiveModal("preferences")}>
             <TwoColumnDetails items={[
-              ["Preferred job type", labelJobType(formData.jobType)],
+              ["Looking for", (formData.jobTypes || [formData.jobType]).map(labelJobType).join(", ")],
               ["Preferred role", formData.preferredRole],
               ["Preferred location", formData.preferredLocation],
               ["Expected salary", formatSalaryRange(formData.expectedSalaryMin, formData.expectedSalaryMax, formData.salaryPeriod)],
@@ -1332,6 +1363,7 @@ export default function CandidateProfilePage() {
                   {formData.currentCompany || t("companyNotAdded")}{formData.experienceCity ? ` • ${formData.experienceCity}` : ""}
                 </p>
                 <p className="mt-1 text-sm text-slate-500">{formData.experience}</p>
+                {formData.reportingTo ? <p className="mt-1 text-sm text-slate-500">{t("reportingTo")}: {formData.reportingTo}</p> : null}
                 {formData.experienceDescription ? <p className="mt-3 text-sm leading-6 text-slate-500">{formData.experienceDescription}</p> : null}
               </div>
             ) : (
@@ -1341,12 +1373,8 @@ export default function CandidateProfilePage() {
 
           <ProfileSection id="languages" title={t("languagesCertifications")} hasData={hasData("languages", formData)} onAction={() => setActiveModal("languages")}>
             <TwoColumnDetails items={[
-              ["Languages", formData.languagesText],
-              ["English level", formData.englishLevel],
+              [t("languages"), formData.languageEntries.map((entry) => `${entry.name} (${t(entry.level)})`).join(", ")],
               ["Certificates", formData.certificatesText],
-              ["Department", formData.department],
-              ["Cuisine", formData.cuisineSpecialization],
-              ["Workplace", formData.preferredWorkplace],
             ]} />
           </ProfileSection>
 
@@ -1370,14 +1398,14 @@ export default function CandidateProfilePage() {
       </div>
 
       {activeModal ? (
-        <ProfileModal title={modalTitle(activeModal)} onClose={() => setActiveModal("")} onSave={saveModal} isSaving={isSavingProfile}>
+        <ProfileModal title={modalTitle(activeModal, t)} description={modalDescription(activeModal, t)} onClose={() => setActiveModal("")} onSave={saveModal} isSaving={isSavingProfile} hideFooter={activeModal === "summary"}>
           {activeModal === "basic" && <BasicForm formData={formData} updateField={updateField} cityOptions={cityOptions} countrySelectOptions={countrySelectOptions} updateSuggestions={updateSuggestions} authUser={user} />}
           {activeModal === "preferences" && <PreferencesForm formData={formData} updateField={updateField} cityOptions={cityOptions} roleOptions={roleOptions} updateSuggestions={updateSuggestions} />}
           {activeModal === "skills" && <SkillsForm formData={formData} skillInput={skillInput} setSkillInput={setSkillInput} skillOptions={skillOptions} updateSuggestions={updateSuggestions} addSkill={addSkill} removeSkill={removeSkill} />}
           {activeModal === "experience" && <ExperienceForm formData={formData} updateField={updateField} cityOptions={cityOptions} roleOptions={roleOptions} companyOptions={companyOptions} updateSuggestions={updateSuggestions} />}
           {activeModal === "education" && <EducationForm formData={formData} cityOptions={cityOptions} instituteOptions={instituteOptions} updateSuggestions={updateSuggestions} addEducationEntry={addEducationEntry} updateEducationEntry={updateEducationEntry} removeEducationEntry={removeEducationEntry} />}
-          {activeModal === "languages" && <LanguagesForm formData={formData} updateField={updateField} />}
-          {activeModal === "summary" && <SummaryForm formData={formData} updateField={updateField} />}
+          {activeModal === "languages" && <LanguagesForm formData={formData} updateField={updateField} addLanguageEntry={addLanguageEntry} updateLanguageEntry={updateLanguageEntry} removeLanguageEntry={removeLanguageEntry} />}
+          {activeModal === "summary" && <SummaryForm formData={formData} updateField={updateField} onSave={saveModal} isSaving={isSavingProfile} />}
         </ProfileModal>
       ) : null}
     </div>
@@ -1666,20 +1694,15 @@ function EasyProfileSetup({
     {
       ...stepCopy[2],
       content: (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {simpleSalaryOptions.map((salary) => {
-            const selected = String(formData.expectedSalaryMin) === String(salary);
-            return (
-              <button
-                key={salary}
-                type="button"
-                onClick={() => onUpdate({ salaryPeriod: "monthly", expectedSalaryMin: String(salary), expectedSalaryMax: String(salary + 5000) })}
-                className={`rounded-2xl border px-4 py-4 text-left text-sm font-black transition ${selected ? "border-[#F97316] bg-orange-50 text-[#F97316] shadow-sm" : "border-slate-100 bg-white text-slate-800 hover:border-orange-200"}`}
-              >
-                {formatSimpleSalaryLabel(salary, language)}
-              </button>
-            );
-          })}
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-black text-slate-800">
+            {isHindi ? "न्यूनतम मासिक वेतन" : "Minimum monthly salary"}
+            <input type="number" min="0" max="12000000" step="1" inputMode="numeric" value={formData.expectedSalaryMin} onChange={(event) => onUpdate({ salaryPeriod: "monthly", expectedSalaryMin: event.target.value })} className="mt-2 h-12 w-full rounded-2xl border border-orange-100 bg-white px-4 outline-none focus:border-[#F97316]" />
+          </label>
+          <label className="text-sm font-black text-slate-800">
+            {isHindi ? "अधिकतम मासिक वेतन" : "Maximum monthly salary"}
+            <input type="number" min="0" max="12000000" step="1" inputMode="numeric" value={formData.expectedSalaryMax} onChange={(event) => onUpdate({ salaryPeriod: "monthly", expectedSalaryMax: event.target.value })} className="mt-2 h-12 w-full rounded-2xl border border-orange-100 bg-white px-4 outline-none focus:border-[#F97316]" />
+          </label>
         </div>
       ),
     },
@@ -1693,20 +1716,18 @@ function EasyProfileSetup({
         <div className="space-y-5">
           <div>
             <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">{copy.experience}</p>
-            <SimpleChipGrid
-              items={["Fresher", "1 Year", "2 Years", "3 Years", "5 Years", "10 Years"]}
-              getLabel={(item) => getSimpleOptionLabel(item, language)}
-              selectedItems={[formData.experience]}
-              onSelect={(experience) => onUpdate({ experience })}
-            />
+            <input type="number" min="0" max="100" step="0.1" inputMode="decimal" value={experienceYearsValue(formData.experience)} onChange={(event) => onUpdate({ experience: event.target.value ? `${event.target.value} Years` : "Fresher" })} placeholder={isHindi ? "वर्षों में अनुभव" : "Experience in years"} className="h-12 w-full rounded-2xl border border-orange-100 bg-white px-4 text-sm font-bold outline-none focus:border-[#F97316]" />
           </div>
           <div>
             <p className="mb-2 text-xs font-black uppercase tracking-wide text-slate-400">{copy.joining}</p>
-            <SimpleChipGrid items={simpleNoticeOptions} getLabel={(item) => getSimpleOptionLabel(item, language)} selectedItems={[formData.noticePeriod]} onSelect={(noticePeriod) => onUpdate({ noticePeriod })} />
+            <div className="flex gap-3">
+              <input type="number" min="0" max="365" step="1" inputMode="numeric" value={String(formData.noticePeriod).toLowerCase() === "immediate" ? "" : noticePeriodDaysValue(formData.noticePeriod)} onChange={(event) => onUpdate({ noticePeriod: event.target.value ? `${event.target.value} days` : "" })} placeholder={isHindi ? "दिनों की संख्या" : "Number of days"} className="h-12 min-w-0 flex-1 rounded-2xl border border-orange-100 bg-white px-4 text-sm font-bold outline-none focus:border-[#F97316]" />
+              <button type="button" onClick={() => onUpdate({ noticePeriod: "Immediate" })} className={`h-12 rounded-2xl border px-4 text-sm font-black ${String(formData.noticePeriod).toLowerCase() === "immediate" ? "border-[#F97316] bg-orange-50 text-[#F97316]" : "border-slate-200 bg-white text-slate-600"}`}>{isHindi ? "तुरंत" : "Immediate"}</button>
+            </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <SimpleToggleCard title={isHindi ? "\u0926\u0942\u0938\u0930\u0947 \u0936\u0939\u0930 \u091c\u093e \u0938\u0915\u0924\u093e/\u0938\u0915\u0924\u0940 \u0939\u0942\u0902" : "Dusre shehar ja sakta hoon"} text={isHindi ? "\u092c\u093e\u0939\u0930 \u0936\u0939\u0930 \u0915\u0940 \u0928\u094c\u0915\u0930\u0940 \u0915\u0947 \u0932\u093f\u090f \u0924\u0948\u092f\u093e\u0930" : "Outstation job ke liye ready"} checked={formData.openToRelocate} onClick={() => onUpdate({ openToRelocate: !formData.openToRelocate })} />
-            <SimpleToggleCard title={isHindi ? "Live-in \u0928\u094c\u0915\u0930\u0940 \u0915\u0930 \u0938\u0915\u0924\u093e/\u0938\u0915\u0924\u0940 \u0939\u0942\u0902" : "Live-in job kar sakta hoon"} text={isHindi ? "\u0930\u0939\u0928\u0947 \u0915\u0940 \u0938\u0941\u0935\u093f\u0927\u093e \u0935\u093e\u0932\u0940 \u0928\u094c\u0915\u0930\u0940" : "Stay/accommodation wali job"} checked={formData.openToLiveIn} onClick={() => onUpdate({ openToLiveIn: !formData.openToLiveIn })} />
+            <SimpleToggleCard title={isHindi ? "Live-in \u0928\u094c\u0915\u0930\u0940 \u0915\u0930 \u0938\u0915\u0924\u093e/\u0938\u0915\u0924\u0940 \u0939\u0942\u0902" : "Live-in job kar sakta hoon"} text={isHindi ? "\u0915\u0947\u0935\u0932 \u0924\u092d\u0940 \u0932\u093e\u0917\u0942 \u091c\u092c \u0928\u093f\u092f\u094b\u0915\u094d\u0924\u093e \u0930\u0939\u0928\u0947 \u0915\u0940 \u0938\u0941\u0935\u093f\u0927\u093e \u0926\u0947" : "Only when employer provides accommodation"} checked={formData.openToLiveIn} onClick={() => onUpdate({ openToLiveIn: !formData.openToLiveIn })} />
           </div>
         </div>
       ),
@@ -1815,8 +1836,8 @@ function EasyProfileSetup({
                 ))}
                 {voiceDraft.resumeIntent ? (
                   <div className="rounded-xl bg-white px-3 py-2">
-                    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">Resume</dt>
-                    <dd className="text-sm font-black text-slate-900">{voiceDraft.resumeIntent === "upload" ? "Upload resume" : "Save without resume"}</dd>
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{t("resume")}</dt>
+                    <dd className="text-sm font-black text-slate-900">{voiceDraft.resumeIntent === "upload" ? t("uploadResume") : t("saveWithoutResume")}</dd>
                   </div>
                 ) : null}
               </dl>
@@ -1923,16 +1944,16 @@ function SimpleVoiceButton({ label, onClick }) {
   );
 }
 
-function modalTitle(section) {
+function modalTitle(section, t) {
   return {
-    basic: "Basic details",
-    preferences: "Career preferences",
-    skills: "Key skills",
-    experience: "Work experience",
-    education: "Education",
-    languages: "Languages & certifications",
-    summary: "Profile summary",
-  }[section] || "Profile details";
+    basic: t("basicDetails"),
+    preferences: t("careerPreferences"),
+    skills: t("keySkills"),
+    experience: t("workExperience"),
+    education: t("education"),
+    languages: t("languagesCertifications"),
+    summary: t("profileSummary"),
+  }[section] || t("profileDetails");
 }
 
 function InfoLine({ icon: Icon, text, onClick }) {
@@ -2015,12 +2036,15 @@ function EducationView({ entry }) {
     <div className="border-b border-slate-100 pb-4 last:border-0 last:pb-0">
       <h3 className="font-black text-slate-950">{entry.course || entry.level}</h3>
       <p className="mt-1 text-sm text-slate-600">{entry.institute || "Institute not added"}{entry.city ? `, ${entry.city}` : ""}</p>
+      {entry.board ? <p className="mt-1 text-sm text-slate-500">Board: {entry.board}</p> : null}
+      {entry.university ? <p className="mt-1 text-sm text-slate-500">University: {entry.university}</p> : null}
       <p className="mt-1 text-xs font-semibold text-slate-400">{[entry.startYear, entry.endYear].filter(Boolean).join(" - ") || "Year not added"}</p>
     </div>
   );
 }
 
-function ProfileModal({ title, children, onClose, onSave, isSaving }) {
+function ProfileModal({ title, description, children, onClose, onSave, isSaving, hideFooter = false }) {
+  const { t } = useCandidateLanguage();
   const titleId = useId();
   const dialogRef = useRef(null);
   const closeButtonRef = useRef(null);
@@ -2084,9 +2108,9 @@ function ProfileModal({ title, children, onClose, onSave, isSaving }) {
           <div className="absolute -right-10 -top-10 h-28 w-28 rounded-full bg-orange-200/30 blur-2xl" />
           <div className="relative flex items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#F97316]">Candidate profile</p>
+              <p className="text-xs font-black uppercase tracking-[0.22em] text-[#F97316]">{t("candidateProfile")}</p>
               <h2 id={titleId} className="mt-1 text-2xl font-black tracking-tight text-slate-950">{title}</h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{modalDescription(title)}</p>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">{description}</p>
             </div>
             <button
               ref={closeButtonRef}
@@ -2094,39 +2118,41 @@ function ProfileModal({ title, children, onClose, onSave, isSaving }) {
               onClick={onClose}
               disabled={isSaving}
               className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-orange-100 bg-white text-slate-500 shadow-sm transition hover:bg-orange-50 hover:text-[#F97316]"
-              aria-label="Close profile form"
+              aria-label={t("closeProfileForm")}
             >
               <X size={20} />
             </button>
           </div>
         </div>
         <div className="max-h-[62vh] overflow-y-auto bg-[#FFFCFA] px-5 py-5 md:px-6">{children}</div>
-        <div className="flex flex-col-reverse gap-3 border-t border-orange-100 bg-white px-5 py-4 sm:flex-row sm:justify-end md:px-6">
-          <button type="button" onClick={onClose} disabled={isSaving} className="h-12 rounded-2xl border border-slate-200 bg-white px-6 text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-          <button type="button" onClick={onSave} disabled={isSaving} className="h-12 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#EA580C] px-7 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60">{isSaving ? "Saving..." : "Save changes"}</button>
-        </div>
+        {!hideFooter ? (
+          <div className="flex flex-col-reverse gap-3 border-t border-orange-100 bg-white px-5 py-4 sm:flex-row sm:justify-end md:px-6">
+            <button type="button" onClick={onClose} disabled={isSaving} className="h-12 rounded-2xl border border-slate-200 bg-white px-6 text-sm font-black text-slate-600 transition hover:bg-slate-50 disabled:opacity-60">{t("cancel")}</button>
+            <button type="button" onClick={onSave} disabled={isSaving} className="h-12 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#EA580C] px-7 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-60">{isSaving ? t("saving") : t("saveChanges")}</button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
 }
 
-function modalDescription(title) {
+function modalDescription(section, t) {
   return {
-    "Basic details": "Keep your name, country, city, gender and birthday accurate for recruiter matching.",
-    "Career preferences": "Tell employers what role, location, salary and availability you prefer.",
-    "Key skills": "Add kitchen, production, service or operations skills recruiters search for.",
-    "Work experience": "Add your latest or current role with dates and a short responsibility summary.",
-    Education: "Add certificate, diploma, degree or hospitality training details.",
-    "Languages & certifications": "Add languages, English comfort, departments, cuisines and certificates.",
-    "Profile summary": "Write a short professional summary recruiters can read quickly.",
-  }[title] || "Update this profile section and save your changes.";
+    basic: t("basicDetailsHelp"),
+    preferences: t("careerPreferencesHelp"),
+    skills: t("keySkillsHelp"),
+    experience: t("workExperienceHelp"),
+    education: t("educationHelp"),
+    languages: t("languagesCertificationsHelp"),
+    summary: t("profileSummaryHelp"),
+  }[section] || t("profileDetailsHelp");
 }
 
 function FormGrid({ children }) {
   return <div className="grid gap-4 sm:grid-cols-2">{children}</div>;
 }
 
-function Field({ label, value, onChange, placeholder, type = "text", options, suggestions, textarea = false, readOnly = false }) {
+function Field({ label, value, onChange, placeholder, type = "text", options, suggestions, textarea = false, readOnly = false, min, max, step, inputMode }) {
   const inputRef = useRef(null);
   const listId = suggestions?.length ? `field-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}` : undefined;
   const resolvedPlaceholder = placeholder || getFieldPlaceholder(label, type);
@@ -2157,6 +2183,10 @@ function Field({ label, value, onChange, placeholder, type = "text", options, su
             <input
               ref={inputRef}
               type={type}
+              min={min}
+              max={max}
+              step={step}
+              inputMode={inputMode}
               value={value || ""}
               onChange={(event) => onChange(event.target.value)}
               onClick={openNativeDatePicker}
@@ -2196,7 +2226,7 @@ function getFieldPlaceholder(label, type) {
     "Current city": "Start typing your city",
     Gender: "Select gender",
     Birthday: "Select birthday",
-    "Preferred role": "Example: Kitchen Cleaner, Dishwasher, Kitchen Helper",
+    "Preferred role": "Example: Executive Chef, Sous Chef, Commis Chef",
     "Preferred location": "Start typing preferred city",
     "Job type": "Select job type",
     "Expected salary": "Choose salary from dropdown",
@@ -2205,9 +2235,9 @@ function getFieldPlaceholder(label, type) {
     "Available from": "Select joining date",
     "Preferred shift": "Select preferred shift",
     "Add skill": "Example: Dishwashing, Stewarding, Food Packing",
-    "Designation / title": "Example: Kitchen Cleaner, Utility Staff, Steward",
+    "Designation / title": "Example: Executive Chef, Sous Chef, Commis Chef",
     "Total experience": "Select experience",
-    "Company / outlet": "Example: Taj Hospitality",
+    "Company / outlet": "Example: Sunrise Kitchens",
     "Work city": "Start typing work city",
     "Start date": "Select start date",
     "End date": "Select end date or leave blank",
@@ -2220,9 +2250,6 @@ function getFieldPlaceholder(label, type) {
     "End year": "Select end year",
     Languages: "Example: Hindi, English",
     "English level": "Select English level",
-    Department: "Example: Kitchen Operations",
-    "Cuisine specialization": "Example: Indian, Tandoor",
-    "Preferred workplace": "Example: Hotel, Restaurant",
     Certificates: "Example: FSSAI, Food Safety",
     "Profile summary": "Write 3-4 lines about your kitchen, service or hospitality experience",
   };
@@ -2252,35 +2279,57 @@ function FormIntro({ icon: Icon, title, text }) {
   );
 }
 function BasicForm({ formData, updateField, cityOptions, countrySelectOptions, updateSuggestions, authUser }) {
+  const { t } = useCandidateLanguage();
   return (
     <div className="space-y-5">
-      <FormIntro icon={UserRound} title="Personal identity" text="These details help recruiters identify and contact the right candidate." />
+      <FormIntro icon={UserRound} title={t("personalIdentity")} text={t("personalIdentityText")} />
       <FormGrid>
-      <Field label="Full name" value={formData.name} onChange={(value) => updateField("name", value)} />
-      <div><Field label="Email" value={formData.email} onChange={() => {}} readOnly /><EmailVerificationControl email={formData.email} isVerified={Boolean(authUser?.emailOtpVerified)} /></div>
-      <Field label="Mobile number" value={formData.phone} onChange={() => {}} readOnly />
-      <Field label="Country" value={formData.country} options={countrySelectOptions} onChange={(value) => { updateField("country", value); updateField("city", ""); updateSuggestions("city", "", { country: value }); }} />
-      <Field label="Current city" value={formData.city} suggestions={cityOptions} onChange={(value) => { updateField("city", value); updateSuggestions("city", value, { country: formData.country }); }} />
-      <Field label="Gender" value={formData.gender} options={[{ label: "Male", value: "male" }, { label: "Female", value: "female" }, { label: "Other", value: "other" }, { label: "Prefer not to say", value: "prefer_not_to_say" }]} onChange={(value) => updateField("gender", value)} />
-      <Field label="Birthday" type="date" value={formData.dateOfBirth} onChange={(value) => updateField("dateOfBirth", value)} />
+      <Field label={t("fullName")} value={formData.name} onChange={(value) => updateField("name", value)} />
+      <div><Field label={t("email")} value={formData.email} onChange={() => {}} readOnly /><EmailVerificationControl email={formData.email} isVerified={Boolean(authUser?.emailOtpVerified)} /></div>
+      <Field label={t("mobileNumber")} value={formData.phone} onChange={() => {}} readOnly />
+      <Field label={t("country")} value={formData.country} options={countrySelectOptions} onChange={(value) => { updateField("country", value); updateField("city", ""); updateSuggestions("city", "", { country: value }); }} />
+      <Field label={t("currentCity")} value={formData.city} suggestions={cityOptions} onChange={(value) => { updateField("city", value); updateSuggestions("city", value, { country: formData.country }); }} />
+      <Field label={t("gender")} value={formData.gender} options={[{ label: t("male"), value: "male" }, { label: t("female"), value: "female" }, { label: t("other"), value: "other" }, { label: t("preferNotToSay"), value: "prefer_not_to_say" }]} onChange={(value) => updateField("gender", value)} />
+      <Field label={t("birthday")} type="date" value={formData.dateOfBirth} onChange={(value) => updateField("dateOfBirth", value)} />
       </FormGrid>
     </div>
   );
 }
 
 function PreferencesForm({ formData, updateField, cityOptions, roleOptions, updateSuggestions }) {
+  const { t } = useCandidateLanguage();
+  const opportunityOptions = [
+    { label: t("internship"), value: "internship" },
+    { label: t("fullTime"), value: "full_time" },
+    { label: t("partTime"), value: "part_time" },
+  ];
+  const toggleOpportunity = (value) => {
+    const current = formData.jobTypes || [formData.jobType].filter(Boolean);
+    const next = current.includes(value) ? current.filter((item) => item !== value) : [...current, value];
+    updateField("jobTypes", next);
+    updateField("jobType", next[0] || "");
+  };
   return (
     <div className="space-y-5">
-      <FormIntro icon={BriefcaseBusiness} title="Career matching" text="Add the role, location, salary and availability you want recruiters to see." />
+      <FormIntro icon={BriefcaseBusiness} title={t("careerMatching")} text={t("careerMatchingText")} />
       <FormGrid>
-      <Field label="Preferred role" value={formData.preferredRole} suggestions={roleOptions} onChange={(value) => { updateField("preferredRole", value); updateSuggestions("job_role", value); }} />
-      <Field label="Preferred location" value={formData.preferredLocation} suggestions={cityOptions} onChange={(value) => { updateField("preferredLocation", value); updateSuggestions("city", value, { country: formData.country }); }} />
-      <Field label="Job type" value={formData.jobType} options={[{ label: "Full Time", value: "full_time" }, { label: "Part Time", value: "part_time" }, { label: "Internship", value: "internship" }, { label: "Contract", value: "contract" }, { label: "Freelance", value: "freelance" }, { label: "Temporary", value: "temporary" }]} onChange={(value) => updateField("jobType", value)} />
-      <SalaryRangeField label="Expected salary" minValue={formData.expectedSalaryMin} maxValue={formData.expectedSalaryMax} period={formData.salaryPeriod} onMinChange={(value) => updateField("expectedSalaryMin", value)} onMaxChange={(value) => updateField("expectedSalaryMax", value)} onPeriodChange={(value) => { updateField("salaryPeriod", value); updateField("expectedSalaryMin", ""); updateField("expectedSalaryMax", ""); }} />
-      <Field label="Availability" value={formData.availabilityStatus} options={[{ label: "Actively looking", value: "actively_looking" }, { label: "Open to offers", value: "open_to_offers" }, { label: "Not looking", value: "not_looking" }]} onChange={(value) => updateField("availabilityStatus", value)} />
-      <Field label="Notice period" value={formData.noticePeriod} suggestions={["Immediate", "7 days", "15 days", "30 days", "45 days", "60 days"]} onChange={(value) => updateField("noticePeriod", value)} />
-      <Field label="Available from" type="date" value={formData.availableFrom} onChange={(value) => updateField("availableFrom", value)} />
-      <Field label="Preferred shift" value={formData.preferredShift} options={[{ label: "Morning", value: "morning" }, { label: "Evening", value: "evening" }, { label: "Night", value: "night" }, { label: "Rotational", value: "rotational" }, { label: "Split shift", value: "split" }]} onChange={(value) => updateField("preferredShift", value)} />
+      <Field label={t("preferredRole")} value={formData.preferredRole} suggestions={roleOptions} onChange={(value) => { updateField("preferredRole", value); updateSuggestions("job_role", value); }} />
+      <Field label={t("preferredLocation")} value={formData.preferredLocation} suggestions={cityOptions} onChange={(value) => { updateField("preferredLocation", value); updateSuggestions("city", value, { country: formData.country }); }} />
+      <fieldset className="md:col-span-2 rounded-2xl border border-orange-100 bg-white p-4">
+        <legend className="px-1 text-sm font-black text-slate-900">{t("whatAreYouLookingFor")}</legend>
+        <p className="mt-1 text-xs leading-5 text-slate-500">{t("opportunityPreferenceHelp")}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {opportunityOptions.map((option) => {
+            const selected = (formData.jobTypes || []).includes(option.value);
+            return <button key={option.value} type="button" onClick={() => toggleOpportunity(option.value)} aria-pressed={selected} className={`min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition ${selected ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-700 hover:border-orange-300"}`}>{option.label}</button>;
+          })}
+        </div>
+      </fieldset>
+      <SalaryRangeField label={t("expectedSalary")} minValue={formData.expectedSalaryMin} maxValue={formData.expectedSalaryMax} period={formData.salaryPeriod} onMinChange={(value) => updateField("expectedSalaryMin", value)} onMaxChange={(value) => updateField("expectedSalaryMax", value)} onPeriodChange={(value) => { updateField("salaryPeriod", value); updateField("expectedSalaryMin", ""); updateField("expectedSalaryMax", ""); }} />
+      <Field label={t("availability")} value={formData.availabilityStatus} options={[{ label: t("activelyLooking"), value: "actively_looking" }, { label: t("openToOffers"), value: "open_to_offers" }, { label: t("notLooking"), value: "not_looking" }]} onChange={(value) => updateField("availabilityStatus", value)} />
+      <NoticePeriodField value={formData.noticePeriod} onChange={(value) => updateField("noticePeriod", value)} />
+      <Field label={t("availableFrom")} type="date" value={formData.availableFrom} onChange={(value) => updateField("availableFrom", value)} />
+      <Field label={t("preferredShift")} value={formData.preferredShift} options={[{ label: t("morning"), value: "morning" }, { label: t("evening"), value: "evening" }, { label: t("night"), value: "night" }, { label: t("rotational"), value: "rotational" }, { label: t("splitShift"), value: "split" }]} onChange={(value) => updateField("preferredShift", value)} />
       <RelocationPreferenceField
         openToRelocate={formData.openToRelocate}
         openToLiveIn={formData.openToLiveIn}
@@ -2292,17 +2341,50 @@ function PreferencesForm({ formData, updateField, cityOptions, roleOptions, upda
   );
 }
 
+function NoticePeriodField({ value, onChange }) {
+  const { t } = useCandidateLanguage();
+  const isImmediate = String(value || "").toLowerCase() === "immediate";
+  return (
+    <div className="rounded-2xl border border-orange-100 bg-white p-4">
+      <p className="text-sm font-black text-slate-900">{t("noticePeriod")}</p>
+      <div className="mt-3 flex items-end gap-3">
+        <div className="flex-1">
+          <Field
+            label={t("noticePeriodDays")}
+            type="number"
+            min="0"
+            max="365"
+            step="1"
+            inputMode="numeric"
+            value={isImmediate ? "" : noticePeriodDaysValue(value)}
+            onChange={(days) => onChange(days ? `${days} days` : "")}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => onChange(isImmediate ? "" : "Immediate")}
+          className={`mb-0 h-12 rounded-xl border px-4 text-sm font-black transition ${isImmediate ? "border-[#F97316] bg-orange-50 text-[#F97316]" : "border-slate-200 bg-white text-slate-600"}`}
+          aria-pressed={isImmediate}
+        >
+          {t("immediate")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function RelocationPreferenceField({ openToRelocate, openToLiveIn, onRelocateChange, onLiveInChange }) {
+  const { t } = useCandidateLanguage();
   const options = [
     {
-      title: "Open to relocate",
-      description: "I can move to another city for the right kitchen or hospitality role.",
+      title: t("openToRelocate"),
+      description: t("openToRelocateText"),
       checked: openToRelocate,
       onChange: onRelocateChange,
     },
     {
-      title: "Open to live-in job",
-      description: "I am comfortable with employer-provided accommodation/live-in work.",
+      title: t("openToLiveIn"),
+      description: t("openToLiveInText"),
       checked: openToLiveIn,
       onChange: onLiveInChange,
     },
@@ -2311,8 +2393,8 @@ function RelocationPreferenceField({ openToRelocate, openToLiveIn, onRelocateCha
   return (
     <div className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4 sm:col-span-2">
       <div className="mb-3">
-        <p className="text-sm font-black text-slate-950">Relocation & stay preference</p>
-        <p className="mt-1 text-xs font-semibold text-slate-500">Choose at least one if you are flexible for outstation or live-in opportunities.</p>
+        <p className="text-sm font-black text-slate-950">{t("relocationStay")}</p>
+        <p className="mt-1 text-xs font-semibold text-slate-500">{t("relocationStayText")}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         {options.map((option) => (
@@ -2342,59 +2424,58 @@ function RelocationPreferenceField({ openToRelocate, openToLiveIn, onRelocateCha
 }
 
 function SalaryRangeField({ label, minValue, maxValue, period, onMinChange, onMaxChange, onPeriodChange }) {
-  const options = period === "yearly" ? yearlySalaryOptions : monthlySalaryOptions;
-  const amountOptions = options.map((amount) => ({ label: amount ? formatSalaryAmount(amount, period) : "No preference", value: amount ? String(amount) : "" }));
+  const { t } = useCandidateLanguage();
 
   return (
     <div className="rounded-2xl border border-orange-100 bg-orange-50/40 p-4 sm:col-span-2">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-black text-slate-950">{label}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500">Choose a clean range so recruiters can match you correctly.</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">{t("cleanSalaryRange")}</p>
         </div>
         <select value={period} onChange={(event) => onPeriodChange(event.target.value)} className="h-10 rounded-xl border border-orange-100 bg-white px-3 text-sm font-bold text-slate-700 outline-none focus:border-[#F97316] focus:ring-2 focus:ring-orange-100">
           {salaryPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Minimum salary" value={minValue} options={amountOptions} onChange={onMinChange} />
-        <Field label="Maximum salary" value={maxValue} options={amountOptions} onChange={onMaxChange} />
+        <Field label={t("minimumSalary")} type="number" min="0" max="12000000" step="1" inputMode="numeric" value={minValue} onChange={onMinChange} />
+        <Field label={t("maximumSalary")} type="number" min="0" max="12000000" step="1" inputMode="numeric" value={maxValue} onChange={onMaxChange} />
       </div>
       <p className="mt-3 rounded-xl bg-white px-3 py-2 text-sm font-black text-[#F97316]">
-        Selected: {formatSalaryRange(minValue, maxValue, period)}
+        {t("selected")}: {formatSalaryRange(minValue, maxValue, period)}
       </p>
     </div>
   );
 }
 
 function SalaryAmountField({ label, value, period, onChange, onPeriodChange }) {
-  const options = period === "yearly" ? yearlySalaryOptions : monthlySalaryOptions;
-  const amountOptions = options.map((amount) => ({ label: amount ? formatSalaryAmount(amount, period) : "Not added", value: amount ? String(amount) : "" }));
+  const { t } = useCandidateLanguage();
 
   return (
     <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:col-span-2">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm font-black text-slate-950">{label}</p>
-          <p className="mt-1 text-xs font-semibold text-slate-500">Select amount and whether it is monthly or yearly.</p>
+          <p className="mt-1 text-xs font-semibold text-slate-500">{t("salaryAmountText")}</p>
         </div>
         <select value={period} onChange={(event) => onPeriodChange(event.target.value)} className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 outline-none focus:border-[#F97316] focus:ring-2 focus:ring-orange-100">
           {salaryPeriodOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
-      <Field label="Salary amount" value={value} options={amountOptions} onChange={onChange} />
-      <p className="mt-3 text-xs font-bold text-slate-500">Selected: {formatSalaryAmount(value, period)}</p>
+      <Field label={t("salaryAmount")} type="number" min="0" max="12000000" step="1" inputMode="numeric" value={value} onChange={onChange} />
+      <p className="mt-3 text-xs font-bold text-slate-500">{t("selected")}: {formatSalaryAmount(value, period)}</p>
     </div>
   );
 }
 
 function SkillsForm({ formData, skillInput, setSkillInput, skillOptions, updateSuggestions, addSkill, removeSkill }) {
+  const { t } = useCandidateLanguage();
   return (
     <div className="space-y-5">
-      <FormIntro icon={Sparkles} title="Searchable skills" text="Add practical kitchen, production, service or operations skills one by one. Keep each skill short." />
+      <FormIntro icon={Sparkles} title={t("searchableSkills")} text={t("searchableSkillsText")} />
       <div className="flex gap-2">
-        <div className="flex-1"><Field label="Add skill" value={skillInput} suggestions={skillOptions} onChange={(value) => { setSkillInput(value); updateSuggestions("skill", value); }} /></div>
-        <button type="button" onClick={addSkill} className="mt-7 h-12 rounded-xl bg-[#F97316] px-5 text-sm font-black text-white">Add</button>
+        <div className="flex-1"><Field label={t("addSkill")} value={skillInput} suggestions={skillOptions} onChange={(value) => { setSkillInput(value); updateSuggestions("skill", value); }} /></div>
+        <button type="button" onClick={addSkill} className="mt-7 h-12 rounded-xl bg-[#F97316] px-5 text-sm font-black text-white">{t("add")}</button>
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         {formData.skills.map((skill) => (
@@ -2403,7 +2484,7 @@ function SkillsForm({ formData, skillInput, setSkillInput, skillOptions, updateS
             <button
               type="button"
               onClick={() => removeSkill(skill)}
-              aria-label={`Remove ${skill}`}
+              aria-label={t("removeSkill", { skill })}
             >
               <X size={14} aria-hidden="true" />
             </button>
@@ -2415,78 +2496,102 @@ function SkillsForm({ formData, skillInput, setSkillInput, skillOptions, updateS
 }
 
 function ExperienceForm({ formData, updateField, cityOptions, roleOptions, companyOptions, updateSuggestions }) {
+  const { t } = useCandidateLanguage();
   return (
     <div className="space-y-5">
-      <FormIntro icon={BriefcaseBusiness} title="Work history" text="Add your latest kitchen, service, production or hospitality experience with exact dates." />
+      <FormIntro icon={BriefcaseBusiness} title={t("workHistory")} text={t("workHistoryText")} />
       <FormGrid>
-      <Field label="Designation / title" value={formData.currentRole} suggestions={roleOptions} onChange={(value) => { updateField("currentRole", value); updateSuggestions("job_role", value); }} />
-      <Field label="Total experience" value={formData.experience} options={experienceOptions} onChange={(value) => updateField("experience", value)} />
-      <SalaryAmountField label="Current salary" value={formData.currentSalary} period={formData.currentSalaryPeriod} onChange={(value) => updateField("currentSalary", value)} onPeriodChange={(value) => { updateField("currentSalaryPeriod", value); updateField("currentSalary", ""); }} />
-      <Field label="Company / outlet" value={formData.currentCompany} suggestions={companyOptions} onChange={(value) => { updateField("currentCompany", value); updateSuggestions("company", value, { country: formData.country, city: formData.experienceCity || formData.city }); }} />
-      <Field label="Work city" value={formData.experienceCity} suggestions={cityOptions} onChange={(value) => { updateField("experienceCity", value); updateSuggestions("city", value, { country: formData.country }); }} />
-      <Field label="Start date" type="date" value={formData.experienceStartDate} onChange={(value) => updateField("experienceStartDate", value)} />
-      <Field label="End date" type="date" value={formData.experienceEndDate} onChange={(value) => updateField("experienceEndDate", value)} />
-      <Field label="Work description" textarea value={formData.experienceDescription} placeholder="Describe responsibilities, section handled, station/shift, team size and achievements..." onChange={(value) => updateField("experienceDescription", value)} />
+      <Field label={t("designationTitle")} value={formData.currentRole} suggestions={roleOptions} onChange={(value) => { updateField("currentRole", value); updateSuggestions("job_role", value); }} />
+      <Field label={t("totalExperienceYears")} type="number" min="0" max="100" step="0.1" inputMode="decimal" value={experienceYearsValue(formData.experience)} onChange={(value) => updateField("experience", value ? `${value} Years` : "Fresher")} />
+      <SalaryAmountField label={t("currentSalary")} value={formData.currentSalary} period={formData.currentSalaryPeriod} onChange={(value) => updateField("currentSalary", value)} onPeriodChange={(value) => { updateField("currentSalaryPeriod", value); updateField("currentSalary", ""); }} />
+      <Field label={t("companyOutlet")} value={formData.currentCompany} suggestions={companyOptions} onChange={(value) => { updateField("currentCompany", value); updateSuggestions("company", value, { country: formData.country, city: formData.experienceCity || formData.city }); }} />
+      <Field label={t("reportingTo")} value={formData.reportingTo} onChange={(value) => updateField("reportingTo", value)} />
+      <Field label={t("workCity")} value={formData.experienceCity} suggestions={cityOptions} onChange={(value) => { updateField("experienceCity", value); updateSuggestions("city", value, { country: formData.country }); }} />
+      <Field label={t("startDate")} type="date" value={formData.experienceStartDate} onChange={(value) => updateField("experienceStartDate", value)} />
+      <Field label={t("endDate")} type="date" value={formData.experienceEndDate} onChange={(value) => updateField("experienceEndDate", value)} />
+      <Field label={t("workDescription")} textarea value={formData.experienceDescription} placeholder={t("workDescriptionPlaceholder")} onChange={(value) => updateField("experienceDescription", value)} />
       </FormGrid>
     </div>
   );
 }
 
 function EducationForm({ formData, cityOptions, instituteOptions, updateSuggestions, addEducationEntry, updateEducationEntry, removeEducationEntry }) {
+  const { t } = useCandidateLanguage();
   return (
     <div className="space-y-5">
-      <FormIntro icon={GraduationCap} title="Education and training" text="Add hospitality certificates, school, diploma or degree details. Use years only for education duration." />
+      <FormIntro icon={GraduationCap} title={t("educationTraining")} text={t("educationTrainingText")} />
       {formData.educationEntries.map((entry, index) => (
         <div key={entry.id} className="rounded-2xl border border-slate-100 p-4">
           <div className="mb-4 flex justify-between">
-            <p className="font-black">Education {index + 1}</p>
+            <p className="font-black">{t("educationEntry", { number: index + 1 })}</p>
             <button
               type="button"
               onClick={() => removeEducationEntry(entry.id)}
               className="text-red-500"
-              aria-label={`Delete education entry ${index + 1}`}
+              aria-label={t("deleteEducation", { number: index + 1 })}
             >
               <Trash2 size={17} aria-hidden="true" />
             </button>
           </div>
           <FormGrid>
-            <Field label="Type" value={entry.level} options={["10th", "12th", "diploma", "degree", "post_graduate", "certification", "other"]} onChange={(value) => updateEducationEntry(entry.id, "level", value)} />
-            <Field label="Course" value={entry.course} onChange={(value) => updateEducationEntry(entry.id, "course", value)} />
-            <Field label="Institute" value={entry.institute} suggestions={instituteOptions} onChange={(value) => { updateEducationEntry(entry.id, "institute", value); updateSuggestions("institute", value, { country: formData.country, city: entry.city || formData.city }); }} />
-            <Field label="City" value={entry.city} suggestions={cityOptions} onChange={(value) => { updateEducationEntry(entry.id, "city", value); updateSuggestions("city", value, { country: formData.country }); }} />
-            <Field label="Start year" value={entry.startYear} options={yearOptions} onChange={(value) => updateEducationEntry(entry.id, "startYear", value)} />
-            <Field label="End year" value={entry.endYear} options={yearOptions} onChange={(value) => updateEducationEntry(entry.id, "endYear", value)} />
+            <Field label={t("educationType")} value={entry.level} options={["10th", "12th", "diploma", "degree", "post_graduate", "certification", "other"]} onChange={(value) => updateEducationEntry(entry.id, "level", value)} />
+            <Field label={t("course")} value={entry.course} onChange={(value) => updateEducationEntry(entry.id, "course", value)} />
+            <Field label={t("educationBoard")} value={entry.board} onChange={(value) => updateEducationEntry(entry.id, "board", value)} />
+            <Field label={t("courseUniversity")} value={entry.university} onChange={(value) => updateEducationEntry(entry.id, "university", value)} />
+            <Field label={t("institute")} value={entry.institute} suggestions={instituteOptions} onChange={(value) => { updateEducationEntry(entry.id, "institute", value); updateSuggestions("institute", value, { country: formData.country, city: entry.city || formData.city }); }} />
+            <Field label={t("city")} value={entry.city} suggestions={cityOptions} onChange={(value) => { updateEducationEntry(entry.id, "city", value); updateSuggestions("city", value, { country: formData.country }); }} />
+            <Field label={t("startYear")} value={entry.startYear} options={yearOptions} onChange={(value) => updateEducationEntry(entry.id, "startYear", value)} />
+            <Field label={t("endYear")} value={entry.endYear} options={yearOptions} onChange={(value) => updateEducationEntry(entry.id, "endYear", value)} />
           </FormGrid>
         </div>
       ))}
       <button type="button" onClick={addEducationEntry} className="h-12 w-full rounded-2xl border border-dashed border-orange-200 text-sm font-black text-[#F97316]">
-        <Plus size={16} className="mr-1 inline" />Add education
+        <Plus size={16} className="mr-1 inline" />{t("addEducation")}
       </button>
     </div>
   );
 }
 
-function LanguagesForm({ formData, updateField }) {
+function LanguagesForm({ formData, updateField, addLanguageEntry, updateLanguageEntry, removeLanguageEntry }) {
+  const { t } = useCandidateLanguage();
+  const fluencyOptions = ["basic", "conversational", "professional", "fluent", "native"].map((level) => ({
+    label: t(level),
+    value: level,
+  }));
   return (
     <div className="space-y-5">
-      <FormIntro icon={Languages} title="Communication and specialization" text="Add languages, departments, cuisine specialization and certificates that improve recruiter trust." />
+      <FormIntro icon={Languages} title={t("communicationSpecialization")} text={t("languagesCertifications")} />
+      <div className="space-y-3">
+        {formData.languageEntries.map((entry, index) => (
+          <div key={entry.id} className="grid gap-3 rounded-2xl border border-orange-100 bg-white p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <Field label={`${t("languageName")} ${index + 1}`} value={entry.name} suggestions={languageSuggestions} onChange={(value) => updateLanguageEntry(entry.id, "name", value)} />
+            <Field label={t("fluencyLevel")} value={entry.level} options={fluencyOptions} onChange={(value) => updateLanguageEntry(entry.id, "level", value)} />
+            <button type="button" onClick={() => removeLanguageEntry(entry.id)} className="grid h-12 w-12 place-items-center rounded-xl border border-red-100 text-red-500 hover:bg-red-50" aria-label={t("removeLanguage", { number: index + 1 })}>
+              <Trash2 size={17} />
+            </button>
+          </div>
+        ))}
+        <button type="button" onClick={addLanguageEntry} className="h-12 w-full rounded-2xl border border-dashed border-orange-200 text-sm font-black text-[#F97316]">
+          <Plus size={16} className="mr-1 inline" />{t("addLanguage")}
+        </button>
+      </div>
       <FormGrid>
-      <Field label="Languages" value={formData.languagesText} placeholder="Hindi, English" onChange={(value) => updateField("languagesText", value)} />
-      <Field label="English level" value={formData.englishLevel} options={[{ label: "Basic", value: "basic" }, { label: "Good", value: "good" }, { label: "Fluent", value: "fluent" }]} onChange={(value) => updateField("englishLevel", value)} />
-      <Field label="Department" value={formData.department} suggestions={departmentSuggestions} onChange={(value) => updateField("department", value)} />
-      <Field label="Cuisine specialization" value={formData.cuisineSpecialization} suggestions={cuisineSuggestions} onChange={(value) => updateField("cuisineSpecialization", value)} />
-      <Field label="Preferred workplace" value={formData.preferredWorkplace} suggestions={workplaceSuggestions} onChange={(value) => updateField("preferredWorkplace", value)} />
-      <Field label="Certificates" value={formData.certificatesText} onChange={(value) => updateField("certificatesText", value)} />
+      <Field label={t("certificates")} value={formData.certificatesText} onChange={(value) => updateField("certificatesText", value)} />
       </FormGrid>
     </div>
   );
 }
 
-function SummaryForm({ formData, updateField }) {
+function SummaryForm({ formData, updateField, onSave, isSaving }) {
+  const { t } = useCandidateLanguage();
   return (
     <div className="space-y-5">
-      <FormIntro icon={FileText} title="Recruiter-facing summary" text="Write a compact, professional summary. Avoid phone numbers, links or unrelated personal details." />
-      <Field label="Profile summary" textarea value={formData.bio} placeholder="Example: Kitchen Helper with experience in cleaning, dishwashing, hygiene and food preparation..." onChange={(value) => updateField("bio", value)} />
+      <FormIntro icon={FileText} title={t("recruiterSummary")} text={t("recruiterSummaryText")} />
+      <Field label={t("profileSummary")} textarea value={formData.bio} placeholder={t("profileSummaryPlaceholder")} onChange={(value) => updateField("bio", value)} />
+      <button type="button" onClick={onSave} disabled={isSaving} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#F97316] to-[#EA580C] px-7 text-sm font-black text-white shadow-lg shadow-orange-100 disabled:opacity-60">
+        {isSaving && <Loader2 size={17} className="animate-spin" />}
+        {isSaving ? t("saving") : t("saveChanges")}
+      </button>
     </div>
   );
 }

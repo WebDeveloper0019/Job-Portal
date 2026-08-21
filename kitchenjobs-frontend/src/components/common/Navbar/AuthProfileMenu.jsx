@@ -18,6 +18,7 @@ import {
   UserRound,
   Users,
 } from "lucide-react";
+import { resolveCandidateDisplayRole } from "@/lib/candidateDisplayRole";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, apiPath, clearClientSession } from "@/lib/apiClient";
@@ -108,7 +109,7 @@ export default function AuthProfileMenu({
   const links = isCandidate ? candidateLinks : recruiterLinks;
   const name = user?.name || user?.email?.split("@")[0] || "Profile";
   const roleLabel = isCandidate
-    ? user?.headline || user?.profileTitle || "Job seeker"
+    ? resolveCandidateDisplayRole(user) || "Profile role not added"
     : user?.companyName || "Recruiter";
   const initials = name
     .split(" ")

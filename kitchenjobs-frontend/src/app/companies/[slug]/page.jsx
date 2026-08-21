@@ -8,6 +8,7 @@ import { BadgeCheck, Bell, BriefcaseBusiness, Building2, Clock3, ExternalLink, H
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import { useAppSelector } from "@/redux/hooks";
+import CompanyLogo from "@/components/company/CompanyLogo";
 
 const formatAmount = (amount) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(amount || 0);
 const tabs = ["overview", "locations", "reviews", "salaries"];
@@ -119,10 +120,10 @@ export default function CompanyDetailPage({ params }) {
   return (
     <main className="min-h-screen bg-[#FFFBF7] pb-16 text-[#111827]">
       <section className="relative overflow-hidden border-b border-orange-100 bg-white">
-        <div className="absolute inset-x-0 top-0 h-52 bg-gradient-to-r from-orange-100 to-amber-50">{company.coverImage ? <Image src={company.coverImage} alt="" fill unoptimized className="object-cover" /> : null}</div>
+        <div className="absolute inset-x-0 top-0 flex h-52 items-center justify-center overflow-hidden bg-gradient-to-r from-orange-100 to-amber-50">{company.coverImage ? <Image src={company.coverImage} alt={`${company.name} cover`} fill unoptimized className="object-contain" /> : null}</div>
         <div className="relative mx-auto max-w-6xl px-5 pb-8 pt-32 lg:px-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
-            {company.logo ? <Image src={company.logo} alt="" width={112} height={112} unoptimized className="h-28 w-28 rounded-2xl border-4 border-white bg-white object-contain shadow-md" /> : <div className="grid h-28 w-28 place-items-center rounded-2xl border-4 border-white bg-orange-50 shadow-md"><Building2 className="text-orange-500" size={42} /></div>}
+            <div className="relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-orange-50 text-3xl font-black text-orange-600 shadow-md"><CompanyLogo src={company.logo} name={company.name} sizes="112px" /></div>
             <div className="min-w-0 flex-1 pb-1"><h1 className="flex items-center gap-2 text-3xl font-black md:text-4xl">{company.name}<BadgeCheck className="text-blue-600" size={26} /></h1><p className="mt-2 text-gray-600">{company.headline || company.industry}</p><div className="mt-4 flex flex-wrap gap-3 text-sm font-semibold text-gray-600"><span className="inline-flex items-center gap-1"><MapPin size={16} />{company.headquarters?.city || "India"}</span><span className="inline-flex items-center gap-1"><BriefcaseBusiness size={16} />{company.metrics?.activeJobsCount || jobs.length} open roles</span><span className="inline-flex items-center gap-1"><Users size={16} />{company.companySize || "Size not shared"}</span></div></div>
             <div className="flex gap-2"><button onClick={toggleFollow} disabled={working === "follow"} className={`inline-flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-black ${following ? "bg-orange-500 text-white" : "border border-orange-200 bg-white text-orange-700"}`}>{following ? <Bell size={17} /> : <Heart size={17} />}{following ? "Following" : "Follow"}</button>{company.website ? <a href={company.website} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-black">Website <ExternalLink size={15} /></a> : null}</div>
           </div>

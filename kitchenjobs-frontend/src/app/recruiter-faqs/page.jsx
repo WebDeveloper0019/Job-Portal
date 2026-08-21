@@ -22,9 +22,9 @@ export default function RecruiterFAQsPage() {
         "You can create a recruiter account, complete your company details and post jobs with role, salary, location, shift timing, experience and required skills.",
     },
     {
-      question: "Is KitchenJobs only for hospitality hiring?",
+      question: "What type of hiring is KitchenJobs built for?",
       answer:
-        "Yes. KitchenJobs is focused on chefs, cooks, bakers, hotel staff, restaurant teams, cafes, cloud kitchens and hospitality-related roles.",
+        "KitchenJobs is focused on kitchen-related work at every level, including chefs, cooks, bakers, supervisors, food preparation, packing, helpers and cleaners.",
     },
     {
       question: "Can I search candidate profiles?",
@@ -54,7 +54,7 @@ export default function RecruiterFAQsPage() {
     {
       question: "What kind of roles can I hire for?",
       answer:
-        "You can hire for chef, commis chef, Indian cook, Chinese cook, tandoor chef, baker, barista, steward, housekeeping, service staff and hotel operations roles.",
+        "You can hire chefs, cooks, bakers, supervisors, production staff, local food makers, cutters, packing staff, kitchen helpers, cleaners and dishwashers.",
     },
   ];
 

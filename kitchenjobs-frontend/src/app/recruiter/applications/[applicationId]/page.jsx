@@ -38,7 +38,6 @@ const statusStyles = {
   under_review: "bg-yellow-50 text-yellow-700",
   shortlisted: "bg-emerald-50 text-emerald-700",
   interview_scheduled: "bg-purple-50 text-purple-700",
-  offer: "bg-green-50 text-green-700",
   hired: "bg-green-100 text-green-800",
   rejected: "bg-red-50 text-red-700",
   withdrawn: "bg-gray-100 text-gray-600",

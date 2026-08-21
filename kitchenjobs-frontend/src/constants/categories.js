@@ -1,12 +1,11 @@
 import {
   ChefHat,
-  UtensilsCrossed,
   Croissant,
-  Hotel,
-  Coffee,
-  Store,
-  Wine,
+  Package,
+  ShieldCheck,
+  Sparkles,
   Users,
+  UtensilsCrossed,
 } from "lucide-react";
 
 const DEFAULT_CATEGORY_ILLUSTRATION = "/images/hero-chef.png";
@@ -19,7 +18,6 @@ export const CATEGORIES = [
     href: "/jobs/chef-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
-
   {
     title: "Cook Jobs",
     icon: UtensilsCrossed,
@@ -27,7 +25,13 @@ export const CATEGORIES = [
     href: "/jobs/cook-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
-
+  {
+    title: "Canteen Cook Jobs",
+    icon: UtensilsCrossed,
+    jobs: "Browse open roles",
+    href: "/jobs/canteen-cook-jobs",
+    illustration: DEFAULT_CATEGORY_ILLUSTRATION,
+  },
   {
     title: "Bakery Jobs",
     icon: Croissant,
@@ -35,44 +39,32 @@ export const CATEGORIES = [
     href: "/jobs/bakery-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
-
   {
-    title: "Hotel Jobs",
-    icon: Hotel,
+    title: "Kitchen Supervisor Jobs",
+    icon: ShieldCheck,
     jobs: "Browse open roles",
-    href: "/jobs/hotel-jobs",
+    href: "/jobs/kitchen-supervisor-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
-
   {
-    title: "Cafe Jobs",
-    icon: Coffee,
+    title: "Food Packing Jobs",
+    icon: Package,
     jobs: "Browse open roles",
-    href: "/jobs/cafe-jobs",
+    href: "/jobs/food-packing-staff-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
-
   {
-    title: "Restaurant Jobs",
-    icon: Store,
-    jobs: "Browse open roles",
-    href: "/jobs/restaurant-jobs",
-    illustration: DEFAULT_CATEGORY_ILLUSTRATION,
-  },
-
-  {
-    title: "Bartender Jobs",
-    icon: Wine,
-    jobs: "Browse open roles",
-    href: "/jobs/bartender-jobs",
-    illustration: DEFAULT_CATEGORY_ILLUSTRATION,
-  },
-
-  {
-    title: "Kitchen Helper",
+    title: "Kitchen Helper Jobs",
     icon: Users,
     jobs: "Browse open roles",
     href: "/jobs/kitchen-helper-jobs",
+    illustration: DEFAULT_CATEGORY_ILLUSTRATION,
+  },
+  {
+    title: "Dishwasher Jobs",
+    icon: Sparkles,
+    jobs: "Browse open roles",
+    href: "/jobs/dishwasher-jobs",
     illustration: DEFAULT_CATEGORY_ILLUSTRATION,
   },
 ];

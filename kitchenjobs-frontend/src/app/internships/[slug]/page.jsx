@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -30,6 +30,8 @@ import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useAppSelector } from "@/redux/hooks";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const formatDate = (value) => {
   if (!value) return "Not specified";
@@ -81,6 +83,7 @@ const formatApplicantCount = (count = 0) => {
 };
 
 export default function InternshipDetailsPage() {
+  const { t, language } = useCandidateLanguage();
   const { slug } = useParams();
   const router = useRouter();
   const { hasHydrated } = useAppSelector((state) => state.auth);
@@ -123,7 +126,7 @@ export default function InternshipDetailsPage() {
       return;
     }
     let active = true;
-    apiFetch(`/jobs/${encodeURIComponent(slug)}`)
+    apiFetch(`/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(language)}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
         if (response.status === 404) {
@@ -131,7 +134,7 @@ export default function InternshipDetailsPage() {
           return null;
         }
         if (!response.ok) {
-          throw new Error(result.message || "Unable to load internship.");
+          throw new Error(result.message || t("internshipUnavailable"));
         }
         if (result.data?.job?.type !== "Internship") {
           if (active) setNotFoundData({ similar: [] });
@@ -147,7 +150,7 @@ export default function InternshipDetailsPage() {
           setError(
             getUserSafeErrorMessage(
               requestError,
-              "Unable to load this internship. Please try again."
+              t("internshipUnavailable")
             )
           );
         }
@@ -158,7 +161,7 @@ export default function InternshipDetailsPage() {
     return () => {
       active = false;
     };
-  }, [requestKey, router, slug]);
+  }, [language, requestKey, router, slug, t]);
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);
@@ -225,16 +228,16 @@ export default function InternshipDetailsPage() {
           {loading ? (
             <StateMessage
               type="loading"
-              title="Loading internship details"
+              title={t("loadingInternshipDetails")}
               description="Fetching the latest internship information and applicant count."
             />
           ) : (
             <StateMessage
               type="error"
-              title="Internship could not be loaded"
+              title={t("internshipsLoadError")}
               description={
                 error ||
-                "This internship may have expired or is no longer available."
+                t("internshipUnavailable")
               }
               action={
                 <button
@@ -247,7 +250,7 @@ export default function InternshipDetailsPage() {
                   }}
                   className="kj-button-primary"
                 >
-                  Try again
+                  {t("tryAgain")}
                 </button>
               }
             />
@@ -278,22 +281,16 @@ export default function InternshipDetailsPage() {
               <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex gap-4">
                   <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
-                    <Image
-                      src={internship.logo}
-                      alt={internship.company}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
+                    <CompanyLogo src={internship.logo} name={internship.company} sizes="64px" />
                   </div>
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h1 className="heading-font text-3xl font-bold text-[#1F2937]">
-                        {internship.title}
+                        {translateOpportunityText(internship.title, language)}
                       </h1>
                       {details.certificateProvided && (
                         <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
-                          Certificate included
+                          {t("certificateIncluded")}
                         </span>
                       )}
                     </div>
@@ -303,19 +300,19 @@ export default function InternshipDetailsPage() {
                     <div className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={15} />
-                        {internship.location}
+                        {translateOpportunityText(internship.location, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <CalendarDays size={15} />
-                        {internship.duration}
+                        {translateOpportunityText(internship.duration, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Clock3 size={15} />
-                        {postedLabel}
+                        {translateOpportunityText(postedLabel, language)}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Users size={15} />
-                        {applicantLabel}
+                        {translateOpportunityText(applicantLabel, language)}
                       </span>
                     </div>
                   </div>
@@ -326,7 +323,7 @@ export default function InternshipDetailsPage() {
                     onClick={toggleSaved}
                     disabled={busy === "save"}
                     className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 text-[#F97316] hover:bg-orange-50"
-                    aria-label="Save internship"
+                    aria-label={t("saveInternship")}
                   >
                     <Bookmark size={18} className={saved ? "fill-current" : ""} />
                   </button>
@@ -334,50 +331,50 @@ export default function InternshipDetailsPage() {
                     type="button"
                     onClick={share}
                     className="flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 text-[#F97316] hover:bg-orange-50"
-                    aria-label="Share internship"
+                    aria-label={t("shareInternship")}
                   >
                     <Share2 size={18} />
                   </button>
                 </div>
               </div>
               <div className="mt-6 grid gap-4 sm:grid-cols-3">
-                <InfoCard icon={Wallet} label="Monthly Stipend" value={internship.salary} />
-                <InfoCard icon={CalendarDays} label="Duration" value={internship.duration} />
-                <InfoCard icon={Building2} label="Openings" value={internship.openings} />
+                <InfoCard icon={Wallet} label={t("monthlyStipend")} value={translateOpportunityText(internship.salary, language)} />
+                <InfoCard icon={CalendarDays} label={t("duration")} value={translateOpportunityText(internship.duration, language)} />
+                <InfoCard icon={Building2} label={t("openings")} value={translateOpportunityText(internship.openings, language)} />
               </div>
             </section>
 
             <section className="overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-sm">
-              <DetailSection title="Internship Description" first>
+              <DetailSection title={t("internshipDescription")} first>
                 <FormattedJobDescription value={internship.description} />
                 <Checklist items={internship.responsibilities} />
               </DetailSection>
 
-              <DetailSection title="What You Will Learn">
+              <DetailSection title={t("whatYouWillLearn")}>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {outcomes.map((item) => (
                     <div
                       key={item}
                       className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4 text-sm font-semibold text-[#1F2937]"
                     >
-                      {item}
+                      {translateOpportunityText(item, language)}
                     </div>
                   ))}
                 </div>
               </DetailSection>
 
-              <DetailSection title="Who Can Apply">
+              <DetailSection title={t("whoCanApply")}>
                 <Checklist items={internship.requirements} compact />
               </DetailSection>
 
-              <DetailSection title="Perks & Benefits">
+              <DetailSection title={t("perksBenefits")}>
                 <Checklist items={internship.benefits} compact />
               </DetailSection>
 
-              <DetailSection title="About Company">
+              <DetailSection title={t("aboutCompany")}>
                 <p className="text-sm leading-7 text-gray-500">
                   {internship.aboutCompany ||
-                    "Company information will be shared by the recruiter."}
+                    t("companyInfoLater")}
                 </p>
               </DetailSection>
             </section>
@@ -394,10 +391,10 @@ export default function InternshipDetailsPage() {
                 className="flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600 disabled:opacity-70"
               >
                 {applied
-                  ? "Applied"
+                  ? t("applied")
                   : busy === "apply"
-                    ? "Applying..."
-                    : "Apply Now"}
+                    ? t("applying")
+                    : t("applyNow")}
               </button>
               <button
                 type="button"
@@ -405,30 +402,30 @@ export default function InternshipDetailsPage() {
                 disabled={busy === "save"}
                 className="mt-3 flex h-12 w-full items-center justify-center rounded-xl border border-orange-200 text-sm font-semibold text-[#F97316] hover:bg-orange-50"
               >
-                {saved ? "Saved" : busy === "save" ? "Saving..." : "Save Internship"}
+                {saved ? t("saved") : busy === "save" ? t("saving") : t("saveInternshipButton")}
               </button>
               <p className="mt-4 text-center text-xs text-gray-400">
-                {message || "Apply safely through KitchenJobs"}
+                {message || t("applySafely")}
               </p>
             </section>
 
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h3 className="heading-font text-lg font-bold text-[#1F2937]">
-                Important Dates
+                {t("importantDates")}
               </h3>
               <div className="mt-4 space-y-4 text-sm">
-                <Detail label="Start date" value={formatDate(details.startDate)} />
+                <Detail label={t("startDate")} value={formatDate(details.startDate)} />
                 <Detail
-                  label="Apply by"
+                  label={t("applyBy")}
                   value={formatDate(details.applicationDeadline)}
                 />
                 <Detail
-                  label="Training mode"
+                  label={t("trainingMode")}
                   value={
                     details.trainingMode
                       ? details.trainingMode[0].toUpperCase() +
                         details.trainingMode.slice(1)
-                      : "Onsite"
+                      : t("onsite")
                   }
                 />
               </div>
@@ -436,11 +433,10 @@ export default function InternshipDetailsPage() {
 
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <h3 className="heading-font text-lg font-bold text-[#1F2937]">
-                Company Social Media
+                {t("companySocialMedia")}
               </h3>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Follow {internship.company} for company updates and future
-                career opportunities.
+                {t("companySocialText", { company: internship.company })}
               </p>
               {internship.companyLinks?.length ? (
                 <div className="mt-5 grid grid-cols-2 gap-3">
@@ -462,7 +458,7 @@ export default function InternshipDetailsPage() {
                 </div>
               ) : (
                 <div className="mt-5 rounded-2xl border border-dashed border-orange-200 bg-orange-50/50 px-4 py-4 text-sm text-gray-500">
-                  The company has not added verified social links yet.
+                  {t("noSocialLinks")}
                 </div>
               )}
             </section>
@@ -470,26 +466,25 @@ export default function InternshipDetailsPage() {
             <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
               <GraduationCap size={24} className="text-[#F97316]" />
               <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
-                Career Benefits
+                {t("careerBenefits")}
               </h3>
               <div className="mt-4 space-y-2 text-sm text-gray-600">
-                {details.certificateProvided && <p>✓ Completion certificate</p>}
-                {details.letterOfRecommendation && <p>✓ Recommendation letter</p>}
-                {details.prePlacementOffer && <p>✓ Pre-placement opportunity</p>}
+                {details.certificateProvided && <p>✓ {t("completionCertificate")}</p>}
+                {details.letterOfRecommendation && <p>✓ {t("recommendationLetter")}</p>}
+                {details.prePlacementOffer && <p>✓ {t("prePlacementOpportunity")}</p>}
                 {!details.certificateProvided &&
                   !details.letterOfRecommendation &&
-                  !details.prePlacementOffer && <p>Hands-on industry training</p>}
+                  !details.prePlacementOffer && <p>{t("handsOnIndustryTraining")}</p>}
               </div>
             </section>
 
             <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
               <Sparkles size={22} className="text-[#F97316]" />
               <h3 className="mt-3 heading-font text-lg font-bold text-[#1F2937]">
-                Application tip
+                {t("applicationTip")}
               </h3>
               <p className="mt-2 text-sm leading-6 text-gray-500">
-                Keep your profile, education and resume complete before
-                applying. Recruiters review these details first.
+                {t("applicationTipText")}
               </p>
             </section>
           </aside>

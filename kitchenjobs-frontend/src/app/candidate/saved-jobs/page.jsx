@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
+import CompanyLogo from "@/components/company/CompanyLogo";
 import { useEffect, useState } from "react";
 import {
   Bookmark,
@@ -15,15 +15,17 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const getSavedJobHref = (job, apply = false) => {
-  if (!job.slug) return job.type === "Internship" ? "/internships" : "/jobs";
-  const base = job.type === "Internship" ? `/internships/${job.slug}` : `/jobs/${job.slug}`;
+  const isInternship = job.jobType === "internship" || job.type === "Internship";
+  if (!job.slug) return isInternship ? "/internships" : "/jobs";
+  const base = isInternship ? `/internships/${job.slug}` : `/jobs/${job.slug}`;
   return apply ? `${base}?apply=1` : base;
 };
 
 export default function CandidateSavedJobsPage() {
-  const { t } = useCandidateLanguage();
+  const { t, language, localeHref } = useCandidateLanguage();
   const [savedJobs, setSavedJobs] = useState([]);
   const [keyword, setKeyword] = useState("");
   const [jobType, setJobType] = useState("");
@@ -42,12 +44,13 @@ export default function CandidateSavedJobsPage() {
     setLoading(true);
     setError("");
     const query = new URLSearchParams({ limit: "10", page: String(page), sort });
+    query.set("language", language);
     if (keyword.trim()) query.set("keyword", keyword.trim());
     if (jobType) query.set("jobType", jobType);
     apiFetch(`/candidate/saved-jobs?${query.toString()}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.message || "Unable to load saved jobs.");
+        if (!response.ok) throw new Error(result.message || t("savedJobsLoadError"));
         return result;
       })
       .then((result) => {
@@ -77,10 +80,10 @@ export default function CandidateSavedJobsPage() {
       mounted = false;
       window.clearTimeout(timer);
     };
-  }, [jobType, keyword, page, requestKey, sort]);
+  }, [jobType, keyword, language, page, requestKey, sort, t]);
 
   const removeSavedJob = async (jobId) => {
-    if (removingId || !window.confirm("Remove this job from your saved jobs?")) return;
+    if (removingId || !window.confirm(t("removeSavedConfirm"))) return;
     setRemovingId(jobId);
     setError("");
     try {
@@ -88,27 +91,49 @@ export default function CandidateSavedJobsPage() {
         method: "DELETE",
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Unable to remove saved job.");
+      if (!response.ok) throw new Error(result.message || t("removeSavedJobError"));
       setSavedJobs((current) => current.filter((job) => job.id !== jobId));
       setPagination((current) => ({ ...current, total: Math.max(0, current.total - 1) }));
       setRequestKey((current) => current + 1);
     } catch (requestError) {
-      setError(requestError.message || "Unable to remove saved job.");
+      setError(requestError.message || t("removeSavedJobError"));
     } finally { setRemovingId(""); }
   };
 
-  return (
-    <div className="min-w-0 space-y-8">
-      <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
-        <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
+  const formatJobType = (type) => {
+    const key = {
+      "Full Time": "fullTime",
+      "Part Time": "partTime",
+      Internship: "internships",
+      Contract: "contract",
+      Temporary: "temporary",
+      Freelance: "freelance",
+    }[type];
+    return key ? t(key) : type;
+  };
 
-        <div className="relative z-10">
+  const formatSalary = (salary) => {
+    if (!salary || salary === "Not disclosed") return t("notDisclosed");
+    return String(salary).replace(/\/month\b/i, `/${t("month")}`);
+  };
+
+  const formatSavedDate = (savedDate) => {
+    const value = String(savedDate || "").replace(/^Saved\s+/i, "");
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return savedDate;
+    return `${t("saved")} ${date.toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
+  };
+
+  return (
+    <div className="min-w-0 space-y-7">
+      <section className="border-b border-slate-200 pb-7">
+        <div>
           <p className="text-sm font-semibold text-[#F97316]">
             {t("candidateSavedJobs")}
           </p>
 
           <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
-            {t("savedJobs")}
+            {t("savedOpportunities")}
           </h1>
 
           <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
@@ -117,7 +142,7 @@ export default function CandidateSavedJobsPage() {
         </div>
       </section>
 
-      <section className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm">
+      <section aria-label={t("savedJobFilters")} className="rounded-2xl border border-slate-200 bg-white p-4">
         <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_180px] lg:grid-cols-[minmax(0,1fr)_180px_180px]">
           <div className="flex items-center rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3">
             <Search size={18} className="mr-3 text-gray-400" />
@@ -137,12 +162,12 @@ export default function CandidateSavedJobsPage() {
             className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none"
           >
             <option value="">{t("allJobTypes")}</option>
-            <option value="full_time">Full Time</option>
-            <option value="internship">Internship</option>
-            <option value="part_time">Part Time</option>
-            <option value="contract">Contract</option>
-            <option value="temporary">Temporary</option>
-            <option value="freelance">Freelance</option>
+              <option value="full_time">{t("fullTime")}</option>
+              <option value="internship">{t("internships")}</option>
+              <option value="part_time">{t("partTime")}</option>
+              <option value="contract">{t("contract")}</option>
+              <option value="temporary">{t("temporary")}</option>
+              <option value="freelance">{t("freelance")}</option>
           </select>
 
           <select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }} className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
@@ -153,21 +178,21 @@ export default function CandidateSavedJobsPage() {
         </div>
       </section>
 
-      <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
-              {t("yourSavedJobs")}
+              {t("savedOpportunities")}
             </h2>
 
             <p className="mt-1 text-sm text-gray-500">
               {pagination.total} {t("jobsSavedLater")}
-              {unavailableCount ? ` ${unavailableCount} currently unavailable.` : ""}
+              {unavailableCount ? ` ${t("currentlyUnavailable", { count: unavailableCount })}` : ""}
             </p>
           </div>
 
           <Link
-            href="/jobs"
+            href={localeHref("/jobs")}
             className="hidden rounded-xl bg-[#F97316] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 sm:inline-flex"
           >
             {t("browseMoreJobs")}
@@ -180,7 +205,7 @@ export default function CandidateSavedJobsPage() {
               <StateMessage
                 type="loading"
                 title={t("loadingSavedJobs")}
-                description="Fetching jobs you saved for later."
+                description={t("fetchingSavedJobs")}
               />
             </div>
           )}
@@ -189,7 +214,7 @@ export default function CandidateSavedJobsPage() {
               <StateMessage
                 type="error"
                 title={t("savedJobsLoadError")}
-                description={error}
+                description={t("savedJobsFriendlyError")}
                 action={
                   <button
                     type="button"
@@ -207,32 +232,26 @@ export default function CandidateSavedJobsPage() {
               <StateMessage
                 type="empty"
                 title={t("noSavedJobsFound")}
-                description="Save jobs you like and return later when you are ready to apply."
+                description={t("saveJobsForLater")}
                 actionLabel={t("browseJobs")}
-                actionHref="/jobs"
+                actionHref={localeHref("/jobs")}
               />
             </div>
           )}
           {!loading && !error && savedJobs.map((job) => (
             <div
               key={job.id || `${job.title}-${job.company}`}
-              className={`rounded-[28px] border p-5 transition-all ${job.available ? "border-orange-100 bg-[#FFFCFA] hover:bg-white hover:shadow-[0_18px_45px_rgba(249,115,22,0.10)]" : "border-gray-200 bg-gray-50 opacity-80"}`}
+              className={`rounded-2xl border p-5 transition ${job.available ? "border-slate-200 bg-white hover:border-orange-200" : "border-gray-200 bg-gray-50 opacity-80"}`}
             >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 gap-4">
                   <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
-                    <Image
-                      src={job.logo}
-                      alt={job.company}
-                      fill
-                      sizes="56px"
-                      className="object-cover"
-                    />
+                    <CompanyLogo src={job.logo} name={job.company} sizes="56px" />
                   </div>
 
                   <div className="min-w-0">
                     <h3 className=" text-lg font-bold text-[#1F2937]">
-                      {job.title}
+                      {translateOpportunityText(job.title, language)}
                     </h3>
 
                     <p className="mt-1 text-sm font-medium text-gray-600">
@@ -241,7 +260,7 @@ export default function CandidateSavedJobsPage() {
 
                     <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
                       <Star size={15} className="fill-[#F97316] text-[#F97316]" />
-                      {job.rating} company rating
+                      {job.rating} {t("companyRating")}
                     </div>
                   </div>
                 </div>
@@ -250,7 +269,7 @@ export default function CandidateSavedJobsPage() {
                   type="button"
                   onClick={() => removeSavedJob(job.id)}
                   disabled={Boolean(removingId)}
-                  aria-label={`Remove ${job.title} from saved jobs`}
+                  aria-label={t("removeSavedJob", { job: job.title })}
                   className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {removingId === job.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-red-200 border-t-red-500" /> : <Trash2 size={18} />}
@@ -260,39 +279,45 @@ export default function CandidateSavedJobsPage() {
               <div className="mt-5 flex flex-wrap gap-4 text-sm text-gray-500">
                 <span className="inline-flex items-center gap-1">
                   <MapPin size={15} />
-                  {job.location}
+                  {translateOpportunityText(job.location, language)}
                 </span>
 
                 <span className="inline-flex items-center gap-1">
                   <BriefcaseBusiness size={15} />
-                  {job.type}
+                  {formatJobType(job.type)}
                 </span>
 
                 <span className="inline-flex items-center gap-1">
                   <Clock3 size={15} />
-                  {job.savedDate}
+                  {formatSavedDate(job.savedDate)}
                 </span>
               </div>
 
               <div className="mt-4 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-[#1F2937]">
-                {job.salary}
+                {formatSalary(job.salary)}
               </div>
 
-              {!job.available ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">No longer available <span className="mt-1 block text-xs font-normal text-amber-700">{job.unavailableReason}</span></div> : null}
+                  {!job.available ? <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">{t("noLongerAvailable")} <span className="mt-1 block text-xs font-normal text-amber-700">{t("jobUnavailableReason")}</span></div> : null}
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">
                 {job.available ? <Link
-                  href={getSavedJobHref(job)}
+                  href={localeHref(getSavedJobHref(job))}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
                 >
-                  {t("viewJob")}
-                </Link> : <span className="inline-flex h-11 flex-1 cursor-not-allowed items-center justify-center rounded-xl border border-gray-200 bg-gray-100 px-5 text-sm font-semibold text-gray-400">Job closed</span>}
+                  {job.jobType === "internship" ? t("viewInternship") : t("viewJob")}
+                      </Link> : <span className="inline-flex h-11 flex-1 cursor-not-allowed items-center justify-center rounded-xl border border-gray-200 bg-gray-100 px-5 text-sm font-semibold text-gray-400">{t("jobClosed")}</span>}
 
-                {job.available ? <Link
-                  href={getSavedJobHref(job, true)}
+                {job.available && !job.applied ? <Link
+                  href={localeHref(getSavedJobHref(job, true))}
                   className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white transition hover:bg-orange-600"
                 >
-                  Apply Now
+                  {t("applyNow")}
+                </Link> : null}
+                {job.available && job.applied ? <Link
+                  href={localeHref("/candidate/applications")}
+                  className="inline-flex h-11 flex-1 items-center justify-center rounded-xl bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                >
+                  {t("viewApplication")}
                 </Link> : null}
               </div>
             </div>
@@ -300,14 +325,14 @@ export default function CandidateSavedJobsPage() {
         </div>
         {pagination.totalPages > 1 ? (
           <div className="mt-7 flex flex-wrap items-center justify-center gap-2">
-            <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+          <button type="button" disabled={page <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">{t("previous")}</button>
             {Array.from({ length: pagination.totalPages }, (_, index) => index + 1).filter((pageNumber) => pageNumber === 1 || pageNumber === pagination.totalPages || Math.abs(pageNumber - page) <= 1).map((pageNumber) => <button key={pageNumber} type="button" onClick={() => setPage(pageNumber)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${pageNumber === page ? "bg-[#F97316] text-white" : "border border-orange-100 bg-white text-gray-500 hover:bg-orange-50"}`}>{pageNumber}</button>)}
-            <button type="button" disabled={page >= pagination.totalPages || loading} onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+          <button type="button" disabled={page >= pagination.totalPages || loading} onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))} className="rounded-xl border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-500 hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-40">{t("next")}</button>
           </div>
         ) : null}
       </section>
 
-      <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
+      <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-[#F97316] shadow-sm">
@@ -316,16 +341,16 @@ export default function CandidateSavedJobsPage() {
             </div>
 
             <h2 className=" text-xl font-bold text-[#1F2937]">
-              Apply before saved jobs expire
+              {t("applyBeforeExpiry")}
             </h2>
 
             <p className="mt-2 text-sm text-gray-500">
-              Hospitality jobs often close quickly. Apply early to improve your chances.
+              {t("applyEarlyTip")}
             </p>
           </div>
 
           <Link
-            href="/jobs"
+            href={localeHref("/jobs")}
             className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
           >
             {t("exploreSimilarJobs")}

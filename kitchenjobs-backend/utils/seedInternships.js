@@ -43,7 +43,7 @@ const locations = [
 ];
 
 const companies = [
-  "Taj Hospitality",
+  "Sunrise Kitchens",
   "The Grand Kitchen",
   "Fresh Oven Hotels",
   "Royal Spice Group",
@@ -132,7 +132,7 @@ export const generateSeedInternships = (count = 100) =>
       ],
       company: {
         name: companyName,
-        logo: "/images/dashboard/company-logo1.svg",
+        logo: "",
         rating: Number((3.8 + (index % 12) / 10).toFixed(1)),
         reviewsCount: 180 + index * 29,
         industry: "Hospitality",

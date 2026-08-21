@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
+import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
 
 export default function Dropdown({
   title,
+  titleHref,
   links = [],
   width = "w-64",
 }) {
+  const { localeHref } = useCandidateLanguage();
   const [open, setOpen] = useState(false);
   const closeTimer = useRef(null);
 
@@ -33,8 +36,10 @@ export default function Dropdown({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
-      <button
-        type="button"
+      {titleHref ? <Link
+        href={localeHref(titleHref)}
+        aria-expanded={open}
+        aria-haspopup="true"
         className=" cursor-pointer
           flex items-center gap-1
           text-[15px] font-medium
@@ -50,7 +55,15 @@ export default function Dropdown({
             open ? "rotate-180" : ""
           }`}
         />
-      </button>
+      </Link> : <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="true"
+        className="cursor-pointer flex items-center gap-1 text-[15px] font-medium text-gray-700 transition-colors hover:text-[#F97316]"
+      >
+        {title}
+        <ChevronDown size={16} className={`transition-transform duration-300 ${open ? "rotate-180" : ""}`} />
+      </button>}
 
       {open && (
         <>
@@ -69,7 +82,7 @@ export default function Dropdown({
               {links.map((item) => (
                 <Link
                   key={item.name}
-                  href={item.href}
+                  href={localeHref(item.href)}
                   className="
                     block rounded-xl px-4 py-3
                     text-sm body-font font-medium text-gray-700

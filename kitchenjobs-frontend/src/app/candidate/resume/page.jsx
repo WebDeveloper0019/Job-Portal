@@ -92,6 +92,7 @@ const emptyDraft = {
       description: "",
     },
   ],
+  internships: [],
   education: [
     {
       course: "",
@@ -100,7 +101,11 @@ const emptyDraft = {
       year: "",
     },
   ],
+  projects: [],
   certifications: [],
+  training: [],
+  achievements: [],
+  extracurricularActivities: [],
 };
 
 const splitCsv = (value) =>
@@ -187,6 +192,16 @@ const buildDraftFromCandidate = (candidate = {}) => ({
         year: item.endYear || item.startYear || "",
       }))
     : emptyDraft.education,
+  projects: (candidate.projects || []).map((item) => ({
+    name: item.title || "",
+    role: item.role || "",
+    description: item.description || "",
+    skills: item.skills || [],
+    date: formatDateInput(item.endDate || item.startDate),
+    achievements: [],
+  })),
+  certifications: (candidate.certifications || []).map((item) => item.name).filter(Boolean),
+  achievements: (candidate.achievements || []).map((item) => item.title).filter(Boolean),
 });
 
 function Field({
@@ -247,6 +262,7 @@ function Field({
 }
 
 function TemplateCard({ template, selected, locked, onSelect }) {
+  const { t } = useCandidateLanguage();
   const isPaid = template.plan !== "FREE";
 
   return (
@@ -276,7 +292,7 @@ function TemplateCard({ template, selected, locked, onSelect }) {
 
       <div className="border-t border-slate-100 bg-white px-4 pb-4 pt-4">
         <span className="flex h-12 w-full items-center justify-center rounded-full bg-slate-950 text-sm font-black text-white shadow-[0_12px_24px_rgba(15,23,42,0.20)] transition group-hover:bg-slate-800">
-          {locked ? <><LockKeyhole size={14} /> Upgrade to unlock</> : selected ? "Selected template" : "Choose template"}
+          {locked ? <><LockKeyhole size={14} /> {t("upgradeToUnlock")}</> : selected ? t("selectedTemplate") : t("chooseTemplate")}
         </span>
       </div>
 
@@ -392,6 +408,35 @@ function TemplateMiniPreview({ template }) {
   );
 }
 
+const paginateResumeDraft = (source) => {
+  const page = () => ({ ...source, summary: "", skills: [], languages: [], certifications: [], experience: [], internships: [], education: [], projects: [], training: [], achievements: [], extracurricularActivities: [] });
+  const pages = [page()];
+  pages[0].summary = source.summary;
+  pages[0].skills = source.skills;
+  pages[0].languages = source.languages;
+  pages[0].certifications = source.certifications;
+  let used = String(source.summary || "").length + (source.skills || []).join(" ").length + 650;
+  const add = (field, item) => {
+    const weight = JSON.stringify(item).length + 220;
+    if (weight > 1750 && item && typeof item === "object" && String(item.description || "").length > 1100) {
+      const description = String(item.description);
+      const chunks = description.match(/[\s\S]{1,1100}(?:\s|$)/g) || [description];
+      chunks.forEach((chunk, index) => add(field, { ...item, title: index ? `${item.title || item.name || "Entry"} (continued)` : item.title, name: index ? `${item.name || item.title || "Entry"} (continued)` : item.name, description: chunk.trim() }));
+      return;
+    }
+    if (used + weight > 2100 && used > 500) {
+      pages.push(page());
+      used = 450;
+    }
+    pages.at(-1)[field].push(item);
+    used += weight;
+  };
+  for (const field of ["experience", "internships", "education", "projects", "training", "achievements", "extracurricularActivities"]) {
+    for (const item of source[field] || []) add(field, item);
+  }
+  return pages;
+};
+
 function MiniBlock({ titleWidth = "w-16", lines = 2, muted = false }) {
   return (
     <div>
@@ -425,6 +470,7 @@ function MiniTimeline({ compact = false }) {
 }
 
 function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }) {
+  const { t } = useCandidateLanguage();
   const [expanded, setExpanded] = useState(false);
   const selectedTemplate =
     templates.find((template) => template.id === templateId) || templates[0];
@@ -432,6 +478,7 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
   const isModern = templateId === "modern";
   const isClassic = templateId === "classic";
   const isMinimal = templateId === "minimal";
+  const pages = useMemo(() => paginateResumeDraft(draft), [draft]);
 
   useEffect(() => {
     if (!expanded) return undefined;
@@ -457,7 +504,7 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-xs font-black uppercase tracking-wide text-[#F97316]">
-            Live Preview
+            {t("livePreview")}
           </p>
           <h3 className="text-lg font-bold text-[#1F2937]">
             {selectedTemplate.name}
@@ -468,10 +515,10 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
             type="button"
             onClick={() => setExpanded((current) => !current)}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
-            aria-label={expanded ? "Close full preview" : "Open full preview"}
+            aria-label={t(expanded ? "closeFullPreview" : "openFullPreview")}
           >
             {expanded ? <X size={15} /> : <Maximize2 size={15} />}
-            <span className="hidden sm:inline">{expanded ? "Close" : "Full preview"}</span>
+            <span className="hidden sm:inline">{t(expanded ? "close" : "fullPreview")}</span>
           </button>
           <button
             type="button"
@@ -480,45 +527,47 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-200 px-3 text-xs font-bold text-[#F97316] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
           >
             <Download size={15} />
-            {printBusy ? "Authorizing..." : "Print PDF"}
+            {printBusy ? t("authorizing") : t("printPdf")}
           </button>
         </div>
       </div>
       <p className="mt-2 text-right text-[11px] font-semibold text-slate-500">
-        {printAllowance?.limit
-          ? `${printAllowance.remaining} of ${printAllowance.limit} PDF prints remaining this month`
-          : "PDF printing is included with paid plans"}
+        PDF downloads: {printAllowance?.used || 0} / {printAllowance?.limit === null ? "∞" : printAllowance?.limit || 0} today
       </p>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-gutter:stable]">
+      <div className="space-y-4">
+      {pages.map((draft, pageIndex) => (
+      <div key={pageIndex} className="relative mx-auto aspect-[210/297] w-full overflow-hidden bg-white shadow-inner">
+      <span className="absolute bottom-2 right-3 z-20 text-[9px] font-semibold text-slate-400">Page {pageIndex + 1} of {pages.length}</span>
       {isClassic && (
-        <article className="resume-print-area mx-auto min-h-[760px] overflow-hidden rounded-sm border border-gray-100 bg-white font-sans text-slate-800 shadow-inner">
-          <div className="grid min-h-[760px] grid-cols-[0.72fr_1.28fr]">
+        <article className="resume-print-area mx-auto h-full overflow-hidden rounded-sm border border-gray-100 bg-white font-sans text-slate-800 shadow-inner">
+          <div className="grid h-full grid-cols-[0.72fr_1.28fr]">
             <aside className="bg-[#F1F5F9] p-8">
               <div className="mb-7 aspect-square overflow-hidden rounded-sm bg-gradient-to-br from-slate-200 to-slate-300" />
               <h2 className="text-[28px] font-black leading-[0.95] tracking-tight text-slate-950">
-                {safeText(draft.name, "Your Name").split(" ")[0]}
+                {safeText(draft.name, t("yourName")).split(" ")[0]}
               </h2>
               <h3 className="mt-1 text-[22px] font-black leading-none tracking-tight text-slate-800">
-                {safeText(draft.name, "Your Name").split(" ").slice(1).join(" ") || "Candidate"}
+                {safeText(draft.name, t("yourName")).split(" ").slice(1).join(" ") || t("candidate")}
               </h3>
               <p className="mt-3 text-[10.5px] font-bold uppercase leading-[1.45] tracking-[0.12em] text-slate-600">
-                {safeText(draft.headline, "Hospitality Professional")}
+                {safeText(draft.headline, t("hospitalityProfessional"))}
               </p>
 
               <div className="mt-7 space-y-6">
-                <PreviewSection title="Personal Info">
+                <PreviewSection title={t("personalInfo")}>
                   <div className="space-y-1.5 text-[11.5px] leading-[1.5] text-slate-600">
-                    <p>{safeText(draft.phone, "Phone number")}</p>
-                    <p>{safeText(draft.email, "Email address")}</p>
-                    <p>{safeText(draft.city, "City")}</p>
+                    <p>{safeText(draft.phone, t("phoneNumber"))}</p>
+                    <p>{safeText(draft.email, t("emailAddress"))}</p>
+                    <p>{safeText(draft.city, t("city"))}</p>
                   </div>
                 </PreviewSection>
-                <PreviewSection title="Skills">
+                <PreviewSection title={t("skills")}>
                   <ChipList items={draft.skills} compact />
                 </PreviewSection>
-                <PreviewSection title="Languages">
+                <PreviewSection title={t("languages")}>
                   <ChipList items={draft.languages} compact />
                 </PreviewSection>
               </div>
@@ -526,17 +575,18 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
 
             <main className="space-y-6 p-8">
               <div className="h-1 w-40 rounded-full bg-slate-900" />
-              <PreviewSection title="Profile Summary">
+              {draft.summary ? <PreviewSection title={t("profileSummary")}>
                 <p className={resumeTextClass}>
                   {safeText(
                     draft.summary,
-                    "Add a short summary about your hospitality experience, strengths and career goal."
+                    t("resumeSummaryPlaceholder")
                   )}
                 </p>
-              </PreviewSection>
+              </PreviewSection> : null}
               <ResumeExperience draft={draft} />
               <ResumeEducation draft={draft} />
-              <PreviewSection title="Certification">
+              <ResumeAdditionalSections draft={draft} />
+              <PreviewSection title={t("certification")}>
                 <ChipList items={draft.certifications} compact />
               </PreviewSection>
             </main>
@@ -545,37 +595,38 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
       )}
 
       {isMinimal && (
-        <article className="resume-print-area mx-auto min-h-[760px] rounded-sm border border-gray-100 bg-white p-10 font-sans text-slate-800 shadow-inner">
+        <article className="resume-print-area mx-auto h-full overflow-hidden rounded-sm border border-gray-100 bg-white p-10 font-sans text-slate-800 shadow-inner">
           <header className="border-b-[4px] border-slate-950 pb-6">
             <h2 className="text-[30px] font-black uppercase leading-[1.05] tracking-tight text-slate-950">
-              {safeText(draft.name, "Your Name")}
+              {safeText(draft.name, t("yourName"))}
             </h2>
             <p className="mt-2 text-[13px] font-bold leading-snug text-slate-600">
-              {safeText(draft.headline, "Hospitality Professional")}
+              {safeText(draft.headline, t("hospitalityProfessional"))}
             </p>
             <p className={`mt-3 ${resumeMetaClass}`}>
               {metaJoin([draft.city, draft.phone, draft.email])}
             </p>
           </header>
           <main className="mt-7 space-y-6">
-            <PreviewSection title="Profile">
+            {draft.summary ? <PreviewSection title={t("profile")}>
               <p className={resumeTextClass}>
                 {safeText(
                   draft.summary,
-                  "Add a short summary about your hospitality experience, strengths and career goal."
+                  t("resumeSummaryPlaceholder")
                 )}
               </p>
-            </PreviewSection>
-            <PreviewSection title="Core Skills">
+            </PreviewSection> : null}
+            <PreviewSection title={t("coreSkills")}>
               <ChipList items={draft.skills} />
             </PreviewSection>
             <ResumeExperience draft={draft} />
             <ResumeEducation draft={draft} />
+            <ResumeAdditionalSections draft={draft} />
             <div className="grid gap-5 sm:grid-cols-2">
-              <PreviewSection title="Languages">
+              <PreviewSection title={t("languages")}>
                 <ChipList items={draft.languages} compact />
               </PreviewSection>
-              <PreviewSection title="Certifications">
+              <PreviewSection title={t("certifications")}>
                 <ChipList items={draft.certifications} compact />
               </PreviewSection>
             </div>
@@ -585,16 +636,16 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
 
       {!isClassic && !isMinimal && (
       <article
-        className={`resume-print-area min-h-[760px] overflow-hidden rounded-sm border border-gray-100 bg-white font-sans text-slate-800 shadow-inner ${
+        className={`resume-print-area h-full overflow-hidden rounded-sm border border-gray-100 bg-white font-sans text-slate-800 shadow-inner ${
           isCompact ? "p-8" : "p-0"
         }`}
       >
         {!isCompact && (
           <header className="border-b border-slate-200 bg-white p-8 text-slate-950">
             <div className="mb-5 h-1 w-28 rounded-full bg-slate-900" />
-            <h2 className="text-[28px] font-black leading-[1.05] tracking-tight">{safeText(draft.name, "Your Name")}</h2>
+            <h2 className="text-[28px] font-black leading-[1.05] tracking-tight">{safeText(draft.name, t("yourName"))}</h2>
             <p className="mt-1.5 text-[13px] font-semibold leading-snug text-slate-700">
-              {safeText(draft.headline, "Hospitality Professional")}
+              {safeText(draft.headline, t("hospitalityProfessional"))}
             </p>
             <p className="mt-4 text-[10.5px] font-medium leading-[1.45] text-slate-500">
               {metaJoin([draft.city, draft.phone, draft.email])}
@@ -605,10 +656,10 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
         {isCompact && (
           <header className="border-b border-gray-200 pb-5">
             <h2 className="text-[28px] font-black leading-[1.05] tracking-tight text-slate-950">
-              {safeText(draft.name, "Your Name")}
+              {safeText(draft.name, t("yourName"))}
             </h2>
             <p className="mt-1.5 text-[13px] font-bold leading-snug text-slate-700">
-              {safeText(draft.headline, "Hospitality Professional")}
+              {safeText(draft.headline, t("hospitalityProfessional"))}
             </p>
             <p className={`mt-2 ${resumeMetaClass}`}>
               {metaJoin([draft.city, draft.phone, draft.email])}
@@ -619,30 +670,30 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
         <div className={isModern ? "grid gap-0 md:grid-cols-[0.78fr_1.22fr]" : "space-y-6 p-8"}>
           {isModern && (
             <aside className="space-y-6 bg-slate-50 p-7">
-              <PreviewSection title="Skills">
+              <PreviewSection title={t("skills")}>
                 <ChipList items={draft.skills} />
               </PreviewSection>
-              <PreviewSection title="Languages">
+              <PreviewSection title={t("languages")}>
                 <ChipList items={draft.languages} />
               </PreviewSection>
-              <PreviewSection title="Certifications">
+              <PreviewSection title={t("certifications")}>
                 <ChipList items={draft.certifications} />
               </PreviewSection>
             </aside>
           )}
 
           <main className={isModern ? "space-y-6 p-7" : "space-y-6"}>
-            <PreviewSection title="Professional Summary">
+            {draft.summary ? <PreviewSection title={t("professionalSummary")}>
               <p className={resumeTextClass}>
                 {safeText(
                   draft.summary,
-                  "Add a short summary about your hospitality experience, strengths and career goal."
+                  t("resumeSummaryPlaceholder")
                 )}
               </p>
-            </PreviewSection>
+            </PreviewSection> : null}
 
             {!isModern && (
-              <PreviewSection title="Core Skills">
+              <PreviewSection title={t("coreSkills")}>
                 <ChipList items={draft.skills} />
               </PreviewSection>
             )}
@@ -650,13 +701,14 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
             <ResumeExperience draft={draft} />
 
             <ResumeEducation draft={draft} />
+            <ResumeAdditionalSections draft={draft} />
 
             {!isModern && (
               <div className="grid gap-4 sm:grid-cols-2">
-                <PreviewSection title="Languages">
+                <PreviewSection title={t("languages")}>
                   <ChipList items={draft.languages} />
                 </PreviewSection>
-                <PreviewSection title="Certifications">
+                <PreviewSection title={t("certifications")}>
                   <ChipList items={draft.certifications} />
                 </PreviewSection>
               </div>
@@ -665,6 +717,9 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
         </div>
       </article>
       )}
+      </div>
+      ))}
+      </div>
       </div>
       </div>
       </div>
@@ -676,7 +731,7 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
         className="fixed inset-0 z-[2147483647] flex items-center justify-center overflow-hidden bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6"
         role="dialog"
         aria-modal="true"
-        aria-label="Full resume preview"
+        aria-label={t("fullResumePreview")}
         onMouseDown={() => setExpanded(false)}
       >
         {previewPanel}
@@ -689,22 +744,25 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
 }
 
 function ResumeExperience({ draft }) {
+  const { t } = useCandidateLanguage();
+  const entries = draft.experience.filter((item) => item.title || item.company || item.description);
+  if (!entries.length) return null;
   return (
-    <PreviewSection title="Work Experience">
+    <PreviewSection title={t("workExperience")}>
       <div className="space-y-4">
-        {draft.experience.map((item, index) => (
+        {entries.map((item, index) => (
           <div
             key={`${item.title}-${index}`}
             className="border-l-2 border-slate-300 pl-4"
           >
             <p className={resumeRoleClass}>
-              {safeText(item.title, "Job Title")}
+              {safeText(item.title, t("jobTitle"))}
             </p>
             <p className={`mt-0.5 ${resumeMetaClass}`}>
               {metaJoin([item.company, item.city, formatExperienceDateRange(item)])}
             </p>
             <p className={`mt-2 ${resumeTextClass}`}>
-              {safeText(item.description, "Add your key responsibilities and achievements.")}
+              {safeText(item.description, t("keyResponsibilitiesPlaceholder"))}
             </p>
           </div>
         ))}
@@ -714,13 +772,16 @@ function ResumeExperience({ draft }) {
 }
 
 function ResumeEducation({ draft }) {
+  const { t } = useCandidateLanguage();
+  const entries = draft.education.filter((item) => item.course || item.institute);
+  if (!entries.length) return null;
   return (
-    <PreviewSection title="Education">
+    <PreviewSection title={t("education")}>
       <div className="space-y-3.5">
-        {draft.education.map((item, index) => (
+        {entries.map((item, index) => (
           <div key={`${item.course}-${index}`}>
             <p className={resumeRoleClass}>
-              {safeText(item.course, "Course / Qualification")}
+              {safeText(item.course, t("courseQualification"))}
             </p>
             <p className={`mt-0.5 ${resumeMetaClass}`}>
               {metaJoin([item.institute, item.city, item.year])}
@@ -732,11 +793,39 @@ function ResumeEducation({ draft }) {
   );
 }
 
+function ResumeAdditionalSections({ draft }) {
+  const internships = draft.internships.filter((item) => item.title || item.company || item.description);
+  const projects = draft.projects.filter((item) => item.name || item.description);
+  return (
+    <>
+      {internships.length ? <PreviewSection title="Internships"><div className="space-y-4">{internships.map((item, index) => <div key={`${item.title}-${index}`} className="break-inside-avoid border-l-2 border-slate-300 pl-4"><p className={resumeRoleClass}>{item.title}</p><p className={resumeMetaClass}>{metaJoin([item.company, item.department, item.city, formatExperienceDateRange(item)])}</p><p className={`mt-2 ${resumeTextClass}`}>{item.description}</p>{item.skills?.length ? <p className={`mt-1 ${resumeTextClass}`}>Skills: {item.skills.join(", ")}</p> : null}</div>)}</div></PreviewSection> : null}
+      {projects.length ? <PreviewSection title="Projects"><div className="space-y-4">{projects.map((item, index) => <div key={`${item.name}-${index}`} className="break-inside-avoid"><p className={resumeRoleClass}>{item.name}</p><p className={resumeMetaClass}>{metaJoin([item.role, item.date, (item.skills || []).join(", ")])}</p><p className={`mt-2 ${resumeTextClass}`}>{item.description}</p></div>)}</div></PreviewSection> : null}
+      {draft.training.length ? <PreviewSection title="Training"><ChipList items={draft.training} /></PreviewSection> : null}
+      {draft.achievements.length ? <PreviewSection title="Achievements"><ChipList items={draft.achievements} /></PreviewSection> : null}
+      {draft.extracurricularActivities.length ? <PreviewSection title="Activities"><ChipList items={draft.extracurricularActivities} /></PreviewSection> : null}
+    </>
+  );
+}
+
 function PreviewSection({ title, children }) {
+  const { t } = useCandidateLanguage();
+  const titleKey = {
+    "Personal Info": "personalInfo",
+    Skills: "keySkills",
+    "Core Skills": "coreSkills",
+    Languages: "language",
+    "Profile Summary": "profileSummary",
+    "Professional Summary": "professionalSummary",
+    Profile: "profile",
+    Certification: "certification",
+    Certifications: "certificationsComma",
+    "Work Experience": "workExperience",
+    Education: "education",
+  }[title];
   return (
     <section>
       <h4 className="mb-2.5 border-b border-slate-200 pb-1.5 text-[10.5px] font-black uppercase leading-none tracking-[0.16em] text-slate-700">
-        {title}
+        {titleKey ? t(titleKey) : title}
       </h4>
       {children}
     </section>
@@ -744,7 +833,8 @@ function PreviewSection({ title, children }) {
 }
 
 function ChipList({ items, compact = false }) {
-  const list = Array.isArray(items) && items.length ? items : ["Add details"];
+  const list = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (!list.length) return null;
   return (
     <div className="flex flex-wrap gap-1.5">
       {list.map((item) => (
@@ -803,14 +893,17 @@ function ResumePrintStyles() {
 }
 
 export default function CandidateResumePage() {
-  const { t } = useCandidateLanguage();
+  const { t, language, localeHref } = useCandidateLanguage();
   const fileInputRef = useRef(null);
   const suggestionTimersRef = useRef({});
   const [resume, setResume] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [atsBusy, setAtsBusy] = useState(false);
   const [printBusy, setPrintBusy] = useState(false);
+  const [saveBusy, setSaveBusy] = useState(false);
+  const [saveState, setSaveState] = useState("loading");
   const [atsResult, setAtsResult] = useState(null);
   const [message, setMessage] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState("classic");
@@ -818,6 +911,7 @@ export default function CandidateResumePage() {
   const [activePlan, setActivePlan] = useState(null);
   const [aiProcessingConsent, setAiProcessingConsent] = useState(false);
   const [printAllowance, setPrintAllowance] = useState({ limit: 0, used: 0, remaining: 0 });
+  const [aiAllowance, setAiAllowance] = useState({ limit: 3, used: 0, remaining: 3 });
   const [suggestions, setSuggestions] = useState({
     roles: [],
     cities: [],
@@ -880,25 +974,41 @@ export default function CandidateResumePage() {
       draft.email || draft.phone,
       draft.summary,
       draft.skills.length,
-      draft.experience.some((item) => item.title || item.company),
+      draft.experience.some((item) => item.title || item.company) ||
+        draft.internships.some((item) => item.title || item.company) ||
+        draft.projects.some((item) => item.name || item.description),
       draft.education.some((item) => item.course || item.institute),
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   }, [draft]);
 
-  const updateDraft = (field, value) =>
+  const updateDraft = (field, value) => {
+    setSaveState("dirty");
     setDraft((current) => ({ ...current, [field]: value }));
+  };
 
-  const updateArrayItem = (field, index, key, value) =>
+  const updateArrayItem = (field, index, key, value) => {
+    setSaveState("dirty");
     setDraft((current) => ({
       ...current,
       [field]: current[field].map((item, itemIndex) =>
         itemIndex === index ? { ...item, [key]: value } : item
       ),
     }));
+  };
 
-  const addArrayItem = (field, value) =>
+  const addArrayItem = (field, value) => {
+    setSaveState("dirty");
     setDraft((current) => ({ ...current, [field]: [...current[field], value] }));
+  };
+
+  const removeArrayItem = (field, index) => {
+    setSaveState("dirty");
+    setDraft((current) => ({
+      ...current,
+      [field]: current[field].filter((_, itemIndex) => itemIndex !== index),
+    }));
+  };
 
   const loadResume = async () => {
     const [resumeResponse, profileResponse] =
@@ -914,23 +1024,39 @@ export default function CandidateResumePage() {
       setResume(
         resumeResult.data?.resume?.originalName ? resumeResult.data.resume : null
       );
+      const studio = resumeResult.data?.studio;
+      if (studio?.data) {
+        setDraft({ ...emptyDraft, ...studio.data });
+        setSelectedTemplate(studio.templateId || "classic");
+        setSaveState("saved");
+      }
+      const pdfUsage = resumeResult.data?.usage?.pdf || {};
+      setPrintAllowance({
+        limit: pdfUsage.limit,
+        used: pdfUsage.used || 0,
+        remaining: pdfUsage.limit === null ? Number.POSITIVE_INFINITY : pdfUsage.remaining || 0,
+      });
+      const aiUsage = resumeResult.data?.usage?.ai || {};
+      setAiAllowance({ limit: aiUsage.limit, used: aiUsage.used || 0, remaining: aiUsage.limit === null ? Number.POSITIVE_INFINITY : aiUsage.remaining || 0 });
     }
     if (profileResponse.ok && profileResult.data?.candidate) {
-      setDraft(buildDraftFromCandidate(profileResult.data.candidate));
+      if (!resumeResult.data?.studio?.data) {
+        setDraft(buildDraftFromCandidate(profileResult.data.candidate));
+        setSaveState("dirty");
+      }
       setActivePlan(profileResult.data.candidate.activePlan || null);
       setAiProcessingConsent(
         Boolean(profileResult.data.candidate.aiProcessing?.consentCurrent)
       );
-      setPrintAllowance(profileResult.data.candidate.resumePrintAllowance || { limit: 0, used: 0, remaining: 0 });
     }
   };
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadResume().catch(() => setMessage("Unable to load resume information."));
+      loadResume().catch(() => setMessage(t("resumeInformationLoadError")));
     }, 0);
     return () => clearTimeout(timer);
-  }, []);
+  }, [t]);
 
   const uploadResume = async (file) => {
     if (!file) return;
@@ -944,11 +1070,12 @@ export default function CandidateResumePage() {
         method: "POST",
         body: formData,
       });
-      const result = await readApiJson(response, "Resume upload failed.");
+      const result = await readApiJson(response, t("resumeUploadFailed"));
       setResume(result.data?.resume || null);
-      setMessage(result.message || "Resume uploaded successfully.");
+      setImportPreview(result.data?.importPreview?.draft || null);
+      setMessage(result.message || t("resumeUploadedSuccessfully"));
     } catch (error) {
-      setMessage(getFriendlyErrorMessage(error, "Resume upload failed."));
+      setMessage(getFriendlyErrorMessage(error, t("resumeUploadFailed")));
     } finally {
       setBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -963,7 +1090,7 @@ export default function CandidateResumePage() {
 
   const generateWithAi = async () => {
     if (!aiProcessingConsent) {
-      setMessage("Enable third-party AI processing in Candidate Settings before generating an AI resume draft.");
+      setMessage(t("enableAiProcessing"));
       return;
     }
 
@@ -981,18 +1108,36 @@ export default function CandidateResumePage() {
       });
       const result = await readApiJson(
         response,
-        "AI Resume Pro is temporarily unavailable."
+        t("aiResumeUnavailable")
       );
-      setDraft((current) => ({
-        ...current,
-        ...result.data?.resumeDraft,
-      }));
-      setMessage("AI Resume Pro improved your draft. Review before downloading.");
+      setDraft((current) => {
+        const generated = result.data?.resumeDraft || {};
+        const preserveEntryMetadata = (field) => (generated[field] || []).map((item, index) => ({
+          ...(current[field]?.[index] || {}),
+          ...item,
+          startDate: current[field]?.[index]?.startDate || item.startDate || "",
+          endDate: current[field]?.[index]?.endDate || item.endDate || "",
+          currentlyWorking: Boolean(current[field]?.[index]?.currentlyWorking),
+          achievements: current[field]?.[index]?.achievements || item.achievements || [],
+        }));
+        return {
+          ...current,
+          ...generated,
+          experience: preserveEntryMetadata("experience"),
+          internships: preserveEntryMetadata("internships"),
+          projects: (generated.projects || []).map((item, index) => ({ ...(current.projects?.[index] || {}), ...item, achievements: current.projects?.[index]?.achievements || [] })),
+        };
+      });
+      if (result.data?.usage) {
+        setAiAllowance((current) => ({ ...current, ...result.data.usage }));
+      }
+      setSaveState("dirty");
+      setMessage(t("aiResumeImproved"));
     } catch (error) {
       setMessage(
         getFriendlyErrorMessage(
           error,
-          "AI Resume Pro is temporarily unavailable."
+          t("aiResumeUnavailable")
         )
       );
     } finally {
@@ -1003,10 +1148,11 @@ export default function CandidateResumePage() {
   const scoreResume = async () => {
     setAtsBusy(true); setMessage("");
     try {
+      if (saveState !== "saved" && !(await saveResume())) return;
       const response = await apiFetch("/candidate/resume/ats-score", { method: "POST", body: JSON.stringify({ resumeData: draft, targetRole: aiOptions.targetRole || draft.headline }) });
       const result = await readApiJson(response, "Unable to score this resume.");
       setAtsResult(result.data || null);
-    } catch (error) { setMessage(getFriendlyErrorMessage(error, "Unable to score this resume.")); }
+    } catch (error) { setMessage(getFriendlyErrorMessage(error, t("resumeScoreError"))); }
     finally { setAtsBusy(false); }
   };
 
@@ -1017,33 +1163,71 @@ export default function CandidateResumePage() {
       return;
     }
     setSelectedTemplate(template.id);
+    setSaveState("dirty");
     setMessage("");
+  };
+
+  const saveResume = async () => {
+    setSaveBusy(true);
+    setMessage("");
+    try {
+      const response = await apiFetch("/candidate/resume/studio", {
+        method: "PUT",
+        body: JSON.stringify({ templateId: selectedTemplate, status: completionScore >= 70 ? "completed" : "draft", data: draft }),
+      });
+      const result = await readApiJson(response, "Unable to save your resume.");
+      setSaveState("saved");
+      setMessage(result.message || "Resume saved.");
+      return true;
+    } catch (error) {
+      setSaveState("error");
+      setMessage(getFriendlyErrorMessage(error, "Unable to save your resume."));
+      return false;
+    } finally {
+      setSaveBusy(false);
+    }
+  };
+
+  const applyImportedResume = () => {
+    if (!importPreview) return;
+    const hasExisting = completionScore > 20;
+    if (hasExisting && !window.confirm("Replace the current Resume Studio fields with the reviewed imported details?")) return;
+    setDraft({ ...emptyDraft, ...importPreview });
+    setImportPreview(null);
+    setSaveState("dirty");
+    setMessage("Imported details applied. Review every field, then save your resume.");
   };
 
   const printResume = async () => {
     setPrintBusy(true);
     setMessage("");
     try {
-      const response = await apiFetch("/candidate/resume/print-authorize", {
-        method: "POST",
-        body: JSON.stringify({ templateId: selectedTemplate }),
-      });
-      const result = await readApiJson(response, "Unable to authorize this PDF print.");
-      setPrintAllowance(result.data?.allowance || printAllowance);
-      window.print();
+      if (saveState !== "saved" && !(await saveResume())) return;
+      const response = await apiFetch("/candidate/resume/studio/download", { method: "POST" });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.message || "Unable to prepare this PDF.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${String(draft.name || "candidate").trim().replace(/[^\p{L}\p{N}-]+/gu, "-") || "candidate"}-resume.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+      setPrintAllowance((current) => ({ ...current, used: current.used + 1, remaining: Number.isFinite(current.remaining) ? Math.max(0, current.remaining - 1) : current.remaining }));
     } catch (error) {
-      setMessage(getFriendlyErrorMessage(error, "Unable to print this resume."));
+      setMessage(getFriendlyErrorMessage(error, t("resumePrintError")));
     } finally {
       setPrintBusy(false);
     }
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <ResumePrintStyles />
-      <section className="relative overflow-hidden rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
-        <div className="absolute -right-20 -top-20 h-56 w-56 rounded-full bg-orange-100/60 blur-3xl" />
-        <div className="relative z-10 flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <section className="border-b border-slate-200 pb-7">
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F97316]">
               <Sparkles size={16} />
@@ -1053,15 +1237,22 @@ export default function CandidateResumePage() {
               {t("resumeHeroTitle")}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-              Choose a free template, edit your details, preview instantly, or
-              use AI Resume Pro to improve your resume wording.
+              {t("resumeHeroText")}
             </p>
           </div>
-          <div className="rounded-2xl bg-orange-50 px-5 py-4 text-sm">
+          <div className="rounded-2xl border border-orange-200 bg-orange-50 px-5 py-4 text-sm">
             <p className="font-black text-[#F97316]">{completionScore}% {t("ready")}</p>
             <p className="mt-1 text-xs font-medium text-gray-500">
               {t("resumeReadyText")}
             </p>
+            <div className="mt-3 flex items-center gap-3">
+              <span className="text-xs font-bold text-slate-600">
+                {saveState === "saved" ? "Resume saved ✓" : saveState === "error" ? "Save failed" : "Unsaved changes"}
+              </span>
+              <button type="button" onClick={saveResume} disabled={saveBusy || saveState === "saved"} className="rounded-lg bg-[#F97316] px-3 py-2 text-xs font-black text-white disabled:opacity-50">
+                {saveBusy ? "Saving..." : "Save resume"}
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -1122,30 +1313,36 @@ export default function CandidateResumePage() {
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <Field label={t("fullName")} value={draft.name} onChange={(value) => updateDraft("name", value)} placeholder="Rahul Sharma" />
-              <Field label={t("headline")} value={draft.headline} suggestions={suggestions.roles} onFocus={() => requestSuggestions("roles", "job_role", draft.headline)} onChange={(value) => { updateDraft("headline", value); requestSuggestions("roles", "job_role", value); }} placeholder="Search or enter your role" />
-              <Field label={t("city")} value={draft.city} suggestions={suggestions.cities} onFocus={() => requestSuggestions("cities", "city", draft.city)} onChange={(value) => { updateDraft("city", value); requestSuggestions("cities", "city", value); }} placeholder="Search or enter your city" />
+              <Field label={t("headline")} value={draft.headline} suggestions={suggestions.roles} onFocus={() => requestSuggestions("roles", "job_role", draft.headline)} onChange={(value) => { updateDraft("headline", value); requestSuggestions("roles", "job_role", value); }} placeholder={t("searchRole")} />
+              <Field label={t("city")} value={draft.city} suggestions={suggestions.cities} onFocus={() => requestSuggestions("cities", "city", draft.city)} onChange={(value) => { updateDraft("city", value); requestSuggestions("cities", "city", value); }} placeholder={t("searchCity")} />
               <Field label={t("phone")} value={draft.phone} onChange={(value) => updateDraft("phone", value)} placeholder="+91 98765 43210" />
               <Field label={t("email")} value={draft.email} onChange={(value) => updateDraft("email", value)} placeholder="you@example.com" />
-              <Field label={t("skillsComma")} value={joinCsv(draft.skills)} onChange={(value) => updateDraft("skills", splitCsv(value))} placeholder="Food prep, Tandoor, Hygiene" />
+              <Field label={t("skillsComma")} value={joinCsv(draft.skills)} onChange={(value) => updateDraft("skills", splitCsv(value))} placeholder={t("skillsPlaceholder")} />
               <div className="md:col-span-2">
-                <Field label={t("professionalSummary")} value={draft.summary} onChange={(value) => updateDraft("summary", value)} placeholder="Write 3-4 lines about your experience and strengths." textarea />
+                <Field label={t("professionalSummary")} value={draft.summary} onChange={(value) => updateDraft("summary", value)} placeholder={t("summaryPlaceholder")} textarea />
               </div>
-              <Field label={t("languagesComma")} value={joinCsv(draft.languages)} onChange={(value) => updateDraft("languages", splitCsv(value))} placeholder="Hindi, English" />
-              <Field label={t("certificationsComma")} value={joinCsv(draft.certifications)} onChange={(value) => updateDraft("certifications", splitCsv(value))} placeholder="FSSAI, Food Safety" />
+              <Field label={t("languagesComma")} value={joinCsv(draft.languages)} onChange={(value) => updateDraft("languages", splitCsv(value))} placeholder={t("languagesPlaceholder")} />
+              <Field label={t("certificationsComma")} value={joinCsv(draft.certifications)} onChange={(value) => updateDraft("certifications", splitCsv(value))} placeholder={t("certificationsPlaceholder")} />
             </div>
           </section>
 
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <details className="group rounded-2xl border border-slate-200 bg-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
+              <span><span className="block text-lg">{t("experienceEducation")}</span><span className="mt-1 block text-sm font-normal text-slate-500">{t("experienceEducationHelp")}</span></span>
+              <span aria-hidden="true" className="text-xl text-orange-600 transition group-open:rotate-45">+</span>
+            </summary>
+            <div className="space-y-5 border-t border-slate-200 p-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="text-xl font-bold text-[#1F2937]">{t("experience")}</h2>
             <div className="mt-5 space-y-5">
               {draft.experience.map((item, index) => (
                 <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Field label={t("role")} value={item.title} suggestions={suggestions.roles} onFocus={() => requestSuggestions("roles", "job_role", item.title)} onChange={(value) => { updateArrayItem("experience", index, "title", value); requestSuggestions("roles", "job_role", value); }} placeholder="Search or enter your role" />
-                    <Field label={t("company")} value={item.company} suggestions={suggestions.companies} onFocus={() => requestSuggestions("companies", "company", item.company)} onChange={(value) => { updateArrayItem("experience", index, "company", value); requestSuggestions("companies", "company", value); }} placeholder="Search or enter a company" />
-                    <Field label={t("city")} value={item.city} suggestions={suggestions.cities} onFocus={() => requestSuggestions("cities", "city", item.city)} onChange={(value) => { updateArrayItem("experience", index, "city", value); requestSuggestions("cities", "city", value); }} placeholder="Search or enter a city" />
+                    <Field label={t("role")} value={item.title} suggestions={suggestions.roles} onFocus={() => requestSuggestions("roles", "job_role", item.title)} onChange={(value) => { updateArrayItem("experience", index, "title", value); requestSuggestions("roles", "job_role", value); }} placeholder={t("searchRole")} />
+                    <Field label={t("company")} value={item.company} suggestions={suggestions.companies} onFocus={() => requestSuggestions("companies", "company", item.company)} onChange={(value) => { updateArrayItem("experience", index, "company", value); requestSuggestions("companies", "company", value); }} placeholder={t("searchCompany")} />
+                    <Field label={t("city")} value={item.city} suggestions={suggestions.cities} onFocus={() => requestSuggestions("cities", "city", item.city)} onChange={(value) => { updateArrayItem("experience", index, "city", value); requestSuggestions("cities", "city", value); }} placeholder={t("searchCity")} />
                     <Field
-                      label="Start date"
+                      label={t("startDate")}
                       type="date"
                       value={item.startDate || ""}
                       max={new Date().toISOString().slice(0, 10)}
@@ -1157,7 +1354,7 @@ export default function CandidateResumePage() {
                       }}
                     />
                     <Field
-                      label="End date"
+                      label={t("endDate")}
                       type="date"
                       value={item.endDate || ""}
                       min={item.startDate || undefined}
@@ -1176,10 +1373,10 @@ export default function CandidateResumePage() {
                         }}
                         className="h-4 w-4 rounded border-orange-200 accent-[#F97316]"
                       />
-                      Currently working here
+                      {t("currentlyWorkingHere")}
                     </label>
                     <div className="md:col-span-2">
-                      <Field label={t("responsibilities")} value={item.description} onChange={(value) => updateArrayItem("experience", index, "description", value)} placeholder="Prepared mise en place, supported live kitchen operations..." textarea />
+                      <Field label={t("responsibilities")} value={item.description} onChange={(value) => updateArrayItem("experience", index, "description", value)} placeholder={t("responsibilityExample")} textarea />
                     </div>
                   </div>
                 </div>
@@ -1194,15 +1391,39 @@ export default function CandidateResumePage() {
             </button>
           </section>
 
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="text-xl font-bold text-[#1F2937]">Internships</h2>
+            <p className="mt-1 text-sm text-gray-500">Add hotel, academic, culinary, volunteer, or training internships. Professional experience is optional.</p>
+            <div className="mt-5 space-y-5">
+              {draft.internships.map((item, index) => (
+                <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
+                  <div className="mb-3 flex justify-end"><button type="button" onClick={() => removeArrayItem("internships", index)} className="text-xs font-bold text-red-600">Remove internship</button></div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Field label="Role" value={item.title} onChange={(value) => updateArrayItem("internships", index, "title", value)} placeholder="Front Office Intern" />
+                    <Field label="Hotel / organization" value={item.company} onChange={(value) => updateArrayItem("internships", index, "company", value)} placeholder="Organization name" />
+                    <Field label="Department" value={item.department || ""} onChange={(value) => updateArrayItem("internships", index, "department", value)} placeholder="Front Office, Culinary, F&B Service" />
+                    <Field label={t("city")} value={item.city} onChange={(value) => updateArrayItem("internships", index, "city", value)} placeholder={t("searchCity")} />
+                    <Field label={t("startDate")} type="date" value={item.startDate || ""} onChange={(value) => updateArrayItem("internships", index, "startDate", value)} />
+                    <Field label={t("endDate")} type="date" value={item.endDate || ""} disabled={Boolean(item.currentlyWorking)} onChange={(value) => updateArrayItem("internships", index, "endDate", value)} />
+                    <label className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" checked={Boolean(item.currentlyWorking)} onChange={(event) => updateArrayItem("internships", index, "currentlyWorking", event.target.checked)} />Currently working here</label>
+                    <div className="md:col-span-2"><Field label="Responsibilities and achievements" value={item.description} onChange={(value) => updateArrayItem("internships", index, "description", value)} textarea placeholder="Describe only work you actually performed." /></div>
+                    <div className="md:col-span-2"><Field label="Skills learned (comma separated)" value={joinCsv(item.skills)} onChange={(value) => updateArrayItem("internships", index, "skills", splitCsv(value))} placeholder="Guest relations, food production, communication" /></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => addArrayItem("internships", { title: "", company: "", department: "", city: "", startDate: "", endDate: "", currentlyWorking: false, description: "", achievements: [], skills: [] })} className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50">Add internship</button>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="text-xl font-bold text-[#1F2937]">{t("education")}</h2>
             <div className="mt-5 space-y-5">
               {draft.education.map((item, index) => (
                 <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Field label={t("course")} value={item.course} onChange={(value) => updateArrayItem("education", index, "course", value)} placeholder="Diploma in Hotel Management" />
-                    <Field label={t("institute")} value={item.institute} suggestions={suggestions.institutes} onFocus={() => requestSuggestions("institutes", "institute", item.institute)} onChange={(value) => { updateArrayItem("education", index, "institute", value); requestSuggestions("institutes", "institute", value); }} placeholder="Search or enter an institute" />
-                    <Field label={t("city")} value={item.city} suggestions={suggestions.cities} onFocus={() => requestSuggestions("cities", "city", item.city)} onChange={(value) => { updateArrayItem("education", index, "city", value); requestSuggestions("cities", "city", value); }} placeholder="Search or enter a city" />
+                    <Field label={t("course")} value={item.course} onChange={(value) => updateArrayItem("education", index, "course", value)} placeholder={t("diplomaPlaceholder")} />
+                    <Field label={t("institute")} value={item.institute} suggestions={suggestions.institutes} onFocus={() => requestSuggestions("institutes", "institute", item.institute)} onChange={(value) => { updateArrayItem("education", index, "institute", value); requestSuggestions("institutes", "institute", value); }} placeholder={t("searchInstitute")} />
+                    <Field label={t("city")} value={item.city} suggestions={suggestions.cities} onFocus={() => requestSuggestions("cities", "city", item.city)} onChange={(value) => { updateArrayItem("education", index, "city", value); requestSuggestions("cities", "city", value); }} placeholder={t("searchCity")} />
                     <Field label={t("year")} value={item.year} onChange={(value) => updateArrayItem("education", index, "year", value)} placeholder="2024" />
                   </div>
                 </div>
@@ -1217,51 +1438,79 @@ export default function CandidateResumePage() {
             </button>
           </section>
 
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black uppercase tracking-wide text-orange-600">ATS compatibility</p><h2 className="mt-1 text-xl font-black text-slate-950">Check resume structure and keywords</h2><p className="mt-1 text-sm text-slate-500">A transparent rubric checks contact details, summary, skills, experience, education and target-role keywords.</p></div><button type="button" onClick={scoreResume} disabled={atsBusy || !activePlan?.entitlements?.atsResumeScore} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-black text-white disabled:opacity-50">{atsBusy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}{atsBusy ? "Scoring..." : "Score resume"}</button></div>
-            {!activePlan?.entitlements?.atsResumeScore ? <p className="mt-4 text-sm text-amber-700">ATS scoring requires Pro or Premium. <Link href="/candidate/plans" className="font-black underline">Compare plans</Link></p> : null}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="text-xl font-bold text-[#1F2937]">Projects and student activities</h2>
+            <div className="mt-5 space-y-5">
+              {draft.projects.map((item, index) => (
+                <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
+                  <div className="mb-3 flex justify-end"><button type="button" onClick={() => removeArrayItem("projects", index)} className="text-xs font-bold text-red-600">Remove project</button></div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <Field label="Project name" value={item.name} onChange={(value) => updateArrayItem("projects", index, "name", value)} placeholder="Academic or practical project" />
+                    <Field label="Your role" value={item.role} onChange={(value) => updateArrayItem("projects", index, "role", value)} placeholder="Team lead, researcher, contributor" />
+                    <Field label="Date / year" value={item.date} onChange={(value) => updateArrayItem("projects", index, "date", value)} placeholder="2025" />
+                    <Field label="Skills used (comma separated)" value={joinCsv(item.skills)} onChange={(value) => updateArrayItem("projects", index, "skills", splitCsv(value))} placeholder="Guest relations, MS Office" />
+                    <div className="md:col-span-2"><Field label="Description and result" value={item.description} onChange={(value) => updateArrayItem("projects", index, "description", value)} textarea placeholder="Explain the project truthfully and concisely." /></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button type="button" onClick={() => addArrayItem("projects", { name: "", role: "", description: "", skills: [], date: "", achievements: [] })} className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50">Add project</button>
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              <Field label="Training (comma separated)" value={joinCsv(draft.training)} onChange={(value) => updateDraft("training", splitCsv(value))} placeholder="Industrial training, food safety training" />
+              <Field label="Achievements (comma separated)" value={joinCsv(draft.achievements)} onChange={(value) => updateDraft("achievements", splitCsv(value))} placeholder="Awards or verified achievements" />
+              <div className="md:col-span-2"><Field label="Extracurricular activities (comma separated)" value={joinCsv(draft.extracurricularActivities)} onChange={(value) => updateDraft("extracurricularActivities", splitCsv(value))} placeholder="Volunteer work, clubs, competitions" /></div>
+            </div>
+          </section>
+            </div>
+          </details>
+
+          <details className="group rounded-2xl border border-slate-200 bg-white">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
+              <span><span className="block text-lg">{t("improveResume")}</span><span className="mt-1 block text-sm font-normal text-slate-500">{t("improveResumeHelp")}</span></span>
+              <span aria-hidden="true" className="text-xl text-orange-600 transition group-open:rotate-45">+</span>
+            </summary>
+            <div className="space-y-5 border-t border-slate-200 p-5">
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black uppercase tracking-wide text-orange-600">{t("atsCompatibility")}</p><h2 className="mt-1 text-xl font-black text-slate-950">{t("checkResumeKeywords")}</h2><p className="mt-1 text-sm text-slate-500">{t("atsRubricText")}</p></div><button type="button" onClick={scoreResume} disabled={atsBusy || !activePlan?.entitlements?.atsResumeScore} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-black text-white disabled:opacity-50">{atsBusy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}{atsBusy ? t("scoring") : t("scoreResume")}</button></div>
+            {!activePlan?.entitlements?.atsResumeScore ? <p className="mt-4 text-sm text-amber-700">{t("atsPlanRequired")} <Link href={localeHref("/candidate/plans")} className="font-black underline">{t("comparePlans")}</Link></p> : null}
             {atsResult ? <div className="mt-5 rounded-2xl bg-slate-50 p-5"><p className="text-3xl font-black text-slate-950">{atsResult.score}/100</p><ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">{(atsResult.recommendations || []).map((item) => <li key={item}>{item}</li>)}</ul></div> : null}
           </section>
 
-          <section className="overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-sm">
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="bg-gradient-to-br from-[#111827] via-[#1F2937] to-[#F97316] p-6 text-white">
               <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-black uppercase tracking-wide">
                 <Bot size={15} />
-                AI Resume Pro
+                {t("aiResumePro")}
               </p>
-              <h2 className="mt-4 text-2xl font-black">Let AI improve your resume</h2>
+              <h2 className="mt-4 text-2xl font-black">{t("improveResumeAi")}</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-white/80">
-                Pro users can generate ATS-friendly summary, polished bullet points,
-                stronger skills and recruiter-ready wording from their profile.
+                {t("aiResumeDescription")}
               </p>
             </div>
             <div className="grid gap-4 p-6 md:grid-cols-[1fr_1fr_auto] md:items-end">
-              <Field label="Target role" value={aiOptions.targetRole} suggestions={suggestions.roles} onFocus={() => requestSuggestions("roles", "job_role", aiOptions.targetRole)} onChange={(value) => { setAiOptions((current) => ({ ...current, targetRole: value })); requestSuggestions("roles", "job_role", value); }} placeholder="Search or enter a target role" />
-              <Field label="Tone" value={aiOptions.tone} onChange={(value) => setAiOptions((current) => ({ ...current, tone: value }))} placeholder="professional" />
+              <Field label={t("targetRole")} value={aiOptions.targetRole} suggestions={suggestions.roles} onFocus={() => requestSuggestions("roles", "job_role", aiOptions.targetRole)} onChange={(value) => { setAiOptions((current) => ({ ...current, targetRole: value })); requestSuggestions("roles", "job_role", value); }} placeholder={t("searchTargetRole")} />
+              <Field label={t("tone")} value={aiOptions.tone} onChange={(value) => setAiOptions((current) => ({ ...current, tone: value }))} placeholder={t("professionalTone")} />
               <button
                 type="button"
                 onClick={generateWithAi}
-                disabled={aiBusy || !activePlan?.entitlements?.aiResumeBuilder || !aiProcessingConsent}
+                disabled={aiBusy || !aiProcessingConsent || aiAllowance.remaining <= 0}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F97316] px-6 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"
               >
                 {aiBusy ? <Loader2 size={17} className="animate-spin" /> : <WandSparkles size={17} />}
-                {aiBusy ? "Generating..." : activePlan?.entitlements?.aiResumeBuilder ? "Generate with AI" : "Upgrade for AI"}
+                {aiBusy ? t("generating") : aiAllowance.remaining <= 0 ? "Daily limit reached" : t("generateWithAi")}
               </button>
             </div>
-            {activePlan?.entitlements?.aiResumeBuilder && !aiProcessingConsent ? (
+            <p className="px-6 pb-3 text-sm font-semibold text-slate-600">AI generations: {aiAllowance.used} / {aiAllowance.limit === null ? "∞" : aiAllowance.limit} today</p>
+            {!aiProcessingConsent ? (
               <p className="px-6 pb-6 text-sm leading-6 text-violet-800">
-                AI Resume Pro sends your submitted resume and profile context to our configured third-party AI provider. Requests are blocked until you explicitly consent in{" "}
-                <Link href="/candidate/settings" className="font-black underline underline-offset-4">Candidate Settings</Link>.
-              </p>
-            ) : null}
-            {!activePlan?.entitlements?.aiResumeBuilder ? (
-              <p className="px-6 pb-6 text-sm text-slate-600">
-                AI Resume Builder is included with Pro and Premium. <Link href="/candidate/plans" className="font-bold text-orange-600 underline underline-offset-4">Compare plans</Link>
+                {t("aiConsentNeeded")}
               </p>
             ) : null}
           </section>
+            </div>
+          </details>
 
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <section className="rounded-2xl border border-slate-200 bg-white p-6">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
                 <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-orange-50 text-[#F97316]">
@@ -1273,23 +1522,27 @@ export default function CandidateResumePage() {
                   </h2>
                   <p className="mt-2 text-sm text-gray-500">
                     {resume
-                      ? `Uploaded on ${new Date(resume.uploadedAt).toLocaleDateString("en-IN")} • ${resume.fileType || "Document"} • ${formatSize(resume.size)}`
-                      : "Upload your existing PDF/DOC resume if you already have one."}
+                      ? t("uploadedResumeMeta", {
+                          date: new Date(resume.uploadedAt).toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN"),
+                          type: resume.fileType || t("document"),
+                          size: formatSize(resume.size),
+                        })
+                      : t("uploadExistingResume")}
                   </p>
                   <div className="mt-3 inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-600">
                     <ShieldCheck size={14} />
-                    Secure file validation enabled
+                    {t("secureFileValidation")}
                   </div>
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
                 <button type="button" onClick={openResume} disabled={!resume?.signedUrl} className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-50">
                   <Eye size={16} />
-                  Preview
+                  {t("preview")}
                 </button>
                 <button type="button" onClick={() => fileInputRef.current?.click()} disabled={busy} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F97316] px-5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-60">
                   <RefreshCw size={16} />
-                  {resume ? "Replace Resume" : "Upload Resume"}
+                  {resume ? t("replaceResume") : t("uploadResume")}
                 </button>
               </div>
             </div>
@@ -1297,10 +1550,23 @@ export default function CandidateResumePage() {
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.doc,.docx"
+              accept=".pdf,.docx"
               className="hidden"
               onChange={(event) => uploadResume(event.target.files?.[0])}
             />
+            {importPreview ? (
+              <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                <h3 className="font-black text-slate-900">Review imported details</h3>
+                <p className="mt-1 text-sm text-slate-600">Nothing has overwritten your Studio resume. Check the extracted summary below before applying it.</p>
+                <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                  <div><dt className="font-bold">Name</dt><dd>{importPreview.name || "Not detected"}</dd></div>
+                  <div><dt className="font-bold">Headline</dt><dd>{importPreview.headline || "Not detected"}</dd></div>
+                  <div><dt className="font-bold">Skills</dt><dd>{(importPreview.skills || []).join(", ") || "Not detected"}</dd></div>
+                  <div><dt className="font-bold">Sections</dt><dd>{(importPreview.experience || []).length} experience, {(importPreview.internships || []).length} internship, {(importPreview.education || []).length} education, {(importPreview.projects || []).length} project</dd></div>
+                </dl>
+                <div className="mt-4 flex gap-3"><button type="button" onClick={applyImportedResume} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-black text-white">Apply imported details</button><button type="button" onClick={() => setImportPreview(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Cancel</button></div>
+              </div>
+            ) : null}
             {message && (
               <p className="mt-5 rounded-2xl bg-orange-50 px-4 py-3 text-sm font-semibold text-gray-700">
                 {message}

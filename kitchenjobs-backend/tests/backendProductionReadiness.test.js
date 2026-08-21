@@ -149,6 +149,7 @@ const productionEnvironment = () => {
     CLAMAV_HOST: "clamav.internal",
     MALWARE_SCAN_REQUIRED: "true",
     GOOGLE_CLIENT_ID: "google-client.apps.googleusercontent.com",
+    GOOGLE_CLIENT_SECRET: "google-client-secret",
     GSTVERIFY_API_KEY: "gst-key",
     GSTVERIFY_API_URL: "https://gstverify.example/api/v1",
     COOKIE_SECURE: "true",
