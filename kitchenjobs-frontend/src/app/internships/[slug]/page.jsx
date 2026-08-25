@@ -273,19 +273,19 @@ export default function InternshipDetailsPage() {
     : internship.skills;
 
   return (
-    <main className="min-h-screen bg-[#F6FBFF]">
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-6">
-            <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex gap-4">
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
+    <main className="min-h-screen bg-[#F6FBFF] pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
+      <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
+          <div className="min-w-0 space-y-3 lg:space-y-6">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] lg:p-8">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-orange-100 bg-orange-50 sm:h-16 sm:w-16 sm:rounded-2xl">
                     <CompanyLogo src={internship.logo} name={internship.company} sizes="64px" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h1 className="heading-font text-3xl font-bold text-[#1F2937]">
+                      <h1 className="heading-font line-clamp-2 text-xl font-bold text-[#1F2937] sm:text-3xl">
                         {translateOpportunityText(internship.title, language)}
                       </h1>
                       {details.certificateProvided && (
@@ -297,12 +297,12 @@ export default function InternshipDetailsPage() {
                     <p className="mt-2 text-sm font-semibold text-gray-600">
                       {internship.company}
                     </p>
-                    <div className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
-                      <span className="inline-flex items-center gap-1">
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-gray-500 sm:mt-3 sm:gap-4 sm:text-sm">
+                      <span className="hidden items-center gap-1 sm:inline-flex">
                         <MapPin size={15} />
                         {translateOpportunityText(internship.location, language)}
                       </span>
-                      <span className="inline-flex items-center gap-1">
+                      <span className="hidden items-center gap-1 sm:inline-flex">
                         <CalendarDays size={15} />
                         {translateOpportunityText(internship.duration, language)}
                       </span>
@@ -317,7 +317,7 @@ export default function InternshipDetailsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex gap-3">
+                <div className="flex shrink-0 gap-1.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={toggleSaved}
@@ -337,14 +337,24 @@ export default function InternshipDetailsPage() {
                   </button>
                 </div>
               </div>
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-4">
                 <InfoCard icon={Wallet} label={t("monthlyStipend")} value={translateOpportunityText(internship.salary, language)} />
                 <InfoCard icon={CalendarDays} label={t("duration")} value={translateOpportunityText(internship.duration, language)} />
                 <InfoCard icon={Building2} label={t("openings")} value={translateOpportunityText(internship.openings, language)} />
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (startApply()) setApplyModalOpen(true);
+                }}
+                disabled={applied || busy === "apply"}
+                className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-bold text-white shadow-sm disabled:opacity-70 lg:hidden"
+              >
+                {applied ? t("applied") : busy === "apply" ? t("applying") : t("applyNow")}
+              </button>
             </section>
 
-            <section className="overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-sm">
+            <section className="overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-sm sm:rounded-[28px]">
               <DetailSection title={t("internshipDescription")} first>
                 <FormattedJobDescription value={internship.description} />
                 <Checklist items={internship.responsibilities} />
@@ -380,8 +390,8 @@ export default function InternshipDetailsPage() {
             </section>
           </div>
 
-          <aside className="space-y-6 lg:sticky lg:top-28 lg:h-fit">
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <aside className="space-y-3 lg:sticky lg:top-28 lg:h-fit lg:space-y-6">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <button
                 type="button"
                 onClick={() => {
@@ -409,7 +419,7 @@ export default function InternshipDetailsPage() {
               </p>
             </section>
 
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <h3 className="heading-font text-lg font-bold text-[#1F2937]">
                 {t("importantDates")}
               </h3>
@@ -431,7 +441,7 @@ export default function InternshipDetailsPage() {
               </div>
             </section>
 
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <h3 className="heading-font text-lg font-bold text-[#1F2937]">
                 {t("companySocialMedia")}
               </h3>
@@ -463,7 +473,7 @@ export default function InternshipDetailsPage() {
               )}
             </section>
 
-            <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <GraduationCap size={24} className="text-[#F97316]" />
               <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
                 {t("careerBenefits")}
@@ -478,7 +488,7 @@ export default function InternshipDetailsPage() {
               </div>
             </section>
 
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <Sparkles size={22} className="text-[#F97316]" />
               <h3 className="mt-3 heading-font text-lg font-bold text-[#1F2937]">
                 {t("applicationTip")}
@@ -510,12 +520,12 @@ export default function InternshipDetailsPage() {
 function DetailSection({ title, children, first = false }) {
   return (
     <div
-      className={`p-6 lg:p-7 ${
+      className={`p-4 sm:p-6 lg:p-7 ${
         first ? "" : "border-t border-orange-100"
       }`}
     >
-      <h2 className="heading-font text-xl font-bold text-[#1F2937]">{title}</h2>
-      <div className="mt-4">{children}</div>
+      <h2 className="heading-font text-lg font-bold text-[#1F2937] sm:text-xl">{title}</h2>
+      <div className="mt-3 sm:mt-4">{children}</div>
     </div>
   );
 }
@@ -535,12 +545,12 @@ function Checklist({ items = [], compact = false }) {
 
 function InfoCard({ icon: Icon, label, value }) {
   return (
-    <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
-      <Icon size={19} className="text-[#F97316]" />
-      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+    <div className="min-w-0 rounded-xl border border-orange-100 bg-[#FFFCFA] p-2.5 sm:rounded-2xl sm:p-4">
+      <Icon size={17} className="text-[#F97316] sm:h-[19px] sm:w-[19px]" />
+      <p className="mt-2 truncate text-[10px] font-semibold uppercase tracking-wide text-gray-400 sm:mt-3 sm:text-xs">
         {label}
       </p>
-      <p className="mt-1 text-sm font-bold text-[#1F2937]">{value}</p>
+      <p className="mt-1 line-clamp-2 text-xs font-bold text-[#1F2937] sm:text-sm">{value}</p>
     </div>
   );
 }

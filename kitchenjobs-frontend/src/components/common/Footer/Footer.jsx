@@ -53,7 +53,7 @@ const linkClass =
 
 export default function Footer() {
   return (
-    <footer className="bg-[#111827] pb-16 text-white md:pb-0">
+    <footer className="bg-[#111827] pb-[calc(4.5rem+env(safe-area-inset-bottom))] text-white md:pb-0">
       <div className="mx-auto max-w-[1400px] px-4 md:px-6 lg:px-8">
         <div className="hidden gap-10 py-14 md:grid md:grid-cols-2 lg:grid-cols-[1.35fr_repeat(4,1fr)] lg:py-16">
           <div>
@@ -115,9 +115,9 @@ export default function Footer() {
           ))}
         </div>
 
-        <div className="py-7 md:hidden">
-          <div className="flex items-center justify-between gap-4 pb-4"><Link href="/" aria-label="KitchenJobs home"><Image src="/images/logo/kitchenjobs.svg" alt="KitchenJobs.in" width={58} height={58} className="h-14 w-14 rounded-xl bg-white object-contain p-1" /></Link><a href="mailto:support@kitchenjobs.in" className="text-sm font-semibold text-slate-300">support@kitchenjobs.in</a></div>
-          <div className="divide-y divide-white/10 border-y border-white/10">{footerGroups.map((group) => <details key={group.title} className="group"><summary className="flex min-h-12 cursor-pointer list-none items-center justify-between py-2 text-sm font-bold">{group.title}<span className="text-xl text-orange-400 transition group-open:rotate-45">+</span></summary><ul className="space-y-3 pb-4">{group.links.map((link) => <li key={link.label}>{link.external ? <a href={link.href} className={linkClass}>{link.label}</a> : <Link href={link.href} className={linkClass}>{link.label}</Link>}</li>)}</ul></details>)}</div>
+        <div className="py-6 md:hidden">
+          <div className="flex min-w-0 items-center justify-between gap-3 pb-5"><Link href="/" aria-label="KitchenJobs home" className="shrink-0"><Image src="/images/logo/kitchenjobs.svg" alt="KitchenJobs.in" width={52} height={52} className="h-13 w-13 rounded-xl bg-white object-contain p-1" /></Link><a href="mailto:support@kitchenjobs.in" className="min-w-0 truncate text-sm font-semibold text-slate-300">support@kitchenjobs.in</a></div>
+          <div className="divide-y divide-white/10 border-y border-white/10">{footerGroups.map((group) => <details key={group.title} className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold marker:content-none">{group.title}<span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center text-xl text-orange-400 transition group-open:rotate-45">+</span></summary><ul className="space-y-3 pb-5">{group.links.map((link) => <li key={link.label}>{link.external ? <a href={link.href} className={linkClass}>{link.label}</a> : <Link href={link.href} className={linkClass}>{link.label}</Link>}</li>)}</ul></details>)}</div>
         </div>
 
         <div className="hidden md:block"><NewsletterSignup /></div>

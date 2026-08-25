@@ -278,20 +278,20 @@ export default function JobDetailsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#F6FBFF]">
-      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="min-w-0 space-y-6">
+    <main className="min-h-screen bg-[#F6FBFF] pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
+      <section className="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-6 lg:px-8 lg:py-8">
+        <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-6">
+          <div className="min-w-0 space-y-3 lg:space-y-6">
             {/* Header */}
-            <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm lg:p-8">
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex gap-4">
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] lg:p-8">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-orange-100 bg-orange-50 sm:h-16 sm:w-16 sm:rounded-2xl">
                     <CompanyLogo src={job.logo} name={job.company} sizes="64px" />
                   </div>
 
-                  <div>
-                    <h1 className="heading-font text-3xl font-bold text-[#1F2937]">
+                  <div className="min-w-0">
+                    <h1 className="heading-font line-clamp-2 text-xl font-bold text-[#1F2937] sm:text-3xl">
                       {translateOpportunityText(job.title, language)}
                     </h1>
 
@@ -299,13 +299,13 @@ export default function JobDetailsPage() {
                       {job.company}
                     </p>
 
-                    <div className="mt-3 flex flex-wrap gap-4 text-sm text-gray-500">
-                      <span className="inline-flex items-center gap-1">
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-gray-500 sm:mt-3 sm:gap-4 sm:text-sm">
+                      <span className="hidden items-center gap-1 sm:inline-flex">
                         <MapPin size={15} />
                         {translateOpportunityText(job.location, language)}
                       </span>
 
-                      <span className="inline-flex items-center gap-1">
+                      <span className="hidden items-center gap-1 sm:inline-flex">
                         <BriefcaseBusiness size={15} />
                         {translateOpportunityText(job.experience, language)}
                       </span>
@@ -323,7 +323,7 @@ export default function JobDetailsPage() {
                   </div>
                 </div>
 
-                <div className="flex gap-3">
+                <div className="flex shrink-0 gap-1.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={toggleSaved}
@@ -342,22 +342,32 @@ export default function JobDetailsPage() {
                 </div>
               </div>
 
-              <div className="mt-6 grid gap-4 sm:grid-cols-3">
+              <div className="mt-4 grid grid-cols-3 gap-2 sm:mt-6 sm:gap-4">
                 <InfoCard icon={Wallet} label={t("salary")} value={translateOpportunityText(job.salary, language)} />
                 <InfoCard icon={BriefcaseBusiness} label={t("jobType")} value={translateOpportunityText(job.type, language)} />
                 <InfoCard icon={Building2} label={t("openings")} value={translateOpportunityText(job.openings, language)} />
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (startApply()) setApplyModalOpen(true);
+                }}
+                disabled={applied || busy === "apply"}
+                className="mt-4 flex min-h-12 w-full items-center justify-center rounded-xl bg-[#F97316] text-sm font-bold text-white shadow-sm disabled:opacity-70 lg:hidden"
+              >
+                {applied ? t("applied") : busy === "apply" ? t("applying") : t("applyNow")}
+              </button>
             </section>
 
             {/* Job Description */}
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
+              <h2 className="heading-font text-lg font-bold text-[#1F2937] sm:text-xl">
                 {t("jobDescription")}
               </h2>
 
               <FormattedJobDescription value={job.description} className="mt-4" />
 
-              <div className="mt-6 space-y-3">
+              <div className="mt-4 space-y-2.5 sm:mt-6 sm:space-y-3">
                 {(job.responsibilities || []).map((item) => (
                   <p
                     key={item}
@@ -374,16 +384,16 @@ export default function JobDetailsPage() {
             </section>
 
             {/* Skills */}
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
+              <h2 className="heading-font text-lg font-bold text-[#1F2937] sm:text-xl">
                 {t("requiredSkills")}
               </h2>
 
-              <div className="mt-5 flex flex-wrap gap-3">
+              <div className="mt-3 flex flex-wrap gap-2 sm:mt-5 sm:gap-3">
                 {job.skills.map((skill) => (
                   <span
                     key={skill}
-                    className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]"
+                    className="rounded-full bg-orange-50 px-3 py-1.5 text-xs font-semibold text-[#F97316] sm:px-4 sm:py-2 sm:text-sm"
                   >
                     {translateOpportunityText(skill, language)}
                   </span>
@@ -392,8 +402,8 @@ export default function JobDetailsPage() {
             </section>
 
             {/* About Company */}
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
-              <h2 className="heading-font text-xl font-bold text-[#1F2937]">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
+              <h2 className="heading-font text-lg font-bold text-[#1F2937] sm:text-xl">
                 {t("aboutCompany")}
               </h2>
 
@@ -405,8 +415,8 @@ export default function JobDetailsPage() {
           </div>
 
           {/* Right Sidebar */}
-          <aside className="space-y-6 lg:sticky lg:top-28 lg:h-fit">
-            <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <aside className="space-y-3 lg:sticky lg:top-28 lg:h-fit lg:space-y-6">
+            <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <button
                 type="button"
                 onClick={() => {
@@ -432,7 +442,7 @@ export default function JobDetailsPage() {
               </p>
             </section>
 
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
   <h3 className="heading-font text-lg font-bold text-[#1F2937]">
     {t("companySocialMedia")}
   </h3>
@@ -466,7 +476,7 @@ export default function JobDetailsPage() {
   </div>
 </section>
 
-            <section className="rounded-[30px] border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-6 shadow-sm">
+            <section className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50 via-white to-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
               <CalendarDays size={24} className="text-[#F97316]" />
 
               <h3 className="mt-4 heading-font text-lg font-bold text-[#1F2937]">
@@ -499,12 +509,12 @@ export default function JobDetailsPage() {
 
 function InfoCard({ icon: Icon, label, value }) {
   return (
-    <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4">
-      <Icon size={19} className="text-[#F97316]" />
-      <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-gray-400">
+    <div className="min-w-0 rounded-xl border border-orange-100 bg-[#FFFCFA] p-2.5 sm:rounded-2xl sm:p-4">
+      <Icon size={17} className="text-[#F97316] sm:h-[19px] sm:w-[19px]" />
+      <p className="mt-2 truncate text-[10px] font-semibold uppercase tracking-wide text-gray-400 sm:mt-3 sm:text-xs">
         {label}
       </p>
-      <p className="mt-1 text-sm font-bold text-[#1F2937]">{value}</p>
+      <p className="mt-1 line-clamp-2 text-xs font-bold text-[#1F2937] sm:text-sm">{value}</p>
     </div>
   );
 }

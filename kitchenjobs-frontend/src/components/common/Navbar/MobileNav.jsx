@@ -138,8 +138,8 @@ export default function MobileNav() {
         className="
           lg:hidden
 
-          w-10
-          h-10
+          w-11
+          h-11
 
           rounded-xl
 
@@ -192,7 +192,9 @@ lg:hidden
             top-0
             right-0
 
+            flex
             h-full
+            flex-col
             w-[85%]
             max-w-[380px]
 
@@ -218,7 +220,10 @@ lg:hidden
               items-center
               justify-between
 
-              p-5
+              shrink-0
+              px-5
+              pb-4
+              pt-[calc(1rem+env(safe-area-inset-top))]
 
               border-b
             "
@@ -246,7 +251,7 @@ lg:hidden
 
           {/* Menu */}
 
-          <div className="p-5 bg-white">
+          <div className="flex-1 overflow-y-auto bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
             {/* Jobs */}
 
             <button

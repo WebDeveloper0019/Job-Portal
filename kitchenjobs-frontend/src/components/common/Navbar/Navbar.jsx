@@ -14,18 +14,18 @@ export default function Navbar() {
         sticky top-0 z-[9999]
         w-full
         border-b border-orange-100
-        bg-white
+        bg-white/95
         overflow-visible
       "
     >
       <div
         className="
-          mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
+          mx-auto max-w-7xl px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8 overflow-visible
         "
       >
         <div
           className="
-           flex h-16 items-center justify-between overflow-visible lg:h-20
+           flex min-h-16 items-center justify-between gap-3 overflow-visible lg:min-h-20
           "
         >
           {/* Logo */}
@@ -38,8 +38,10 @@ export default function Navbar() {
 
           {/* Mobile */}
 
-          <div className="hidden md:block lg:hidden"><MobileNav /></div>
-          <Link href="/login" aria-label="Open profile or login" className="grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-orange-600 md:hidden"><UserRound size={22} /></Link>
+          <div className="flex items-center gap-2 lg:hidden">
+            <MobileNav />
+            <Link href="/login" aria-label="Open profile or login" className="grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-orange-600 md:hidden"><UserRound size={22} /></Link>
+          </div>
         </div>
       </div>
       <MobileBottomNav />

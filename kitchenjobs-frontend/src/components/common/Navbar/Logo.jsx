@@ -14,7 +14,7 @@ export default function Logo() {
         width={110}
         height={110}
         priority
-        className="h-[110px] w-[110px] object-contain transition duration-300 group-hover:scale-[1.02]"
+        className="h-14 w-14 object-contain transition duration-300 group-hover:scale-[1.02] lg:h-20 lg:w-20"
       />
     </Link>
   );

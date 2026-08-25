@@ -19,6 +19,33 @@ body {
   font-family: var(--font-body), Arial, sans-serif;
 }
 
+@media (max-width: 767px) {
+  .kj-mobile-page {
+    --kj-mobile-gutter: clamp(1rem, 4.5vw, 1.25rem);
+    background: #f8fafc;
+    overflow-x: clip;
+    padding-bottom: 1.5rem;
+  }
+
+  .kj-mobile-container {
+    width: 100%;
+    max-width: 44rem;
+    margin-inline: auto;
+    padding-inline: var(--kj-mobile-gutter);
+  }
+
+  .kj-mobile-section {
+    padding-block: 1.25rem;
+  }
+
+  .kj-mobile-rail {
+    margin-inline: calc(var(--kj-mobile-gutter) * -1);
+    padding-inline: var(--kj-mobile-gutter);
+    scroll-padding-inline: var(--kj-mobile-gutter);
+    overscroll-behavior-inline: contain;
+  }
+}
+
 .scrollbar-hide::-webkit-scrollbar {
   display: none;
 }

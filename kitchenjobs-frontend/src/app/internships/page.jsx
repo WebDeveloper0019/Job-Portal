@@ -12,10 +12,10 @@ import {
   GraduationCap,
   MapPin,
   Search,
-  Sparkles,
 } from "lucide-react";
 import InternshipFilterSidebar from "@/components/internships/InternshipFilterSidebar";
 import InternshipMobileFilterDrawer from "@/components/internships/InternshipMobileFilterDrawer";
+import MobileResultSkeletons from "@/components/jobs/MobileResultSkeletons";
 import { apiFetch } from "@/lib/apiClient";
 import { useJobActions } from "@/hooks/useJobActions";
 import GuestActionAuthPrompt from "@/components/auth/GuestActionAuthPrompt";
@@ -122,6 +122,7 @@ function Autocomplete({
   placeholder,
   showOnFocus = false,
   useLabel = false,
+  className = "",
 }) {
   const { t, language } = useCandidateLanguage();
   const [open, setOpen] = useState(false);
@@ -144,8 +145,8 @@ function Autocomplete({
   }, []);
 
   return (
-    <div ref={root} className="relative min-w-0">
-      <label className="flex items-center rounded-2xl bg-[#FFFCFA] px-4 py-3">
+    <div ref={root} className={`relative min-w-0 ${className}`}>
+      <label className="flex min-h-11 items-center rounded-xl border border-slate-200 bg-[#FFFCFA] px-3 py-2.5">
         <Icon size={18} className="mr-3 shrink-0 text-gray-400" />
         <input
           value={value}
@@ -385,37 +386,32 @@ export default function InternshipsPage() {
   );
 
   return (
-    <main className="min-h-screen bg-[#F6FBFF]">
+    <main className="min-h-screen overflow-x-clip bg-[#F6FBFF] pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
       <section className="border-b border-orange-100 bg-white">
-        <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-          <div className="relative overflow-hidden rounded-[34px] border border-orange-100 bg-gradient-to-br from-white via-white to-orange-50 p-6 shadow-sm lg:p-8">
-            <div className="absolute -right-16 -top-16 h-52 w-52 rounded-full bg-orange-100/70 blur-3xl" />
-            <div className="relative z-10">
-              <div className="inline-flex items-center gap-2 rounded-full bg-orange-50 px-4 py-1.5 text-sm font-semibold text-[#F97316]">
-                <Sparkles size={15} />
-                {t("internshipSearch")}
-              </div>
-              <h1 className="mt-4 heading-font text-3xl font-bold tracking-tight text-[#1F2937] lg:text-4xl">
+        <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
+          <div>
+              <h1 className="heading-font text-xl font-bold tracking-tight text-[#1F2937] sm:text-2xl">
                 {t("findRightInternship")}
               </h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
+              <p className="mt-1 text-xs leading-5 text-gray-500 sm:text-sm">
                 {t("internshipsHeroDescription")}
               </p>
-              <div className="mt-7 rounded-[24px] border border-orange-100 bg-white p-3 shadow-[0_18px_45px_rgba(249,115,22,0.08)]">
-                <div className="grid gap-3 lg:grid-cols-[1fr_220px_180px_130px]">
+              <div className="mt-3">
+                <div className="grid grid-cols-2 gap-2 lg:grid-cols-[1fr_220px_180px_130px]">
                   <Autocomplete
                     icon={Search}
                     value={keyword}
                     onChange={setKeyword}
                     options={INTERNSHIP_PROFILE_OPTIONS}
                     placeholder={t("internshipProfileKeyword")}
+                    className="col-span-2 lg:col-span-1"
                   />
                   <Autocomplete
                     icon={MapPin}
                     value={heroLocation}
                     onChange={setHeroLocation}
                     options={LOCATION_OPTIONS}
-                    placeholder={t("searchLocation")}
+                    placeholder={t("locationShort")}
                   />
                   <Autocomplete
                     icon={CalendarDays}
@@ -429,13 +425,13 @@ export default function InternshipsPage() {
                   <button
                     type="button"
                     onClick={runSearch}
-                    className="rounded-2xl bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:bg-orange-600"
+                    className="col-span-2 min-h-11 rounded-xl bg-[#F97316] px-6 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-orange-600 lg:col-span-1"
                   >
                     {t("search")}
                   </button>
                 </div>
               </div>
-              <div className="mt-5 flex flex-wrap gap-2">
+              <div className="mt-3 flex w-full min-w-0 max-w-full gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:flex-wrap sm:overflow-visible">
                 {[
                   ["Kitchen Internships", "kitchen_operations"],
                   ["Hotel Internships", "hotel_operations"],
@@ -447,18 +443,17 @@ export default function InternshipsPage() {
                     href={localeHref(buildInternshipFilterPath({
                       departments: [department],
                     }))}
-                    className="rounded-full border border-orange-100 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-orange-50 hover:text-[#F97316]"
+                    className="inline-flex min-h-9 shrink-0 items-center whitespace-nowrap rounded-full border border-orange-100 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-orange-50 hover:text-[#F97316] sm:text-sm"
                   >
                     {translateOpportunityText(label, language)}
                   </Link>
                 ))}
               </div>
-            </div>
           </div>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl min-w-0 gap-6 px-4 py-8 sm:px-6 lg:grid-cols-[310px_minmax(0,1fr)] lg:px-8">
+      <section className="mx-auto grid max-w-7xl min-w-0 gap-5 px-4 py-3 sm:px-6 sm:py-7 lg:grid-cols-[310px_minmax(0,1fr)] lg:gap-6 lg:px-8 lg:py-8">
         <aside className="hidden lg:block">
           <div className="sticky top-28 space-y-5">
             <InternshipFilterSidebar
@@ -484,24 +479,21 @@ export default function InternshipsPage() {
           </div>
         </aside>
 
-        <div className="min-w-0 space-y-5">
-          <div className="rounded-[26px] border border-orange-100 bg-white p-5 shadow-sm">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-3 sm:space-y-5">
+          <div className="rounded-2xl border border-orange-100 bg-white p-3 shadow-sm sm:rounded-[26px] sm:p-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h2 className="heading-font text-xl font-bold text-[#1F2937]">
-                  {t("recommendedInternships")}
-                </h2>
-                <p className="mt-1 text-sm text-gray-500">
+                <h2 className="heading-font text-base font-bold text-[#1F2937] sm:text-xl">
                   {loading
                     ? t("loadingInternships")
                     : t("internshipsLoaded", { count: `${internships.length}${hasMore ? "+" : ""}` })}
-                </p>
+                </h2>
               </div>
-              <div className="flex min-w-0 flex-wrap gap-3">
+              <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setMobileOpen(true)}
-                  className="inline-flex items-center gap-2 rounded-xl border border-orange-200 px-4 py-2.5 text-sm font-semibold text-[#F97316] lg:hidden"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-orange-200 bg-white px-3 py-2 text-sm font-semibold text-[#F97316] lg:hidden"
                 >
                   <Filter size={17} />
                   {t("filters")}
@@ -517,9 +509,10 @@ export default function InternshipsPage() {
                     setSort(event.target.value);
                     updateUrl(filters, keyword, event.target.value);
                   }}
-                  className="min-w-0 max-w-full flex-1 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 py-2.5 text-sm text-gray-600 outline-none sm:flex-none"
+                  aria-label={t("sortLatest")}
+                  className="min-h-11 min-w-0 max-w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-2.5 py-2 text-sm text-gray-600 outline-none sm:px-4"
                 >
-                  <option value="latest">{t("sortLatest")}</option>
+                  <option value="latest">{t("latestShort")}</option>
                   <option value="salary_high_to_low">{t("highestStipend")}</option>
                   <option value="most_relevant">{t("mostRelevant")}</option>
                 </select>
@@ -528,11 +521,15 @@ export default function InternshipsPage() {
           </div>
 
           {loading && (
-            <StateMessage
-              type="loading"
-              title={t("loadingInternships")}
-              description={t("findingMatchingInternships")}
-            />
+            <>
+              <MobileResultSkeletons />
+              <StateMessage
+                type="loading"
+                title={t("loadingInternships")}
+                description={t("findingMatchingInternships")}
+                className="hidden rounded-3xl border border-orange-100 bg-white shadow-sm lg:block"
+              />
+            </>
           )}
 
           {!loading && error && (
@@ -557,7 +554,8 @@ export default function InternshipsPage() {
               type="empty"
               title={t("noInternshipsMatch")}
               description={t("broaderInternshipSearch")}
-              action={
+              className="rounded-2xl border border-orange-100 bg-white px-4 py-6 shadow-sm sm:py-8"
+              action={activeCount > 0 ? (
                 <button
                   type="button"
                   onClick={() => clearFilters(true)}
@@ -565,7 +563,7 @@ export default function InternshipsPage() {
                 >
                   {t("clearFilters")}
                 </button>
-              }
+              ) : null}
             />
           )}
 
@@ -573,23 +571,23 @@ export default function InternshipsPage() {
             <Link
               key={internship.id}
               href={localeHref(`/internships/${internship.slug}`)}
-              className="group block rounded-[30px] border border-orange-100 bg-white p-5 shadow-sm transition-all hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_20px_55px_rgba(249,115,22,0.12)]"
+              className="group block rounded-2xl border border-orange-100 bg-white p-4 shadow-sm transition-all hover:border-orange-200 hover:shadow-[0_14px_35px_rgba(249,115,22,0.1)] sm:rounded-[26px] sm:p-5"
             >
-              <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
-                <div className="flex gap-4">
-                  <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-orange-100 bg-orange-50">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 gap-3 sm:gap-4">
+                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-orange-100 bg-orange-50 sm:h-16 sm:w-16 sm:rounded-2xl">
                     <CompanyLogo src={internship.logo} name={internship.company} sizes="64px" />
                   </div>
-                  <div>
-                    <span className="mb-2 inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-700">
+                  <div className="min-w-0 flex-1">
+                    <span className="mb-1.5 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700 sm:mb-2 sm:px-2.5 sm:py-1 sm:text-[11px]">
                       {t("internship")}
                     </span>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <h3 className="heading-font text-xl font-bold text-[#1F2937] group-hover:text-[#F97316]">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                      <h3 className="heading-font line-clamp-2 text-base font-bold text-[#1F2937] group-hover:text-[#F97316] sm:text-xl">
                         {translateOpportunityText(internship.title, language)}
                       </h3>
                       {internship.certificateProvided && (
-                        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700">
+                        <span className="hidden rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 sm:inline-flex">
                           {t("certificate")}
                         </span>
                       )}
@@ -597,8 +595,8 @@ export default function InternshipsPage() {
                     <p className="mt-1 text-sm font-medium text-gray-600">
                       {internship.company}
                     </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-4 text-sm text-gray-500">
-                      <span className="inline-flex items-center gap-1">
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-gray-500 sm:mt-3 sm:gap-4 sm:text-sm">
+                      <span className="hidden items-center gap-1 sm:inline-flex">
                         <MapPin size={15} />
                         {translateOpportunityText(internship.location, language)}
                       </span>
@@ -611,10 +609,10 @@ export default function InternshipsPage() {
                         {translateOpportunityText(internship.posted, language)}
                       </span>
                     </div>
-                    <p className="mt-4 font-bold text-[#1F2937]">
+                    <p className="mt-2.5 text-sm font-bold text-[#1F2937] sm:mt-4 sm:text-base">
                       {translateOpportunityText(internship.salary, language)}
                     </p>
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 hidden flex-wrap gap-2 sm:flex">
                       {internship.tags?.map((tag) => (
                         <span
                           key={tag}
@@ -626,7 +624,7 @@ export default function InternshipsPage() {
                     </div>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-3 xl:items-end">
+                <div className="flex shrink-0 items-center gap-3">
                   <InternshipCardActions internship={internship} />
                 </div>
               </div>

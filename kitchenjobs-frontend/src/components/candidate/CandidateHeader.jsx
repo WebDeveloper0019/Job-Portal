@@ -27,6 +27,7 @@ import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 import DashboardNotificationButton from "../common/DashboardNotificationButton";
+import MobileNav from "../common/Navbar/MobileNav";
 import { CandidateLanguageSwitcher, useCandidateLanguage } from "./CandidateLanguageProvider";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 import { useCandidateDashboard } from "./CandidateDashboardProvider";
@@ -186,9 +187,9 @@ export default function CandidateHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-[1000] overflow-visible border-b border-orange-100 bg-white">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex h-20 min-w-0 items-center justify-between">
+      <header className="sticky top-0 z-[1000] overflow-visible border-b border-orange-100 bg-white/95 backdrop-blur">
+        <div className="mx-auto max-w-7xl px-2 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
+          <div className="flex min-h-16 min-w-0 items-center justify-between gap-2 lg:min-h-20">
             <Link
               href={localeHref("/candidate/dashboard")}
               className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
@@ -200,7 +201,7 @@ export default function CandidateHeader() {
         width={110}
         height={110}
         priority
-        className="h-[110px] w-[110px] object-contain transition duration-300 group-hover:scale-[1.02]"
+        className="h-12 w-12 object-contain transition duration-300 group-hover:scale-[1.02] sm:h-14 sm:w-14 lg:h-20 lg:w-20"
       />
             </Link>
 
@@ -227,10 +228,13 @@ export default function CandidateHeader() {
             </nav>
 
             <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+              <div className="lg:hidden">
+                <MobileNav />
+              </div>
               <div className="hidden md:block">
                 <CandidateLanguageSwitcher compact />
               </div>
-              <div className="hidden items-center gap-2 lg:flex">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   href={localeHref("/candidate/inbox")}
                   aria-label={t("openMessages")}
@@ -248,15 +252,15 @@ export default function CandidateHeader() {
                 className="
                   group
                   flex
-                  min-h-12
+                  h-11
+                  w-11
                   items-center
                   gap-2
                   rounded-[18px]
                   border
                   border-orange-100
                   bg-white
-                  px-2
-                  py-2
+                  p-0
                   shadow-[0_10px_30px_rgba(249,115,22,0.08)]
                   transition-all
                   duration-300
@@ -269,10 +273,15 @@ export default function CandidateHeader() {
                   focus:ring-orange-100
                   active:translate-y-0
                   active:scale-[0.98]
+                  sm:h-auto
+                  sm:w-auto
+                  sm:min-h-12
+                  sm:px-2
+                  sm:py-2
                 "
                 aria-label={t("openCandidateMenu")}
               >
-                <span className="relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-sm font-black text-white shadow-md shadow-orange-100">
+                <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-sm font-black text-white shadow-md shadow-orange-100 sm:h-10 sm:w-10">
                   {!isAuthReady ? (
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                   ) : candidateAvatar ? (
@@ -311,7 +320,7 @@ export default function CandidateHeader() {
                   </span>
                 </span>
 
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-500 transition group-hover:bg-white group-hover:text-[#F97316]">
+                <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-500 transition group-hover:bg-white group-hover:text-[#F97316] sm:grid">
                   <ChevronDown size={17} />
                 </span>
               </button>

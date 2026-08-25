@@ -19,12 +19,12 @@ export default function RecruiterNavbar({ initialUser }) {
     >
       <div
         className="
-          mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 overflow-visible
+          mx-auto max-w-7xl px-4 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8 overflow-visible
         "
       >
         <div
           className="
-           flex h-20 min-w-0 items-center justify-between overflow-visible
+           flex min-h-16 min-w-0 items-center justify-between gap-3 overflow-visible lg:min-h-20
           "
         >
           {/* Logo */}
