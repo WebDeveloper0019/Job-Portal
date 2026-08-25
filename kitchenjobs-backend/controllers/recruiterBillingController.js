@@ -34,6 +34,7 @@ import {
   reserveOfferRedemption,
 } from "../utils/offerReservations.js";
 import { membershipCan } from "../utils/companyWorkspace.js";
+import { getRedeemableRecruiterCoupon } from "../utils/launchPromotion.js";
 
 const requireBillingPermission = async (recruiter, userId, permission) => {
   if (!recruiter?.company) return;
@@ -183,7 +184,7 @@ const formatBillingTransaction = (transaction) => ({
     sentAt: transaction.invoice?.sentAt,
   },
   refund: transaction.refund || {},
-  refundEligible: transaction.status === "paid" && isRefundWindowOpen(transaction),
+  refundEligible: transaction.status === "paid" && transaction.amount > 0 && isRefundWindowOpen(transaction),
 });
 
 export const getRecruiterBillingCatalog = asyncHandler(async (_req, res) => {
@@ -301,7 +302,11 @@ const activateRecruiterPayment = async (transactionId, metadata = {}, session) =
     planSnapshot.analyticsLevel = paid.analyticsLevel || planSnapshot.analyticsLevel;
     planSnapshot.billingCycle = planItem.billingCycle;
     const now = new Date();
-    planSnapshot.expiresAt = calculateExtendedExpiry(previousPlan.expiresAt, planItem.billingCycle === "annual" ? 365 : 30, now);
+    const promotionalDays = Number(activation.metadata?.promotion?.durationDays || 0);
+    const entitlementDays = activation.provider === "promotion" && Number.isInteger(promotionalDays) && promotionalDays >= 1 && promotionalDays <= 365
+      ? promotionalDays
+      : planItem.billingCycle === "annual" ? 365 : 30;
+    planSnapshot.expiresAt = calculateExtendedExpiry(previousPlan.expiresAt, entitlementDays, now);
     planSnapshot.sourceTransactionId = activation._id;
     planSnapshot.appliedTransactionIds = [
       ...(previousPlan.appliedTransactionIds || []),
@@ -438,6 +443,39 @@ export const activateRecruiterPlanFromTransaction = async (transaction, metadata
   }
   return updated;
 };
+
+export const redeemRecruiterPromotionCoupon = asyncHandler(async (req, res) => {
+  const recruiter = await Recruiter.findOne({ user: req.user._id });
+  if (!recruiter) throw new ApiError(400, "Complete your recruiter profile before redeeming this offer.");
+  await requireBillingPermission(recruiter, req.user._id, "billing:manage");
+  const coupon = await getRedeemableRecruiterCoupon({ code: req.body?.couponCode, planKey: req.body?.planKey, billingCycle: req.body?.billingCycle });
+  const catalog = await loadRecruiterBillingCatalog();
+  const quote = quoteRecruiterCart([{ type: "job_plan", planKey: coupon.planKey, billingCycle: coupon.billingCycle }], catalog);
+  const id = `KJRP${Date.now()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const createAndActivate = async (session) => {
+    const reservation = await reserveOfferRedemption({ accountType: "recruiter", campaignKey: coupon.campaignKey, userId: req.user._id, providerSessionId: id, planKey: coupon.planKey, conditions: { audience: "all", maxRedemptions: coupon.maxRedemptions, perUserLimit: coupon.perUserLimit }, session });
+    const documents = await RecruiterTransaction.create([{
+      user: req.user._id, recruiter: recruiter._id, planKey: coupon.planKey, planName: quote.items[0].name,
+      purchaseType: "plan", items: quote.items, amount: 0, currency: "inr", provider: "promotion", providerSessionId: id, status: "created",
+      metadata: {
+        promotion: { couponId: coupon._id, code: coupon.code, durationDays: coupon.durationDays },
+        pricing: { originalAmount: quote.amount, discountAmount: quote.amount, offerApplied: true, offerLabel: coupon.name, offerKey: coupon.campaignKey, offerReservationRequired: true, offerReservationId: reservation.campaignId },
+        request: { orderId: id, planKey: coupon.planKey, billingCycle: coupon.billingCycle, amount: 0, couponRedemption: true },
+      },
+    }], session ? { session } : undefined);
+    return activateRecruiterPayment(documents[0]._id, { order_status: "Promotion redeemed", tracking_id: id }, session);
+  };
+  const fallbackWork = async () => {
+    try { return await createAndActivate(null); }
+    catch (error) {
+      await releaseOfferReservation({ accountType: "recruiter", campaignKey: coupon.campaignKey, providerSessionId: id }).catch(() => {});
+      await RecruiterTransaction.deleteOne({ provider: "promotion", providerSessionId: id, status: { $ne: "paid" } }).catch(() => {});
+      throw error;
+    }
+  };
+  const transaction = await runMongoTransaction(createAndActivate, { fallbackWork });
+  res.json({ success: true, message: `Coupon redeemed. Recruiter ${coupon.planKey} is active for ${coupon.durationDays} days.`, data: { activated: transaction?.status === "paid", orderId: id, planKey: coupon.planKey, billingCycle: coupon.billingCycle } });
+});
 
 export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
   const requestedItems = Array.isArray(req.body?.items)

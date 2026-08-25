@@ -154,6 +154,7 @@ const applicationSchema = new mongoose.Schema(
       fileType: String,
       size: Number,
       uploadedAt: Date,
+      aiAssisted: { type: Boolean, default: false },
     },
     recruiterActivity: {
       lastViewedAt: Date,

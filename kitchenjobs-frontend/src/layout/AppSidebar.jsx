@@ -74,6 +74,7 @@ const othersItems = [
     module: "billing",
     subItems: [
       { name: "Plans", path: "/kj-ops-console/plans-payments/plans", pro: false },
+      { name: "Coupons", path: "/kj-ops-console/plans-payments/coupons", pro: false },
       { name: "Subscriptions", path: "/kj-ops-console/plans-payments/subscriptions", pro: false },
       { name: "Transactions", path: "/kj-ops-console/plans-payments/transactions", pro: false },
       { name: "Invoices", path: "/kj-ops-console/plans-payments/invoices", pro: false },

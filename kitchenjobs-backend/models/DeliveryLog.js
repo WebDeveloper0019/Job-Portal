@@ -4,7 +4,7 @@ const deliveryLogSchema = new mongoose.Schema(
   {
     channel: {
       type: String,
-      enum: ["email", "sms"],
+      enum: ["email", "sms", "whatsapp"],
       required: true,
       index: true,
     },
@@ -32,7 +32,7 @@ const deliveryLogSchema = new mongoose.Schema(
     providerMessageId: { type: String, trim: true, maxlength: 180, index: true },
     status: {
       type: String,
-      enum: ["queued", "sent", "delivered", "opened", "clicked", "failed", "bounced", "complained"],
+      enum: ["queued", "sent", "delivered", "read", "opened", "clicked", "failed", "bounced", "complained", "skipped"],
       default: "queued",
       index: true,
     },

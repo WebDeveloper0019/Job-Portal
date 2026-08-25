@@ -1,6 +1,10 @@
 import Candidate from "../models/Candidate.js";
 import ApiError from "./ApiError.js";
-import { getActiveCandidatePlan, getCandidateApplicationDayWindow } from "./candidatePlans.js";
+import {
+  getActiveCandidatePlan,
+  getCandidateApplicationDayWindow,
+  getCandidateApplicationPeriodStart,
+} from "./candidatePlans.js";
 
 const positiveInteger = (value, fallback) => {
   const parsed = Number(value);
@@ -11,11 +15,6 @@ export const FREE_RESUME_DOWNLOADS_PER_DAY = positiveInteger(
   process.env.FREE_RESUME_DOWNLOADS_PER_DAY,
   1
 );
-export const FREE_AI_GENERATIONS_PER_DAY = positiveInteger(
-  process.env.FREE_AI_GENERATIONS_PER_DAY,
-  3
-);
-
 export const getResumeDayKey = (now = new Date()) => {
   const { timeZone, resetsAt } = getCandidateApplicationDayWindow(now);
   const dayKey = new Intl.DateTimeFormat("en-CA", {
@@ -30,28 +29,38 @@ export const getResumeDayKey = (now = new Date()) => {
 export const getResumeUsage = (candidate, now = new Date()) => {
   const { dayKey, timeZone, resetsAt } = getResumeDayKey(now);
   const current = candidate?.resumeDailyUsage?.dayKey === dayKey;
-  const free = getActiveCandidatePlan(candidate?.plan).key === "free";
+  const activePlan = getActiveCandidatePlan(candidate?.plan);
+  const free = activePlan.key === "free";
   const pdfDownloads = current ? Number(candidate?.resumeDailyUsage?.pdfDownloads || 0) : 0;
-  const aiGenerations = current ? Number(candidate?.resumeDailyUsage?.aiGenerations || 0) : 0;
+  const aiLimit = Number(activePlan.entitlements.aiRequestsPerMonth || 0);
+  const aiPeriodStart = getCandidateApplicationPeriodStart(candidate?.plan);
+  const aiUsageIsCurrent =
+    candidate?.aiUsage?.periodStart &&
+    new Date(candidate.aiUsage.periodStart).getTime() === aiPeriodStart.getTime();
+  const aiGenerations = aiUsageIsCurrent ? Number(candidate?.aiUsage?.total || 0) : 0;
   return {
     dayKey,
     timeZone,
     resetsAt,
-    plan: free ? "free" : getActiveCandidatePlan(candidate?.plan).key,
+    plan: activePlan.key,
     pdf: {
       limit: free ? FREE_RESUME_DOWNLOADS_PER_DAY : null,
       used: pdfDownloads,
       remaining: free ? Math.max(0, FREE_RESUME_DOWNLOADS_PER_DAY - pdfDownloads) : null,
     },
     ai: {
-      limit: free ? FREE_AI_GENERATIONS_PER_DAY : null,
+      limit: aiLimit,
       used: aiGenerations,
-      remaining: free ? Math.max(0, FREE_AI_GENERATIONS_PER_DAY - aiGenerations) : null,
+      remaining: Math.max(0, aiLimit - aiGenerations),
+      periodStart: aiPeriodStart,
     },
   };
 };
 
 export const consumeResumeUsage = async (candidate, type, now = new Date()) => {
+  if (type !== "pdf") {
+    throw new Error("Resume daily usage only supports PDF downloads.");
+  }
   const field = type === "pdf" ? "pdfDownloads" : "aiGenerations";
   const usage = getResumeUsage(candidate, now);
   const allowance = usage[type];

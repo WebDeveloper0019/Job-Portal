@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import JobAlert from "../models/JobAlert.js";
 import JobAlertConfig from "../models/JobAlertConfig.js";
 import JobAlertQuota from "../models/JobAlertQuota.js";
+import DeliveryLog from "../models/DeliveryLog.js";
 import { evaluateJobMatch } from "../services/jobAlerts/matchingEngine.js";
 import { isJobNotifiable, nextAllowedDeliveryAt } from "../services/jobAlerts/deliveryPolicy.js";
 
@@ -115,4 +116,43 @@ test("final workers enforce consent, account, application, ranking and daily quo
   assert.match(service, /reserveDailyQuota/);
   assert.match(service, /claimChannel/);
   assert.match(service, /unsubscribeUrlFor/);
+});
+
+test("WhatsApp job alerts are independent from email and use the six approved variables", async () => {
+  const service = await readFile(new URL("../services/jobAlerts/service.js", import.meta.url), "utf8");
+  const msg91 = await readFile(new URL("../utils/msg91.js", import.meta.url), "utf8");
+  assert.match(service, /whatsappAllowed/);
+  assert.match(service, /enqueueWhatsappReminder/);
+  assert.match(service, /location: formatLocation/);
+  assert.match(service, /salary: formatSalary/);
+  assert.match(msg91, /variables: \[candidateName, jobTitle, location, salary, companyName, trackingUrl\]/);
+  assert.match(msg91, /MSG91_WHATSAPP_JOB_ALERT_TEMPLATE/);
+});
+
+test("WhatsApp delivery logs and webhook statuses are supported", async () => {
+  assert.ok(DeliveryLog.schema.path("channel").enumValues.includes("whatsapp"));
+  assert.ok(DeliveryLog.schema.path("status").enumValues.includes("read"));
+  const webhook = await readFile(new URL("../controllers/msg91WebhookController.js", import.meta.url), "utf8");
+  const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
+  assert.match(webhook, /whatsappJobAlertsConsent/);
+  assert.match(webhook, /STOP/);
+  assert.match(webhook, /MSG91_WEBHOOK_SECRET/);
+  assert.match(app, /webhooks\/msg91\/whatsapp/);
+});
+
+test("all approved event templates are connected", async () => {
+  const msg91 = await readFile(new URL("../utils/msg91.js", import.meta.url), "utf8");
+  const notifications = await readFile(new URL("../utils/whatsappNotifications.js", import.meta.url), "utf8");
+  for (const template of [
+    "MSG91_WHATSAPP_INTERVIEW_SCHEDULED_TEMPLATE",
+    "MSG91_WHATSAPP_INTERVIEW_REMINDER_TEMPLATE",
+    "MSG91_WHATSAPP_APPLICATION_STATUS_TEMPLATE",
+    "MSG91_WHATSAPP_APPLICATION_SUBMITTED_TEMPLATE",
+    "MSG91_WHATSAPP_CANDIDATE_INVITE_TEMPLATE",
+  ]) assert.match(msg91, new RegExp(template));
+  assert.match(notifications, /sendApplicationSubmittedWhatsapp/);
+  assert.match(notifications, /sendApplicationStatusWhatsapp/);
+  assert.match(notifications, /sendInterviewScheduledWhatsapp/);
+  assert.match(notifications, /sendInterviewReminderWhatsapp/);
+  assert.match(notifications, /sendCandidateInviteWhatsapp/);
 });

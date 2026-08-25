@@ -3,6 +3,7 @@ import Application from "../models/Application.js";
 import { createNotification } from "./createNotification.js";
 import { sendEmailSafely } from "./sendEmail.js";
 import { interviewReminderEmail } from "./emailTemplates.js";
+import { sendInterviewReminderWhatsapp } from "./whatsappNotifications.js";
 
 const DEFAULT_REMINDER_WINDOW_HOURS = 24;
 const DEFAULT_CRON_EXPRESSION = "*/15 * * * *";
@@ -94,6 +95,7 @@ export const runInterviewReminderSweep = async ({
         },
         "interview reminder notification"
       );
+      await sendInterviewReminderWhatsapp(application);
 
       sent += 1;
     }

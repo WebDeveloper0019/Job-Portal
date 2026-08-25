@@ -2,7 +2,8 @@ const clean = (value = "") =>
   String(value)
     .normalize("NFKC")
     .toLocaleLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    // Keep combining marks; Indic vowel signs are separate Unicode marks.
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -60,6 +61,22 @@ const ROLE_ALIASES = [
     "\u0938\u092c\u094d\u091c\u0940 \u0915\u093e\u091f\u0928\u093e", "\u0935\u0947\u091c\u093f\u091f\u0947\u092c\u0932 \u0915\u091f\u0930",
     "\u0938\u092c\u094d\u091c\u0940 \u0915\u093e\u091f\u0924\u093e", "\u0938\u092c\u094d\u091c\u0940 \u0915\u093e\u091f\u0928\u093e",
     "\u0938\u092c\u094d\u091c\u093f\u092f\u093e\u0902 \u0915\u093e\u091f\u0924\u093e",
+    "मूली काटना", "मूली काटने वाला", "आलू काटना", "आलू काटने वाला",
+    "प्याज काटना", "प्याज़ काटना", "टमाटर काटना", "गाजर काटना", "गोभी काटना",
+  ]],
+  ["Poultry Cutter", [
+    "chicken cutting", "chicken cutter", "poultry cutting", "murga katna", "murgi katna",
+    "मुर्गी काटना", "मुर्गी काटने वाला", "मुर्गा काटना", "मुर्गा काटने वाला",
+    "चिकन काटना", "चिकन काटने वाला", "मूजी काटने वाला", "मुजी काटने वाला",
+  ]],
+  ["Meat Cutter", [
+    "meat cutting", "meat cutter", "butcher work", "gosht katna", "maans katna",
+    "मीट काटना", "मीट काटने वाला", "मांस काटना", "मांस काटने वाला",
+    "गोश्त काटना", "कसाई का काम",
+  ]],
+  ["Fish Cutter", [
+    "fish cutting", "fish cutter", "machli katna", "मछली काटना", "मछली काटने वाला",
+    "फिश काटना", "फिश कटर",
   ]],
   ["Tandoor Chef", [
     "\u0924\u0902\u0926\u0942\u0930", "\u0924\u0902\u0926\u0942\u0930\u0940", "\u0930\u094b\u091f\u0940 \u0932\u0917\u093e\u0924\u093e",
@@ -183,6 +200,71 @@ const CITY_ALIASES = [
   ["Riyadh", ["riyadh", "रियाद"]],
 ];
 
+const STATE_ALIASES = [
+  ["Andaman and Nicobar Islands", ["andaman nicobar", "अंडमान निकोबार", "अंडमान और निकोबार द्वीपसमूह"]],
+  ["Andhra Pradesh", ["andhra pradesh", "आंध्र प्रदेश"]], ["Arunachal Pradesh", ["arunachal pradesh", "अरुणाचल प्रदेश"]],
+  ["Assam", ["assam", "असम"]], ["Bihar", ["bihar", "बिहार"]], ["Chandigarh", ["chandigarh", "चंडीगढ़"]],
+  ["Chhattisgarh", ["chhattisgarh", "chattisgarh", "छत्तीसगढ़"]],
+  ["Dadra and Nagar Haveli and Daman and Diu", ["dadra nagar haveli daman diu", "दादरा और नगर हवेली और दमन और दीव"]],
+  ["Delhi", ["delhi", "dilli", "दिल्ली"]], ["Goa", ["goa", "गोवा"]], ["Gujarat", ["gujarat", "गुजरात"]],
+  ["Haryana", ["haryana", "हरियाणा"]], ["Himachal Pradesh", ["himachal pradesh", "himachal", "हिमाचल प्रदेश"]],
+  ["Jammu and Kashmir", ["jammu kashmir", "jammu and kashmir", "जम्मू और कश्मीर", "जम्मू कश्मीर"]],
+  ["Jharkhand", ["jharkhand", "झारखंड"]], ["Karnataka", ["karnataka", "कर्नाटक"]], ["Kerala", ["kerala", "केरल"]],
+  ["Ladakh", ["ladakh", "लद्दाख"]], ["Lakshadweep", ["lakshadweep", "लक्षद्वीप"]],
+  ["Madhya Pradesh", ["madhya pradesh", "mp", "मध्य प्रदेश"]], ["Maharashtra", ["maharashtra", "महाराष्ट्र"]],
+  ["Manipur", ["manipur", "मणिपुर"]], ["Meghalaya", ["meghalaya", "मेघालय"]], ["Mizoram", ["mizoram", "मिजोरम"]],
+  ["Nagaland", ["nagaland", "नागालैंड"]], ["Odisha", ["odisha", "orissa", "ओडिशा", "उड़ीसा"]],
+  ["Puducherry", ["puducherry", "pondicherry", "पुडुचेरी", "पांडिचेरी"]], ["Punjab", ["punjab", "panjab", "पंजाब"]],
+  ["Rajasthan", ["rajasthan", "राजस्थान"]], ["Sikkim", ["sikkim", "सिक्किम"]],
+  ["Tamil Nadu", ["tamil nadu", "tamilnadu", "तमिलनाडु", "तमिल नाडु"]], ["Telangana", ["telangana", "तेलंगाना"]],
+  ["Tripura", ["tripura", "त्रिपुरा"]], ["Uttar Pradesh", ["uttar pradesh", "up", "उत्तर प्रदेश", "यूपी"]],
+  ["Uttarakhand", ["uttarakhand", "उत्तराखंड"]], ["West Bengal", ["west bengal", "पश्चिम बंगाल"]],
+];
+
+const DEVANAGARI_ROMAN = {
+  "अ": "a", "आ": "aa", "इ": "i", "ई": "ii", "उ": "u", "ऊ": "uu", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+  "क": "ka", "ख": "kha", "ग": "ga", "घ": "gha", "च": "cha", "छ": "chha", "ज": "ja", "झ": "jha",
+  "ट": "ta", "ठ": "tha", "ड": "da", "ढ": "dha", "त": "ta", "थ": "tha", "द": "da", "ध": "dha", "न": "na",
+  "प": "pa", "फ": "pha", "ब": "ba", "भ": "bha", "म": "ma", "य": "ya", "र": "ra", "ल": "la", "व": "va",
+  "श": "sha", "ष": "sha", "स": "sa", "ह": "ha", "ड़": "da", "ढ़": "dha", "क्ष": "ksha", "ज्ञ": "gya",
+};
+const DEVANAGARI_MATRAS = { "ा": "aa", "ि": "i", "ी": "ii", "ु": "u", "ू": "uu", "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ृ": "ri" };
+
+const romanizeDevanagari = (value = "") => {
+  let output = "";
+  for (const char of String(value)) {
+    if (DEVANAGARI_ROMAN[char]) output += DEVANAGARI_ROMAN[char];
+    else if (DEVANAGARI_MATRAS[char]) output = output.replace(/a$/, "") + DEVANAGARI_MATRAS[char];
+    else if (char === "्") output = output.replace(/a$/, "");
+    else if (char === "ं" || char === "ँ") output += "n";
+    else output += char;
+  }
+  return output;
+};
+
+const phoneticLocationKey = (value = "") => romanizeDevanagari(clean(value))
+  .replace(/aa|ii|ee|oo|uu/g, (sound) => ({ aa: "a", ii: "i", ee: "i", oo: "u", uu: "u" })[sound])
+  .replace(/iya/g, "ia")
+  .replace(/ph/g, "f")
+  .replace(/v/g, "w")
+  .replace(/[^a-z0-9]/g, "")
+  .replace(/a$/g, "");
+
+const findPhoneticLocation = (text, options = []) => {
+  if (!/[\u0900-\u097F]/u.test(text)) return null;
+  const transcriptKey = phoneticLocationKey(text);
+  const exactPhonetic = options.find((option) => {
+    const optionKey = phoneticLocationKey(option);
+    return optionKey.length >= 4 && transcriptKey.includes(optionKey);
+  });
+  if (exactPhonetic) return exactPhonetic;
+  const transcriptConsonants = transcriptKey.replace(/[aeiou]/g, "");
+  return options.find((option) => {
+    const optionConsonants = phoneticLocationKey(option).replace(/[aeiou]/g, "");
+    return optionConsonants.length >= 4 && transcriptConsonants.includes(optionConsonants);
+  }) || null;
+};
+
 const NUMBER_WORDS = new Map([
   ["ek", 1], ["one", 1], ["एक", 1],
   ["do", 2], ["two", 2], ["दो", 2],
@@ -243,18 +325,49 @@ const extractExperience = (text) => {
   return undefined;
 };
 
+const SALARY_NUMBER_WORDS = new Map([
+  ["fifteen", 15], ["pandrah", 15], ["पंद्रह", 15],
+  ["twenty", 20], ["bees", 20], ["bis", 20], ["बीस", 20],
+  ["twenty five", 25], ["pachis", 25], ["pachees", 25], ["पच्चीस", 25],
+  ["thirty", 30], ["tees", 30], ["tis", 30], ["तीस", 30],
+  ["thirty five", 35], ["paintis", 35], ["पैंतीस", 35],
+  ["forty", 40], ["chalis", 40], ["चालीस", 40],
+  ["fifty", 50], ["pachas", 50], ["पचास", 50],
+  ["sixty", 60], ["saath", 60], ["साठ", 60],
+  ["seventy", 70], ["sattar", 70], ["सत्तर", 70],
+  ["eighty", 80], ["assi", 80], ["अस्सी", 80],
+  ["ninety", 90], ["nabbe", 90], ["नब्बे", 90],
+]);
+
+const replaceSalaryNumberWords = (text) => {
+  let normalized = ` ${text} `;
+  for (const [word, value] of [...SALARY_NUMBER_WORDS].sort((a, b) => b[0].length - a[0].length)) {
+    normalized = normalized.split(` ${word} `).join(` ${value} `);
+  }
+  return normalized.trim();
+};
+
 const extractSalary = (text) => {
-  const digit = text.match(/(\d+(?:\.\d+)?)\s*(hazar|hazaar|thousand|हजार|lakh|lac|lpa|लाख)?/u);
-  if (!digit) return undefined;
-  let amount = Number(digit[1]);
-  const unit = digit[2] || "";
-  if (["hazar", "hazaar", "thousand", "हजार"].includes(unit)) amount *= 1000;
-  if (["lakh", "lac", "lpa", "लाख"].includes(unit)) amount *= 100000;
-  if (amount < 5000 || amount > 12000000) return undefined;
-  const yearly = ["lakh", "lac", "lpa", "लाख"].includes(unit) || /year|annual|saal|साल/u.test(text);
+  const normalizedText = replaceSalaryNumberWords(text);
+  const matches = [...normalizedText.matchAll(/(\d+(?:\.\d+)?)\s*(hazar|hazaar|thousand|हजार|lakh|lac|lpa|लाख)?/gu)];
+  if (!matches.length) return undefined;
+  const hasThousandContext = matches.some((match) => ["hazar", "hazaar", "thousand", "हजार"].includes(match[2] || ""));
+  const hasFullAmount = matches.some((match) => Number(match[1]) >= 5000);
+  const amounts = matches.map((match) => {
+    let amount = Number(match[1]);
+    const unit = match[2] || "";
+    if (["hazar", "hazaar", "thousand", "हजार"].includes(unit)) amount *= 1000;
+    else if (["lakh", "lac", "lpa", "लाख"].includes(unit)) amount *= 100000;
+    else if (matches.length >= 2 && amount >= 5 && amount < 1000 && (hasThousandContext || hasFullAmount)) amount *= 1000;
+    return amount;
+  }).filter((amount) => amount >= 5000 && amount <= 12000000);
+  if (!amounts.length) return undefined;
+  const yearly = matches.some((match) => ["lakh", "lac", "lpa", "लाख"].includes(match[2] || "")) || /year|annual|saal|साल/u.test(text);
+  const minimum = amounts[0];
+  const maximum = amounts.length > 1 ? amounts[1] : yearly ? minimum * 1.15 : minimum + 5000;
   return {
-    expectedSalaryMin: String(Math.round(amount)),
-    expectedSalaryMax: String(Math.round(yearly ? amount * 1.15 : amount + 5000)),
+    expectedSalaryMin: String(Math.round(Math.min(minimum, maximum))),
+    expectedSalaryMax: String(Math.round(Math.max(minimum, maximum))),
     salaryPeriod: yearly ? "yearly" : "monthly",
   };
 };
@@ -262,6 +375,40 @@ const extractSalary = (text) => {
 const unique = (items) => [...new Set(items.filter(Boolean))];
 
 const TASK_ROLE_RULES = [
+  {
+    role: "Vegetable Cutter",
+    skills: ["Vegetable Cutting", "Food Preparation"],
+    phrases: [
+      "cut vegetables", "vegetable cutting", "sabzi katna", "सब्जी काटना", "सब्जी काटने वाला",
+      "मूली काटना", "मूली काटने वाला", "आलू काटना", "आलू काटने वाला",
+      "प्याज काटना", "प्याज़ काटना", "टमाटर काटना", "गाजर काटना", "गोभी काटना",
+    ],
+  },
+  {
+    role: "Poultry Cutter",
+    skills: ["Meat Cutting", "Poultry Preparation"],
+    phrases: [
+      "cut chicken", "chicken cutting", "poultry cutting", "murga katna", "murgi katna",
+      "मुर्गी काटना", "मुर्गी काटने वाला", "मुर्गा काटना", "चिकन काटना",
+      "चिकन काटने वाला", "मूजी काटने वाला", "मुजी काटने वाला",
+    ],
+  },
+  {
+    role: "Meat Cutter",
+    skills: ["Meat Cutting"],
+    phrases: [
+      "cut meat", "meat cutting", "butcher work", "gosht katna", "maans katna",
+      "मीट काटना", "मीट काटने वाला", "मांस काटना", "गोश्त काटना", "कसाई का काम",
+    ],
+  },
+  {
+    role: "Fish Cutter",
+    skills: ["Fish Cutting", "Seafood Preparation"],
+    phrases: [
+      "cut fish", "fish cutting", "machli katna", "मछली काटना", "मछली काटने वाला",
+      "फिश काटना",
+    ],
+  },
   {
     role: "Dishwasher",
     skills: ["Dishwashing"],
@@ -311,8 +458,19 @@ const TASK_ROLE_RULES = [
   },
 ];
 
-const optionForRole = (role, roleOptions = []) =>
-  roleOptions.find((option) => clean(option) === clean(role)) || role;
+const RELATED_ROLE_OPTIONS = {
+  "Poultry Cutter": ["Poultry Cutter", "Meat Cutter", "Butcher", "Assistant Butcher"],
+  "Meat Cutter": ["Meat Cutter", "Butcher", "Assistant Butcher", "Poultry Cutter"],
+  "Fish Cutter": ["Fish Cutter", "Fish Cleaner", "Seafood Prep Staff", "Butcher"],
+  "Vegetable Cutter": ["Vegetable Cutter", "Prep Cook", "Food Prep Assistant", "Kitchen Helper"],
+};
+
+const optionForRole = (role, roleOptions = []) => {
+  const relatedOptions = RELATED_ROLE_OPTIONS[role] || [role];
+  return relatedOptions
+    .map((relatedRole) => roleOptions.find((option) => clean(option) === clean(relatedRole)))
+    .find(Boolean) || role;
+};
 
 export function suggestCandidateRoles({ transcript, roleOptions = [] }) {
   const text = clean(transcript);
@@ -356,6 +514,7 @@ export function parseCandidateVoice({
   transcript,
   roleOptions = [],
   cityOptions = [],
+  stateOptions = [],
   existingSkills = [],
 }) {
   const text = clean(transcript);
@@ -363,9 +522,15 @@ export function parseCandidateVoice({
 
   const aliasRole = findAlias(text, ROLE_ALIASES, roleOptions);
   const role = aliasRole || findCanonicalOption(text, roleOptions);
-  const city =
+  const state = stateOptions.length ? (
+    findAlias(text, STATE_ALIASES, stateOptions) ||
+    findCanonicalOption(text, stateOptions) ||
+    findPhoneticLocation(text, stateOptions)
+  ) : null;
+  const city = state ? null :
     findAlias(text, CITY_ALIASES, cityOptions) ||
-    findCanonicalOption(text, cityOptions);
+    findCanonicalOption(text, cityOptions) ||
+    findPhoneticLocation(text, cityOptions);
   const skills = unique([
     ...existingSkills,
     ...SKILL_ALIASES.filter(([, phrases]) =>
@@ -383,6 +548,7 @@ export function parseCandidateVoice({
   const patch = {
     ...(role ? { preferredRole: role, currentRole: role } : {}),
     ...(city ? { preferredLocation: city, city } : {}),
+    ...(!city && state ? { preferredLocation: state } : {}),
     ...(skills.length > existingSkills.length ? { skills } : {}),
     ...(experience ? { experience } : {}),
     ...(salary || {}),
@@ -402,6 +568,7 @@ export function parseCandidateVoice({
     confidence,
     fields,
     resumeIntent: noResume ? "none" : hasResume ? "upload" : null,
+    locationType: city ? "city" : state ? "state" : null,
     originalTranscript: transcript,
   };
 }
@@ -428,6 +595,7 @@ export function parseCandidateVoiceField({
   transcript,
   roleOptions = [],
   cityOptions = [],
+  stateOptions = [],
   existingSkills = [],
 }) {
   if (field === "confirmation") {
@@ -445,6 +613,7 @@ export function parseCandidateVoiceField({
     transcript,
     roleOptions,
     cityOptions,
+    stateOptions,
     existingSkills,
   });
   let patch = {};
@@ -463,13 +632,14 @@ export function parseCandidateVoiceField({
   } else if (field === "city" && parsed.patch.preferredLocation) {
     patch = {
       preferredLocation: parsed.patch.preferredLocation,
-      city: parsed.patch.preferredLocation,
+      ...(parsed.locationType === "city" ? { city: parsed.patch.preferredLocation } : {}),
     };
   } else if (field === "salary" && parsed.patch.expectedSalaryMin) {
     patch = {
       expectedSalaryMin: parsed.patch.expectedSalaryMin,
       expectedSalaryMax: parsed.patch.expectedSalaryMax,
-      salaryPeriod: parsed.patch.salaryPeriod,
+      // The Easy Profile question explicitly asks for a monthly amount.
+      salaryPeriod: "monthly",
     };
   } else if (field === "skills" && parsed.patch.skills?.length) {
     patch = { skills: parsed.patch.skills };

@@ -32,7 +32,7 @@ import {
   uploadResumeFile,
 } from "../middlewares/uploadMiddleware.js";
 import { getCandidateJobAlerts, getCandidateJobAlertPreferences, markJobAlertViewed, updateCandidateJobAlertPreferences } from "../controllers/jobAlertController.js";
-import { createCandidateCheckout, getCandidateBillingTransactions, getCandidateInvoice, getCandidatePlans, reconcileCandidatePayment, requestCandidateCancellation, requestCandidateRefund } from "../controllers/candidateBillingController.js";
+import { createCandidateCheckout, getCandidateBillingTransactions, getCandidateInvoice, getCandidatePlans, reconcileCandidatePayment, redeemCandidateLaunchCoupon, requestCandidateCancellation, requestCandidateRefund } from "../controllers/candidateBillingController.js";
 import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import {
   getCandidateHiringInbox,
@@ -78,6 +78,7 @@ router.put(
 );
 router.get("/plans", getCandidatePlans);
 router.post("/billing/checkout", createCandidateCheckout);
+router.post("/billing/promotions/redeem", redeemCandidateLaunchCoupon);
 router.get("/billing/transactions", getCandidateBillingTransactions);
 router.get("/billing/invoices/:transactionId", getCandidateInvoice);
 router.post("/billing/transactions/:transactionId/refund", requestCandidateRefund);

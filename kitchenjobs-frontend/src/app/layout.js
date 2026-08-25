@@ -19,6 +19,9 @@ export const metadata = {
   },
   description:
     "Find chef, sous chef, commis chef, cook, baker, kitchen supervisor, packing, helper, cleaner and dishwasher jobs from verified employers across India.",
+  other: {
+    "google-adsense-account": "ca-pub-9012720481321002",
+  },
   icons: {
     icon: [
       { url: "/images/logo/logo-icon.svg", type: "image/svg+xml" },

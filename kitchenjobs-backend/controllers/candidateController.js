@@ -31,6 +31,7 @@ import {
   redactCandidateAiData,
 } from "../utils/candidateAiProvider.js";
 import { Readable } from "stream";
+import sharp from "sharp";
 import { generateResumePdf } from "../utils/resumePdf.js";
 import { consumeResumeUsage, getResumeUsage } from "../utils/resumeUsage.js";
 import { parseResumeUpload } from "../utils/resumeImport.js";
@@ -353,7 +354,7 @@ const sanitizeResumeDraft = (draft = {}) => ({
         institute: sanitizeText(item?.institute, 160),
         city: sanitizeText(item?.city, 80),
         year: sanitizeText(item?.year, 40),
-      }))
+      })).filter((item) => item.course || item.institute || item.city || item.year)
     : [],
   projects: Array.isArray(draft.projects) ? draft.projects.slice(0, 12).map((item) => ({
     name: sanitizeText(item?.name || item?.title, 180),
@@ -384,11 +385,11 @@ const PROFILE_COMPLETION_RULES = [
   { weight: 6, isDone: (candidate) => Boolean(candidate.hospitalityDepartments?.length) },
   { weight: 6, isDone: (candidate) => Boolean(candidate.cuisineSpecializations?.length) },
   { weight: 10, isDone: (candidate) => Boolean(candidate.skills?.length) },
-  { weight: 8, isDone: (candidate) => Boolean(candidate.experience?.length) },
+  { weight: 8, isDone: (candidate) => candidate.experience?.some((item) => item?.title || item?.company) },
   { weight: 6, isDone: (candidate) => Boolean(candidate.education?.length) },
   { weight: 4, isDone: (candidate) => Boolean(candidate.languages?.length || candidate.englishLevel) },
   { weight: 3, isDone: (candidate) => Boolean(candidate.certificates?.length) },
-  { weight: 15, isDone: (candidate) => Boolean(candidate.resume?.url || candidate.resume?.publicId) },
+  { weight: 15, isDone: (candidate) => Boolean(candidate.resume?.url || candidate.resume?.publicId || candidate.resume?.studio?.status === "completed") },
 ];
 
 const PROFILE_COMPLETION_TOTAL = PROFILE_COMPLETION_RULES.reduce((total, rule) => total + rule.weight, 0);
@@ -484,7 +485,10 @@ const resolveCandidateCareerStage = (candidate) => {
   const wantsJobs = jobTypes.some((type) => type !== "internship");
   if (wantsInternships && wantsJobs) return "jobs_and_internships";
   if (wantsInternships) return "internship_seeker";
-  if (Number(candidate.totalExperienceMonths || 0) > 0 || candidate.experience?.length) {
+  if (
+    Number(candidate.totalExperienceMonths || 0) > 0 ||
+    candidate.experience?.some((item) => item?.title || item?.company)
+  ) {
     return "experienced_professional";
   }
   if (candidate.education?.some((item) => item.currentlyStudying)) return "student";
@@ -544,11 +548,12 @@ export const getMyCandidateProfile = asyncHandler(async (req, res) => {
 
 export const generateAiResumeDraft = asyncHandler(async (req, res) => {
   const candidate = await getOrCreateCandidate(req.user._id);
-  const activePlan = getActiveCandidatePlan(candidate.plan);
+  assertCandidateFeature(
+    candidate,
+    "aiResumeBuilder",
+    "AI Resume Pro is available on Pro and Premium candidate plans."
+  );
   assertCandidateAiConsent(candidate);
-  if (activePlan.key === "free" && getResumeUsage(candidate).ai.remaining <= 0) {
-    throw new ApiError(429, "Daily AI resume generation limit reached.", { code: "RESUME_AI_DAILY_LIMIT_REACHED" });
-  }
 
   const existingDraft = sanitizeResumeDraft(req.body?.resumeData || {});
   const targetRole = sanitizeText(
@@ -641,9 +646,7 @@ Current resume form data:
 ${JSON.stringify(providerResumeDraft)}
 `;
 
-  const usage = activePlan.key === "free"
-    ? null
-    : await claimCandidateAiUsage(candidate, "resumeDraft");
+  const usage = await claimCandidateAiUsage(candidate, "resumeDraft");
   try {
     const generatedDraft = sanitizeResumeDraft(
       await generateCandidateAiJson({
@@ -662,17 +665,23 @@ ${JSON.stringify(providerResumeDraft)}
       email: existingDraft.email || candidate.user?.email,
       phone: existingDraft.phone || candidate.user?.phone,
     });
-    if (usage) await usage.commit();
-    const dailyUsage = activePlan.key === "free"
-      ? await consumeResumeUsage(candidate, "ai")
-      : getResumeUsage(candidate);
+    await usage.commit();
+    await Candidate.updateOne(
+      { _id: candidate._id },
+      {
+        $set: {
+          "resume.studio.aiAssisted": true,
+          "resume.studio.aiGeneratedAt": new Date(),
+        },
+      }
+    );
 
     res.status(200).json({
       success: true,
       message: "AI resume draft generated successfully.",
       data: {
         resumeDraft: draft,
-        usage: activePlan.key === "free" ? dailyUsage.ai : {
+        usage: {
           limit: usage.limit,
           used: usage.used,
           remaining: usage.remaining,
@@ -681,7 +690,7 @@ ${JSON.stringify(providerResumeDraft)}
       },
     });
   } catch (error) {
-    if (usage) await releaseCandidateAiUsageSafely(usage);
+    await releaseCandidateAiUsageSafely(usage);
     throw error;
   }
 });
@@ -884,6 +893,8 @@ export const saveCandidateResumeStudio = asyncHandler(async (req, res) => {
     data,
     savedAt: new Date(),
     downloadedAt: candidate.resume?.studio?.downloadedAt,
+    aiAssisted: Boolean(candidate.resume?.studio?.aiAssisted),
+    aiGeneratedAt: candidate.resume?.studio?.aiGeneratedAt,
   };
   await candidate.save();
   res.json({ success: true, message: "Resume saved.", data: { studio: candidate.resume.studio, usage: getResumeUsage(candidate) } });
@@ -901,7 +912,31 @@ export const downloadCandidateResumeStudio = asyncHandler(async (req, res) => {
   if (free && getResumeUsage(candidate).pdf.remaining <= 0) {
     throw new ApiError(429, "Daily resume download limit reached.", { code: "RESUME_DOWNLOAD_DAILY_LIMIT_REACHED" });
   }
-  const pdf = await generateResumePdf({ draft: studio.data.toObject?.() || studio.data, templateId, watermark: free });
+  let avatarBuffer = null;
+  if (templateId === "classic" && candidate.user?.avatarKey) {
+    try {
+      const avatarObject = await getR2Object(candidate.user.avatarKey, { isPublic: true });
+      const body = avatarObject.Body;
+      let sourceBuffer;
+      if (Buffer.isBuffer(body)) sourceBuffer = body;
+      else if (body?.transformToByteArray) sourceBuffer = Buffer.from(await body.transformToByteArray());
+      else {
+        const chunks = [];
+        for await (const chunk of body || []) chunks.push(Buffer.from(chunk));
+        sourceBuffer = Buffer.concat(chunks);
+      }
+      if (sourceBuffer.length) avatarBuffer = await sharp(sourceBuffer).png().toBuffer();
+    } catch (error) {
+      console.error("Unable to add the approved candidate avatar to the resume PDF:", error.message);
+    }
+  }
+  const pdf = await generateResumePdf({
+    draft: studio.data.toObject?.() || studio.data,
+    templateId,
+    watermark: free,
+    avatarBuffer,
+    language: candidate.settings?.uiLanguage || "en",
+  });
   const usage = await consumeResumeUsage(candidate, "pdf");
   candidate.resume.downloads = Number(candidate.resume.downloads || 0) + 1;
   candidate.resume.studio.status = "downloaded";

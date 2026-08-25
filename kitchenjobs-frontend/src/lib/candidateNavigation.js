@@ -7,6 +7,7 @@ const CANDIDATE_LINKED_PUBLIC_ROOTS = [
   "interview-tips",
   "blog",
   "contact",
+  "help-center",
   "notifications",
 ];
 

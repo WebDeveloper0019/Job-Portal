@@ -71,6 +71,7 @@ import { requireAdminAccess } from "../middlewares/adminAccess.middleware.js";
 import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
 import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
 import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
+import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, updateAdminPromotionCoupon } from "../controllers/promotionCouponController.js";
 
 const router = express.Router();
 
@@ -89,6 +90,7 @@ router.use("/delivery-logs", requireAdminAccess("notifications"));
 router.use("/otp-logs", requireAdminAccess("notifications"));
 router.use("/reports", requireAdminAccess("reports"));
 router.use("/plans", requireAdminAccess("billing"));
+router.use("/coupons", requireAdminAccess("billing"));
 router.use("/subscriptions", requireAdminAccess("billing"));
 router.use("/payments", requireAdminAccess("billing"));
 router.use("/complaints", requireAdminAccess("support"));
@@ -144,6 +146,10 @@ router.get("/reports/jobs", getAdminJobsReport);
 router.get("/reports/revenue", getAdminRevenueReport);
 router.get("/plans", getAdminPlanCatalog);
 router.patch("/plans", updateAdminPlanCatalog);
+router.get("/coupons", getAdminPromotionCoupons);
+router.post("/coupons", createAdminPromotionCoupon);
+router.patch("/coupons/:couponId", updateAdminPromotionCoupon);
+router.delete("/coupons/:couponId", archiveAdminPromotionCoupon);
 router.get("/subscriptions", getAdminSubscriptions);
 router.patch("/subscriptions/candidates/:candidateId", updateAdminCandidateSubscription);
 router.patch("/payments/candidate-transactions/:transactionId/refund", updateAdminCandidateRefund);

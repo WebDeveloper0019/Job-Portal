@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -24,6 +25,7 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
 
 const templates = [
   {
@@ -72,6 +74,16 @@ const templates = [
   },
 ];
 
+const createEmptyExperience = () => ({
+  title: "",
+  company: "",
+  city: "",
+  startDate: "",
+  endDate: "",
+  currentlyWorking: false,
+  description: "",
+});
+
 const emptyDraft = {
   name: "",
   headline: "",
@@ -81,17 +93,7 @@ const emptyDraft = {
   summary: "",
   skills: [],
   languages: [],
-  experience: [
-    {
-      title: "",
-      company: "",
-      city: "",
-      startDate: "",
-      endDate: "",
-      currentlyWorking: false,
-      description: "",
-    },
-  ],
+  experience: [],
   internships: [],
   education: [
     {
@@ -115,6 +117,12 @@ const splitCsv = (value) =>
     .filter(Boolean);
 
 const joinCsv = (items) => (Array.isArray(items) ? items.join(", ") : "");
+
+const resumeLocaleText = (language, english, hindi, hinglish) => {
+  if (language === "hi") return hindi;
+  if (language === "hinglish") return hinglish;
+  return english;
+};
 
 const safeText = (value, fallback = "Not added") =>
   String(value || "").trim() || fallback;
@@ -183,7 +191,7 @@ const buildDraftFromCandidate = (candidate = {}) => ({
           : formatMonthExperience(candidate.totalExperienceMonths),
         description: item.description || "",
       }))
-    : emptyDraft.experience,
+    : [],
   education: candidate.education?.length
     ? candidate.education.map((item) => ({
         course: item.course || item.level || "",
@@ -200,9 +208,30 @@ const buildDraftFromCandidate = (candidate = {}) => ({
     date: formatDateInput(item.endDate || item.startDate),
     achievements: [],
   })),
-  certifications: (candidate.certifications || []).map((item) => item.name).filter(Boolean),
+  certifications: [...new Set([
+    ...(candidate.certificates || []),
+    ...(candidate.certifications || []).map((item) => item.name),
+  ].map((item) => String(item || "").trim()).filter(Boolean))],
   achievements: (candidate.achievements || []).map((item) => item.title).filter(Boolean),
 });
+
+const mergeCandidateIntoResumeDraft = (storedDraft = {}, candidate = {}) => {
+  const profileDraft = buildDraftFromCandidate(candidate);
+  const merged = { ...emptyDraft, ...storedDraft };
+  for (const field of ["name", "headline", "city", "phone", "email", "summary"]) {
+    if (!String(merged[field] || "").trim()) merged[field] = profileDraft[field];
+  }
+  for (const field of ["skills", "languages", "certifications"]) {
+    if (!(merged[field] || []).some((item) => String(item || "").trim())) merged[field] = profileDraft[field];
+  }
+  if (!(merged.experience || []).some((item) => item.title || item.company || item.description)) {
+    merged.experience = profileDraft.experience;
+  }
+  if (!(merged.education || []).some((item) => item.course || item.institute)) {
+    merged.education = profileDraft.education;
+  }
+  return merged;
+};
 
 function Field({
   label,
@@ -469,7 +498,7 @@ function MiniTimeline({ compact = false }) {
   );
 }
 
-function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }) {
+function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, printAllowance }) {
   const { t } = useCandidateLanguage();
   const [expanded, setExpanded] = useState(false);
   const selectedTemplate =
@@ -545,7 +574,11 @@ function ResumePreview({ draft, templateId, onPrint, printBusy, printAllowance }
         <article className="resume-print-area mx-auto h-full overflow-hidden rounded-sm border border-gray-100 bg-white font-sans text-slate-800 shadow-inner">
           <div className="grid h-full grid-cols-[0.72fr_1.28fr]">
             <aside className="bg-[#F1F5F9] p-8">
-              <div className="mb-7 aspect-square overflow-hidden rounded-sm bg-gradient-to-br from-slate-200 to-slate-300" />
+              {pageIndex === 0 && avatarUrl ? (
+                <div className="relative mb-7 aspect-square overflow-hidden rounded-sm bg-slate-200">
+                  <Image src={avatarUrl} alt={`${draft.name || t("candidate")} profile`} fill sizes="220px" className="object-cover" unoptimized />
+                </div>
+              ) : null}
               <h2 className="text-[28px] font-black leading-[0.95] tracking-tight text-slate-950">
                 {safeText(draft.name, t("yourName")).split(" ")[0]}
               </h2>
@@ -897,12 +930,14 @@ export default function CandidateResumePage() {
   const fileInputRef = useRef(null);
   const suggestionTimersRef = useRef({});
   const [resume, setResume] = useState(null);
+  const [profileAvatar, setProfileAvatar] = useState("");
   const [importPreview, setImportPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [atsBusy, setAtsBusy] = useState(false);
   const [printBusy, setPrintBusy] = useState(false);
   const [saveBusy, setSaveBusy] = useState(false);
+  const [profileFillBusy, setProfileFillBusy] = useState(false);
   const [saveState, setSaveState] = useState("loading");
   const [atsResult, setAtsResult] = useState(null);
   const [message, setMessage] = useState("");
@@ -910,8 +945,10 @@ export default function CandidateResumePage() {
   const [draft, setDraft] = useState(emptyDraft);
   const [activePlan, setActivePlan] = useState(null);
   const [aiProcessingConsent, setAiProcessingConsent] = useState(false);
+  const [aiProcessingPolicyVersion, setAiProcessingPolicyVersion] = useState("");
+  const [aiConsentBusy, setAiConsentBusy] = useState(false);
   const [printAllowance, setPrintAllowance] = useState({ limit: 0, used: 0, remaining: 0 });
-  const [aiAllowance, setAiAllowance] = useState({ limit: 3, used: 0, remaining: 3 });
+  const [aiAllowance, setAiAllowance] = useState({ limit: 0, used: 0, remaining: 0 });
   const [suggestions, setSuggestions] = useState({
     roles: [],
     cities: [],
@@ -1020,15 +1057,18 @@ export default function CandidateResumePage() {
     const resumeResult = await resumeResponse.json().catch(() => ({}));
     const profileResult = await profileResponse.json().catch(() => ({}));
 
+    const candidate = profileResult.data?.candidate;
     if (resumeResponse.ok) {
       setResume(
         resumeResult.data?.resume?.originalName ? resumeResult.data.resume : null
       );
       const studio = resumeResult.data?.studio;
       if (studio?.data) {
-        setDraft({ ...emptyDraft, ...studio.data });
+        const storedDraft = { ...emptyDraft, ...studio.data };
+        const mergedDraft = candidate ? mergeCandidateIntoResumeDraft(studio.data, candidate) : storedDraft;
+        setDraft(mergedDraft);
         setSelectedTemplate(studio.templateId || "classic");
-        setSaveState("saved");
+        setSaveState(JSON.stringify(mergedDraft) === JSON.stringify(storedDraft) ? "saved" : "dirty");
       }
       const pdfUsage = resumeResult.data?.usage?.pdf || {};
       setPrintAllowance({
@@ -1039,15 +1079,17 @@ export default function CandidateResumePage() {
       const aiUsage = resumeResult.data?.usage?.ai || {};
       setAiAllowance({ limit: aiUsage.limit, used: aiUsage.used || 0, remaining: aiUsage.limit === null ? Number.POSITIVE_INFINITY : aiUsage.remaining || 0 });
     }
-    if (profileResponse.ok && profileResult.data?.candidate) {
+    if (profileResponse.ok && candidate) {
       if (!resumeResult.data?.studio?.data) {
-        setDraft(buildDraftFromCandidate(profileResult.data.candidate));
+        setDraft(buildDraftFromCandidate(candidate));
         setSaveState("dirty");
       }
-      setActivePlan(profileResult.data.candidate.activePlan || null);
+      setActivePlan(candidate.activePlan || null);
+      setProfileAvatar(normalizeAvatarUrl(candidate.user?.avatar || ""));
       setAiProcessingConsent(
-        Boolean(profileResult.data.candidate.aiProcessing?.consentCurrent)
+        Boolean(candidate.aiProcessing?.consentCurrent)
       );
+      setAiProcessingPolicyVersion(candidate.aiProcessing?.policyVersion || "");
     }
   };
 
@@ -1089,6 +1131,10 @@ export default function CandidateResumePage() {
   };
 
   const generateWithAi = async () => {
+    if (!activePlan?.entitlements?.aiResumeBuilder) {
+      setMessage(t("aiResumePlanRequired"));
+      return;
+    }
     if (!aiProcessingConsent) {
       setMessage(t("enableAiProcessing"));
       return;
@@ -1188,6 +1234,31 @@ export default function CandidateResumePage() {
     }
   };
 
+  const updateAiProcessingConsent = async (consent) => {
+    if (!aiProcessingPolicyVersion) {
+      setMessage(t("aiConsentUpdateFailed"));
+      return;
+    }
+    setAiConsentBusy(true);
+    setMessage("");
+    try {
+      const response = await apiFetch("/candidate/settings", {
+        method: "PATCH",
+        body: JSON.stringify({
+          aiProcessingConsent: consent,
+          aiProcessingPolicyVersion,
+        }),
+      });
+      const result = await readApiJson(response, t("aiConsentUpdateFailed"));
+      setAiProcessingConsent(Boolean(result.data?.aiProcessing?.consentCurrent));
+      setAiProcessingPolicyVersion(result.data?.aiProcessing?.policyVersion || aiProcessingPolicyVersion);
+    } catch (error) {
+      setMessage(getFriendlyErrorMessage(error, t("aiConsentUpdateFailed")));
+    } finally {
+      setAiConsentBusy(false);
+    }
+  };
+
   const applyImportedResume = () => {
     if (!importPreview) return;
     const hasExisting = completionScore > 20;
@@ -1196,6 +1267,63 @@ export default function CandidateResumePage() {
     setImportPreview(null);
     setSaveState("dirty");
     setMessage("Imported details applied. Review every field, then save your resume.");
+  };
+
+  const fillProfileFromImportedResume = async () => {
+    if (!importPreview) return;
+    const payload = {};
+    const addText = (field, value) => {
+      const text = String(value || "").trim();
+      if (text) payload[field] = text;
+    };
+    addText("name", importPreview.name);
+    addText("headline", importPreview.headline);
+    addText("currentCity", importPreview.city);
+    addText("bio", importPreview.summary);
+    if (importPreview.skills?.length) payload.skills = importPreview.skills;
+    if (importPreview.languages?.length) {
+      payload.languages = importPreview.languages;
+      payload.languageProficiencies = importPreview.languages.map((name) => ({ name, level: "conversational" }));
+    }
+    if (importPreview.certifications?.length) payload.certificates = importPreview.certifications;
+    const experience = (importPreview.experience || [])
+      .filter((item) => item.title || item.company || item.description)
+      .map((item) => ({
+        title: item.title || "",
+        company: item.company || "",
+        city: item.city || "",
+        startDate: /^\d{4}-\d{2}-\d{2}$/.test(item.startDate || "") ? item.startDate : undefined,
+        endDate: /^\d{4}-\d{2}-\d{2}$/.test(item.endDate || "") ? item.endDate : undefined,
+        currentlyWorking: Boolean(item.currentlyWorking),
+        description: item.description || "",
+      }));
+    if (experience.length) payload.experience = experience;
+    const education = (importPreview.education || [])
+      .filter((item) => item.course || item.institute)
+      .map((item) => ({
+        level: "other",
+        course: item.course || "",
+        institute: item.institute || "",
+        city: item.city || "",
+        endYear: Number(String(item.year || "").match(/(?:19|20)\d{2}/)?.[0]) || undefined,
+      }));
+    if (education.length) payload.education = education;
+    if (!Object.keys(payload).length) {
+      setMessage(resumeLocaleText(language, "No profile details were detected in this résumé.", "इस रिज्यूमे में प्रोफाइल की जानकारी नहीं मिली।", "Is resume mein profile details nahi mili."));
+      return;
+    }
+    setProfileFillBusy(true);
+    setMessage("");
+    try {
+      const response = await apiFetch("/candidate/me", { method: "PATCH", body: JSON.stringify(payload) });
+      const fallback = resumeLocaleText(language, "Unable to fill your profile from this résumé.", "इस रिज्यूमे से प्रोफाइल नहीं भरी जा सकी।", "Is resume se profile fill nahi ho saki.");
+      const result = await readApiJson(response, fallback);
+      setMessage(resumeLocaleText(language, "Profile filled from the reviewed résumé details.", "जाँची गई रिज्यूमे जानकारी से प्रोफाइल भर दी गई है।", "Reviewed resume details se profile fill ho gayi hai."));
+    } catch (error) {
+      setMessage(getFriendlyErrorMessage(error, resumeLocaleText(language, "Unable to fill your profile from this résumé.", "इस रिज्यूमे से प्रोफाइल नहीं भरी जा सकी।", "Is resume se profile fill nahi ho saki.")));
+    } finally {
+      setProfileFillBusy(false);
+    }
   };
 
   const printResume = async () => {
@@ -1384,7 +1512,7 @@ export default function CandidateResumePage() {
             </div>
             <button
               type="button"
-              onClick={() => addArrayItem("experience", emptyDraft.experience[0])}
+              onClick={() => addArrayItem("experience", createEmptyExperience())}
               className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50"
             >
               {t("addExperience")}
@@ -1493,18 +1621,32 @@ export default function CandidateResumePage() {
               <button
                 type="button"
                 onClick={generateWithAi}
-                disabled={aiBusy || !aiProcessingConsent || aiAllowance.remaining <= 0}
+                disabled={aiBusy || !activePlan?.entitlements?.aiResumeBuilder || !aiProcessingConsent || aiAllowance.remaining <= 0}
                 className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F97316] px-6 text-sm font-black text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:opacity-60"
               >
                 {aiBusy ? <Loader2 size={17} className="animate-spin" /> : <WandSparkles size={17} />}
-                {aiBusy ? t("generating") : aiAllowance.remaining <= 0 ? "Daily limit reached" : t("generateWithAi")}
+                {aiBusy ? t("generating") : !activePlan?.entitlements?.aiResumeBuilder ? t("upgradeForAi") : aiAllowance.remaining <= 0 ? "Monthly limit reached" : t("generateWithAi")}
               </button>
             </div>
-            <p className="px-6 pb-3 text-sm font-semibold text-slate-600">AI generations: {aiAllowance.used} / {aiAllowance.limit === null ? "∞" : aiAllowance.limit} today</p>
-            {!aiProcessingConsent ? (
-              <p className="px-6 pb-6 text-sm leading-6 text-violet-800">
-                {t("aiConsentNeeded")}
-              </p>
+            {activePlan?.entitlements?.aiResumeBuilder ? (
+              <p className="px-6 pb-3 text-sm font-semibold text-slate-600">AI generations: {aiAllowance.used} / {aiAllowance.limit === null ? "∞" : aiAllowance.limit} this month</p>
+            ) : (
+              <p className="px-6 pb-6 text-sm text-amber-700">{t("aiResumePlanRequired")} <Link href={localeHref("/candidate/plans")} className="font-black underline">{t("comparePlans")}</Link></p>
+            )}
+            {activePlan?.entitlements?.aiResumeBuilder ? (
+              <div className="mx-6 mb-6 rounded-2xl border border-violet-200 bg-violet-50 p-4">
+                <label className="flex cursor-pointer items-start gap-3 text-sm font-bold leading-6 text-violet-950">
+                  <input
+                    type="checkbox"
+                    checked={aiProcessingConsent}
+                    disabled={aiConsentBusy || !aiProcessingPolicyVersion}
+                    onChange={(event) => updateAiProcessingConsent(event.target.checked)}
+                    className="mt-1 h-5 w-5 shrink-0 accent-violet-700"
+                  />
+                  <span>{t("aiResumeConsentLabel")}</span>
+                </label>
+                {!aiProcessingConsent ? <p className="mt-2 pl-8 text-xs leading-5 text-violet-800">{t("aiConsentNeeded")}</p> : null}
+              </div>
             ) : null}
           </section>
             </div>
@@ -1564,7 +1706,8 @@ export default function CandidateResumePage() {
                   <div><dt className="font-bold">Skills</dt><dd>{(importPreview.skills || []).join(", ") || "Not detected"}</dd></div>
                   <div><dt className="font-bold">Sections</dt><dd>{(importPreview.experience || []).length} experience, {(importPreview.internships || []).length} internship, {(importPreview.education || []).length} education, {(importPreview.projects || []).length} project</dd></div>
                 </dl>
-                <div className="mt-4 flex gap-3"><button type="button" onClick={applyImportedResume} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-black text-white">Apply imported details</button><button type="button" onClick={() => setImportPreview(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">Cancel</button></div>
+                <p className="mt-3 text-xs font-semibold text-amber-800">{resumeLocaleText(language, "Uploading never changes your profile details automatically. Choose the profile option only if you want to copy these reviewed details.", "अपलोड करने से आपकी प्रोफाइल जानकारी अपने आप नहीं बदलेगी। जाँची गई जानकारी कॉपी करने के लिए ही प्रोफाइल विकल्प चुनें।", "Upload se profile details automatically change nahi hongi. Reviewed details copy karni ho tabhi profile option choose karo.")}</p>
+                <div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={applyImportedResume} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-black text-white">{resumeLocaleText(language, "Use in Resume Studio", "रिज्यूमे स्टूडियो में उपयोग करें", "Resume Studio mein use karo")}</button><button type="button" onClick={fillProfileFromImportedResume} disabled={profileFillBusy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-black text-white disabled:opacity-50">{profileFillBusy ? resumeLocaleText(language, "Filling profile...", "प्रोफाइल भरी जा रही है...", "Profile fill ho rahi hai...") : resumeLocaleText(language, "Fill my profile from this résumé", "इस रिज्यूमे से मेरी प्रोफाइल भरें", "Is resume se meri profile fill karo")}</button><button type="button" onClick={() => setImportPreview(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">{resumeLocaleText(language, "Cancel", "रद्द करें", "Cancel")}</button></div>
               </div>
             ) : null}
             {message && (
@@ -1575,7 +1718,7 @@ export default function CandidateResumePage() {
           </section>
         </div>
 
-        <ResumePreview draft={draft} templateId={selectedTemplate} onPrint={printResume} printBusy={printBusy} printAllowance={printAllowance} />
+        <ResumePreview draft={draft} templateId={selectedTemplate} avatarUrl={profileAvatar} onPrint={printResume} printBusy={printBusy} printAllowance={printAllowance} />
       </div>
     </div>
   );

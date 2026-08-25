@@ -6,7 +6,7 @@ const getBackendBaseUrl = () => {
   const baseUrl = process.env.BACKEND_API_URL;
 
   if (!baseUrl) {
-    throw new Error("BACKEND_API_URL is missing in .env.local");
+    throw new Error("BACKEND_API_URL is not configured.");
   }
 
   return baseUrl.replace(/\/$/, "");

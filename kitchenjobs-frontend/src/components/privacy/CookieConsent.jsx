@@ -5,8 +5,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 export const COOKIE_PREFERENCE_EVENT = "kitchenjobs:open-cookie-preferences";
 const STORAGE_KEY = "kitchenjobs_cookie_preferences_v1";
-const ADSENSE_SCRIPT_ID = "google-adsense";
-const ADSENSE_CLIENT = "ca-pub-9012720481321002";
 const subscribeToClientRuntime = () => () => {};
 
 const readPreference = () => {
@@ -18,22 +16,6 @@ const readPreference = () => {
   }
 };
 
-const removeAdvertisingScript = () => {
-  document.getElementById(ADSENSE_SCRIPT_ID)?.remove();
-};
-
-const loadAdvertisingScript = () => {
-  if (document.getElementById(ADSENSE_SCRIPT_ID)) return;
-  const script = document.createElement("script");
-  script.id = ADSENSE_SCRIPT_ID;
-  script.async = true;
-  script.crossOrigin = "anonymous";
-  script.src =
-    "https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=" +
-    ADSENSE_CLIENT;
-  document.head.appendChild(script);
-};
-
 export default function CookieConsent() {
   const isClient = useSyncExternalStore(
     subscribeToClientRuntime,
@@ -43,13 +25,6 @@ export default function CookieConsent() {
   const [sessionPreference, setSessionPreference] = useState(null);
   const [showPreferences, setShowPreferences] = useState(false);
   const preference = sessionPreference || (isClient ? readPreference() : undefined);
-  const advertising = preference?.advertising;
-
-  useEffect(() => {
-    if (advertising === true) loadAdvertisingScript();
-    if (advertising === false) removeAdvertisingScript();
-  }, [advertising]);
-
   useEffect(() => {
     const openPreferences = () => setShowPreferences(true);
     window.addEventListener(COOKIE_PREFERENCE_EVENT, openPreferences);

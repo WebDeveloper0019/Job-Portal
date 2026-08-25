@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarDays, MapPin, UserRound } from "lucide-react";
+import { CalendarDays, MapPin, Sparkles, UserRound } from "lucide-react";
 
 const formatMonthYear = (value) => {
   if (!value) return "";
@@ -45,7 +45,7 @@ function SummaryRow({ label, children, shaded = false }) {
 
 export default function ApplicantResumeSummary({ application, statusClass, formattedExperience, formattedAppliedAt, updating, statusOptions, onStatusChange, ranking }) {
   const candidate = application.candidate || {};
-  const experience = candidate.experience || [];
+  const experience = (candidate.experience || []).filter((item) => item?.title || item?.company);
   const education = candidate.education || [];
   const skills = [...new Set((candidate.skills || []).filter(Boolean))];
   const answers = application.screeningAnswers || [];
@@ -57,6 +57,7 @@ export default function ApplicantResumeSummary({ application, statusClass, forma
           <div className="flex flex-wrap items-center gap-3">
             <h3 className="text-xl font-black tracking-tight text-slate-950">{candidate.name || "Candidate"}</h3>
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${statusClass}`}>{displayStatusLabel(application)}</span>
+            {application.resume?.aiAssisted ? <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1 text-xs font-black text-violet-700"><Sparkles className="h-3.5 w-3.5" />Created with KitchenJobs AI</span> : null}
             {ranking ? <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-600">Match #{ranking.rank} - {ranking.matchScore}%</span> : null}
           </div>
           <p className="mt-1 font-semibold text-slate-600">{candidate.headline || "Applicant profile"}</p>
@@ -71,9 +72,11 @@ export default function ApplicantResumeSummary({ application, statusClass, forma
         </Link>
       </header>
 
-      <SummaryRow label="Experience">
-        {experience.length ? <div className="space-y-3">{experience.map((item, index) => <div key={item._id || `${item.title}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.title || "Role not added"}</p><p className="text-slate-600">{[item.company, item.city].filter(Boolean).join(" - ") || "Company not added"}</p></div>{formatPeriod(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatPeriod(item)}</p> : null}</div>)}</div> : <p className="text-slate-500">Fresher - no work experience added.</p>}
-      </SummaryRow>
+      {experience.length ? (
+        <SummaryRow label="Experience">
+          <div className="space-y-3">{experience.map((item, index) => <div key={item._id || `${item.title}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.title || "Role not added"}</p><p className="text-slate-600">{[item.company, item.city].filter(Boolean).join(" - ") || "Company not added"}</p></div>{formatPeriod(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatPeriod(item)}</p> : null}</div>)}</div>
+        </SummaryRow>
+      ) : null}
 
       <SummaryRow label="Education">
         {education.length ? <div className="space-y-3">{education.map((item, index) => <div key={item._id || `${item.course}-${index}`} className="flex flex-col gap-0.5 md:flex-row md:items-start md:justify-between md:gap-4"><div><p className="font-black text-slate-900">{item.course || humanize(item.level) || "Education"}</p><p className="text-slate-600">{[item.institute, item.city].filter(Boolean).join(" - ") || "Institute not added"}{item.score ? ` - ${item.score}` : ""}</p></div>{formatEducationYears(item) ? <p className="shrink-0 text-xs font-bold text-slate-400">{formatEducationYears(item)}</p> : null}</div>)}</div> : <p className="text-slate-500">Education not added.</p>}

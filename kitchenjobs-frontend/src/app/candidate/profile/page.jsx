@@ -34,6 +34,7 @@ import { logout, updateAuthUser } from "@/redux/slices/authSlice";
 import EmailVerificationControl from "@/components/auth/EmailVerificationControl";
 import AccessibleEasyProfileSetup from "@/components/candidate/AccessibleEasyProfileSetup";
 import { buildJobFilterPath } from "@/lib/jobFilterUrl";
+import { MASTER_JOB_ROLES } from "@/data/masterJobRoles";
 import {
   describeCandidateVoicePatch,
   parseCandidateVoice,
@@ -391,6 +392,8 @@ const defaultProfile = {
   openToRelocate: false,
   openToLiveIn: false,
   languageEntries: [],
+  hospitalityDepartments: [],
+  cuisineSpecializations: [],
   certificatesText: "",
   currentRole: "",
   currentCompany: "",
@@ -555,6 +558,8 @@ const mapCandidateToForm = (candidate, authUser) => {
     openToRelocate: Boolean(preferences.willingToRelocate),
     openToLiveIn: Boolean(preferences.openToLiveIn),
     languageEntries,
+    hospitalityDepartments: Array.isArray(candidate?.hospitalityDepartments) ? candidate.hospitalityDepartments : [],
+    cuisineSpecializations: Array.isArray(candidate?.cuisineSpecializations) ? candidate.cuisineSpecializations : [],
     certificatesText: joinList(candidate?.certificates),
     currentRole: candidate?.headline || firstExperience.title || "",
     currentCompany: firstExperience.company || "",
@@ -584,7 +589,7 @@ const buildChecklist = (data) => [
   { label: "Add preferred shift", points: 4, target: "preferences", done: Boolean(data.preferredShift) },
   { label: "Add relocation/live-in preference", points: 4, target: "preferences", done: Boolean(data.openToRelocate || data.openToLiveIn) },
   { label: "Add key skills", points: 10, target: "skills", done: Boolean(data.skills?.length) },
-  { label: "Add work experience", points: 8, target: "experience", done: Boolean(data.currentRole || data.currentCompany || parseExperienceMonths(data.experience)) },
+  { label: "Add work experience", points: 8, target: "experience", done: Boolean(data.currentCompany || data.experienceDescription || data.experienceStartDate || parseExperienceMonths(data.experience)) },
   { label: "Add education", points: 6, target: "education", done: Boolean(data.educationEntries?.some((entry) => entry.course || entry.institute)) },
   { label: "Add language and fluency", points: 4, target: "languages", done: Boolean(data.languageEntries?.some((entry) => entry.name)) },
   { label: "Add certificates", points: 3, target: "languages", done: Boolean(data.certificatesText) },
@@ -652,14 +657,13 @@ export default function CandidateProfilePage() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingResume, setIsUploadingResume] = useState(false);
   const [skillInput, setSkillInput] = useState("");
-  const [isSimpleModeOpen, setIsSimpleModeOpen] = useState(true);
+  const [isSimpleModeOpen, setIsSimpleModeOpen] = useState(false);
   const [simpleStep, setSimpleStep] = useState(0);
   const [simpleModeMessage, setSimpleModeMessage] = useState("");
   const [formData, setFormData] = useState(defaultProfile);
   const [masterData, setMasterData] = useState({
     countries: countryOptions,
     cities: cityByCountry.India,
-    roles: roleSuggestions,
     skills: skillSuggestions,
     institutes: [],
     companies: [],
@@ -675,9 +679,11 @@ export default function CandidateProfilePage() {
   const suggestionRequestsRef = useRef({});
 
   const normalizeSuggestionNames = (items = []) =>
-    items
+    [...new Map(items
       .map((item) => (typeof item === "string" ? item : item?.name))
-      .filter(Boolean);
+      .map((name) => String(name || "").normalize("NFKC").replace(/\s+/g, " ").trim())
+      .filter(Boolean)
+      .map((name) => [name.toLocaleLowerCase(), name])).values()];
 
   const cityOptions = normalizeSuggestionNames(masterData.cities).length
     ? normalizeSuggestionNames(masterData.cities)
@@ -685,7 +691,8 @@ export default function CandidateProfilePage() {
   const countrySelectOptions = normalizeSuggestionNames(masterData.countries).length
     ? normalizeSuggestionNames(masterData.countries)
     : countryOptions;
-  const roleOptions = normalizeSuggestionNames(masterData.roles).length ? normalizeSuggestionNames(masterData.roles) : roleSuggestions;
+  const roleOptions = MASTER_JOB_ROLES;
+  const allRoleOptions = MASTER_JOB_ROLES;
   const skillOptions = normalizeSuggestionNames(masterData.skills).length ? normalizeSuggestionNames(masterData.skills) : skillSuggestions;
   const instituteOptions = normalizeSuggestionNames(masterData.institutes);
   const companyOptions = normalizeSuggestionNames(masterData.companies);
@@ -787,16 +794,14 @@ export default function CandidateProfilePage() {
         // Keep local fallback data.
       }
 
-      const [cities, roles, skills] = await Promise.all([
+      const [cities, skills] = await Promise.all([
         searchMasterData("city", "", { country: formData.country || "India" }),
-        searchMasterData("job_role", ""),
         searchMasterData("skill", ""),
       ]);
       if (!active) return;
       setMasterData((current) => ({
         ...current,
         cities: cities.length ? cities : current.cities,
-        roles: roles.length ? roles : current.roles,
         skills: skills.length ? skills : current.skills,
       }));
     };
@@ -808,6 +813,7 @@ export default function CandidateProfilePage() {
 
   const updateSuggestions = useCallback(
     (type, q, extra = {}) => {
+      if (type === "job_role") return;
       window.clearTimeout(suggestionTimersRef.current[type]);
       const requestId = (suggestionRequestsRef.current[type] || 0) + 1;
       suggestionRequestsRef.current[type] = requestId;
@@ -824,7 +830,6 @@ export default function CandidateProfilePage() {
           city: "cities",
           institute: "institutes",
           company: "companies",
-          job_role: "roles",
           skill: "skills",
         };
         const key = keyMap[type];
@@ -984,6 +989,8 @@ export default function CandidateProfilePage() {
           bio: nextData.bio,
           totalExperienceMonths: parseExperienceMonths(nextData.experience),
           skills: nextData.skills,
+          hospitalityDepartments: nextData.hospitalityDepartments,
+          cuisineSpecializations: nextData.cuisineSpecializations,
           languages: nextData.languageEntries.map((entry) => entry.name.trim()).filter(Boolean),
           languageProficiencies: nextData.languageEntries
             .map((entry) => ({ name: entry.name.trim(), level: entry.level }))
@@ -997,7 +1004,11 @@ export default function CandidateProfilePage() {
           })(),
           education: normalizeEducationEntries(nextData.educationEntries),
           experience:
-            nextData.currentRole || nextData.currentCompany
+            nextData.currentCompany ||
+            nextData.experienceDescription ||
+            nextData.experienceStartDate ||
+            nextData.experienceEndDate ||
+            parseExperienceMonths(nextData.experience) > 0
               ? [
                   {
                     title: nextData.currentRole,
@@ -1287,7 +1298,7 @@ export default function CandidateProfilePage() {
         step={simpleStep}
         language={language}
         cityOptions={cityOptions}
-        roleOptions={roleOptions}
+        roleOptions={allRoleOptions}
         skillOptions={skillOptions}
         message={simpleModeMessage}
         isSaving={isSavingProfile}

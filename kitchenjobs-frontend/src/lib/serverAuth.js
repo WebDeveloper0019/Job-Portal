@@ -1,9 +1,15 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
 import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
+import {
+  getServerAuthRetryDelay,
+  isTemporaryServerAuthStatus,
+  SERVER_AUTH_RETRY_DELAYS_MS,
+} from "@/lib/serverAuthRetry";
 
-const SERVER_AUTH_TIMEOUT_MS = Number(
-  process.env.SERVER_AUTH_TIMEOUT_MS || 12000
+const SERVER_AUTH_TIMEOUT_MS = Math.max(
+  1000,
+  Math.min(30000, Number(process.env.SERVER_AUTH_TIMEOUT_MS) || 12000)
 );
 
 const getBackendBaseUrl = () => {
@@ -30,7 +36,10 @@ const fetchServerApi = async (path, cookieHeader) => {
     return { ok: false, status: 0, data: null, unavailable: true };
   }
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
+  const maxAttempts = SERVER_AUTH_RETRY_DELAYS_MS.length + 1;
+  let lastFailure = { status: 0, cause: "unknown" };
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
       const response = await fetch(`${baseUrl}${path}`, {
         headers: {
@@ -40,9 +49,11 @@ const fetchServerApi = async (path, cookieHeader) => {
         signal: AbortSignal.timeout(SERVER_AUTH_TIMEOUT_MS),
       });
       const data = await response.json().catch(() => null);
+      const temporary = isTemporaryServerAuthStatus(response.status);
 
-      if (response.status >= 500 && attempt === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 150));
+      if (temporary && attempt < maxAttempts - 1) {
+        lastFailure = { status: response.status, cause: "temporary_response" };
+        await new Promise((resolve) => setTimeout(resolve, getServerAuthRetryDelay(attempt)));
         continue;
       }
 
@@ -50,17 +61,22 @@ const fetchServerApi = async (path, cookieHeader) => {
         ok: response.ok,
         status: response.status,
         data,
-        unavailable: response.status >= 500,
+        unavailable: temporary,
+        attempts: attempt + 1,
       };
-    } catch {
-      if (attempt === 0) {
-        await new Promise((resolve) => setTimeout(resolve, 150));
+    } catch (error) {
+      lastFailure = {
+        status: 0,
+        cause: error?.name === "TimeoutError" ? "timeout" : "network_error",
+      };
+      if (attempt < maxAttempts - 1) {
+        await new Promise((resolve) => setTimeout(resolve, getServerAuthRetryDelay(attempt)));
         continue;
       }
     }
   }
 
-  return { ok: false, status: 0, data: null, unavailable: true };
+  return { ok: false, status: lastFailure.status, data: null, unavailable: true, attempts: maxAttempts, cause: lastFailure.cause };
 };
 
 const formatExperience = (months) => {
@@ -140,6 +156,11 @@ export const getServerAuthUser = cache(async () => {
   if (!hasUserSession) return null;
   const authResponse = await fetchServerApi("/auth/me", cookieHeader);
   if (authResponse.unavailable) {
+    console.error("[server-auth] authentication backend unavailable", {
+      status: authResponse.status,
+      attempts: authResponse.attempts,
+      cause: authResponse.cause || "temporary_response",
+    });
     throw new Error("Authentication service is temporarily unavailable.");
   }
   const authResult = authResponse.data;

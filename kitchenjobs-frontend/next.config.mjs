@@ -37,16 +37,12 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
-  // Development and production builds must never write to the same directory.
-  // Running `next build` beside `next dev` otherwise corrupts dev manifests.
+  output: "standalone",
+  poweredByHeader: false,
+  productionBrowserSourceMaps: false,
+  compress: true,
+
   distDir: process.env.NEXT_DIST_DIR || (isDev ? ".next-dev" : ".next"),
-
-  // Old placeholder:
-  // /* config options here */
-
-  // allowedDevOrigins: [
-  //   "raisin-exerciser-revolver.ngrok-free.dev",
-  // ],
 
   images: {
     remotePatterns: [

@@ -39,6 +39,7 @@ test("candidate header follows only destinations linked from candidate navigatio
     "/interview-tips",
     "/blog/example-post",
     "/contact",
+    "/help-center",
     "/notifications",
   ]) {
     assert.equal(isCandidateLinkedPublicPath(pathname), true, pathname);

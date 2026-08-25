@@ -66,8 +66,8 @@ export const releaseDailyQuota = ({ candidateUser, channel, timezone }) => {
   return JobAlertQuota.updateOne({ candidateUser, dateKey, [field]: { $gt: 0 } }, { $inc: { [field]: -1 } });
 };
 
-export const isTopRankedForToday = async (alert, limit) => {
-  const queued = await JobAlert.find({ candidateUser: alert.candidateUser._id || alert.candidateUser, "email.status": { $in: ["queued", "failed"] } })
+export const isTopRankedForToday = async (alert, limit, channel = "email") => {
+  const queued = await JobAlert.find({ candidateUser: alert.candidateUser._id || alert.candidateUser, [`${channel}.status`]: { $in: ["queued", "failed"] } })
     .populate({ path: "job", populate: [{ path: "companyId", select: "moderationStatus verification.status" }, { path: "postedBy", select: "status" }] })
     .sort({ priorityScore: -1, matchScore: -1, createdAt: 1 })
     .limit(200);

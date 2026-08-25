@@ -19,11 +19,13 @@ import masterDataRoutes from "./routes/masterDataRoutes.js";
 import companyRoutes from "./routes/companyRoutes.js";
 import jobAlertRoutes from "./routes/jobAlertRoutes.js";
 import newsletterRoutes from "./routes/newsletterRoutes.js";
+import promotionRoutes from "./routes/promotionRoutes.js";
 import {
   getRecruiterBillingCatalog,
   handleRecruiterCcavenueReturn,
 } from "./controllers/recruiterBillingController.js";
 import { handleCandidateCcavenueReturn } from "./controllers/candidateBillingController.js";
+import { handleMsg91WhatsappWebhook } from "./controllers/msg91WebhookController.js";
 import { notFoundMiddleware } from "./middlewares/notFoundMiddleware.js";
 import { errorMiddleware } from "./middlewares/errorMiddleware.js";
 import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
@@ -40,6 +42,7 @@ const publicCacheableApiPrefixes = [
   "/api/v1/companies/public",
   "/api/v1/master-data",
   "/api/v1/billing/recruiter-catalog",
+  "/api/v1/promotions/featured",
 ];
 
 const isPublicCacheableApiRequest = (req) =>
@@ -122,6 +125,7 @@ app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
 app.use(mongoSanitize());
 app.use(hpp());
+app.post("/api/v1/webhooks/msg91/whatsapp", handleMsg91WhatsappWebhook);
 app.use("/api/v1", (req, res, next) => {
   if (isPublicCacheableApiRequest(req)) {
     res.setHeader(
@@ -207,6 +211,7 @@ app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/companies", companyRoutes);
 app.use("/api/v1/job-alerts", jobAlertRoutes);
 app.use("/api/v1/newsletter", newsletterRoutes);
+app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/inquiries", inquiryRoutes);

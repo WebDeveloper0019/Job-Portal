@@ -3,6 +3,9 @@
 import Logo from "./Logo";
 import DesktopNav from "./DesktopNav";
 import MobileNav from "./MobileNav";
+import MobileBottomNav from "./MobileBottomNav";
+import Link from "next/link";
+import { UserRound } from "lucide-react";
 
 export default function Navbar() {
   return (
@@ -22,7 +25,7 @@ export default function Navbar() {
       >
         <div
           className="
-           flex h-20 items-center justify-between overflow-visible
+           flex h-16 items-center justify-between overflow-visible lg:h-20
           "
         >
           {/* Logo */}
@@ -35,9 +38,11 @@ export default function Navbar() {
 
           {/* Mobile */}
 
-          <MobileNav />
+          <div className="hidden md:block lg:hidden"><MobileNav /></div>
+          <Link href="/login" aria-label="Open profile or login" className="grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-orange-600 md:hidden"><UserRound size={22} /></Link>
         </div>
       </div>
+      <MobileBottomNav />
     </header>
   );
 }

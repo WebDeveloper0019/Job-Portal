@@ -48,7 +48,7 @@ const recruiterTransactionSchema = new mongoose.Schema(
     },
     provider: {
       type: String,
-      enum: ["stripe", "ccavenue"],
+      enum: ["stripe", "ccavenue", "promotion"],
       default: "ccavenue",
     },
     providerSessionId: {

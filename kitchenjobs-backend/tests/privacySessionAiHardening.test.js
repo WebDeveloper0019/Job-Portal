@@ -361,3 +361,13 @@ test("candidate settings no longer exposes or submits removed AI consent control
   const payload = settingsPage.slice(payloadStart, requestStart);
   assert.doesNotMatch(payload, /aiProcessingConsent/);
 });
+
+test("AI resume generation is paid-only and recruiter provenance comes from the application snapshot", () => {
+  const candidateController = source("controllers/candidateController.js");
+  const applicationController = source("controllers/applicationController.js");
+  const recruiterController = source("controllers/recruiterController.js");
+  assert.match(candidateController, /assertCandidateFeature\([\s\S]*?"aiResumeBuilder"/);
+  assert.match(candidateController, /"resume\.studio\.aiAssisted": true/);
+  assert.match(applicationController, /resumeSnapshot:[\s\S]*?aiAssisted: Boolean/);
+  assert.match(recruiterController, /aiAssisted: Boolean\(application\.resumeSnapshot\?\.aiAssisted\)/);
+});

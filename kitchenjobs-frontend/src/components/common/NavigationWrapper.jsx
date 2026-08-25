@@ -8,6 +8,7 @@ import { isCandidateLinkedPublicPath } from "@/lib/candidateNavigation";
 import CandidateHeader from "@/components/candidate/CandidateHeader";
 import { CandidateDashboardProvider } from "@/components/candidate/CandidateDashboardProvider";
 import { useAppSelector } from "@/redux/hooks";
+import MobileBottomNav from "@/components/common/Navbar/MobileBottomNav";
 
 export default function NavigationWrapper({ children }) {
   const pathname = usePathname();
@@ -36,7 +37,7 @@ export default function NavigationWrapper({ children }) {
   // following destinations exposed by the candidate header itself. Other
   // public and role-specific routes retain their own navigation layouts.
   const showCandidateHeader =
-    isCandidateLinkedPublicRoute &&
+    (isCandidateLinkedPublicRoute || pathname === "/") &&
     hasHydrated &&
     user?.role === "candidate";
 
@@ -48,6 +49,7 @@ export default function NavigationWrapper({ children }) {
           <CandidateHeader />
         </CandidateDashboardProvider>
       ) : null}
+      {showCandidateHeader ? <MobileBottomNav /> : null}
 
       {children}
 

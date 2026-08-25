@@ -541,6 +541,12 @@ export default function RecruiterApplicationDetailPage() {
               >
                 {displayApplicationStatus(application)}
               </span>
+              {resume.aiAssisted ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1 text-xs font-black text-violet-700">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Created with KitchenJobs AI
+                </span>
+              ) : null}
             </div>
             <p className="mt-2 max-w-2xl text-sm text-slate-600">
               {candidate.headline || `Applied for ${application.job?.title || "this role"}.`}
@@ -767,10 +773,10 @@ export default function RecruiterApplicationDetailPage() {
 
             {true ? (
               <>
+            {(candidate.experience || []).some((item) => item?.title || item?.company) ? (
             <ResumeSection title="Work Experience">
-              {candidate.experience?.length ? (
-                <div className="space-y-6">
-                  {candidate.experience.map((experience, index) => (
+              <div className="space-y-6">
+                  {candidate.experience.filter((item) => item?.title || item?.company).map((experience, index) => (
                     <div key={experience._id || `${experience.title}-${index}`}>
                       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                         <div>
@@ -791,10 +797,8 @@ export default function RecruiterApplicationDetailPage() {
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="text-slate-500">Fresher — no work experience added.</p>
-              )}
             </ResumeSection>
+            ) : null}
 
             {candidate.education?.length ? (
               <ResumeSection title="Education">

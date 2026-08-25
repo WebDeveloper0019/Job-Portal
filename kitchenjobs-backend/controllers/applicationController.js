@@ -17,6 +17,7 @@ import {
   applicationMilestoneEmail,
   applicationSubmittedEmail,
 } from "../utils/emailTemplates.js";
+import { sendApplicationSubmittedWhatsapp } from "../utils/whatsappNotifications.js";
 import { getActiveCandidatePlan, getCandidateApplicationDayWindow } from "../utils/candidatePlans.js";
 import {
   isSupportedOpportunityLanguage,
@@ -420,6 +421,14 @@ export const applyToJob = asyncHandler(async (req, res) => {
       fileType: candidate.resume?.fileType,
       size: candidate.resume?.size,
       uploadedAt: candidate.resume?.uploadedAt,
+      aiAssisted: Boolean(
+        candidate.resume?.studio?.aiAssisted &&
+          ["completed", "downloaded"].includes(candidate.resume?.studio?.status) &&
+          candidate.resume?.studio?.savedAt &&
+          candidate.resume?.studio?.aiGeneratedAt &&
+          new Date(candidate.resume.studio.savedAt).getTime() >=
+            new Date(candidate.resume.studio.aiGeneratedAt).getTime()
+      ),
     },
     timeline: [
       {
@@ -581,6 +590,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
     },
     "candidate application confirmation"
   );
+  await sendApplicationSubmittedWhatsapp(application);
 
   if (job.postedBy?.email && shouldSendApplicationMilestoneEmail(totalApplications)) {
     await sendEmailSafely(

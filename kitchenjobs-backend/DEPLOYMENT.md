@@ -3,11 +3,16 @@
 Run these commands from `kitchenjobs-backend` after pulling a release:
 
 ```bash
-npm ci
+npm ci --omit=dev
 npm run db:indexes
 pm2 restart kitchenjobs-backend --update-env
 pm2 status
 ```
+
+Set `NODE_ENV=production` in the process manager. The production install omits
+test runners and development-only packages such as Nodemon and Supertest. The
+repository test suite is intentionally retained for release validation, but the
+`tests` directory is excluded from container images by `.dockerignore`.
 
 `npm run db:indexes` is required because Mongoose automatic index creation is
 disabled when `NODE_ENV=production`. The command creates and verifies the text

@@ -19,6 +19,7 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import PricingCatalog from "@/lib/PricingCatalogAdmin";
 import { clearRecruiterCart } from "@/lib/recruiterCart";
+import PromotionReminder from "@/components/billing/PromotionReminder";
 
 const jobPostingPlans = [
   {
@@ -394,6 +395,7 @@ export default function RecruiterBillingPage() {
 
   return (
     <div className="space-y-8">
+      <PromotionReminder accountType="recruiter" />
       <section className="overflow-hidden rounded-[28px] border border-orange-100 bg-white shadow-sm">
         <div className="grid min-w-0 gap-6 bg-gradient-to-br from-orange-50 via-white to-white p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]">
           <div>

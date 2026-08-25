@@ -1,0 +1,17 @@
+node_modules
+tests
+coverage
+.env
+.env.*
+!.env.example
+uploads
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.git
+.gitignore
+.DS_Store
+README.md
+DEPLOYMENT.md

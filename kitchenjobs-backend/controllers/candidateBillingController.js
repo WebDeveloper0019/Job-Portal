@@ -18,6 +18,9 @@ import {
   reserveOfferRedemption,
 } from "../utils/offerReservations.js";
 import { decryptCcavenueResponse, encryptCcavenueRequest, getCcavenueConfig, getCcavenueOrderStatus, validateCcavenueCheckoutPayload } from "../utils/ccavenue.js";
+import {
+  getRedeemableCandidateCoupon,
+} from "../utils/launchPromotion.js";
 
 const clientUrl = () => String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
 const serverOrigin = () => {
@@ -59,7 +62,7 @@ export const getCandidatePlans = asyncHandler(async (req, res) => {
 
 export const getCandidateBillingTransactions = asyncHandler(async (req, res) => {
   const transactions = await CandidateTransaction.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(50).lean();
-  res.json({ success: true, data: { transactions: transactions.map((item) => ({ id: item._id, planKey: item.planKey, planName: item.planName, billingCycle: item.billingCycle, amount: item.amount, currency: item.currency, status: item.status, orderId: item.providerSessionId, paidAt: item.paidAt, createdAt: item.createdAt, invoiceNumber: item.invoice?.number, refund: item.refund, refundEligible: item.status === "paid" && refundOpen(item) })) } });
+  res.json({ success: true, data: { transactions: transactions.map((item) => ({ id: item._id, planKey: item.planKey, planName: item.planName, billingCycle: item.billingCycle, amount: item.amount, currency: item.currency, status: item.status, orderId: item.providerSessionId, paidAt: item.paidAt, createdAt: item.createdAt, invoiceNumber: item.invoice?.number, refund: item.refund, refundEligible: item.status === "paid" && item.amount > 0 && refundOpen(item) })) } });
 });
 
 export const createCandidateCheckout = asyncHandler(async (req, res) => {
@@ -188,7 +191,10 @@ const activateCandidatePayment = async (transactionId, response = {}, session) =
     return applySession(CandidateTransaction.findById(transactionId), session);
   }
 
-  const days = locked.billingCycle === "yearly" ? 365 : 30;
+  const promotionalDays = Number(locked.metadata?.promotion?.durationDays || 0);
+  const days = locked.provider === "promotion" && Number.isInteger(promotionalDays) && promotionalDays >= 1 && promotionalDays <= 365
+    ? promotionalDays
+    : locked.billingCycle === "yearly" ? 365 : 30;
   const candidate = await applySession(
     Candidate.findOne({ _id: locked.candidate, user: locked.user }),
     session
@@ -348,6 +354,98 @@ export const activateCandidatePlanFromTransaction = async (transaction, response
   }
   return updated;
 };
+
+export const redeemCandidateLaunchCoupon = asyncHandler(async (req, res) => {
+  const candidate = await Candidate.findOne({ user: req.user._id });
+  if (!candidate) {
+    throw new ApiError(400, "Complete your candidate profile before redeeming this offer.");
+  }
+
+  const coupon = await getRedeemableCandidateCoupon({
+    code: req.body?.couponCode,
+    planKey: req.body?.planKey,
+    billingCycle: req.body?.billingCycle,
+  });
+  const id = `KJCP${Date.now()}${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+  const createAndActivate = async (session) => {
+    const reservation = await reserveOfferRedemption({
+      accountType: "candidate",
+      campaignKey: coupon.campaignKey,
+      userId: req.user._id,
+      providerSessionId: id,
+      planKey: coupon.planKey,
+      conditions: { audience: "all", maxRedemptions: coupon.maxRedemptions, perUserLimit: coupon.perUserLimit },
+      session,
+    });
+
+    const documents = await CandidateTransaction.create([{
+      user: req.user._id,
+      candidate: candidate._id,
+      planKey: coupon.planKey,
+      planName: CANDIDATE_PLAN_CATALOG[coupon.planKey].name,
+      billingCycle: coupon.billingCycle,
+      amount: 0,
+      currency: "inr",
+      provider: "promotion",
+      providerSessionId: id,
+      status: "created",
+      metadata: {
+        promotion: { couponId: coupon._id, code: coupon.code, durationDays: coupon.durationDays },
+        pricing: {
+          originalAmount: coupon.billingCycle === "yearly" ? CANDIDATE_PLAN_CATALOG[coupon.planKey].yearlyAmount : CANDIDATE_PLAN_CATALOG[coupon.planKey].monthlyAmount,
+          discountAmount: coupon.billingCycle === "yearly" ? CANDIDATE_PLAN_CATALOG[coupon.planKey].yearlyAmount : CANDIDATE_PLAN_CATALOG[coupon.planKey].monthlyAmount,
+          offerApplied: true,
+          offerLabel: coupon.name,
+          offerKey: coupon.campaignKey,
+          offerReservationRequired: true,
+          offerReservationId: reservation.campaignId,
+        },
+        request: {
+          orderId: id,
+          planKey: coupon.planKey,
+          billingCycle: coupon.billingCycle,
+          amount: 0,
+          couponRedemption: true,
+        },
+      },
+    }], session ? { session } : undefined);
+
+    return activateCandidatePayment(documents[0]._id, {
+      order_status: "Promotion redeemed",
+      tracking_id: id,
+    }, session);
+  };
+
+  const fallbackWork = async () => {
+    try {
+      return await createAndActivate(null);
+    } catch (error) {
+      await releaseOfferReservation({
+        accountType: "candidate",
+        campaignKey: coupon.campaignKey,
+        providerSessionId: id,
+      }).catch(() => {});
+      await CandidateTransaction.deleteOne({
+        provider: "promotion",
+        providerSessionId: id,
+        status: { $ne: "paid" },
+      }).catch(() => {});
+      throw error;
+    }
+  };
+
+  const transaction = await runMongoTransaction(createAndActivate, { fallbackWork });
+  res.json({
+    success: true,
+    message: `Coupon redeemed. Candidate ${CANDIDATE_PLAN_CATALOG[coupon.planKey].name} is active for ${coupon.durationDays} days.`,
+    data: {
+      activated: transaction?.status === "paid",
+      orderId: id,
+      planKey: coupon.planKey,
+      billingCycle: coupon.billingCycle,
+    },
+  });
+});
 
 export const getCandidateInvoice = asyncHandler(async (req, res) => {
   const transaction = await CandidateTransaction.findOne({ _id: req.params.transactionId, user: req.user._id }).lean();

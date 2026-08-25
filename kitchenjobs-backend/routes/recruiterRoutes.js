@@ -6,6 +6,7 @@ import {
   getRecruiterBillingTransactions,
   requestRecruiterPlanCancellation,
   requestRecruiterTransactionRefund,
+  redeemRecruiterPromotionCoupon,
 } from "../controllers/recruiterBillingController.js";
 import {
   downloadRecruiterCandidateResume,
@@ -102,6 +103,7 @@ router.get("/endorsements", getRecruiterEmploymentEndorsements);
 router.post("/endorsements", createRecruiterEmploymentEndorsement);
 
 router.post("/billing/checkout", createRecruiterCheckoutSession);
+router.post("/billing/promotions/redeem", redeemRecruiterPromotionCoupon);
 router.post("/billing/confirm", confirmRecruiterCheckoutSession);
 router.get("/billing/transactions", getRecruiterBillingTransactions);
 router.get("/billing/invoices/:transactionId", getRecruiterBillingInvoice);

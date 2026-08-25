@@ -17,6 +17,7 @@ import {
 } from "../utils/querySafety.js";
 import { getR2SignedUrl } from "../utils/r2Storage.js";
 import { createNotification } from "../utils/createNotification.js";
+import { sendCandidateInviteWhatsapp } from "../utils/whatsappNotifications.js";
 import { getActiveCandidatePlan } from "../utils/candidatePlans.js";
 import {
   getActiveRecruiterCreditFilter,
@@ -1109,6 +1110,12 @@ export const inviteRecruiterCandidateToJob = asyncHandler(async (req, res) => {
     entityType: "job",
     entityId: job._id,
     actionUrl: `/${section}/${job.slug}`,
+  });
+  await sendCandidateInviteWhatsapp({
+    candidateUser: candidate.user._id,
+    candidateName: candidate.user.name,
+    companyName: recruiter.companyName || "A verified recruiter",
+    job,
   });
 
   res.status(201).json({

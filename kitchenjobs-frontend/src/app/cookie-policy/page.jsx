@@ -39,7 +39,7 @@ export default function CookiesPage() {
     {
       icon: Cookie,
       title: "Advertising Cookies",
-      desc: "Google AdSense may use cookies or similar technologies to deliver, measure and protect advertising.",
+      desc: "Advertising cookies are currently disabled because no advertising script is loaded.",
     },
   ];
 
@@ -158,9 +158,10 @@ export default function CookiesPage() {
                 Google AdSense
               </h3>
               <p className="mt-3 text-sm leading-7 text-gray-600">
-                KitchenJobs loads Google AdSense only after you accept
-                advertising cookies. Google may then process device and browsing
-                information under its own policies. Learn more in{" "}
+                KitchenJobs currently uses only the AdSense publisher-account
+                verification meta tag. This tag does not load advertisements or
+                set advertising cookies. If advertising is enabled later, its
+                script will require the applicable cookie choice. Learn more in{" "}
                 <a
                   href="https://policies.google.com/technologies/ads"
                   target="_blank"

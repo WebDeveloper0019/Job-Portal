@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PDFParse } from "pdf-parse";
+import sharp from "sharp";
 import Candidate from "../models/Candidate.js";
 import { generateResumePdf } from "../utils/resumePdf.js";
 import {
-  FREE_AI_GENERATIONS_PER_DAY,
   FREE_RESUME_DOWNLOADS_PER_DAY,
   getResumeUsage,
 } from "../utils/resumeUsage.js";
@@ -34,12 +34,23 @@ const longDraft = {
   training: [], achievements: [], extracurricularActivities: [],
 };
 
-test("free resume and AI allowances use separate configurable daily counters", () => {
+test("free candidates can download a watermarked resume but cannot use AI Resume Pro", () => {
   assert.equal(FREE_RESUME_DOWNLOADS_PER_DAY, 1);
-  assert.equal(FREE_AI_GENERATIONS_PER_DAY, 3);
   const usage = getResumeUsage({ plan: { name: "free" }, resumeDailyUsage: {} });
   assert.deepEqual({ limit: usage.pdf.limit, used: usage.pdf.used }, { limit: 1, used: 0 });
-  assert.deepEqual({ limit: usage.ai.limit, used: usage.ai.used }, { limit: 3, used: 0 });
+  assert.deepEqual({ limit: usage.ai.limit, used: usage.ai.used, remaining: usage.ai.remaining }, { limit: 0, used: 0, remaining: 0 });
+});
+
+test("paid AI resume usage follows the candidate billing period", () => {
+  const plan = { name: "pro", status: "active", startedAt: new Date("2025-01-15T00:00:00.000Z") };
+  const periodStart = getResumeUsage({ plan }).ai.periodStart;
+  const candidate = {
+    plan,
+    resumeDailyUsage: {},
+    aiUsage: { periodStart, total: 4 },
+  };
+  const usage = getResumeUsage(candidate);
+  assert.deepEqual({ limit: usage.ai.limit, used: usage.ai.used, remaining: usage.ai.remaining }, { limit: 20, used: 4, remaining: 16 });
 });
 
 test("resume studio is stored as typed structured candidate data", () => {
@@ -49,6 +60,8 @@ test("resume studio is stored as typed structured candidate data", () => {
   assert.ok(Candidate.schema.path("resume.studio.data.internships").schema.path("skills"));
   assert.ok(Candidate.schema.path("resumeDailyUsage.pdfDownloads"));
   assert.ok(Candidate.schema.path("resumeDailyUsage.aiGenerations"));
+  assert.ok(Candidate.schema.path("resume.studio.aiAssisted"));
+  assert.ok(Candidate.schema.path("resume.studio.aiGeneratedAt"));
 });
 
 test("resume import maps common alternate section headings without overwriting a Studio draft", () => {
@@ -88,5 +101,28 @@ test("mixed English and Hindi remain searchable instead of becoming missing glyp
     assert.doesNotMatch(text, /\u0000{2,}/);
   } finally {
     await parser.destroy();
+  }
+});
+
+test("classic resume embeds the approved candidate photo while ATS templates stay photo-free", async () => {
+  const avatarBuffer = await sharp({
+    create: { width: 32, height: 32, channels: 3, background: "#f97316" },
+  }).png().toBuffer();
+  const classic = await generateResumePdf({ draft: longDraft, templateId: "classic", avatarBuffer });
+  const compact = await generateResumePdf({ draft: longDraft, templateId: "compact", avatarBuffer });
+  assert.match(classic.toString("latin1"), /\/Subtype \/Image/);
+  assert.doesNotMatch(compact.toString("latin1"), /\/Subtype \/Image/);
+});
+
+test("short resumes produce exactly one page for every template", async () => {
+  const shortDraft = { ...longDraft, experience: [], internships: [], projects: [] };
+  for (const templateId of ["classic", "compact", "modern", "minimal"]) {
+    const buffer = await generateResumePdf({ draft: shortDraft, templateId });
+    const parser = new PDFParse({ data: buffer });
+    try {
+      assert.equal((await parser.getText()).pages.length, 1, `${templateId} should not add a blank second page`);
+    } finally {
+      await parser.destroy();
+    }
   }
 });

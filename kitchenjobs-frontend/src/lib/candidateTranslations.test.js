@@ -103,3 +103,46 @@ test("candidate profile uses unrestricted numeric fields and repeatable language
   assert.match(source, /hideFooter=\{activeModal === "summary"\}/);
   assert.match(source, /<SummaryForm[\s\S]*?onSave=\{saveModal\}/);
 });
+
+test("easy profile city step renders a compact searchable all-India location picker", () => {
+  const source = readFileSync(
+    join(srcRoot, "components", "candidate", "AccessibleEasyProfileSetup.jsx"),
+    "utf8"
+  );
+
+  assert.match(source, /case "city":/);
+  assert.match(source, /<LocationSearchSelect[\s\S]*?options=\{availableCityOptions\}/);
+  assert.match(source, /\.slice\(0, 8\)/);
+  assert.match(source, /stateOptions: INDIA_STATES/);
+});
+
+test("candidate dashboard and shared header provide all three language variants", () => {
+  const dashboardSources = [
+    join(srcRoot, "app", "candidate", "dashboard", "page.jsx"),
+    join(srcRoot, "app", "candidate", "dashboard", "loading.jsx"),
+    join(srcRoot, "components", "candidate", "CandidateHeader.jsx"),
+    join(srcRoot, "components", "candidate", "CandidateDashboardProvider.jsx"),
+    join(srcRoot, "components", "common", "DashboardNotificationButton.jsx"),
+  ].map((path) => readFileSync(path, "utf8")).join("\n");
+  const dictionarySource = [
+    join(srcRoot, "components", "candidate", "CandidateLanguageProvider.jsx"),
+    join(srcRoot, "locales", "candidatePageTranslations.js"),
+  ].map((path) => readFileSync(path, "utf8")).join("\n");
+  const keys = new Set([
+    ...[...dashboardSources.matchAll(/\bt\("([A-Za-z0-9_]+)"/g)].map((match) => match[1]),
+    ...[...dashboardSources.matchAll(/\b(?:key|descriptionKey|labelKey):\s*"([A-Za-z0-9_]+)"/g)].map((match) => match[1]),
+  ]);
+
+  for (const key of keys) {
+    const objectDefinition = new RegExp(`\\b${key}:\\s*\\{[^}]*\\ben:\\s*"[^"]+"[^}]*\\b(?:hi|hinglish):\\s*"[^"]+"[^}]*\\b(?:hi|hinglish):\\s*"[^"]+"[^}]*\\}`, "s");
+    const messageDefinition = new RegExp(`\\b${key}:\\s*message\\(\\s*"[^"]+"\\s*,\\s*"[^"]+"\\s*,\\s*"[^"]+"\\s*\\)`);
+    assert.ok(
+      objectDefinition.test(dictionarySource) || messageDefinition.test(dictionarySource),
+      `Missing English, Hindi, or Hinglish dashboard translation for ${key}`
+    );
+  }
+
+  assert.match(dashboardSources, /translateOpportunityText\(job\.title, language\)/);
+  assert.match(dashboardSources, /translateOpportunityText\(job\.location, language\)/);
+  assert.match(dashboardSources, /translateCandidateSystemText\([\s\S]*?language/);
+});

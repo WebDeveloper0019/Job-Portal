@@ -192,6 +192,8 @@ export const candidatePageTranslations = {
   generateWithAi: message("Generate with AI", "AI से तैयार करें", "AI se generate karo"),
   upgradeForAi: message("Upgrade for AI", "AI के लिए अपग्रेड करें", "AI ke liye upgrade karo"),
   aiConsentNeeded: message("AI tools require your processing consent before they can run.", "AI टूल चलाने से पहले आपकी प्रोसेसिंग सहमति आवश्यक है।", "AI tool chalane ke liye processing consent chahiye."),
+  aiResumeConsentLabel: message("I consent to sending the relevant profile and résumé information to the configured third-party AI provider for this generation.", "मैं इस रिज्यूमे को तैयार करने के लिए संबंधित प्रोफाइल और रिज्यूमे जानकारी को निर्धारित थर्ड-पार्टी AI प्रदाता के पास भेजने की सहमति देता/देती हूँ।", "Main is resume generation ke liye relevant profile aur resume information configured third-party AI provider ko bhejne ki consent deta/deti hoon."),
+  aiConsentUpdateFailed: message("Your AI processing consent could not be updated. Please try again.", "आपकी AI प्रोसेसिंग सहमति अपडेट नहीं हो सकी। कृपया फिर प्रयास करें।", "AI processing consent update nahi ho saki. Please phir try karo."),
   aiResumePlanRequired: message("AI Resume Builder is included with Pro and Premium.", "AI Resume Builder Pro और Premium में शामिल है।", "AI Resume Builder Pro aur Premium mein included hai."),
   searchRole: message("Search or enter your role", "अपनी भूमिका खोजें या दर्ज करें", "Apna role search ya enter karo"),
   searchCity: message("Search or enter your city", "अपना शहर खोजें या दर्ज करें", "Apna city search ya enter karo"),

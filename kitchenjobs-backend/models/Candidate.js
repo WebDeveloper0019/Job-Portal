@@ -129,6 +129,8 @@ const resumeSchema = new mongoose.Schema(
       data: { type: resumeStudioDraftSchema, default: () => ({}) },
       savedAt: Date,
       downloadedAt: Date,
+      aiAssisted: { type: Boolean, default: false },
+      aiGeneratedAt: Date,
     },
   },
   { _id: false }

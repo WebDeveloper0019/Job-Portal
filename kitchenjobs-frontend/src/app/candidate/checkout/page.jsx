@@ -7,6 +7,7 @@ import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import PromotionReminder from "@/components/billing/PromotionReminder";
 
 const money = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(paise || 0) / 100);
 const fieldClass = "mt-1.5 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-50";
@@ -27,7 +28,7 @@ const submitToGateway = (checkout) => {
 };
 
 function CandidateCheckout() {
-  const { t, localeHref } = useCandidateLanguage();
+  const { t, localeHref, language } = useCandidateLanguage();
   const searchParams = useSearchParams();
   const planKey = searchParams.get("plan") || "";
   const cycle = searchParams.get("cycle") === "yearly" ? "yearly" : "monthly";
@@ -37,6 +38,9 @@ function CandidateCheckout() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [paymentFrame, setPaymentFrame] = useState(null);
+  const [couponCode, setCouponCode] = useState(searchParams.get("coupon") || "");
+  const [redeemingCoupon, setRedeemingCoupon] = useState(false);
+  const [couponMessage, setCouponMessage] = useState("");
   const paymentFrameRef = useRef(null);
 
   useEffect(() => {
@@ -78,6 +82,25 @@ function CandidateCheckout() {
 
   const updateField = (event) => setBilling((current) => ({ ...current, [event.target.name]: event.target.value }));
 
+  const redeemCoupon = async () => {
+    setError("");
+    setCouponMessage("");
+    setRedeemingCoupon(true);
+    try {
+      const response = await apiFetch("/candidate/billing/promotions/redeem", {
+        method: "POST",
+        body: JSON.stringify({ couponCode, planKey: plan?.key, billingCycle: cycle }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || t("couponRedeemError"));
+      setCouponMessage(result.message || t("couponRedeemed"));
+      window.setTimeout(() => window.location.assign(localeHref("/candidate/plans?payment=success&promotion=launch")), 700);
+    } catch (requestError) {
+      setError(requestError.message || t("couponRedeemError"));
+      setRedeemingCoupon(false);
+    }
+  };
+
   const pay = async (event) => {
     event.preventDefault();
     setError("");
@@ -105,6 +128,7 @@ function CandidateCheckout() {
   if (!plan || plan.key === "free") return <StateMessage type="error" title={t("planNotAvailable")} description={t("choosePaidPlan")} />;
 
   return <div className="mx-auto max-w-6xl space-y-6">
+    <PromotionReminder accountType="candidate" language={language} hrefPrefix={localeHref("").replace(/\/$/, "")} />
     <Link href={localeHref("/candidate/plans")} className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-orange-600"><ArrowLeft size={17} />{t("backToPlans")}</Link>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
       <form onSubmit={pay} className="rounded-[30px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -119,6 +143,15 @@ function CandidateCheckout() {
           <label className="text-sm font-bold text-slate-700">{t("state")}<input required name="state" autoComplete="address-level1" maxLength={60} value={billing.state} onChange={updateField} className={fieldClass} /></label>
           <label className="text-sm font-bold text-slate-700">{t("postalCode")}<input required name="postalCode" autoComplete="postal-code" maxLength={20} value={billing.postalCode} onChange={updateField} className={fieldClass} /></label>
           <label className="text-sm font-bold text-slate-700">{t("country")}<input required name="country" autoComplete="country-name" maxLength={60} value={billing.country} onChange={updateField} className={fieldClass} /></label>
+        </div>
+        <div className="mt-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">
+          <label htmlFor="launch-coupon" className="text-sm font-black text-slate-800">{t("couponCode")}</label>
+          <p className="mt-1 text-xs leading-5 text-slate-600">{t("launchCouponHelp")}</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input id="launch-coupon" value={couponCode} onChange={(event) => setCouponCode(event.target.value.toUpperCase())} maxLength={40} autoComplete="off" className="h-11 min-w-0 flex-1 rounded-xl border border-orange-200 bg-white px-4 font-mono text-sm font-bold uppercase outline-none focus:border-orange-500 focus:ring-4 focus:ring-orange-100" placeholder="KJPREMIUM100" />
+            <button type="button" disabled={!couponCode.trim() || redeemingCoupon} onClick={redeemCoupon} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50">{redeemingCoupon ? <Loader2 size={17} className="animate-spin" /> : null}{redeemingCoupon ? t("redeemingCoupon") : t("redeemCoupon")}</button>
+          </div>
+          {couponMessage ? <p role="status" className="mt-3 text-sm font-bold text-emerald-700">{couponMessage}</p> : null}
         </div>
         <button disabled={submitting} className="mt-7 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-70">{submitting ? <Loader2 size={18} className="animate-spin" /> : <ExternalLink size={18} />}{submitting ? t("openingPayment") : t("paySecurely", { amount: money(amount) })}</button>
         <p className="mt-3 text-center text-xs leading-5 text-slate-500">{t("paymentSecurityText")}</p>

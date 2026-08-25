@@ -31,6 +31,10 @@ import {
   interviewScheduledEmail,
 } from "../utils/emailTemplates.js";
 import {
+  sendApplicationStatusWhatsapp,
+  sendInterviewScheduledWhatsapp,
+} from "../utils/whatsappNotifications.js";
+import {
   assertRecruiterCanPublishJob,
   assertRecruiterCanScheduleInterview,
   assertRecruiterScreeningQuestionLimit,
@@ -705,6 +709,7 @@ const formatRecruiterApplication = (application) => ({
     fileType: application.resumeSnapshot?.fileType || "",
     size: application.resumeSnapshot?.size || 0,
     uploadedAt: application.resumeSnapshot?.uploadedAt || null,
+    aiAssisted: Boolean(application.resumeSnapshot?.aiAssisted),
   },
   screeningAnswers: application.screeningAnswers || [],
   job: application.jobSnapshot,
@@ -739,7 +744,7 @@ const formatRecruiterApplicationDetail = (application) => {
       workSamples: candidate.workSamples || [],
       achievements: candidate.achievements || [],
       education: candidate.education || [],
-      experience: candidate.experience || [],
+      experience: (candidate.experience || []).filter((item) => item?.title || item?.company),
       jobPreferences: candidate.jobPreferences || {},
     },
   };
@@ -3292,6 +3297,8 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
       ? "interview schedule notification"
       : "application status notification"
   );
+  if (isInterviewScheduled) await sendInterviewScheduledWhatsapp(application);
+  else await sendApplicationStatusWhatsapp(application, statusLabels[status] || status);
 
   res.status(200).json({
     success: true,
@@ -3518,6 +3525,8 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
         ? "interview cancellation notification"
         : "interview update notification"
     );
+    if (action === "reschedule") await sendInterviewScheduledWhatsapp(application);
+    if (action === "cancel") await sendApplicationStatusWhatsapp(application, "Interview Cancelled");
   }
 
   res.status(200).json({

@@ -6,6 +6,7 @@ import { getServerAuthUser } from "@/lib/serverAuth";
 import { redirect } from "next/navigation";
 import { Toaster } from "sonner";
 import Footer from "@/components/common/Footer/Footer";
+import MobileBottomNav from "@/components/common/Navbar/MobileBottomNav";
 export default async function CandidateLayout({ children }) {
   const user = await getServerAuthUser();
 
@@ -18,11 +19,12 @@ export default async function CandidateLayout({ children }) {
           <section className="min-h-screen bg-[#F6FBFF]">
             <CandidateHeader />
 
-            <main className="mx-auto w-full max-w-7xl min-w-0 px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+            <main className="mx-auto w-full max-w-7xl min-w-0 px-4 pb-24 pt-5 sm:px-6 sm:py-10 lg:px-8">
               {children}
               <Toaster richColors position="top-right" />
             </main>
             <Footer />
+            <MobileBottomNav />
             <RequiredPhoneVerificationGate />
           </section>
         </CandidateDashboardProvider>
