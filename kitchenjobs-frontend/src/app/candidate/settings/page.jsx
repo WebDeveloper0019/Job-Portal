@@ -18,7 +18,7 @@ import {
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { logout, updateAuthUser } from "@/redux/slices/authSlice";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { StateMessage } from "@/components/ui/kitchen";
 
 const emptyVerification = () => ({
@@ -36,7 +36,7 @@ const normalizeEmail = (value) => String(value || "").trim().toLowerCase();
 export default function CandidateSettingsPage() {
   const router = useRouter();
   const dispatch = useAppDispatch();
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isAuthReady = hasHydrated;
   const candidateName =
@@ -75,6 +75,7 @@ export default function CandidateSettingsPage() {
   const [isEditingAccount, setIsEditingAccount] = useState(false);
   const [accountSnapshot, setAccountSnapshot] = useState(null);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [mobileSection, setMobileSection] = useState("account");
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: "",
     newPassword: "",
@@ -433,15 +434,15 @@ export default function CandidateSettingsPage() {
   }
 
   return (
-    <div className="space-y-7">
+    <div className="min-w-0 space-y-4 sm:space-y-7">
       {/* Header */}
-      <section className="border-b border-slate-200 pb-7">
+      <section className="border-b border-slate-200 pb-5 sm:pb-7">
         <div>
           <p className="text-sm font-semibold text-[#F97316]">
             {t("candidateSettings")}
           </p>
 
-          <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
+          <h1 className="mt-2 text-2xl font-bold text-[#1F2937] sm:text-3xl">
             {t("accountSettings")}
           </h1>
 
@@ -451,8 +452,20 @@ export default function CandidateSettingsPage() {
         </div>
       </section>
 
+      <nav aria-label={t("accountSettings")} className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:hidden">
+        {[
+          ["account", t("accountInformation")],
+          ["security", t("security")],
+          ["danger", t("deleteAccount")],
+        ].map(([value, label]) => (
+          <button key={value} type="button" onClick={() => setMobileSection(value)} aria-pressed={mobileSection === value} className={`min-h-11 rounded-xl px-2 text-xs font-bold ${mobileSection === value ? "bg-orange-500 text-white" : "bg-slate-50 text-slate-600"}`}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
       {/* {t("accountSettings")} */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <section className={`${mobileSection === "account" ? "block" : "hidden"} rounded-2xl border border-slate-200 bg-white p-4 sm:block sm:p-6`}>
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
@@ -470,7 +483,7 @@ export default function CandidateSettingsPage() {
           </div>
 
           {!isEditingAccount ? (
-            <button type="button" onClick={beginAccountEdit} className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 text-sm font-bold text-orange-600 transition hover:bg-orange-50">
+            <button type="button" onClick={beginAccountEdit} className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 text-sm font-bold text-orange-600 transition hover:bg-orange-50">
               <Pencil size={16} /> {t("edit")}
             </button>
           ) : (
@@ -620,7 +633,7 @@ export default function CandidateSettingsPage() {
         </div>
 
         {isEditingAccount ? (
-          <div className="mt-6 flex flex-wrap gap-3">
+          <div className="mt-6 grid gap-3 sm:flex sm:flex-wrap">
             <button
               type="button"
               onClick={() => saveSettings("account")}
@@ -649,7 +662,7 @@ export default function CandidateSettingsPage() {
       </section>
 
       {/* {t("security")} */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <section className={`${mobileSection === "security" ? "block" : "hidden"} rounded-2xl border border-slate-200 bg-white p-4 sm:block sm:p-6`}>
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-50 text-[#F97316]">
             <LockKeyhole size={22} />
@@ -666,7 +679,7 @@ export default function CandidateSettingsPage() {
         </div>
 
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4 sm:p-5">
             <h3 className="font-bold text-[#1F2937]">
               {t("changePassword")}
             </h3>
@@ -678,7 +691,7 @@ export default function CandidateSettingsPage() {
                 <p className="mt-3 text-sm leading-6 text-gray-600">
                   {t("googlePasswordOtpHelp")}
                 </p>
-                <div className="mt-5 flex flex-wrap gap-3">
+                <div className="mt-5 grid gap-3 sm:flex sm:flex-wrap">
                   <button
                     type="button"
                     onClick={() => router.push("/create-password")}
@@ -756,7 +769,7 @@ export default function CandidateSettingsPage() {
                 {passwordError && (
                   <p role="alert" className="text-sm font-medium text-red-600">{passwordError}</p>
                 )}
-                <div className="flex flex-wrap gap-3">
+                <div className="grid gap-3 sm:flex sm:flex-wrap">
                   <button
                     type="submit"
                     disabled={passwordBusy}
@@ -778,7 +791,7 @@ export default function CandidateSettingsPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-5">
+          <div className="rounded-2xl border border-orange-100 bg-[#FFFCFA] p-4 sm:p-5">
             <h3 className="font-bold text-[#1F2937]">
               {t("loginSessions")}
             </h3>
@@ -804,7 +817,7 @@ export default function CandidateSettingsPage() {
       </section>
 
 {/* {t("dangerZone")} */}
-      <section className="rounded-2xl border border-red-200 bg-white p-5 sm:p-6">
+      <section className={`${mobileSection === "danger" ? "block" : "hidden"} rounded-2xl border border-red-200 bg-white p-4 sm:block sm:p-6`}>
         <div className="mb-6 flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-500">
             <Trash2 size={22} />
@@ -820,7 +833,7 @@ export default function CandidateSettingsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-red-100 bg-red-50 p-5">
+        <div className="rounded-2xl border border-red-100 bg-red-50 p-4 sm:p-5">
           <h3 className="font-bold text-red-600">
             {t("deleteAccount")}
           </h3>
@@ -847,7 +860,7 @@ export default function CandidateSettingsPage() {
             type="button"
             onClick={requestAccountDeletion}
             disabled={deletingAccount}
-            className="mt-5 inline-flex items-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-red-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {deletingAccount && <Loader2 size={16} className="animate-spin" />}
             {deletingAccount ? t("schedulingDeletion") : t("deleteAccount")}

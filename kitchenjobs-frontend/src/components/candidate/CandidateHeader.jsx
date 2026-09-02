@@ -11,7 +11,6 @@ import {
   LogOut,
   X,
   ChevronRight,
-  ChevronDown,
   Sparkles,
   Search,
   Loader2,
@@ -21,17 +20,18 @@ import {
   Bookmark,
   Bell,
   GraduationCap,
+  Menu,
 } from "lucide-react";
 
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 import DashboardNotificationButton from "../common/DashboardNotificationButton";
-import MobileNav from "../common/Navbar/MobileNav";
-import { CandidateLanguageSwitcher, useCandidateLanguage } from "./CandidateLanguageProvider";
+import { LanguageSelector, useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 import { useCandidateDashboard } from "./CandidateDashboardProvider";
 import { resolveCandidateDisplayRole } from "@/lib/candidateDisplayRole";
+import { CANDIDATE_LOCALE_PATTERN } from "@/lib/candidateLocale";
 
 const primaryLinks = [
   { key: "home", href: "/candidate/dashboard" },
@@ -78,7 +78,7 @@ export default function CandidateHeader() {
     savedJobs: Number(dashboardData?.stats?.savedJobs) || 0,
     profileCompletion: Number(dashboardData?.profile?.profileCompletion) || 0,
   };
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref } = useLanguage();
   const { hasHydrated, user } = useAppSelector((state) => state.auth);
   const isClient = useSyncExternalStore(
     subscribeToClientRuntime,
@@ -134,8 +134,15 @@ export default function CandidateHeader() {
     if (!open) return undefined;
 
     const previousOverflow = document.body.style.overflow;
+    const previousPosition = document.body.style.position;
+    const previousTop = document.body.style.top;
+    const previousWidth = document.body.style.width;
+    const scrollPosition = window.scrollY;
     const opener = openerRef.current;
     document.body.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollPosition}px`;
+    document.body.style.width = "100%";
     closeButtonRef.current?.focus();
 
     const handleKeyDown = (event) => {
@@ -166,6 +173,10 @@ export default function CandidateHeader() {
     document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.body.style.overflow = previousOverflow;
+      document.body.style.position = previousPosition;
+      document.body.style.top = previousTop;
+      document.body.style.width = previousWidth;
+      window.scrollTo(0, scrollPosition);
       document.removeEventListener("keydown", handleKeyDown);
       opener?.focus();
     };
@@ -187,8 +198,8 @@ export default function CandidateHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-[1000] overflow-visible border-b border-orange-100 bg-white/95 backdrop-blur">
-        <div className="mx-auto max-w-7xl px-2 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-[1000] overflow-visible border-b border-orange-100 bg-white/95">
+        <div className="mx-auto max-w-7xl px-1 pt-[env(safe-area-inset-top)] sm:px-6 lg:px-8">
           <div className="flex min-h-16 min-w-0 items-center justify-between gap-2 lg:min-h-20">
             <Link
               href={localeHref("/candidate/dashboard")}
@@ -201,14 +212,14 @@ export default function CandidateHeader() {
         width={110}
         height={110}
         priority
-        className="h-12 w-12 object-contain transition duration-300 group-hover:scale-[1.02] sm:h-14 sm:w-14 lg:h-20 lg:w-20"
+        className="h-11 w-11 object-contain transition duration-300 group-hover:scale-[1.02] sm:h-14 sm:w-14 lg:h-20 lg:w-20"
       />
             </Link>
 
             <nav aria-label={t("candidateNavigation")} className="hidden items-center gap-1 lg:flex">
               {primaryLinks.map((item) => {
                 const localizedHref = localeHref(item.href);
-                const normalizedPath = pathname.replace(/^\/(?:en|hi|hinglish)(?=\/)/, "");
+                const normalizedPath = pathname.replace(new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})(?=/)`), "");
                 const active = ["/jobs", "/internships"].includes(item.href)
                   ? normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`)
                   : normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`);
@@ -227,60 +238,26 @@ export default function CandidateHeader() {
               })}
             </nav>
 
-            <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-              <div className="lg:hidden">
-                <MobileNav />
+            <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+              <div className="md:hidden">
+                <LanguageSelector mobile />
               </div>
               <div className="hidden md:block">
-                <CandidateLanguageSwitcher compact />
+                <LanguageSelector compact />
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <Link
                   href={localeHref("/candidate/inbox")}
                   aria-label={t("openMessages")}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
+                  className="hidden h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316] lg:inline-flex"
                 >
                   <MessageSquare className="h-5 w-5" />
                 </Link>
                 <DashboardNotificationButton activityHref="/notifications" />
               </div>
 
-              <button
-                ref={openerRef}
-                type="button"
-                onClick={() => setOpen(true)}
-                className="
-                  group
-                  flex
-                  h-11
-                  w-11
-                  items-center
-                  gap-2
-                  rounded-[18px]
-                  border
-                  border-orange-100
-                  bg-white
-                  p-0
-                  shadow-[0_10px_30px_rgba(249,115,22,0.08)]
-                  transition-all
-                  duration-300
-                  hover:-translate-y-0.5
-                  hover:border-orange-200
-                  hover:bg-orange-50/40
-                  hover:shadow-[0_16px_38px_rgba(249,115,22,0.16)]
-                  focus:outline-none
-                  focus:ring-4
-                  focus:ring-orange-100
-                  active:translate-y-0
-                  active:scale-[0.98]
-                  sm:h-auto
-                  sm:w-auto
-                  sm:min-h-12
-                  sm:px-2
-                  sm:py-2
-                "
-                aria-label={t("openCandidateMenu")}
-              >
+              <div className="flex min-h-11 shrink-0 items-stretch overflow-hidden rounded-[18px] border border-orange-100 bg-white shadow-[0_10px_30px_rgba(249,115,22,0.08)] transition hover:border-orange-200 hover:shadow-[0_16px_38px_rgba(249,115,22,0.14)]">
+              <Link href={localeHref("/candidate/profile")} className="group flex min-w-0 items-center gap-2 px-1 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:px-2" aria-label={t("viewProfile")}>
                 <span className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-[#111827] via-[#334155] to-[#F97316] text-sm font-black text-white shadow-md shadow-orange-100 sm:h-10 sm:w-10">
                   {!isAuthReady ? (
                     <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
@@ -320,10 +297,20 @@ export default function CandidateHeader() {
                   </span>
                 </span>
 
-                <span className="hidden h-8 w-8 shrink-0 place-items-center rounded-xl bg-gray-50 text-gray-500 transition group-hover:bg-white group-hover:text-[#F97316] sm:grid">
-                  <ChevronDown size={17} />
-                </span>
+              </Link>
+              <button
+                ref={openerRef}
+                type="button"
+                onClick={() => setOpen(true)}
+                className="grid min-h-11 w-9 shrink-0 place-items-center border-l border-orange-100 text-slate-600 transition hover:bg-orange-50 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400 sm:w-11"
+                aria-label={t("openCandidateMenu")}
+                aria-expanded={open}
+                aria-controls="candidate-mobile-menu"
+                aria-haspopup="dialog"
+              >
+                <Menu className="h-5 w-5" aria-hidden="true" />
               </button>
+              </div>
             </div>
           </div>
         </div>
@@ -331,7 +318,7 @@ export default function CandidateHeader() {
 
      <div
   className={`
-    fixed inset-0 z-[9999]
+    fixed inset-0 z-[9999] h-[100dvh]
     transition-all duration-500 ease-out
     ${open ? "visible opacity-100" : "invisible opacity-0"}
   `}
@@ -349,19 +336,20 @@ export default function CandidateHeader() {
         />
 
         <aside
+          id="candidate-mobile-menu"
           ref={drawerRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="candidate-menu-title"
           className={`
-            absolute right-0 top-0 flex h-full w-[360px] max-w-[92vw] flex-col
+            absolute right-0 top-0 flex h-[100dvh] w-[360px] max-w-[92vw] flex-col overscroll-contain
             bg-white
             shadow-2xl
             transition-transform duration-300 ease-out
             ${open ? "translate-x-0" : "translate-x-full"}
           `}
         >
-          <div className="border-b border-slate-200 bg-white px-6 py-5">
+          <div className="border-b border-slate-200 bg-white px-5 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6 sm:py-5">
           <div className="flex items-center justify-between">
             <div>
               <h2 id="candidate-menu-title" className="text-lg font-bold text-[#111827]">
@@ -377,14 +365,14 @@ export default function CandidateHeader() {
               type="button"
               onClick={() => setOpen(false)}
               aria-label={t("closeCandidateMenu")}
-              className="flex h-10 w-10 items-center justify-center rounded-xl  text-[#F97316] transition hover:bg-orange-100"
+              className="flex h-11 w-11 items-center justify-center rounded-xl text-[#F97316] transition hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300"
             >
               <X size={20} />
             </button>
           </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="flex-1 overscroll-contain overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           <div className="mb-5 border-b border-slate-200 pb-5">
             <div>
             <div className="flex items-center gap-3">
@@ -457,7 +445,7 @@ export default function CandidateHeader() {
           <nav className="space-y-1">
             {primaryLinks.map((item) => {
               const Icon = item.key === "home" ? LayoutDashboard : item.key === "jobs" ? Search : item.key === "internships" ? GraduationCap : item.key === "applications" ? FileText : item.key === "resume" ? FileText : UserRound;
-              const normalizedPath = pathname.replace(/^\/(?:en|hi|hinglish)(?=\/)/, "");
+              const normalizedPath = pathname.replace(new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})(?=/)`), "");
               const isActive = ["/jobs", "/internships"].includes(item.href)
                 ? normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`)
                 : normalizedPath === item.href || normalizedPath.startsWith(`${item.href}/`);
@@ -513,7 +501,7 @@ export default function CandidateHeader() {
           </nav>
           </div>
 
-          <div className="border-t border-slate-200 bg-white px-6 py-4">
+          <div className="border-t border-slate-200 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:px-6 sm:py-4">
             <button
               type="button"
               onClick={handleLogout}

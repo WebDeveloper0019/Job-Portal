@@ -24,6 +24,7 @@ import { startOfferReservationCleanup, stopOfferReservationCleanup } from "./uti
 import { validateMongoTransactionCapability } from "./config/mongoTransactionCapability.js";
 import { startPaymentReconciliation, stopPaymentReconciliation } from "./utils/paymentReconciliation.js";
 import { startJobExpiryOperations, stopJobExpiryOperations } from "./utils/jobExpiryOperations.js";
+import { startOpportunityTranslationWorker, stopOpportunityTranslationWorker } from "./services/opportunityTranslations/queues.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -40,6 +41,7 @@ if (backgroundWorkersEnabled) {
   if (valkeyClient) {
     startJobViewFlusher();
     await startJobAlertWorkers();
+    await startOpportunityTranslationWorker();
   } else {
     console.warn("Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only.");
   }
@@ -67,6 +69,7 @@ process.on("unhandledRejection", (error) => {
     await stopJobViewFlusher().catch(() => {});
     stopInterviewReminderScheduler();
     await stopJobAlertWorkers();
+    await stopOpportunityTranslationWorker();
     stopCandidatePlanOperations();
     stopInvoiceDeliveryScheduler();
     stopPrivacyOperations();
@@ -93,6 +96,7 @@ const shutdown = (signal) => {
     });
     stopInterviewReminderScheduler();
     await stopJobAlertWorkers();
+    await stopOpportunityTranslationWorker();
     stopCandidatePlanOperations();
     stopInvoiceDeliveryScheduler();
     stopPrivacyOperations();

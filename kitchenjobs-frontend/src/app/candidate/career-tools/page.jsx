@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Bot, Copy, Loader2, Sparkles } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const tools = [
   ["cover", "coverLetter", "coverLetterGenerator"],
@@ -14,7 +14,7 @@ const tools = [
 ];
 
 export default function CandidateCareerToolsPage() {
-  const { t, localeHref } = useCandidateLanguage();
+  const { t, localeHref } = useLanguage();
   const [active, setActive] = useState("cover");
   const [plan, setPlan] = useState(null);
   const [aiProcessingConsent, setAiProcessingConsent] = useState(false);
@@ -110,12 +110,12 @@ export default function CandidateCareerToolsPage() {
     );
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[30px] border border-orange-100 bg-white p-7 shadow-sm">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
+      <section className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-7">
         <p className="inline-flex items-center gap-2 text-sm font-bold text-orange-600">
           <Sparkles size={16} /> {t("premiumCareerTools")}
         </p>
-        <h1 className="mt-2 text-3xl font-black text-slate-950">
+        <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">
           {t("strongerApplications")}
         </h1>
         <p className="mt-2 text-sm leading-6 text-slate-500">
@@ -124,7 +124,7 @@ export default function CandidateCareerToolsPage() {
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
-        <nav className="self-start rounded-2xl border bg-white p-3 shadow-sm">
+        <nav className="scrollbar-hide flex gap-2 overflow-x-auto rounded-2xl border bg-white p-2 shadow-sm lg:block lg:p-3">
           {tools.map(([key, label]) => (
             <button
               key={key}
@@ -134,7 +134,7 @@ export default function CandidateCareerToolsPage() {
                 setResult(null);
                 setError("");
               }}
-              className={`mb-1 flex w-full items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-bold ${
+              className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-3 text-left text-sm font-bold lg:mb-1 lg:w-full ${
                 active === key
                   ? "bg-orange-50 text-orange-700"
                   : "text-slate-600 hover:bg-slate-50"
@@ -145,8 +145,8 @@ export default function CandidateCareerToolsPage() {
           ))}
         </nav>
 
-        <section className="rounded-[28px] border border-orange-100 bg-white p-6 shadow-sm">
-          <h2 className="text-2xl font-black text-slate-950">{t(selected?.[1])}</h2>
+        <section className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
+          <h2 className="text-xl font-black text-slate-950 sm:text-2xl">{t(selected?.[1])}</h2>
 
           {!loadingAccess && !entitled ? (
             <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
@@ -189,7 +189,7 @@ export default function CandidateCareerToolsPage() {
               type="button"
               onClick={generate}
               disabled={busy || loadingAccess || !aiProcessingConsent}
-              className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-5 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
             >
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
               {busy ? t("generating") : t("generate")}

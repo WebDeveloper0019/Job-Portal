@@ -8,66 +8,71 @@ import MegaMenu from "./mega-menu/MegaMenu";
 import Dropdown from "./dropdowns/Dropdown";
 import AuthProfileMenu from "./AuthProfileMenu";
 import { useAppSelector } from "@/redux/hooks";
+import { LanguageSelector, useLanguage } from "@/i18n/useLanguage";
 
 const resourceLinks = [
-  { name: "Career Guide", href: "/career-guide" },
-  { name: "Resume Tips", href: "/resume-tips" },
-  { name: "Interview Tips", href: "/interview-tips" },
-  { name: "Blog", href: "/blog" },
-  { name: "Contact Us", href: "/contact" },
+  { key: "careerGuide", href: "/career-guide" },
+  { key: "resumeTips", href: "/resume-tips" },
+  { key: "interviewTips", href: "/interview-tips" },
+  { key: "blog", href: "/blog" },
+  { key: "contactUs", href: "/contact" },
 ];
 
 const employerLinks = [
-  { name: "Hiring Solutions", href: "/hiring-solutions" },
-  { name: "Recruiter FAQs", href: "/recruiter-faqs" },
-  { name: "Contact Sales", href: "/contact-sales" },
+  { key: "hiringSolutions", href: "/hiring-solutions" },
+  { key: "recruiterFaqs", href: "/recruiter-faqs" },
+  { key: "contactSales", href: "/contact-sales" },
 ];
 
 export default function DesktopNav() {
+  const { localeHref, t } = useLanguage();
   const { isAuthenticated, user } = useAppSelector(
     (state) => state.auth
   );
+  const localizedResources = resourceLinks.map((item) => ({ ...item, name: t(item.key) }));
+  const localizedEmployerLinks = employerLinks.map((item) => ({ ...item, name: t(item.key) }));
   return (
     <nav className="hidden heading-font items-center lg:flex">
       <div className="flex items-center gap-4 xl:gap-7">
         
         <CategoryMegaMenu
           
-          title="Jobs"
+          title={t("jobs")}
           menuData={JOBS_MENU}
-          rightTitle="Kitchen Roles"
+          rightTitle={t("kitchenRoles")}
           rightKey="featured"
-          browseText="Browse All Kitchen Jobs"
+          browseText={t("viewAllJobs")}
           browseHref="/jobs"
-          secondaryText="View Hiring Companies"
+          secondaryText={t("viewHiringCompanies")}
           secondaryHref="/companies"
           leftWidth="w-[220px]"
         />
 
         <MegaMenu
-          title="Internships"
+          title={t("internships")}
           menuData={INTERNSHIP_MENU}
-          rightTitle="Training Roles"
+          rightTitle={t("trainingRoles")}
           rightKey="internships"
-          browseText="Browse All Kitchen Training"
+          browseText={t("viewAll")}
           browseHref="/internships"
           leftWidth="w-[220px]"
         />
 
         <Link
-          href="/companies"
+          href={localeHref("/companies")}
           className="flex items-center gap-2 text-[15px] font-medium text-gray-700 transition-colors duration-300 hover:text-[#F97316]"
         >
           <Building2 size={16} />
-          Companies
+          {t("companies")}
         </Link>
 
-        <Dropdown title="Resources" links={resourceLinks} />
+        <Dropdown title={t("careerResources")} links={localizedResources} />
 
-        <Dropdown title="For Employers" links={employerLinks} />
+        <Dropdown title={t("forEmployers")} links={localizedEmployerLinks} />
       </div>
 
       <div className="ml-8 flex items-center gap-3 xl:ml-12">
+        <LanguageSelector compact />
         {isAuthenticated && user ? (
           <AuthProfileMenu user={user} />
         ) : (
@@ -76,21 +81,21 @@ export default function DesktopNav() {
           href="/login"
           className="hidden items-center justify-center rounded-xl px-4 py-2.5 font-medium text-gray-700 transition-all hover:bg-orange-50 xl:flex"
         >
-          Login
+          {t("login")}
         </Link>
 
             <Link
           href="/register"
           className="hidden items-center justify-center rounded-xl border border-orange-200 px-5 py-2.5 font-medium transition-all hover:bg-orange-50 xl:flex"
         >
-          Register
+          {t("register")}
         </Link>
 
             <Link
           href="/recruiter"
           className="flex items-center justify-center rounded-xl bg-[#F97316] px-6 py-3 font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300"
         >
-          Hire Talent
+          {t("hireTalent")}
         </Link>
           </>
         )}

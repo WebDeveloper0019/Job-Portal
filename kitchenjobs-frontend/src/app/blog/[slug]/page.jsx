@@ -1,6 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
-import { blogs } from "@/data/blogs";
+import { getBlogsForLocale } from "@/data/blogs";
 import {
   ArrowLeft,
   CalendarDays,
@@ -11,9 +13,13 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { notFound } from "next/navigation";
+import { use } from "react";
+import { useLanguage } from "@/i18n/useLanguage";
 
-export default async function SingleBlogPage({ params }) {
-  const { slug } = await params;
+export default function SingleBlogPage({ params }) {
+  const { language, localeHref, t } = useLanguage();
+  const blogs = getBlogsForLocale(language);
+  const { slug } = use(params);
 
   const blog = blogs.find((item) => item.slug === slug);
 
@@ -33,11 +39,11 @@ export default async function SingleBlogPage({ params }) {
 
         <div className="relative mx-auto max-w-5xl px-5 py-16 lg:px-8">
           <Link
-            href="/blog"
+            href={localeHref("/blog")}
             className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm transition-all duration-300 hover:-translate-x-1"
           >
             <ArrowLeft size={16} />
-            Back to Blog
+            {t("backToBlog")}
           </Link>
 
           <div className="mt-8">
@@ -102,13 +108,11 @@ export default async function SingleBlogPage({ params }) {
 
               <div className="rounded-3xl border border-orange-100 bg-[#FFFBF7] p-6">
                 <h3 className="heading-font text-xl font-bold">
-                  Final Thought
+                  {t("finalThought")}
                 </h3>
 
                 <p className="mt-3 text-sm leading-8 text-gray-600">
-                  A strong hospitality career grows with the right skills,
-                  consistent learning and better job opportunities. Keep your
-                  profile updated and apply to roles that match your experience.
+                  {t("blogFinalThought")}
                 </p>
               </div>
             </article>
@@ -118,7 +122,7 @@ export default async function SingleBlogPage({ params }) {
                 <BookOpen className="text-[#F97316]" size={28} />
 
                 <h3 className="heading-font mt-4 text-xl font-bold">
-                  Article Summary
+                  {t("articleSummary")}
                 </h3>
 
                 <ul className="mt-4 space-y-3 text-sm text-gray-600">
@@ -132,7 +136,7 @@ export default async function SingleBlogPage({ params }) {
 
                 <button className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-[#F97316] px-5 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600">
                   <Share2 size={16} />
-                  Share Article
+                  {t("shareArticle")}
                 </button>
               </div>
             </aside>
@@ -143,10 +147,10 @@ export default async function SingleBlogPage({ params }) {
           <div className="mb-8 flex items-center justify-between">
             <div>
               <span className="text-sm font-bold text-[#F97316]">
-                Related Articles
+                {t("relatedArticles")}
               </span>
               <h2 className="heading-font mt-2 text-3xl font-extrabold">
-                Keep reading
+                {t("keepReading")}
               </h2>
             </div>
           </div>
@@ -155,7 +159,7 @@ export default async function SingleBlogPage({ params }) {
             {relatedBlogs.map((item) => (
               <Link
                 key={item.slug}
-                href={`/blog/${item.slug}`}
+                href={localeHref(`/blog/${item.slug}`)}
                 className="group overflow-hidden rounded-[2rem] border border-orange-100 bg-white transition-all duration-300 hover:-translate-y-3 hover:border-orange-200 hover:shadow-[0_30px_80px_rgba(249,115,22,0.14)]"
               >
                 <div className="relative h-44 overflow-hidden bg-orange-50">
@@ -178,7 +182,7 @@ export default async function SingleBlogPage({ params }) {
                   </h3>
 
                   <span className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#F97316]">
-                    Read More <ArrowRight size={14} />
+                    {t("readMore")} <ArrowRight size={14} />
                   </span>
                 </div>
               </Link>

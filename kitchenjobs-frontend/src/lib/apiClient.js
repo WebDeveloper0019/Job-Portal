@@ -1,5 +1,7 @@
 ﻿import { getFriendlyErrorMessage } from "@/lib/apiErrors";
 
+import { getCandidateLocaleFromPathname } from "@/lib/candidateLocale";
+
 const API_PROXY_BASE = "/api/proxy";
 const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
 const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -76,6 +78,9 @@ const fetchWithTimeout = async (url, options = {}) => {
 
 export const apiFetch = async (path, options = {}) => {
   const headers = new Headers(options.headers);
+  if (typeof window !== "undefined" && !headers.has("X-KJ-Locale")) {
+    headers.set("X-KJ-Locale", getCandidateLocaleFromPathname(window.location.pathname) || "en");
+  }
   const hasFormData =
     typeof FormData !== "undefined" && options.body instanceof FormData;
   const method = (options.method || "GET").toUpperCase();

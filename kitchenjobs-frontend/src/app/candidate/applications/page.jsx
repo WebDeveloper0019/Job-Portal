@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
+import { getLocaleConfig } from "@/i18n/localeRegistry";
 import {
   translateCandidateSystemText,
   translateOpportunityText,
@@ -60,7 +61,7 @@ const statusLabelKeys = {
 
 const formatDateTime = (value, language) => {
   if (!value) return "";
-  return new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
+  return new Intl.DateTimeFormat(getLocaleConfig(language).tag, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -95,7 +96,7 @@ function getStatusClass(status) {
 }
 
 export default function CandidateApplicationsPage() {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref } = useLanguage();
   const searchParams = useSearchParams();
   const requestedStatus = searchParams.get("status") || "all";
   const safeRequestedStatus = statusTabs.some(({ value }) => value === requestedStatus)
@@ -135,7 +136,7 @@ export default function CandidateApplicationsPage() {
   const formatApplicationDate = (value) => {
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return value;
-    return date.toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN", { day: "2-digit", month: "long", year: "numeric" });
+    return date.toLocaleDateString(getLocaleConfig(language).tag, { day: "2-digit", month: "long", year: "numeric" });
   };
 
   const formatSalary = (value) => String(value || "").replace(/\/month\b/i, `/${t("month")}`);
@@ -189,27 +190,27 @@ export default function CandidateApplicationsPage() {
   };
 
   return (
-    <div className="min-w-0 space-y-7">
+    <div className="min-w-0 space-y-4 sm:space-y-7">
       {/* Header */}
-      <section className="border-b border-slate-200 pb-7">
+      <section className="border-b border-slate-200 pb-4 sm:pb-7">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-sm body-font font-semibold text-[#F97316]">
               {t("candidateApplications")}
             </p>
 
-            <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
+            <h1 className="mt-2 text-2xl font-bold text-[#1F2937] sm:text-3xl">
               {t("myApplications")}
             </h1>
 
-            <p className="mt-2 body-font max-w-2xl text-sm leading-6 text-gray-500">
+            <p className="mt-2 hidden body-font max-w-2xl text-sm leading-6 text-gray-500 sm:block">
               {t("applicationsDescription")}
             </p>
           </div>
 
           <Link
             href={localeHref("/jobs")}
-            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white transition hover:bg-orange-600 sm:w-auto"
+            className="hidden h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white transition hover:bg-orange-600 sm:inline-flex sm:w-auto"
           >
             {t("browseMoreJobs")}
           </Link>
@@ -217,20 +218,20 @@ export default function CandidateApplicationsPage() {
       </section>
 
       {/* Filters */}
-      <section aria-label={t("applicationFilters")} className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="mb-4 flex flex-wrap gap-2" aria-label={t("opportunityTypeFilter")}>
+      <section aria-label={t("applicationFilters")} className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+        <div className="hidden gap-2 overflow-x-auto sm:mb-4 sm:flex" aria-label={t("opportunityTypeFilter")}>
           {[
             ["all", t("allOpportunities")],
             ["jobs", t("jobs")],
             ["internships", t("internships")],
           ].map(([value, label]) => (
-            <button key={value} type="button" onClick={() => { setOpportunityType(value); setPage(1); }} aria-pressed={opportunityType === value} className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${opportunityType === value ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+            <button key={value} type="button" onClick={() => { setOpportunityType(value); setPage(1); }} aria-pressed={opportunityType === value} className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition ${opportunityType === value ? "bg-slate-950 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
               {label}
             </button>
           ))}
         </div>
         <div className="flex min-w-0 flex-col gap-4 xl:flex-row xl:items-center">
-          <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+          <div className="scrollbar-hide hidden min-w-0 flex-1 gap-2 overflow-x-auto pb-1 sm:flex">
             {statusTabs.map((tab) => (
               <button
                 key={tab.value}
@@ -239,7 +240,7 @@ export default function CandidateApplicationsPage() {
                   setTabSelection({ value: tab.value, sourceStatus: safeRequestedStatus });
                   setPage(1);
                 }}
-                className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                className={`shrink-0 rounded-xl px-4 py-2 text-sm font-semibold transition ${
                   activeTab === tab.value
                     ? "bg-[#F97316] text-white shadow-lg shadow-orange-200"
                     : "bg-orange-50 text-gray-600 hover:bg-orange-100 hover:text-[#F97316]"
@@ -250,8 +251,8 @@ export default function CandidateApplicationsPage() {
             ))}
           </div>
 
-          <div className="grid min-w-0 w-full shrink-0 gap-3 sm:grid-cols-[minmax(0,1fr)_170px] xl:w-[min(42vw,500px)]">
-            <div className="flex items-center rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3">
+          <div className="grid min-w-0 w-full shrink-0 grid-cols-2 gap-2 sm:grid-cols-[minmax(0,1fr)_170px] sm:gap-3 xl:w-[min(42vw,500px)]">
+            <div className="col-span-2 flex min-h-11 items-center rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 sm:col-span-1 sm:rounded-2xl sm:px-4 sm:py-3">
               <Search size={18} className="mr-3 text-gray-400" />
               <input
                 type="text"
@@ -262,7 +263,15 @@ export default function CandidateApplicationsPage() {
               />
             </div>
 
-            <select value={dateRange} onChange={(event) => { setDateRange(event.target.value); setPage(1); }} className="rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm text-gray-600 outline-none">
+            <select aria-label={t("opportunityTypeFilter")} value={opportunityType} onChange={(event) => { setOpportunityType(event.target.value); setPage(1); }} className="min-h-11 rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 text-sm text-gray-600 outline-none sm:hidden">
+              <option value="all">{t("allOpportunities")}</option>
+              <option value="jobs">{t("jobs")}</option>
+              <option value="internships">{t("internships")}</option>
+            </select>
+            <select aria-label={t("applicationFilters")} value={activeTab} onChange={(event) => { setTabSelection({ value: event.target.value, sourceStatus: safeRequestedStatus }); setPage(1); }} className="min-h-11 rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 text-sm text-gray-600 outline-none sm:hidden">
+              {statusTabs.map((tab) => <option key={tab.value} value={tab.value}>{t(tab.labelKey)}</option>)}
+            </select>
+            <select value={dateRange} onChange={(event) => { setDateRange(event.target.value); setPage(1); }} className="col-span-2 min-h-11 rounded-xl border border-orange-100 bg-[#FFFCFA] px-3 text-sm text-gray-600 outline-none sm:col-span-1 sm:rounded-2xl sm:px-4 sm:py-3">
               <option value="30d">{t("last30Days")}</option>
               <option value="7d">{t("last7Days")}</option>
               <option value="90d">{t("last3Months")}</option>
@@ -273,7 +282,7 @@ export default function CandidateApplicationsPage() {
       </section>
 
       {/* {t("upcomingInterview")} */}
-      {upcomingInterview ? <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-5">
+      {upcomingInterview ? <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4 sm:p-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             <div className="flex h-13 w-13 shrink-0 items-center justify-center rounded-2xl bg-white text-[#F97316] shadow-sm">
@@ -300,7 +309,7 @@ export default function CandidateApplicationsPage() {
               href={upcomingInterview.interview.meetingLink}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+              className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 sm:w-auto"
             >
               {t("openMeetingLink")}
             </a>
@@ -309,14 +318,14 @@ export default function CandidateApplicationsPage() {
       </section> : null}
 
       {/* Applications */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-        <div className="mb-6 flex items-center justify-between">
+      <section className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-6">
+        <div className="mb-3 flex items-center justify-between sm:mb-6">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
               {t("applicationHistory")}
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 hidden text-sm text-gray-500 sm:block">
               {t("recentApplicationsDescription")}
             </p>
           </div>
@@ -358,7 +367,7 @@ export default function CandidateApplicationsPage() {
           {!loading && !error && applications.map((item) => (
             <div
               key={item.id || `${item.jobTitle}-${item.company}`}
-              className="rounded-2xl border border-slate-200 bg-white p-5 transition hover:border-orange-200"
+              className="rounded-2xl border border-slate-200 bg-white p-3 transition hover:border-orange-200 sm:p-5"
             >
               <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex min-w-0 flex-col gap-4 sm:flex-row">
@@ -388,7 +397,7 @@ export default function CandidateApplicationsPage() {
                       {item.company}
                     </p>
 
-                    <div className="mt-4 flex flex-wrap gap-4 text-sm text-gray-500">
+                    <div className="mt-3 flex flex-wrap gap-2 text-sm text-gray-500 sm:mt-4 sm:gap-4">
                       <span className="inline-flex items-center gap-1">
                         <MapPin size={15} />
                         {translateOpportunityText(item.location, language)}
@@ -405,20 +414,20 @@ export default function CandidateApplicationsPage() {
                       </span>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap gap-3 text-sm text-gray-500">
+                    <div className="mt-3 hidden flex-wrap gap-3 text-sm text-gray-500 sm:flex">
                       <span>{formatSalary(item.salary)}</span>
                       <span className="hidden text-orange-200 sm:inline">•</span>
                       <span>{formatKnownLabel(item.experience)}</span>
                     </div>
 
-                    <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-gray-500 shadow-sm">
+                    <div className="mt-3 hidden items-center gap-2 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-gray-500 shadow-sm sm:inline-flex">
                       <Eye size={14} className="text-[#F97316]" />
                       {formatKnownLabel(item.recruiterActivity)}
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-3 xl:shrink-0 xl:justify-end">
+                <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap xl:shrink-0 xl:justify-end">
                   <Link
                     href={localeHref(["Internship", "internship"].includes(item.type) ? (item.jobSlug ? `/internships/${item.jobSlug}` : "/internships") : (item.jobSlug ? `/jobs/${item.jobSlug}` : "/jobs"))}
                     className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] transition hover:bg-orange-50"
@@ -488,14 +497,14 @@ export default function CandidateApplicationsPage() {
               ) : null}
 
               {/* Progress */}
-              <div className="mt-6 border-t border-orange-100 pt-5">
+              <div className="mt-4 hidden border-t border-orange-100 pt-4 sm:block sm:mt-6 sm:pt-5">
                 {["rejected", "withdrawn"].includes(item.rawStatus) ? (
                   <div className={`flex items-start gap-3 rounded-2xl p-4 ${item.rawStatus === "rejected" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>
                     <AlertTriangle size={19} className="mt-0.5 shrink-0" />
                         <div><p className="text-sm font-bold">{t("application")} {t(statusLabelKeys[item.status] || item.status)}</p><p className="mt-1 text-xs opacity-80">{t("applicationClosed")}</p></div>
                   </div>
                 ) : (
-                <div className="grid gap-3 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {steps.map((step, index) => {
                     const active = index < item.progress;
 

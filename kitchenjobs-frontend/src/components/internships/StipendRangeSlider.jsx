@@ -1,6 +1,6 @@
 "use client";
 
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const marks = [0, 10000, 20000, 30000, 40000, 50000];
 const format = (value) =>
@@ -11,7 +11,7 @@ export default function StipendRangeSlider({
   valueMax,
   onChange,
 }) {
-  const { t, language } = useCandidateLanguage();
+  const { t } = useLanguage();
   const min = 0;
   const max = 50000;
   const step = 1000;
@@ -29,7 +29,7 @@ export default function StipendRangeSlider({
       <div className="mb-4 flex items-center justify-between rounded-xl bg-orange-50 px-3 py-2 text-sm font-bold text-[#F97316]">
         <span>{format(numericMin)}</span>
         <span className="text-orange-300">-</span>
-        <span>{format(numericMax)}{language === "hi" ? "/माह" : "/month"}</span>
+        <span>{t("monthlyAmount", {value:numericMax})}</span>
       </div>
       <div className="relative h-7">
         <div className="absolute left-0 right-0 top-3 h-1.5 rounded-full bg-orange-100" />

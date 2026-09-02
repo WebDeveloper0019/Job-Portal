@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -8,18 +10,16 @@ import {
   Search,
   Sparkles,
 } from "lucide-react";
-import { blogs } from "../../data/blogs";
+import { getBlogsForLocale } from "../../data/blogs";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function BlogPage() {
+  const { language, localeHref, t } = useLanguage();
+  const blogs = getBlogsForLocale(language);
   const featuredBlog = blogs[0];
   const categories = [
-    "All",
-    "Resume Tips",
-    "Interview Guide",
-    "Career Advice",
-    "Bakery Jobs",
-    "Chef Jobs",
-    "Hiring Tips",
+    t("all"), t("resumeTips"), t("interviewGuide"), t("careerAdvice"),
+    t("bakeryJobs"), t("chefJobs"), t("hiringTips"),
   ];
 
   return (
@@ -31,18 +31,17 @@ export default function BlogPage() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
             <Sparkles size={16} />
-            KitchenJobs Blog
+            {t("kitchenJobsBlog")}
           </span>
 
           <div className="mt-6 grid gap-10 md:grid-cols-[1.1fr_0.9fr] md:items-end">
             <div>
               <h1 className="heading-font text-4xl font-extrabold tracking-tight md:text-5xl">
-                Career tips for hospitality professionals.
+                {t("blogHeroTitle")}
               </h1>
 
               <p className="mt-5 max-w-2xl text-sm leading-7 text-gray-600 md:text-base">
-                Read practical guides on chef resumes, hotel interviews,
-                kitchen careers, restaurant hiring and hospitality job growth.
+                {t("blogHeroDescription")}
               </p>
             </div>
 
@@ -51,7 +50,7 @@ export default function BlogPage() {
                 <Search size={20} className="text-[#F97316]" />
                 <input
                   type="text"
-                  placeholder="Search articles..."
+                  placeholder={t("searchArticles")}
                   className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
                 />
               </div>
@@ -74,7 +73,7 @@ export default function BlogPage() {
 
         <div className="mt-10 grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
           <Link
-            href={`/blog/${featuredBlog.slug}`}
+            href={localeHref(`/blog/${featuredBlog.slug}`)}
             className="group overflow-hidden rounded-[2rem] border border-orange-100 bg-white shadow-[0_25px_70px_rgba(249,115,22,0.08)] transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_35px_90px_rgba(249,115,22,0.14)]"
           >
             <div className="relative h-72 overflow-hidden bg-orange-50">
@@ -90,7 +89,7 @@ export default function BlogPage() {
 
             <div className="p-7">
               <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-bold text-[#F97316]">
-                Featured Article
+                {t("featuredArticle")}
               </span>
 
               <h2 className="heading-font mt-4 text-3xl font-extrabold leading-tight">
@@ -111,7 +110,7 @@ export default function BlogPage() {
               </div>
 
               <span className="mt-6 inline-flex items-center gap-2 text-sm font-bold text-[#F97316]">
-                Read Article <ArrowRight size={16} />
+                {t("readArticle")} <ArrowRight size={16} />
               </span>
             </div>
           </Link>
@@ -120,7 +119,7 @@ export default function BlogPage() {
             {blogs.slice(1, 4).map((blog) => (
               <Link
                 key={blog.slug}
-                href={`/blog/${blog.slug}`}
+                href={localeHref(`/blog/${blog.slug}`)}
                 className="group grid gap-4 rounded-3xl border border-orange-100 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:border-orange-200 hover:shadow-[0_25px_60px_rgba(249,115,22,0.12)] sm:grid-cols-[150px_1fr]"
               >
                 <div className="relative h-36 overflow-hidden rounded-2xl bg-orange-50">
@@ -159,10 +158,10 @@ export default function BlogPage() {
           <div className="mb-8 flex items-center justify-between">
             <div>
               <span className="text-sm font-bold text-[#F97316]">
-                Latest Articles
+                {t("latestArticles")}
               </span>
               <h2 className="heading-font mt-2 text-3xl font-extrabold">
-                Explore career guides
+                {t("exploreCareerGuides")}
               </h2>
             </div>
           </div>
@@ -171,7 +170,7 @@ export default function BlogPage() {
             {blogs.map((blog) => (
               <Link
                 key={blog.slug}
-                href={`/blog/${blog.slug}`}
+                href={localeHref(`/blog/${blog.slug}`)}
                 className="group overflow-hidden rounded-[2rem] border border-orange-100 bg-white transition-all duration-300 hover:-translate-y-3 hover:border-orange-200 hover:shadow-[0_30px_80px_rgba(249,115,22,0.14)]"
               >
                 <div className="relative h-52 overflow-hidden bg-orange-50">
@@ -203,7 +202,7 @@ export default function BlogPage() {
                     </span>
 
                     <span className="flex items-center gap-1 font-bold text-[#F97316]">
-                      Read <ArrowRight size={14} />
+                      {t("read")} <ArrowRight size={14} />
                     </span>
                   </div>
                 </div>
@@ -216,19 +215,18 @@ export default function BlogPage() {
           <BookOpen className="text-[#F97316]" size={36} />
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold">
-            Want better hospitality career tips?
+            {t("wantBetterCareerTips")}
           </h2>
 
           <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-300">
-            Explore guides made for chefs, cooks, bakers, hotel staff and
-            restaurant professionals.
+            {t("careerTipsDescription")}
           </p>
 
           <Link
-            href="/jobs"
+            href={localeHref("/jobs")}
             className="mt-6 inline-flex rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
           >
-            Browse Jobs
+            {t("browseJobs")}
           </Link>
         </div>
       </section>

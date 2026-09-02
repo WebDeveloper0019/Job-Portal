@@ -12,6 +12,7 @@ import CompanyMembership from "../models/CompanyMembership.js";
 import Company from "../models/Company.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
+import { normalizeLocale } from "../config/localeRegistry.js";
 import {
   buildR2Key,
   deleteFromR2,
@@ -66,6 +67,7 @@ import {
   getPincodeError,
   syncRecruiterOnboardingStatus,
 } from "../utils/recruiterOnboarding.js";
+import { prepareOpportunityTranslations } from "../services/opportunityTranslations/service.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -2225,6 +2227,9 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
   }
   if (shouldPublish) await bumpCacheVersion("jobs");
   if (shouldPublish) await refreshCompanyActiveJobs(company._id);
+  void prepareOpportunityTranslations(job._id).catch((error) => {
+    console.error("Unable to queue opportunity translations:", error.message);
+  });
 
   res.status(201).json({
     success: true,
@@ -2323,6 +2328,9 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
     job.recruiterDescriptionEditAttempts = Math.max(remainingDescriptionEdits - 1, 0);
     await job.save();
     await bumpCacheVersion("jobs");
+    void prepareOpportunityTranslations(job._id).catch((error) => {
+      console.error("Unable to refresh opportunity translations:", error.message);
+    });
 
     return res.status(200).json({
       success: true,
@@ -2491,6 +2499,9 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
 
   if (job.status === "active" || shouldPublish) await bumpCacheVersion("jobs");
   if (job.companyId) await refreshCompanyActiveJobs(job.companyId);
+  void prepareOpportunityTranslations(job._id).catch((error) => {
+    console.error("Unable to refresh opportunity translations:", error.message);
+  });
 
   res.status(200).json({
     success: true,
@@ -3249,6 +3260,8 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     recipient: application.candidateUser,
     type: "application_status_updated",
     title: "Application status updated",
+    eventCode: "APPLICATION_STATUS_UPDATED",
+    eventData: { jobTitle: application.jobSnapshot.title, status },
     message: `Your application for ${application.jobSnapshot.title} is now ${
       statusLabels[status] || status
     }.`,
@@ -3257,14 +3270,16 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     actionUrl: "/candidate/applications",
   });
 
+  const candidatePreference = await Candidate.findOne({ user: application.candidateUser }).select("settings.uiLanguage").lean();
+  const candidateLocale = normalizeLocale(candidatePreference?.settings?.uiLanguage);
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   const isInterviewScheduled = status === "interview_scheduled";
   await sendEmailSafely(
     {
       to: application.candidateSnapshot.email,
       subject: isInterviewScheduled
-        ? `Interview scheduled: ${application.jobSnapshot.title}`
-        : `Application update: ${application.jobSnapshot.title}`,
+        ? `${candidateLocale === "hi" ? "इंटरव्यू तय है" : "Interview scheduled"}: ${application.jobSnapshot.title}`
+        : `${candidateLocale === "hi" ? "आवेदन की जानकारी" : "Application update"}: ${application.jobSnapshot.title}`,
       html: isInterviewScheduled
         ? interviewScheduledEmail({
             candidateName: application.candidateSnapshot.name,
@@ -3272,8 +3287,9 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
             interview: application.interview,
             note,
             dashboardUrl: clientUrl
-              ? `${clientUrl}/candidate/applications`
+              ? `${clientUrl}/${candidateLocale}/candidate/applications`
               : undefined,
+            locale: candidateLocale,
           })
         : applicationStatusEmail({
             candidateName: application.candidateSnapshot.name,
@@ -3281,8 +3297,9 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
             status: statusLabels[status] || status,
             note,
             dashboardUrl: clientUrl
-              ? `${clientUrl}/candidate/applications`
+              ? `${clientUrl}/${candidateLocale}/candidate/applications`
               : undefined,
+            locale: candidateLocale,
           }),
       tags: [
         {
@@ -3327,6 +3344,11 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
   let notifyCandidate = false;
   let emailSubject = "";
   let emailHtml = "";
+  const candidatePreference = await Candidate.findOne({ user: application.candidateUser }).select("settings.uiLanguage").lean();
+  const candidateLocale = normalizeLocale(candidatePreference?.settings?.uiLanguage);
+  const candidateApplicationsUrl = process.env.CLIENT_URL
+    ? `${process.env.CLIENT_URL.replace(/\/$/, "")}/${candidateLocale}/candidate/applications`
+    : undefined;
 
   if (action === "reschedule") {
     const interviewPayload = normalizeInterviewPayload(
@@ -3373,15 +3395,14 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
     };
 
     notifyCandidate = true;
-    emailSubject = `${label}: ${application.jobSnapshot.title}`;
+    emailSubject = `${candidateLocale === "hi" ? (hadInterview ? "इंटरव्यू की नई तारीख तय है" : "इंटरव्यू तय है") : label}: ${application.jobSnapshot.title}`;
     emailHtml = interviewScheduledEmail({
       candidateName: application.candidateSnapshot.name,
       jobTitle: application.jobSnapshot.title,
       interview: application.interview,
       note,
-      dashboardUrl: process.env.CLIENT_URL
-        ? `${process.env.CLIENT_URL.replace(/\/$/, "")}/candidate/applications`
-        : undefined,
+      dashboardUrl: candidateApplicationsUrl,
+      locale: candidateLocale,
     });
   }
 
@@ -3418,15 +3439,14 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
     };
 
     notifyCandidate = true;
-    emailSubject = `Interview cancelled: ${application.jobSnapshot.title}`;
+    emailSubject = `${candidateLocale === "hi" ? "इंटरव्यू रद्द हुआ" : "Interview cancelled"}: ${application.jobSnapshot.title}`;
     emailHtml = applicationStatusEmail({
       candidateName: application.candidateSnapshot.name,
       jobTitle: application.jobSnapshot.title,
-      status: "Interview Cancelled",
-      note: reason || "The recruiter has cancelled the scheduled interview.",
-      dashboardUrl: process.env.CLIENT_URL
-        ? `${process.env.CLIENT_URL.replace(/\/$/, "")}/candidate/applications`
-        : undefined,
+      status: candidateLocale === "hi" ? "इंटरव्यू रद्द हुआ" : "Interview Cancelled",
+      note: reason || (candidateLocale === "hi" ? "भर्ती करने वाले व्यक्ति ने तय इंटरव्यू रद्द कर दिया है।" : "The recruiter has cancelled the scheduled interview."),
+      dashboardUrl: candidateApplicationsUrl,
+      locale: candidateLocale,
     });
   }
 
@@ -3497,6 +3517,8 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
       recipient: application.candidateUser,
       type: "application_status_updated",
       title: action === "cancel" ? "Interview cancelled" : "Interview updated",
+      eventCode: action === "cancel" ? "INTERVIEW_CANCELLED" : "INTERVIEW_UPDATED",
+      eventData: { jobTitle: application.jobSnapshot.title },
       message:
         action === "cancel"
           ? `Your interview for ${application.jobSnapshot.title} was cancelled.`

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const getSavedJobHref = (job, apply = false) => {
@@ -25,7 +25,7 @@ const getSavedJobHref = (job, apply = false) => {
 };
 
 export default function CandidateSavedJobsPage() {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref, localeTag } = useLanguage();
   const [savedJobs, setSavedJobs] = useState([]);
   const [keyword, setKeyword] = useState("");
   const [jobType, setJobType] = useState("");
@@ -121,18 +121,18 @@ export default function CandidateSavedJobsPage() {
     const value = String(savedDate || "").replace(/^Saved\s+/i, "");
     const date = new Date(value);
     if (Number.isNaN(date.getTime())) return savedDate;
-    return `${t("saved")} ${date.toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN", { day: "2-digit", month: "short", year: "numeric" })}`;
+    return `${t("saved")} ${date.toLocaleDateString(localeTag, { day: "2-digit", month: "short", year: "numeric" })}`;
   };
 
   return (
-    <div className="min-w-0 space-y-7">
-      <section className="border-b border-slate-200 pb-7">
+    <div className="min-w-0 space-y-5 sm:space-y-7">
+      <section className="border-b border-slate-200 pb-5 sm:pb-7">
         <div>
           <p className="text-sm font-semibold text-[#F97316]">
             {t("candidateSavedJobs")}
           </p>
 
-          <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
+          <h1 className="mt-2 text-2xl font-bold text-[#1F2937] sm:text-3xl">
             {t("savedOpportunities")}
           </h1>
 
@@ -142,8 +142,8 @@ export default function CandidateSavedJobsPage() {
         </div>
       </section>
 
-      <section aria-label={t("savedJobFilters")} className="rounded-2xl border border-slate-200 bg-white p-4">
-        <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,1fr)_180px] lg:grid-cols-[minmax(0,1fr)_180px_180px]">
+      <section aria-label={t("savedJobFilters")} className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+        <div className="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_180px] lg:grid-cols-[minmax(0,1fr)_180px_180px]">
           <div className="flex items-center rounded-2xl border border-orange-100 bg-[#FFFCFA] px-4 py-3">
             <Search size={18} className="mr-3 text-gray-400" />
 
@@ -178,7 +178,7 @@ export default function CandidateSavedJobsPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-6">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className=" text-xl font-bold text-[#1F2937]">
@@ -241,7 +241,7 @@ export default function CandidateSavedJobsPage() {
           {!loading && !error && savedJobs.map((job) => (
             <div
               key={job.id || `${job.title}-${job.company}`}
-              className={`rounded-2xl border p-5 transition ${job.available ? "border-slate-200 bg-white hover:border-orange-200" : "border-gray-200 bg-gray-50 opacity-80"}`}
+              className={`rounded-2xl border p-4 transition sm:p-5 ${job.available ? "border-slate-200 bg-white hover:border-orange-200" : "border-gray-200 bg-gray-50 opacity-80"}`}
             >
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="flex min-w-0 gap-4">
@@ -270,7 +270,7 @@ export default function CandidateSavedJobsPage() {
                   onClick={() => removeSavedJob(job.id)}
                   disabled={Boolean(removingId)}
                   aria-label={t("removeSavedJob", { job: job.title })}
-                  className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-500 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {removingId === job.id ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-red-200 border-t-red-500" /> : <Trash2 size={18} />}
                 </button>
@@ -332,7 +332,7 @@ export default function CandidateSavedJobsPage() {
         ) : null}
       </section>
 
-      <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-5">
+      <section className="rounded-2xl border border-orange-200 bg-orange-50/60 p-4 sm:p-5">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-[#F97316] shadow-sm">
@@ -351,7 +351,7 @@ export default function CandidateSavedJobsPage() {
 
           <Link
             href={localeHref("/jobs")}
-            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600"
+            className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#F97316] px-6 text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 sm:w-auto"
           >
             {t("exploreSimilarJobs")}
           </Link>

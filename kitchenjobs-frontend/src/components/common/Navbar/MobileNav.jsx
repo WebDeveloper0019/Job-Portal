@@ -16,6 +16,7 @@ import { INTERNSHIP_MENU } from "@/constants/internshipMegaMenu";
 import { JOBS_MENU } from "@/constants/jobsMegaMenu";
 import AuthProfileMenu from "./AuthProfileMenu";
 import { useAppSelector } from "@/redux/hooks";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const resourceLinks = [
   { name: "Career Guide", href: "/career-guide" },
@@ -91,6 +92,7 @@ function getMegaMenuLinks(menuData, rightKey) {
 }
 
 export default function MobileNav() {
+  const { localeHref, t } = useLanguage();
   const { isAuthenticated, user } = useAppSelector(
     (state) => state.auth
   );
@@ -134,7 +136,7 @@ export default function MobileNav() {
         ref={triggerRef}
         onClick={() => setOpen(true)}
         type="button"
-        aria-label="Open navigation menu"
+        aria-label={t("openCandidateMenu")}
         className="
           lg:hidden
 
@@ -158,7 +160,7 @@ export default function MobileNav() {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Navigation menu"
+        aria-label={t("candidateNavigation")}
         aria-hidden={!open}
         onClick={closeMenu}
         onKeyDown={(event) => {
@@ -167,7 +169,7 @@ export default function MobileNav() {
         className={`
           fixed
           inset-0
-          z-[999]
+          z-[9500]
           overflow-hidden
 lg:hidden
           transition-all
@@ -241,7 +243,7 @@ lg:hidden
             <button
               ref={closeRef}
               type="button"
-              aria-label="Close navigation menu"
+              aria-label={t("closeCandidateMenu")}
               onClick={closeMenu}
               className="flex h-10 w-10 items-center justify-center rounded-xl hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
             >
@@ -251,7 +253,7 @@ lg:hidden
 
           {/* Menu */}
 
-          <div className="flex-1 overflow-y-auto bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="flex-1 overflow-y-auto bg-white p-5 pb-[calc(5.5rem+env(safe-area-inset-bottom))]">
             {/* Jobs */}
 
             <button
@@ -266,7 +268,7 @@ lg:hidden
                 py-4
               "
             >
-              Jobs
+              {t("jobs")}
 
               {jobsOpen ? (
                 <ChevronUp size={18} />
@@ -288,19 +290,19 @@ lg:hidden
                 {jobsLinks.map((item, index) => (
                   <Link
                     key={index}
-                    href={getItemHref(item)}
+                    href={localeHref(getItemHref(item))}
                     onClick={closeMenu}
                   >
                     {getItemName(item)}
                   </Link>
                 ))}
 
-                <Link href="/jobs" onClick={closeMenu}>
-                  Browse All Jobs
+                <Link href={localeHref("/jobs")} onClick={closeMenu}>
+                  {t("viewAllJobs")}
                 </Link>
 
-                <Link href="/companies" onClick={closeMenu}>
-                  View Hiring Companies
+                <Link href={localeHref("/companies")} onClick={closeMenu}>
+                  {t("companies")}
                 </Link>
               </div>
             )}
@@ -321,7 +323,7 @@ lg:hidden
                 py-4
               "
             >
-              Internships
+              {t("internships")}
 
               {internshipOpen ? (
                 <ChevronUp size={18} />
@@ -343,28 +345,28 @@ lg:hidden
                 {internshipLinks.map((item, index) => (
                   <Link
                     key={index}
-                    href={getItemHref(item)}
+                    href={localeHref(getItemHref(item))}
                     onClick={closeMenu}
                   >
                     {getItemName(item)}
                   </Link>
                 ))}
 
-                <Link href="/internships" onClick={closeMenu}>
-                  Browse All Internships
+                <Link href={localeHref("/internships")} onClick={closeMenu}>
+                  {t("viewAll")}
                 </Link>
               </div>
             )}
 
             <Link
-              href="/companies"
+              href={localeHref("/companies")}
               onClick={closeMenu}
               className="
                 block
                 py-4
               "
             >
-              Companies
+              {t("companies")}
             </Link>
 
             {/* Resources */}
@@ -383,7 +385,7 @@ lg:hidden
                 py-4
               "
             >
-              Resources
+              {t("careerResources")}
 
               {resourcesOpen ? (
                 <ChevronUp size={18} />
@@ -405,7 +407,7 @@ lg:hidden
                 {resourceLinks.map((item, index) => (
                   <Link
                     key={index}
-                    href={item.href}
+                    href={localeHref(item.href)}
                     onClick={closeMenu}
                   >
                     {item.name}
@@ -430,7 +432,7 @@ lg:hidden
                 py-4
               "
             >
-              For Employers
+              {t("forEmployers")}
 
               {employersOpen ? (
                 <ChevronUp size={18} />
@@ -472,21 +474,21 @@ lg:hidden
                   onClick={closeMenu}
                   className="block py-3"
                 >
-                  Login
+                  {t("login")}
                 </Link>
                 <Link
                   href="/register"
                   onClick={closeMenu}
                   className="block py-3"
                 >
-                  Register
+                  {t("register")}
                 </Link>
                 <Link
                   href="/recruiter"
                   onClick={closeMenu}
                   className="mt-5 flex w-full items-center justify-center rounded-xl bg-[#F97316] py-3 font-semibold text-white shadow-lg shadow-orange-200"
                 >
-                  Hire Talent
+                  {t("hireTalent")}
                 </Link>
               </>
             )}

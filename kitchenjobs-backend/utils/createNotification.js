@@ -9,6 +9,9 @@ export const createNotification = async ({
   entityId,
   actionUrl,
   dedupe = false,
+  eventCode,
+  eventVersion = 1,
+  eventData,
 }) => {
   if (!recipient) return null;
 
@@ -27,6 +30,9 @@ export const createNotification = async ({
           actionUrl,
           isRead: false,
           readAt: null,
+          eventCode,
+          eventVersion,
+          eventData,
         },
         $setOnInsert: {
           recipient,
@@ -47,5 +53,8 @@ export const createNotification = async ({
     entityType,
     entityId,
     actionUrl,
+    eventCode,
+    eventVersion,
+    eventData,
   });
 };

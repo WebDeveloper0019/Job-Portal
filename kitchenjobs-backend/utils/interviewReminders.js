@@ -1,5 +1,7 @@
 import cron from "node-cron";
 import Application from "../models/Application.js";
+import Candidate from "../models/Candidate.js";
+import { normalizeLocale } from "../config/localeRegistry.js";
 import { createNotification } from "./createNotification.js";
 import { sendEmailSafely } from "./sendEmail.js";
 import { interviewReminderEmail } from "./emailTemplates.js";
@@ -19,9 +21,9 @@ const getReminderWindowMs = () => {
   return Math.max(1, hours) * 60 * 60 * 1000;
 };
 
-const getClientApplicationsUrl = () => {
+const getClientApplicationsUrl = (locale = "en") => {
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
-  return clientUrl ? `${clientUrl}/candidate/applications` : undefined;
+  return clientUrl ? `${clientUrl}/${normalizeLocale(locale)}/candidate/applications` : undefined;
 };
 
 const buildReminderMessage = (application) => {
@@ -69,12 +71,16 @@ export const runInterviewReminderSweep = async ({
 
       if (!claim.modifiedCount) continue;
 
-      const dashboardUrl = getClientApplicationsUrl();
+      const candidate = await Candidate.findOne({ user: application.candidateUser }).select("settings.uiLanguage").lean();
+      const locale = normalizeLocale(candidate?.settings?.uiLanguage);
+      const dashboardUrl = getClientApplicationsUrl(locale);
 
       await createNotification({
         recipient: application.candidateUser,
         type: "interview_reminder",
         title: "Interview reminder",
+        eventCode: "INTERVIEW_REMINDER",
+        eventData: { jobTitle: application.jobSnapshot?.title, scheduledAt: application.interview?.scheduledAt?.toISOString() },
         message: buildReminderMessage(application),
         entityType: "application",
         entityId: application._id,
@@ -84,12 +90,13 @@ export const runInterviewReminderSweep = async ({
       await sendEmailSafely(
         {
           to: application.candidateSnapshot?.email,
-          subject: `Interview reminder: ${application.jobSnapshot?.title}`,
+          subject: locale === "hi" ? `इंटरव्यू की याद: ${application.jobSnapshot?.title}` : `Interview reminder: ${application.jobSnapshot?.title}`,
           html: interviewReminderEmail({
             candidateName: application.candidateSnapshot?.name,
             jobTitle: application.jobSnapshot?.title,
             interview: application.interview,
             dashboardUrl,
+            locale,
           }),
           tags: [{ name: "category", value: "interview_reminder" }],
         },

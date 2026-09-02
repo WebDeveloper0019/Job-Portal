@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "events": {
+    "APPLICATION_STATUS_UPDATED": { "title": "Application status updated", "message": "Your application for {jobTitle}: {status}." },
+    "INTERVIEW_UPDATED": { "title": "Interview updated", "message": "Your interview for {jobTitle} has been updated. Check your applications for the details." },
+    "INTERVIEW_CANCELLED": { "title": "Interview cancelled", "message": "Your interview for {jobTitle} was cancelled." },
+    "INTERVIEW_REMINDER": { "title": "Interview reminder", "message": "Your interview for {jobTitle} is scheduled for {scheduledAt}." }
+  },
+  "statuses": { "applied": "Applied", "shortlisted": "Shortlisted", "interview_scheduled": "Interview scheduled", "hired": "Hired", "rejected": "Not selected", "withdrawn": "Withdrawn" }
+}

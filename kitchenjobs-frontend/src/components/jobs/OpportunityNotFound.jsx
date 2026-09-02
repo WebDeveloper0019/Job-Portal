@@ -3,14 +3,14 @@
 import Link from "next/link";
 import CompanyLogo from "@/components/company/CompanyLogo";
 import { ArrowRight, BriefcaseBusiness, Clock3, MapPin } from "lucide-react";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function OpportunityNotFound({
   type,
   similar = [],
 }) {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref } = useLanguage();
   const isInternship = type === "internship";
   const listingHref = isInternship ? "/internships" : "/jobs";
   const noun = isInternship ? t("internship") : t("job");

@@ -7,12 +7,16 @@ import { assertFrontendRuntimeConfiguration } from "@/lib/frontendRuntimeConfig.
 import { resolveLocalizedOpportunityRoute } from "@/lib/localizedOpportunityRoute";
 import { accessTokenNeedsRefresh } from "@/lib/sessionExpiry";
 import { isCandidateAllowedPath } from "@/lib/candidateNavigation";
+import { resolvePreference } from "@/i18n/resolvePreference";
+import { isLiveLocale } from "@/i18n/localeRegistry";
 import {
   CANDIDATE_LOCALE_COOKIE,
+  CANDIDATE_LOCALE_PATTERN,
   getCandidateLocaleFromPathname,
   localizeCandidatePath,
   localizeExperiencePath,
   normalizeCandidateLocale,
+  stripExperienceLocale,
 } from "@/lib/candidateLocale";
 
 let runtimeConfigurationValidated = false;
@@ -70,40 +74,77 @@ export async function proxy(request) {
     secure(NextResponse.rewrite(new URL("/__not-found", request.url)));
 
   const candidateLocale = getCandidateLocaleFromPathname(pathname);
+  // Apply the same navigation policy before either localized or legacy routing.
+  // The API and server layouts remain responsible for actual authorization.
+  const policyPath = stripExperienceLocale(pathname);
+  const requestUserRole = getRequestUserRole(request, refreshedSession?.user);
+  const explicitLocale = request.cookies.get("kj_locale_explicit")?.value;
+  const cookieLocale = request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value;
+  let accountLocale;
+  if (!candidateLocale && !isLiveLocale(explicitLocale) && requestUserRole === "candidate") {
+    const backendUrl = process.env.BACKEND_API_URL?.replace(/\/$/, "");
+    if (backendUrl) {
+      try {
+        const response = await fetch(`${backendUrl}/candidate/me`, {
+          headers: { Cookie: refreshedSession?.cookieHeader || request.headers.get("cookie") || "" },
+          cache: "no-store", signal: AbortSignal.timeout(2500),
+        });
+        if (response.ok) accountLocale = (await response.json()).data?.candidate?.settings?.uiLanguage;
+      } catch { /* Authentication and data availability are handled by the page, not locale selection. */ }
+    }
+  }
+  const preferredLocale = resolvePreference({route:candidateLocale, explicit:explicitLocale, cookie:cookieLocale, account:accountLocale});
+  if (["/", "/login", "/register", "/recruiter", "/recruiter/register"].includes(policyPath)) {
+    const dashboardPath = await getAuthenticatedDashboardPath(request, refreshedSession?.user);
+    if (dashboardPath) return redirect(localizeExperiencePath(dashboardPath, preferredLocale));
+  }
+  if (requestUserRole === "candidate" && !isCandidateAllowedPath(policyPath) && !/^\/hinglish(?:\/|$)/i.test(pathname)) {
+    return redirect(localizeCandidatePath("/candidate/dashboard", candidateLocale || request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value));
+  }
+  const legacyLocaleMatch = pathname.match(/^\/hinglish(?=\/|$)/i);
+  if (legacyLocaleMatch) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/en${pathname.slice(legacyLocaleMatch[0].length)}` || "/en";
+    const response = NextResponse.redirect(url);
+    response.cookies.set("kj_locale_confirmation_required", "1", {
+      httpOnly: false,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24 * 30,
+      path: "/",
+    });
+    return secure(response);
+  }
+
   if (/^\/candidate(?:\/|$)/.test(pathname)) {
-    const locale = normalizeCandidateLocale(
-      request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value
-    );
+    const locale = preferredLocale;
     const url = request.nextUrl.clone();
     url.pathname = localizeCandidatePath(pathname, locale);
     return secure(NextResponse.redirect(url));
   }
 
-  if (/^\/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:\/|$)/.test(pathname)) {
-    const savedLocale = request.cookies.get(CANDIDATE_LOCALE_COOKIE)?.value;
-    if (savedLocale) {
-      const url = request.nextUrl.clone();
-      url.pathname = localizeExperiencePath(pathname, savedLocale);
-      return secure(NextResponse.redirect(url));
-    }
+  if (pathname === "/" || /^\/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications|login|register|forgot-password|reset-password|verify-email|create-password|help-center|privacy-policy|terms-conditions|cookie-policy|fraud-alert)(?:\/|$)/.test(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = localizeExperiencePath(pathname, preferredLocale);
+    return secure(NextResponse.redirect(url));
   }
 
   if (
     candidateLocale &&
-    /^\/(?:en|hi|hinglish)\/(?:candidate|jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:\/|$)/.test(pathname)
+    (new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/(?:candidate|jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications|login|register|forgot-password|reset-password|verify-email|create-password|help-center|privacy-policy|terms-conditions|cookie-policy|fraud-alert)(?:/|$)`).test(pathname) || new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/?$`).test(pathname))
   ) {
     const url = request.nextUrl.clone();
     const localizedRoute = resolveLocalizedOpportunityRoute(pathname);
-    url.pathname = localizedRoute.pathname;
+    url.pathname = localizeExperiencePath(localizedRoute.pathname, candidateLocale);
     if (localizedRoute.prettyPath) {
       url.searchParams.set("prettyPath", localizedRoute.prettyPath);
     }
-    const response = NextResponse.rewrite(
-      url,
-      refreshedSession?.requestHeaders
-        ? { request: { headers: refreshedSession.requestHeaders } }
-        : undefined
-    );
+    const localizedRequestHeaders = new Headers(refreshedSession?.requestHeaders || request.headers);
+    localizedRequestHeaders.set("x-kj-locale", candidateLocale);
+    localizedRequestHeaders.set("X-NEXT-INTL-LOCALE", candidateLocale);
+    const response = localizedRoute.prettyPath
+      ? NextResponse.rewrite(url, { request: { headers: localizedRequestHeaders } })
+      : NextResponse.next({ request: { headers: localizedRequestHeaders } });
     response.cookies.set(CANDIDATE_LOCALE_COOKIE, candidateLocale, {
       httpOnly: false,
       sameSite: "lax",
@@ -114,7 +155,6 @@ export async function proxy(request) {
     return secure(response);
   }
 
-  const requestUserRole = getRequestUserRole(request, refreshedSession?.user);
   if (requestUserRole === "candidate" && !isCandidateAllowedPath(pathname)) {
     return redirect(
       localizeCandidatePath(

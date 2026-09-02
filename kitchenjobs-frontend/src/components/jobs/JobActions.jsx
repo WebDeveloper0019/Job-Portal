@@ -9,7 +9,7 @@ import {
   readApiJson,
 } from "@/lib/apiErrors";
 import { useAppSelector } from "@/redux/hooks";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const readJson = async (response) => {
   return readApiJson(response, "We could not complete that action. Please try again.");
@@ -17,7 +17,7 @@ const readJson = async (response) => {
 
 export default function JobActions({ jobId, title, compact = false }) {
   const router = useRouter();
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const { isAuthenticated, hasHydrated, user } = useAppSelector(
     (state) => state.auth
   );

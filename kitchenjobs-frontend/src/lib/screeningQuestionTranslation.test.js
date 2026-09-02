@@ -20,7 +20,7 @@ test("standard internship questions translate without changing their identity", 
 
 test("standard screening choices display in the selected language", () => {
   assert.equal(translateScreeningOption("2-3 Months", "hi"), "2-3 महीने");
-  assert.equal(translateScreeningOption("Yes", "hinglish"), "Haan");
+  assert.equal(translateScreeningOption("Yes", "hi"), "हां");
 });
 
 test("custom recruiter questions and options remain intact when no trusted translation exists", () => {

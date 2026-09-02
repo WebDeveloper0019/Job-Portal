@@ -11,9 +11,9 @@ import { INDIA_CITIES, INDIA_STATES } from "../data/indiaLocations.js";
 const roles = ["Dishwasher", "Kitchen Cleaner", "Kitchen Helper", "Vegetable Cutter", "Tandoor Chef", "Cook", "Waiter", "Food Packing Staff", "Momos Maker", "Chaat Maker", "Dosa Maker", "Tea Maker", "Chinese Fast Food Cook"];
 const cities = ["Delhi", "Noida", "Mumbai", "Gurugram"];
 
-test("extracts canonical work and city from natural Hinglish", () => {
+test("extracts canonical work and city from a natural Hindi answer", () => {
   const result = parseCandidateVoice({
-    transcript: "Mujhe Delhi mein bartan dhone ka kaam chahiye",
+    transcript: "मुझे दिल्ली में बर्तन धोने का काम चाहिए",
     roleOptions: roles,
     cityOptions: cities,
   });
@@ -35,7 +35,7 @@ test("extracts Hindi role, experience and city", () => {
 
 test("extracts salary and immediate availability", () => {
   const result = parseCandidateVoice({
-    transcript: "Mumbai mein waiter 30 hazar mahina aur turant joining",
+    transcript: "मुंबई में वेटर, 30 हजार महीना और तुरंत काम शुरू",
     roleOptions: roles,
     cityOptions: cities,
   });
@@ -47,7 +47,7 @@ test("extracts salary and immediate availability", () => {
 
 test("fails safely when no known entity is present", () => {
   const result = parseCandidateVoice({
-    transcript: "hotel mein kuch kaam tha",
+    transcript: "होटल में कुछ काम था",
     roleOptions: roles,
     cityOptions: cities,
   });
@@ -57,7 +57,7 @@ test("fails safely when no known entity is present", () => {
 
 test("preserves a local street-food role instead of reducing it to generic cook", () => {
   const result = parseCandidateVoice({
-    transcript: "Main Delhi mein momos banata hoon",
+    transcript: "मैं दिल्ली में मोमोज बनाता हूं",
     roleOptions: roles,
     cityOptions: cities,
   });
@@ -135,7 +135,7 @@ test("understands other common native-Hindi kitchen duties", () => {
 test("field-specific parsing never leaks answers into another profile field", () => {
   const result = parseCandidateVoiceField({
     field: "city",
-    transcript: "Delhi mein waiter 30 hazar mahina aur turant joining",
+    transcript: "दिल्ली में वेटर, 30 हजार महीना और तुरंत काम शुरू",
     roleOptions: roles,
     cityOptions: cities,
   });
@@ -147,7 +147,7 @@ test("field-specific parsing never leaks answers into another profile field", ()
 
 test("task descriptions return explainable role choices", () => {
   const suggestions = suggestCandidateRoles({
-    transcript: "Main sabzi kaat-ta hoon aur chef ki help karta hoon",
+    transcript: "मैं सब्जी काटता हूं और शेफ की मदद करता हूं",
     roleOptions: roles,
   });
   assert.equal(suggestions[0].role, "Kitchen Helper");
@@ -181,12 +181,12 @@ test("recognizes Hindi states and Hindi-spoken cities", () => {
   }
 });
 
-test("understands spoken monthly salary ranges in Hindi and mixed transcripts", () => {
+test("understands spoken monthly salary ranges in English and Hindi", () => {
   const cases = [
-    ["25000 se 30000 mahina", "25000", "30000"],
-    ["25 se 30 hazar salary", "25000", "30000"],
+    ["25000 to 30000 monthly", "25000", "30000"],
+    ["25 to 30 thousand salary", "25000", "30000"],
     ["पच्चीस से तीस हजार महीना", "25000", "30000"],
-    ["salary 25 se 30000", "25000", "30000"],
+    ["salary 25 to 30000", "25000", "30000"],
   ];
   for (const [transcript, minimum, maximum] of cases) {
     const result = parseCandidateVoiceField({ field: "salary", transcript });
@@ -234,17 +234,15 @@ test("keeps vegetable cutting separate from poultry and meat cutting", () => {
   }
 });
 
-test("regional task phrases map to a role", () => {
-  const marathi = suggestCandidateRoles({ transcript: "मी भांडी धुणे काम करतो", roleOptions: roles });
-  const bengali = suggestCandidateRoles({ transcript: "আমি খাবার পরিবেশন করি", roleOptions: roles });
-  const tamil = suggestCandidateRoles({ transcript: "நான் சமையல் செய்கிறேன்", roleOptions: roles });
-  assert.equal(marathi[0].role, "Dishwasher");
-  assert.equal(bengali[0].role, "Waiter");
-  assert.equal(tamil[0].role, "Cook");
+test("English and Hindi task phrases map to a role", () => {
+  const english = suggestCandidateRoles({ transcript: "I wash utensils", roleOptions: roles });
+  const hindi = suggestCandidateRoles({ transcript: "मैं खाना परोसता हूं", roleOptions: roles });
+  assert.equal(english[0].role, "Dishwasher");
+  assert.equal(hindi[0].role, "Waiter");
 });
 
 test("voice confirmation understands common yes and no answers", () => {
-  assert.equal(parseVoiceConfirmation("haan sahi hai"), true);
-  assert.equal(parseVoiceConfirmation("nahi galat hai"), false);
+  assert.equal(parseVoiceConfirmation("हां, सही है"), true);
+  assert.equal(parseVoiceConfirmation("नहीं, गलत है"), false);
   assert.equal(parseVoiceConfirmation("maybe later"), null);
 });

@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import axios from "axios";
-import { translateOpportunityContent } from "../utils/opportunityTranslator.js";
+import { generateOpportunityTranslation, isSupportedOpportunityLanguage } from "../utils/opportunityTranslator.js";
+
+test("supports Hindi content and uses English as the fallback", () => {
+  assert.equal(isSupportedOpportunityLanguage("hi"), true);
+  assert.equal(isSupportedOpportunityLanguage("en"), false);
+  assert.equal(isSupportedOpportunityLanguage("unsupported"), false);
+});
 
 test("translates public opportunity content to Hindi and preserves structured fields", async () => {
   const previousKey = process.env.GEMINI_API_KEY;
@@ -24,7 +30,7 @@ test("translates public opportunity content to Hindi and preserves structured fi
                 skills: ["रसोई की सफाई"],
                 learningOutcomes: [],
                 aboutCompany: "Khud Rang पाक-कला अनुभव प्रदान करता है।",
-                hiringTimeline: "भर्तीकर्ता आमतौर पर 3-5 कार्य दिवसों में जवाब देता है।",
+                hiringTimeline: "",
                 screeningQuestions: [],
               }),
             }],
@@ -35,7 +41,7 @@ test("translates public opportunity content to Hindi and preserves structured fi
   };
 
   try {
-    const result = await translateOpportunityContent({
+    const result = await generateOpportunityTranslation({
       _id: "translation-test-job",
       title: "Kitchen Helper",
       description: "Kitchen helper required.",
@@ -64,7 +70,7 @@ test("does not call the provider for English content", async () => {
     throw new Error("provider should not be called");
   };
   try {
-    assert.equal(await translateOpportunityContent({ _id: "english-job" }, "en"), null);
+    assert.equal(await generateOpportunityTranslation({ _id: "english-job" }, "en"), null);
   } finally {
     axios.post = originalPost;
   }

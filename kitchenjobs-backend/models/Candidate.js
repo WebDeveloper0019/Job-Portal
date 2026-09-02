@@ -1,5 +1,7 @@
 ﻿import mongoose from "mongoose";
 
+import { liveLocales, defaultLocale } from "../config/localeRegistry.js";
+
 const educationSchema = new mongoose.Schema(
   {
     level: {
@@ -232,9 +234,11 @@ const candidateSettingsSchema = new mongoose.Schema(
     timezone: { type: String, trim: true, maxlength: 80, default: "Asia/Kolkata" },
     uiLanguage: {
       type: String,
-      enum: ["en", "hi", "hinglish"],
-      default: "en",
+      enum: liveLocales,
+      default: defaultLocale,
     },
+    uiLanguageConfirmationRequired: { type: Boolean, default: false },
+    uiLanguageConfirmedAt: Date,
     smsNotifications: { type: Boolean, default: true },
     jobAlerts: { type: Boolean, default: true },
     recruiterMessages: { type: Boolean, default: true },
@@ -463,6 +467,15 @@ candidateSchema.index({ "jobPreferences.preferredLocations": 1 });
 candidateSchema.index({ openToWork: 1, profileCompletion: -1 });
 candidateSchema.index({ "avatarReview.status": 1, updatedAt: -1 });
 candidateSchema.index({ "aiUsage.reservations.expiresAt": 1 });
+
+// Upgrade existing unsupported preferences on unrelated saves; explicit invalid
+// locale updates are still rejected by the settings controller.
+candidateSchema.pre("validate", function () {
+  if (!this.isNew && this.settings?.uiLanguage && !liveLocales.includes(this.settings.uiLanguage)) {
+    this.settings.uiLanguage = defaultLocale;
+    this.settings.uiLanguageConfirmationRequired = true;
+  }
+});
 
 const Candidate = mongoose.model("Candidate", candidateSchema);
 

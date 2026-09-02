@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import FilterChip from "./FilterChip";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function SearchableMultiSelect({
@@ -14,7 +14,7 @@ export default function SearchableMultiSelect({
   emptyText,
   maxSuggestions = 7,
 }) {
-  const { t, language } = useCandidateLanguage();
+  const { t, language } = useLanguage();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);

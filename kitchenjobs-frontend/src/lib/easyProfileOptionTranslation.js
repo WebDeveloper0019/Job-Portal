@@ -33,20 +33,7 @@ const HINDI_EXACT = {
   Sohar: "सोहार", Manama: "मनामा", Riffa: "रिफा", Muharraq: "मुहर्रक",
 };
 
-const HINGLISH_EXACT = {
-  "Kitchen Cleaning": "Kitchen safai", Dishwashing: "Bartan dhona", "Pot Washing": "Bade bartan dhona",
-  "Utensil Washing": "Bartan dhona", "Vegetable Washing": "Sabzi dhona", "Vegetable Cutting": "Sabzi kaatna",
-  "Food Preparation": "Khana taiyar karna", "Kitchen Hygiene": "Kitchen safai", Tandoor: "Tandoor ka kaam",
-  "Indian Cuisine": "Indian khana", "Food Packing": "Khana pack karna", Packing: "Packing ka kaam",
-  Inventory: "Stock sambhalna", "Store Management": "Store sambhalna", "Guest Service": "Guest ki service",
-  "Food Safety": "Khana safety ka kaam", Fresher: "Naya candidate", Immediate: "Turant",
-  "Less than 1 Year": "1 saal se kam", Cook: "Rasoiya", Waiter: "Service staff", Dishwasher: "Bartan dhone wala",
-  "Kitchen Cleaner": "Kitchen safai staff", "Kitchen Helper": "Kitchen madadgar", "Vegetable Cutter": "Sabzi kaatne wala",
-  Butcher: "Meat kaatne wala", "Meat Cutter": "Meat kaatne wala", "Poultry Cutter": "Chicken kaatne wala",
-  "Fish Cutter": "Machhli kaatne wala",
-  "Culinary Trainee": "Pak-kala trainee", "Culinary Apprentice": "Pak-kala apprentice",
-  "Kitchen Cleaning Supervisor": "Kitchen safai supervisor", "Kitchen Hygiene Supervisor": "Kitchen hygiene supervisor",
-};
+
 
 const HINDI_ROLE_TERMS = new Map([
   ["kitchen", "रसोई"], ["food", "खाद्य"], ["culinary", "पाक-कला"], ["cuisine", "व्यंजन"],
@@ -83,20 +70,7 @@ const HINDI_ROLE_TERMS = new Map([
   ["and", "और"], ["of", "का"], ["de", "डी"], ["partie", "पार्टी"], ["commis", "सहायक"], ["sous", "सहायक मुख्य"],
 ]);
 
-const HINGLISH_ROLE_TERMS = new Map([
-  ["kitchen", "Kitchen"], ["food", "Khana"], ["culinary", "Pak-kala"], ["cuisine", "Khana"],
-  ["worker", "karmchari"], ["staff", "staff"], ["assistant", "sahayak"], ["helper", "madadgar"],
-  ["manager", "manager"], ["supervisor", "supervisor"], ["technician", "technician"], ["operator", "operator"],
-  ["trainee", "training candidate"], ["intern", "intern"], ["apprentice", "training candidate"],
-  ["preparation", "taiyari"], ["prep", "taiyari"], ["operations", "kaam"], ["service", "service"],
-  ["quality", "quality"], ["safety", "suraksha"], ["hygiene", "safai"], ["sanitation", "safai"],
-  ["cleaning", "safai"], ["cleaner", "safai karmchari"], ["washer", "dhone wala"],
-  ["waste", "kachra"], ["garbage", "kachra"], ["sorting", "chhantai"], ["organic", "jaivik"],
-  ["handler", "sambhalne wala"], ["porter", "samaan uthane wala"], ["attendant", "seva karmchari"],
-  ["store", "store"], ["inventory", "stock"], ["packing", "packing"], ["assembly", "jodne ka kaam"],
-  ["fish", "machhli"], ["seafood", "seafood"], ["meat", "meat"], ["poultry", "chicken"],
-  ["butcher", "kasai"], ["cutter", "kaatne wala"], ["vegetable", "sabzi"],
-]);
+
 
 const HINDI_LETTER_NAMES = {
   a: "ए", b: "बी", c: "सी", d: "डी", e: "ई", f: "एफ", g: "जी", h: "एच", i: "आई",
@@ -104,22 +78,17 @@ const HINDI_LETTER_NAMES = {
   s: "एस", t: "टी", u: "यू", v: "वी", w: "डब्ल्यू", x: "एक्स", y: "वाई", z: "ज़ेड",
 };
 
-const translateRoleTitle = (raw, language) => {
+const translateRoleTitle = (raw) => {
   const ascii = String(raw || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
   const tokens = ascii.match(/[A-Za-z]+|\d+|&|[^A-Za-z\d\s]+/g) || [];
   const translated = tokens.map((token) => {
     if (/^\d+$/.test(token)) return token;
-    if (token === "&") return language === "hi" ? "और" : "aur";
+    if (token === "&") return "और";
     if (!/^[A-Za-z]+$/.test(token)) return token;
     const key = token.toLowerCase();
-    if (language === "hi") {
-      return HINDI_ROLE_TERMS.get(key) || [...key].map((letter) => HINDI_LETTER_NAMES[letter]).join(" ");
-    }
-    return HINGLISH_ROLE_TERMS.get(key) || token;
+    return HINDI_ROLE_TERMS.get(key) || [...key].map((letter) => HINDI_LETTER_NAMES[letter]).join(" ");
   }).join(" ").replace(/\s+([/-])/g, "$1").replace(/([/-])\s+/g, "$1").replace(/\s+/g, " ").trim();
-  return language === "hinglish" && translated.toLowerCase() === String(raw).trim().toLowerCase()
-    ? `${translated} ka role`
-    : translated;
+  return translated;
 };
 
 export function translateEasyProfileOption(value, language) {
@@ -130,18 +99,14 @@ export function translateEasyProfileOption(value, language) {
     if (/^(\d+(?:\.\d+)?)\+?\s+Years?$/i.test(raw)) return raw.replace(/(\d+(?:\.\d+)?)\+?\s+Years?/i, (_, years) => `${years}${raw.includes("+") ? "+" : ""} साल`);
     if (/^(\d+)\s+days?$/i.test(raw)) return raw.replace(/days?/i, "दिन");
     const sharedTranslation = translateOpportunityText(raw, "hi");
-    return /[A-Za-z]/.test(sharedTranslation) ? translateRoleTitle(raw, "hi") : sharedTranslation;
+    return /[A-Za-z]/.test(sharedTranslation) ? translateRoleTitle(raw) : sharedTranslation;
   }
-  if (HINGLISH_EXACT[raw]) return HINGLISH_EXACT[raw];
-  if (/^(\d+(?:\.\d+)?)\+?\s+Years?$/i.test(raw)) return raw.replace(/Years?/i, "saal");
-  if (/^(\d+)\s+days?$/i.test(raw)) return raw.replace(/days?/i, "din");
-  if (HINDI_EXACT[raw] && /^[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*$/.test(raw)) return `${raw} shehar`;
-  return translateRoleTitle(raw, "hinglish");
+  return raw;
 }
 
 export function bilingualEasyProfileOptionLabel(value, language) {
   const english = String(value || "");
   if (!english || language === "en") return english;
   const translated = translateEasyProfileOption(english, language);
-  return translated === english ? english : `${english} — ${translated}`;
+  return translated;
 }

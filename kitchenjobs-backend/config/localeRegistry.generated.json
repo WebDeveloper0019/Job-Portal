@@ -1,0 +1,19 @@
+{
+  "defaultLocale": "en",
+  "locales": {
+    "en": {
+      "tag": "en-IN",
+      "nativeLabel": "English",
+      "direction": "ltr",
+      "status": "live",
+      "fallback": null
+    },
+    "hi": {
+      "tag": "hi-IN",
+      "nativeLabel": "हिन्दी",
+      "direction": "ltr",
+      "status": "live",
+      "fallback": "en"
+    }
+  }
+}

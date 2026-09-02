@@ -1,10 +1,10 @@
 ﻿"use client";
 
 import NotificationsHistoryPage from "@/components/common/NotificationsHistoryPage";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function CandidateNotificationsPage() {
-  const { t, localeHref } = useCandidateLanguage();
+  const { t, localeHref } = useLanguage();
 
   return (
     <NotificationsHistoryPage

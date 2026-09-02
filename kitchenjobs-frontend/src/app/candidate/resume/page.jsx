@@ -1,5 +1,7 @@
 ﻿"use client";
 
+import { translateMessage } from "@/i18n/translateMessage";
+
 import Link from "next/link";
 import Image from "next/image";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -24,7 +26,7 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { normalizeAvatarUrl } from "@/lib/normalizeAvatarUrl";
 
 const templates = [
@@ -118,11 +120,7 @@ const splitCsv = (value) =>
 
 const joinCsv = (items) => (Array.isArray(items) ? items.join(", ") : "");
 
-const resumeLocaleText = (language, english, hindi, hinglish) => {
-  if (language === "hi") return hindi;
-  if (language === "hinglish") return hinglish;
-  return english;
-};
+
 
 const safeText = (value, fallback = "Not added") =>
   String(value || "").trim() || fallback;
@@ -291,7 +289,7 @@ function Field({
 }
 
 function TemplateCard({ template, selected, locked, onSelect }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const isPaid = template.plan !== "FREE";
 
   return (
@@ -499,7 +497,7 @@ function MiniTimeline({ compact = false }) {
 }
 
 function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, printAllowance }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const selectedTemplate =
     templates.find((template) => template.id === templateId) || templates[0];
@@ -512,20 +510,31 @@ function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, print
   useEffect(() => {
     if (!expanded) return undefined;
     const previousOverflow = document.body.style.overflow;
+    const previousPosition = document.body.style.position;
+    const previousTop = document.body.style.top;
+    const previousWidth = document.body.style.width;
+    const scrollPosition = window.scrollY;
     document.body.style.overflow = "hidden";
+    document.body.style.position = "fixed";
+    document.body.style.top = `-${scrollPosition}px`;
+    document.body.style.width = "100%";
     const closeOnEscape = (event) => {
       if (event.key === "Escape") setExpanded(false);
     };
     window.addEventListener("keydown", closeOnEscape);
     return () => {
       document.body.style.overflow = previousOverflow;
+      document.body.style.position = previousPosition;
+      document.body.style.top = previousTop;
+      document.body.style.width = previousWidth;
+      window.scrollTo(0, scrollPosition);
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [expanded]);
 
   const previewPanel = (
       <div
-        className={`mx-auto flex overflow-hidden rounded-[30px] border border-orange-100 bg-white shadow-xl ${expanded ? "h-[calc(100vh-1.5rem)] w-full max-w-[900px] sm:h-[calc(100vh-3rem)]" : "max-h-[calc(100vh-8.5rem)]"}`}
+        className={`mx-auto flex overflow-hidden rounded-[24px] border border-orange-100 bg-white shadow-xl sm:rounded-[30px] ${expanded ? "h-[calc(100dvh-0.75rem)] w-full max-w-[900px] sm:h-[calc(100dvh-3rem)]" : "max-h-[calc(100dvh-8.5rem)]"}`}
         onMouseDown={(event) => event.stopPropagation()}
       >
       <div className="flex min-h-0 w-full flex-col">
@@ -543,7 +552,7 @@ function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, print
           <button
             type="button"
             onClick={() => setExpanded((current) => !current)}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
             aria-label={t(expanded ? "closeFullPreview" : "openFullPreview")}
           >
             {expanded ? <X size={15} /> : <Maximize2 size={15} />}
@@ -553,7 +562,7 @@ function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, print
             type="button"
             onClick={onPrint}
             disabled={printBusy || !printAllowance?.remaining}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-orange-200 px-3 text-xs font-bold text-[#F97316] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
+            className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 px-3 text-xs font-bold text-[#F97316] hover:bg-orange-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-4"
           >
             <Download size={15} />
             {printBusy ? t("authorizing") : t("printPdf")}
@@ -761,7 +770,7 @@ function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, print
   if (expanded) {
     return createPortal(
       <div
-        className="fixed inset-0 z-[2147483647] flex items-center justify-center overflow-hidden bg-slate-950/70 p-3 backdrop-blur-sm sm:p-6"
+        className="fixed inset-0 z-[2147483647] flex h-[100dvh] items-center justify-center overflow-hidden bg-slate-950/70 p-1.5 backdrop-blur-sm sm:p-6"
         role="dialog"
         aria-modal="true"
         aria-label={t("fullResumePreview")}
@@ -777,7 +786,7 @@ function ResumePreview({ draft, templateId, avatarUrl, onPrint, printBusy, print
 }
 
 function ResumeExperience({ draft }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const entries = draft.experience.filter((item) => item.title || item.company || item.description);
   if (!entries.length) return null;
   return (
@@ -805,7 +814,7 @@ function ResumeExperience({ draft }) {
 }
 
 function ResumeEducation({ draft }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const entries = draft.education.filter((item) => item.course || item.institute);
   if (!entries.length) return null;
   return (
@@ -831,7 +840,7 @@ function ResumeAdditionalSections({ draft }) {
   const projects = draft.projects.filter((item) => item.name || item.description);
   return (
     <>
-      {internships.length ? <PreviewSection title="Internships"><div className="space-y-4">{internships.map((item, index) => <div key={`${item.title}-${index}`} className="break-inside-avoid border-l-2 border-slate-300 pl-4"><p className={resumeRoleClass}>{item.title}</p><p className={resumeMetaClass}>{metaJoin([item.company, item.department, item.city, formatExperienceDateRange(item)])}</p><p className={`mt-2 ${resumeTextClass}`}>{item.description}</p>{item.skills?.length ? <p className={`mt-1 ${resumeTextClass}`}>Skills: {item.skills.join(", ")}</p> : null}</div>)}</div></PreviewSection> : null}
+      {internships.length ? <PreviewSection title={t("internships")}><div className="space-y-4">{internships.map((item, index) => <div key={`${item.title}-${index}`} className="break-inside-avoid border-l-2 border-slate-300 pl-4"><p className={resumeRoleClass}>{item.title}</p><p className={resumeMetaClass}>{metaJoin([item.company, item.department, item.city, formatExperienceDateRange(item)])}</p><p className={`mt-2 ${resumeTextClass}`}>{item.description}</p>{item.skills?.length ? <p className={`mt-1 ${resumeTextClass}`}>{t("skills")}: {item.skills.join(", ")}</p> : null}</div>)}</div></PreviewSection> : null}
       {projects.length ? <PreviewSection title="Projects"><div className="space-y-4">{projects.map((item, index) => <div key={`${item.name}-${index}`} className="break-inside-avoid"><p className={resumeRoleClass}>{item.name}</p><p className={resumeMetaClass}>{metaJoin([item.role, item.date, (item.skills || []).join(", ")])}</p><p className={`mt-2 ${resumeTextClass}`}>{item.description}</p></div>)}</div></PreviewSection> : null}
       {draft.training.length ? <PreviewSection title="Training"><ChipList items={draft.training} /></PreviewSection> : null}
       {draft.achievements.length ? <PreviewSection title="Achievements"><ChipList items={draft.achievements} /></PreviewSection> : null}
@@ -841,7 +850,7 @@ function ResumeAdditionalSections({ draft }) {
 }
 
 function PreviewSection({ title, children }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const titleKey = {
     "Personal Info": "personalInfo",
     Skills: "keySkills",
@@ -926,7 +935,7 @@ function ResumePrintStyles() {
 }
 
 export default function CandidateResumePage() {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref, localeTag } = useLanguage();
   const fileInputRef = useRef(null);
   const suggestionTimersRef = useRef({});
   const [resume, setResume] = useState(null);
@@ -1309,18 +1318,18 @@ export default function CandidateResumePage() {
       }));
     if (education.length) payload.education = education;
     if (!Object.keys(payload).length) {
-      setMessage(resumeLocaleText(language, "No profile details were detected in this résumé.", "इस रिज्यूमे में प्रोफाइल की जानकारी नहीं मिली।", "Is resume mein profile details nahi mili."));
+      setMessage(translateMessage(language, "resumeEditor.no_profile_details_were_detected_d22489"));
       return;
     }
     setProfileFillBusy(true);
     setMessage("");
     try {
       const response = await apiFetch("/candidate/me", { method: "PATCH", body: JSON.stringify(payload) });
-      const fallback = resumeLocaleText(language, "Unable to fill your profile from this résumé.", "इस रिज्यूमे से प्रोफाइल नहीं भरी जा सकी।", "Is resume se profile fill nahi ho saki.");
+      const fallback = translateMessage(language, "resumeEditor.unable_to_fill_your_profile_428b0b");
       const result = await readApiJson(response, fallback);
-      setMessage(resumeLocaleText(language, "Profile filled from the reviewed résumé details.", "जाँची गई रिज्यूमे जानकारी से प्रोफाइल भर दी गई है।", "Reviewed resume details se profile fill ho gayi hai."));
+      setMessage(translateMessage(language, "resumeEditor.profile_filled_from_the_reviewed_85bb1f"));
     } catch (error) {
-      setMessage(getFriendlyErrorMessage(error, resumeLocaleText(language, "Unable to fill your profile from this résumé.", "इस रिज्यूमे से प्रोफाइल नहीं भरी जा सकी।", "Is resume se profile fill nahi ho saki.")));
+      setMessage(getFriendlyErrorMessage(error, translateMessage(language, "resumeEditor.unable_to_fill_your_profile_428b0b")));
     } finally {
       setProfileFillBusy(false);
     }
@@ -1352,23 +1361,23 @@ export default function CandidateResumePage() {
   };
 
   return (
-    <div className="space-y-7">
+    <div className="min-w-0 space-y-5 sm:space-y-7">
       <ResumePrintStyles />
-      <section className="border-b border-slate-200 pb-7">
+      <section className="border-b border-slate-200 pb-5 sm:pb-7">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F97316]">
               <Sparkles size={16} />
               {t("resumeStudio")}
             </p>
-            <h1 className="mt-2 text-3xl font-bold text-[#1F2937]">
+            <h1 className="mt-2 text-2xl font-bold text-[#1F2937] sm:text-3xl">
               {t("resumeHeroTitle")}
             </h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
               {t("resumeHeroText")}
             </p>
           </div>
-          <div className="rounded-2xl border border-orange-200 bg-orange-50 px-5 py-4 text-sm">
+          <div className="w-full rounded-2xl border border-orange-200 bg-orange-50 px-4 py-4 text-sm lg:w-auto lg:px-5">
             <p className="font-black text-[#F97316]">{completionScore}% {t("ready")}</p>
             <p className="mt-1 text-xs font-medium text-gray-500">
               {t("resumeReadyText")}
@@ -1385,9 +1394,9 @@ export default function CandidateResumePage() {
         </div>
       </section>
 
-      <div className="grid gap-8 xl:grid-cols-[1fr_520px] xl:items-start">
-        <div className="space-y-8">
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+      <div className="grid gap-5 sm:gap-8 xl:grid-cols-[1fr_520px] xl:items-start">
+        <div className="space-y-5 sm:space-y-8">
+          <section className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-center gap-3">
                 <div className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-50 text-[#F97316]">
@@ -1424,7 +1433,7 @@ export default function CandidateResumePage() {
             </div>
           </section>
 
-          <section className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm">
+          <section className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-6">
             <div className="flex items-center gap-3">
               <div className="grid h-12 w-12 place-items-center rounded-2xl bg-orange-50 text-[#F97316]">
                 <PenLine size={23} />
@@ -1455,11 +1464,11 @@ export default function CandidateResumePage() {
           </section>
 
           <details className="group rounded-2xl border border-slate-200 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 sm:p-5">
               <span><span className="block text-lg">{t("experienceEducation")}</span><span className="mt-1 block text-sm font-normal text-slate-500">{t("experienceEducationHelp")}</span></span>
               <span aria-hidden="true" className="text-xl text-orange-600 transition group-open:rotate-45">+</span>
             </summary>
-            <div className="space-y-5 border-t border-slate-200 p-5">
+            <div className="space-y-5 border-t border-slate-200 p-3 sm:p-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="text-xl font-bold text-[#1F2937]">{t("experience")}</h2>
             <div className="mt-5 space-y-5">
@@ -1520,27 +1529,27 @@ export default function CandidateResumePage() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="text-xl font-bold text-[#1F2937]">Internships</h2>
-            <p className="mt-1 text-sm text-gray-500">Add hotel, academic, culinary, volunteer, or training internships. Professional experience is optional.</p>
+            <h2 className="text-xl font-bold text-[#1F2937]">{t("internships")}</h2>
+            <p className="mt-1 text-sm text-gray-500">{t("resumeInternshipsHelp")}</p>
             <div className="mt-5 space-y-5">
               {draft.internships.map((item, index) => (
                 <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
-                  <div className="mb-3 flex justify-end"><button type="button" onClick={() => removeArrayItem("internships", index)} className="text-xs font-bold text-red-600">Remove internship</button></div>
+                  <div className="mb-3 flex justify-end"><button type="button" onClick={() => removeArrayItem("internships", index)} className="text-xs font-bold text-red-600">{t("removeInternship")}</button></div>
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Field label="Role" value={item.title} onChange={(value) => updateArrayItem("internships", index, "title", value)} placeholder="Front Office Intern" />
-                    <Field label="Hotel / organization" value={item.company} onChange={(value) => updateArrayItem("internships", index, "company", value)} placeholder="Organization name" />
-                    <Field label="Department" value={item.department || ""} onChange={(value) => updateArrayItem("internships", index, "department", value)} placeholder="Front Office, Culinary, F&B Service" />
+                    <Field label={t("role")} value={item.title} onChange={(value) => updateArrayItem("internships", index, "title", value)} placeholder={t("internshipRoleExample")} />
+                    <Field label={t("hotelOrganization")} value={item.company} onChange={(value) => updateArrayItem("internships", index, "company", value)} placeholder={t("organizationName")} />
+                    <Field label={t("department")} value={item.department || ""} onChange={(value) => updateArrayItem("internships", index, "department", value)} placeholder={t("departmentExample")} />
                     <Field label={t("city")} value={item.city} onChange={(value) => updateArrayItem("internships", index, "city", value)} placeholder={t("searchCity")} />
                     <Field label={t("startDate")} type="date" value={item.startDate || ""} onChange={(value) => updateArrayItem("internships", index, "startDate", value)} />
                     <Field label={t("endDate")} type="date" value={item.endDate || ""} disabled={Boolean(item.currentlyWorking)} onChange={(value) => updateArrayItem("internships", index, "endDate", value)} />
-                    <label className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" checked={Boolean(item.currentlyWorking)} onChange={(event) => updateArrayItem("internships", index, "currentlyWorking", event.target.checked)} />Currently working here</label>
-                    <div className="md:col-span-2"><Field label="Responsibilities and achievements" value={item.description} onChange={(value) => updateArrayItem("internships", index, "description", value)} textarea placeholder="Describe only work you actually performed." /></div>
-                    <div className="md:col-span-2"><Field label="Skills learned (comma separated)" value={joinCsv(item.skills)} onChange={(value) => updateArrayItem("internships", index, "skills", splitCsv(value))} placeholder="Guest relations, food production, communication" /></div>
+                    <label className="inline-flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" checked={Boolean(item.currentlyWorking)} onChange={(event) => updateArrayItem("internships", index, "currentlyWorking", event.target.checked)} />{t("currentlyWorkingHere")}</label>
+                    <div className="md:col-span-2"><Field label={t("responsibilitiesAchievements")} value={item.description} onChange={(value) => updateArrayItem("internships", index, "description", value)} textarea placeholder={t("truthfulWorkDescription")} /></div>
+                    <div className="md:col-span-2"><Field label={t("skillsLearnedComma")} value={joinCsv(item.skills)} onChange={(value) => updateArrayItem("internships", index, "skills", splitCsv(value))} placeholder={t("internshipSkillsExample")} /></div>
                   </div>
                 </div>
               ))}
             </div>
-            <button type="button" onClick={() => addArrayItem("internships", { title: "", company: "", department: "", city: "", startDate: "", endDate: "", currentlyWorking: false, description: "", achievements: [], skills: [] })} className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50">Add internship</button>
+            <button type="button" onClick={() => addArrayItem("internships", { title: "", company: "", department: "", city: "", startDate: "", endDate: "", currentlyWorking: false, description: "", achievements: [], skills: [] })} className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50">{t("addInternship")}</button>
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -1567,37 +1576,37 @@ export default function CandidateResumePage() {
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="text-xl font-bold text-[#1F2937]">Projects and student activities</h2>
+            <h2 className="text-xl font-bold text-[#1F2937]">{t("projectsStudentActivities")}</h2>
             <div className="mt-5 space-y-5">
               {draft.projects.map((item, index) => (
                 <div key={index} className="rounded-3xl border border-orange-100 bg-[#FFFCFA] p-4">
-                  <div className="mb-3 flex justify-end"><button type="button" onClick={() => removeArrayItem("projects", index)} className="text-xs font-bold text-red-600">Remove project</button></div>
+                  <div className="mb-3 flex justify-end"><button type="button" onClick={() => removeArrayItem("projects", index)} className="text-xs font-bold text-red-600">{t("removeProject")}</button></div>
                   <div className="grid gap-4 md:grid-cols-2">
-                    <Field label="Project name" value={item.name} onChange={(value) => updateArrayItem("projects", index, "name", value)} placeholder="Academic or practical project" />
-                    <Field label="Your role" value={item.role} onChange={(value) => updateArrayItem("projects", index, "role", value)} placeholder="Team lead, researcher, contributor" />
+                    <Field label={t("projectName")} value={item.name} onChange={(value) => updateArrayItem("projects", index, "name", value)} placeholder={t("projectNameExample")} />
+                    <Field label={t("yourRole")} value={item.role} onChange={(value) => updateArrayItem("projects", index, "role", value)} placeholder={t("projectRoleExample")} />
                     <Field label="Date / year" value={item.date} onChange={(value) => updateArrayItem("projects", index, "date", value)} placeholder="2025" />
-                    <Field label="Skills used (comma separated)" value={joinCsv(item.skills)} onChange={(value) => updateArrayItem("projects", index, "skills", splitCsv(value))} placeholder="Guest relations, MS Office" />
-                    <div className="md:col-span-2"><Field label="Description and result" value={item.description} onChange={(value) => updateArrayItem("projects", index, "description", value)} textarea placeholder="Explain the project truthfully and concisely." /></div>
+                    <Field label={t("skillsUsedComma")} value={joinCsv(item.skills)} onChange={(value) => updateArrayItem("projects", index, "skills", splitCsv(value))} placeholder={t("projectSkillsExample")} />
+                    <div className="md:col-span-2"><Field label={t("descriptionResult")} value={item.description} onChange={(value) => updateArrayItem("projects", index, "description", value)} textarea placeholder={t("projectTruthfulDescription")} /></div>
                   </div>
                 </div>
               ))}
             </div>
-            <button type="button" onClick={() => addArrayItem("projects", { name: "", role: "", description: "", skills: [], date: "", achievements: [] })} className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50">Add project</button>
+            <button type="button" onClick={() => addArrayItem("projects", { name: "", role: "", description: "", skills: [], date: "", achievements: [] })} className="mt-4 rounded-xl border border-orange-200 px-4 py-2 text-sm font-bold text-[#F97316] hover:bg-orange-50">{t("addProject")}</button>
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Field label="Training (comma separated)" value={joinCsv(draft.training)} onChange={(value) => updateDraft("training", splitCsv(value))} placeholder="Industrial training, food safety training" />
-              <Field label="Achievements (comma separated)" value={joinCsv(draft.achievements)} onChange={(value) => updateDraft("achievements", splitCsv(value))} placeholder="Awards or verified achievements" />
-              <div className="md:col-span-2"><Field label="Extracurricular activities (comma separated)" value={joinCsv(draft.extracurricularActivities)} onChange={(value) => updateDraft("extracurricularActivities", splitCsv(value))} placeholder="Volunteer work, clubs, competitions" /></div>
+              <Field label={t("trainingComma")} value={joinCsv(draft.training)} onChange={(value) => updateDraft("training", splitCsv(value))} placeholder={t("trainingExample")} />
+              <Field label={t("achievementsComma")} value={joinCsv(draft.achievements)} onChange={(value) => updateDraft("achievements", splitCsv(value))} placeholder={t("achievementsExample")} />
+              <div className="md:col-span-2"><Field label={t("activitiesComma")} value={joinCsv(draft.extracurricularActivities)} onChange={(value) => updateDraft("extracurricularActivities", splitCsv(value))} placeholder={t("activitiesExample")} /></div>
             </div>
           </section>
             </div>
           </details>
 
           <details className="group rounded-2xl border border-slate-200 bg-white">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-4 font-bold text-slate-950 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100 sm:p-5">
               <span><span className="block text-lg">{t("improveResume")}</span><span className="mt-1 block text-sm font-normal text-slate-500">{t("improveResumeHelp")}</span></span>
               <span aria-hidden="true" className="text-xl text-orange-600 transition group-open:rotate-45">+</span>
             </summary>
-            <div className="space-y-5 border-t border-slate-200 p-5">
+            <div className="space-y-5 border-t border-slate-200 p-3 sm:p-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-black uppercase tracking-wide text-orange-600">{t("atsCompatibility")}</p><h2 className="mt-1 text-xl font-black text-slate-950">{t("checkResumeKeywords")}</h2><p className="mt-1 text-sm text-slate-500">{t("atsRubricText")}</p></div><button type="button" onClick={scoreResume} disabled={atsBusy || !activePlan?.entitlements?.atsResumeScore} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 text-sm font-black text-white disabled:opacity-50">{atsBusy ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}{atsBusy ? t("scoring") : t("scoreResume")}</button></div>
             {!activePlan?.entitlements?.atsResumeScore ? <p className="mt-4 text-sm text-amber-700">{t("atsPlanRequired")} <Link href={localeHref("/candidate/plans")} className="font-black underline">{t("comparePlans")}</Link></p> : null}
@@ -1652,7 +1661,7 @@ export default function CandidateResumePage() {
             </div>
           </details>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
                 <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-orange-50 text-[#F97316]">
@@ -1665,7 +1674,7 @@ export default function CandidateResumePage() {
                   <p className="mt-2 text-sm text-gray-500">
                     {resume
                       ? t("uploadedResumeMeta", {
-                          date: new Date(resume.uploadedAt).toLocaleDateString(language === "hi" ? "hi-IN" : "en-IN"),
+                          date: new Date(resume.uploadedAt).toLocaleDateString(localeTag),
                           type: resume.fileType || t("document"),
                           size: formatSize(resume.size),
                         })
@@ -1677,7 +1686,7 @@ export default function CandidateResumePage() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="grid w-full gap-3 sm:flex sm:w-auto sm:flex-wrap">
                 <button type="button" onClick={openResume} disabled={!resume?.signedUrl} className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-white px-5 text-sm font-semibold text-[#F97316] hover:bg-orange-50 disabled:opacity-50">
                   <Eye size={16} />
                   {t("preview")}
@@ -1698,16 +1707,16 @@ export default function CandidateResumePage() {
             />
             {importPreview ? (
               <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <h3 className="font-black text-slate-900">Review imported details</h3>
-                <p className="mt-1 text-sm text-slate-600">Nothing has overwritten your Studio resume. Check the extracted summary below before applying it.</p>
+                <h3 className="font-black text-slate-900">{t("reviewImportedDetails")}</h3>
+                <p className="mt-1 text-sm text-slate-600">{t("reviewImportedDetailsHelp")}</p>
                 <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
-                  <div><dt className="font-bold">Name</dt><dd>{importPreview.name || "Not detected"}</dd></div>
-                  <div><dt className="font-bold">Headline</dt><dd>{importPreview.headline || "Not detected"}</dd></div>
-                  <div><dt className="font-bold">Skills</dt><dd>{(importPreview.skills || []).join(", ") || "Not detected"}</dd></div>
-                  <div><dt className="font-bold">Sections</dt><dd>{(importPreview.experience || []).length} experience, {(importPreview.internships || []).length} internship, {(importPreview.education || []).length} education, {(importPreview.projects || []).length} project</dd></div>
+                  <div><dt className="font-bold">{t("fullName")}</dt><dd>{importPreview.name || t("notDetected")}</dd></div>
+                  <div><dt className="font-bold">{t("headline")}</dt><dd>{importPreview.headline || t("notDetected")}</dd></div>
+                  <div><dt className="font-bold">{t("skills")}</dt><dd>{(importPreview.skills || []).join(", ") || t("notDetected")}</dd></div>
+                  <div><dt className="font-bold">{t("sections")}</dt><dd>{t("importedSectionsSummary", { experience: (importPreview.experience || []).length, internships: (importPreview.internships || []).length, education: (importPreview.education || []).length, projects: (importPreview.projects || []).length })}</dd></div>
                 </dl>
-                <p className="mt-3 text-xs font-semibold text-amber-800">{resumeLocaleText(language, "Uploading never changes your profile details automatically. Choose the profile option only if you want to copy these reviewed details.", "अपलोड करने से आपकी प्रोफाइल जानकारी अपने आप नहीं बदलेगी। जाँची गई जानकारी कॉपी करने के लिए ही प्रोफाइल विकल्प चुनें।", "Upload se profile details automatically change nahi hongi. Reviewed details copy karni ho tabhi profile option choose karo.")}</p>
-                <div className="mt-4 flex flex-wrap gap-3"><button type="button" onClick={applyImportedResume} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-black text-white">{resumeLocaleText(language, "Use in Resume Studio", "रिज्यूमे स्टूडियो में उपयोग करें", "Resume Studio mein use karo")}</button><button type="button" onClick={fillProfileFromImportedResume} disabled={profileFillBusy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-black text-white disabled:opacity-50">{profileFillBusy ? resumeLocaleText(language, "Filling profile...", "प्रोफाइल भरी जा रही है...", "Profile fill ho rahi hai...") : resumeLocaleText(language, "Fill my profile from this résumé", "इस रिज्यूमे से मेरी प्रोफाइल भरें", "Is resume se meri profile fill karo")}</button><button type="button" onClick={() => setImportPreview(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">{resumeLocaleText(language, "Cancel", "रद्द करें", "Cancel")}</button></div>
+                <p className="mt-3 text-xs font-semibold text-amber-800">{translateMessage(language, "resumeEditor.uploading_never_changes_your_profile_5e1389")}</p>
+                <div className="mt-4 grid gap-3 sm:flex sm:flex-wrap"><button type="button" onClick={applyImportedResume} className="rounded-xl bg-[#F97316] px-4 py-2 text-sm font-black text-white">{translateMessage(language, "resumeEditor.use_in_resume_studio_b0456f")}</button><button type="button" onClick={fillProfileFromImportedResume} disabled={profileFillBusy} className="rounded-xl bg-slate-900 px-4 py-2 text-sm font-black text-white disabled:opacity-50">{profileFillBusy ? translateMessage(language, "resumeEditor.filling_profile_f86ae3") : translateMessage(language, "resumeEditor.fill_my_profile_from_this_2298dd")}</button><button type="button" onClick={() => setImportPreview(null)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold">{translateMessage(language, "resumeEditor.cancel_2c3036")}</button></div>
               </div>
             ) : null}
             {message && (

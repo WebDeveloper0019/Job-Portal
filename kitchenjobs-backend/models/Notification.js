@@ -32,6 +32,9 @@ const notificationSchema = new mongoose.Schema(
       trim: true,
       maxlength: 140,
     },
+    eventCode: { type: String, maxlength: 80 },
+    eventVersion: { type: Number, min: 1 },
+    eventData: { jobTitle: String, companyName: String, status: String, scheduledAt: String },
     message: {
       type: String,
       required: true,

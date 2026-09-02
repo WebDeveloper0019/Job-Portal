@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { buildInternshipFilterPath } from "@/lib/internshipFilterUrl";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function MegaMenu({
@@ -16,7 +16,7 @@ export default function MegaMenu({
   browseHref,
   leftWidth = "w-[280px]",
 }) {
-  const { language, localeHref } = useCandidateLanguage();
+  const { language, localeHref } = useLanguage();
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(
     Object.keys(menuData)[0]

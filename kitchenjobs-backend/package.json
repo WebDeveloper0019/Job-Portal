@@ -16,6 +16,9 @@
     "migrate:public-ids": "node utils/migratePublicJobIds.js",
     "migrate:companies": "node utils/migrateCompanies.js",
     "migrate:canonical-roles": "node utils/migrateCanonicalJobRoles.js",
+    "migrate:candidate-locales": "node utils/migrateCandidateLocales.js",
+    "migrate:opportunity-translations": "node utils/migrateOpportunityTranslations.js",
+    "i18n:generate": "node ../scripts/generateLocaleAdapters.mjs",
     "seed:admin": "node utils/seedAdmin.js"
   },
   "keywords": [],

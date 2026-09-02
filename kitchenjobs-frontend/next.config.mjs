@@ -1,5 +1,6 @@
 import { createContentSecurityPolicy } from "./src/lib/contentSecurityPolicy.mjs";
 import { assertFrontendRuntimeConfiguration } from "./src/lib/frontendRuntimeConfig.mjs";
+import createNextIntlPlugin from "next-intl/plugin";
 
 /** @type {import('next').NextConfig} */
 const isDev = process.env.NODE_ENV !== "production";
@@ -75,4 +76,6 @@ const nextConfig = {
   },
 };
 
-export default nextConfig;
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.js");
+
+export default withNextIntl(nextConfig);

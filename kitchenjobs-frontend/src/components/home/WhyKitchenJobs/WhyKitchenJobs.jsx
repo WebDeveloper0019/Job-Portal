@@ -1,3 +1,5 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -5,28 +7,25 @@ import {
   CheckCircle2,
   ShieldCheck,
 } from "lucide-react";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const FEATURES = [
   {
     icon: BriefcaseBusiness,
-    title: "Kitchen Work Focused",
-    description: "Chef, cooking, bakery, operations, packing, helper and cleaning jobs in one place.",
+    titleKey: "kitchenWorkFocused",
+    descriptionKey: "kitchenWorkFocusedDescription",
   },
   {
     icon: ShieldCheck,
-    title: "Verified Employers",
-    description: "Apply to trusted kitchens and food businesses with confidence.",
+    titleKey: "verifiedEmployers",
+    descriptionKey: "verifiedEmployersDescription",
   },
 ];
 
-const BENEFITS = [
-  "Create a professional kitchen-work profile",
-  "Apply to reviewed job listings",
-  "Easy applications without repeated forms",
-  "Get discovered by kitchens and food businesses",
-];
+const BENEFITS = ["professionalProfileBenefit", "reviewedJobsBenefit", "easyApplicationsBenefit", "employerDiscoveryBenefit"];
 
 export default function WhyKitchenJobs() {
+  const { localeHref, t } = useLanguage();
   return (
     <section className="kj-section">
       <div className="absolute -left-24 top-20 h-72 w-72 rounded-full bg-orange-100/70 blur-3xl" />
@@ -40,7 +39,7 @@ export default function WhyKitchenJobs() {
             <div className="kj-card relative overflow-hidden bg-orange-50/40 p-4 shadow-[0_25px_80px_rgba(15,23,42,0.10)]">
               <Image
                 src="/images/why-kitchenjobs.webp"
-                alt="KitchenJobs career support for kitchen workers"
+                alt={t("careerSupportAlt")}
                 width={1200}
                 height={900}
                 sizes="(max-width: 1024px) 92vw, 560px"
@@ -51,22 +50,20 @@ export default function WhyKitchenJobs() {
           </div>
 
           <div className="max-w-xl">
-            <span className="kj-eyebrow">Why KitchenJobs</span>
+            <span className="kj-eyebrow">{t("whyKitchenJobs")}</span>
 
             <h2 className="kj-heading mt-6 text-3xl leading-tight">
-              Build your kitchen career
-              <span className="kj-accent block">with the right employers.</span>
+              {t("buildKitchenCareer")}
+              <span className="kj-accent block">{t("withRightEmployers")}</span>
             </h2>
 
             <p className="kj-body mt-5 text-base">
-              KitchenJobs helps chefs, cooks, bakers, supervisors, food makers,
-              packing staff, helpers and cleaners create better profiles and
-              connect with verified employers across India.
+              {t("whyKitchenJobsDescription")}
             </p>
 
             <div className="mt-7 grid gap-4 sm:grid-cols-2">
               {FEATURES.map((item) => (
-                <FeatureCard key={item.title} {...item} />
+                <FeatureCard key={item.titleKey} icon={item.icon} title={t(item.titleKey)} description={t(item.descriptionKey)} />
               ))}
             </div>
 
@@ -75,14 +72,14 @@ export default function WhyKitchenJobs() {
                 <div key={item} className="flex items-center gap-3">
                   <CheckCircle2 size={18} className="shrink-0 text-orange-500" />
                   <p className="body-font text-sm font-semibold text-gray-600">
-                    {item}
+                    {t(item)}
                   </p>
                 </div>
               ))}
             </div>
 
-            <Link href="/register" className="kj-button-primary mt-8">
-              Create Free Profile
+            <Link href={localeHref("/register")} className="kj-button-primary mt-8">
+              {t("createFreeProfile")}
             </Link>
           </div>
         </div>

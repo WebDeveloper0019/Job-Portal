@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { FileText, Upload, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 import {
   translateScreeningOption,
@@ -59,7 +59,7 @@ export default function ApplyOpportunityModal({
   onClose,
   onSubmit,
 }) {
-  const { t, language } = useCandidateLanguage();
+  const { t, language } = useLanguage();
   const questions = useMemo(
     () => opportunity?.screeningQuestions || [],
     [opportunity?.screeningQuestions]

@@ -16,14 +16,16 @@ export default async function CandidateLayout({ children }) {
   return (
     <AuthBootstrap user={user}>
         <CandidateDashboardProvider>
-          <section className="min-h-screen bg-[#F6FBFF]">
+          <section className="kj-candidate-shell min-h-screen overflow-x-clip bg-[#F6FBFF]">
             <CandidateHeader />
 
-            <main className="mx-auto w-full max-w-7xl min-w-0 px-4 pb-24 pt-5 sm:px-6 sm:py-10 lg:px-8">
+            <main className="mx-auto w-full max-w-7xl min-w-0 px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] pt-5 sm:px-6 sm:py-10 lg:px-8">
               {children}
               <Toaster richColors position="top-right" />
             </main>
-            <Footer />
+            <div className="hidden lg:block">
+              <Footer />
+            </div>
             <MobileBottomNav />
             <RequiredPhoneVerificationGate />
           </section>

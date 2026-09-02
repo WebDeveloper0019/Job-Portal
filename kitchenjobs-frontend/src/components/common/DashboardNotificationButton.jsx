@@ -14,7 +14,8 @@ import {
 import { apiFetch } from "@/lib/apiClient";
 import { SimpleLoader } from "@/components/ui/kitchen";
 import { useVisibilityPolling } from "@/hooks/useVisibilityPolling";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
+import { getLocaleConfig } from "@/i18n/localeRegistry";
 import { translateCandidateSystemText } from "@/lib/opportunityTranslation";
 
 const notificationMeta = {
@@ -67,7 +68,7 @@ const formatTimeAgo = (value, language) => {
   const diff = Date.now() - timestamp;
   const minutes = Math.max(0, Math.floor(diff / 60000));
   const formatter = new Intl.RelativeTimeFormat(
-    language === "hi" ? "hi-IN" : "en-IN",
+    getLocaleConfig(language).tag,
     { numeric: "auto" }
   );
   if (minutes < 1) return formatter.format(0, "minute");
@@ -83,7 +84,7 @@ export default function DashboardNotificationButton({
   buttonClassName = "",
   activityHref = "/notifications",
 }) {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref } = useLanguage();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function CategoryMegaMenu({
@@ -17,7 +17,7 @@ export default function CategoryMegaMenu({
   secondaryHref,
   leftWidth = "w-[240px]",
 }) {
-  const { language, localeHref } = useCandidateLanguage();
+  const { language, localeHref } = useLanguage();
   const [open, setOpen] = useState(false);
   const [activeCategory, setActiveCategory] = useState(
     Object.keys(menuData)[0]
@@ -65,7 +65,7 @@ export default function CategoryMegaMenu({
       </Link>
 
       {open && (
-        <div className="absolute left-1/2 top-full z-[999] mt-2 flex w-[720px] max-w-[calc(100vw-2rem)] -translate-x-1/3 overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.12)]">
+        <div className="absolute left-1/2 top-full z-50 mt-2 flex w-[720px] max-w-[calc(100vw-2rem)] -translate-x-1/4 overflow-hidden rounded-2xl border border-orange-100 bg-white shadow-[0_18px_45px_rgba(15,23,42,0.12)]">
           <div className={`${leftWidth} shrink-0 border-r border-orange-100 bg-orange-50/70 p-2.5`}>
             {Object.entries(menuData).map(([key, category]) => {
               const Icon = category.icon;

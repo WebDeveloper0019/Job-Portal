@@ -1,9 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { useLanguage } from "@/i18n/useLanguage";
+import { translateEasyProfileOption } from "@/lib/easyProfileOptionTranslation";
 
-export default function CategoryCard({ title, jobs, href, Icon }) {
+export default function CategoryCard({ title, href, Icon }) {
+  const { language, localeHref, t } = useLanguage();
+  const translatedTitle = translateEasyProfileOption(title.replace(" Jobs", ""), language);
   return (
-    <Link href={href} className="kj-card-interactive group relative block overflow-hidden p-6">
+    <Link href={localeHref(href)} className="kj-card-interactive group relative block overflow-hidden p-6">
       <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-orange-100/60 blur-2xl transition group-hover:bg-orange-200/70" />
 
       <div className="relative z-10">
@@ -18,16 +24,16 @@ export default function CategoryCard({ title, jobs, href, Icon }) {
         </div>
 
         <h3 className="kj-heading text-xl transition group-hover:text-orange-500">
-          {title}
+          {translatedTitle}
         </h3>
 
         <p className="body-font mt-2 text-sm font-medium text-gray-500">
-          {jobs}
+          {t("browseOpenRoles")}
         </p>
 
         <div className="mt-5 border-t border-orange-100 pt-4">
           <span className="body-font text-sm font-semibold text-orange-500">
-            Browse roles
+            {t("browseRoles")}
           </span>
         </div>
       </div>

@@ -1,4 +1,5 @@
 import Job from "../models/Job.js";
+import Company from "../models/Company.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { normalizeCompanyLogo } from "../utils/companyLogo.js";
 import ApiError from "../utils/ApiError.js";
@@ -17,6 +18,7 @@ import {
 import { recordJobView } from "../utils/jobViewCounter.js";
 import {
   isSupportedOpportunityLanguage,
+  getOpportunityContentHash,
   translateOpportunityCards,
   translateOpportunityContent,
 } from "../utils/opportunityTranslator.js";
@@ -25,6 +27,7 @@ import {
   extractPublicJobId,
   getPublicIdType,
 } from "../utils/publicJobId.js";
+import { resolveCanonicalRoleFromSearch, resolveRoleSearchAliases } from "../utils/multilingualJobSearch.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -390,7 +393,15 @@ const buildJobFilter = (query) => {
   const andConditions = [];
 
   if (query.keyword && String(query.keyword).trim()) {
-    filter.$text = { $search: String(query.keyword).trim().slice(0, 120) };
+    const keyword = String(query.keyword).trim().slice(0, 120);
+    const canonicalRoleKey = resolveCanonicalRoleFromSearch(keyword);
+    if (canonicalRoleKey) {
+      const aliases = resolveRoleSearchAliases(keyword);
+      andConditions.push({ $or: [
+        { canonicalRoleKey: { $in: [...new Set([canonicalRoleKey, ...aliases.map((alias) => alias.toLowerCase().replace(/\s+/g, "-"))])] } },
+        { title: new RegExp(`^(?:${aliases.map(escapeRegExp).join("|")})$`, "i") },
+      ] });
+    } else filter.$text = { $search: keyword };
   }
 
   const locations = parseList(query.location, 10)
@@ -803,6 +814,8 @@ export const getJobs = asyncHandler(async (req, res) => {
               ...job,
               title: translatedCards[index]?.title || job.title,
               tags: translatedCards[index]?.tags || job.tags,
+              contentLanguage: translatedCards[index] ? requestedLanguage : "en",
+              translationFallback: !translatedCards[index],
             })),
           },
         };
@@ -885,6 +898,14 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
   });
 
   const formattedJob = formatJobDetails(job);
+  if (job.companyId) {
+    const companyRecord = await Company.findById(job.companyId)
+      .select("verification.status")
+      .lean();
+    formattedJob.companyVerified = companyRecord?.verification?.status === "verified";
+  } else {
+    formattedJob.companyVerified = false;
+  }
   const requestedLanguage = String(req.query.language || "en").toLowerCase();
   if (isSupportedOpportunityLanguage(requestedLanguage)) {
     try {
@@ -903,16 +924,12 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
         formattedJob.aboutCompany = translated.aboutCompany || formattedJob.aboutCompany;
         formattedJob.hiringTimeline = translated.hiringTimeline || formattedJob.hiringTimeline;
         formattedJob.screeningQuestions = formattedJob.screeningQuestions.map(
-          (question, index) => ({
+          (question) => ({
             ...question,
             translatedQuestion:
-              translated.screeningQuestions?.[index]?.question ||
-              question.question,
+              translated.screeningQuestions?.find((item) => item.id === question.id && item.sourceHash === getOpportunityContentHash({ question: question.question, options: question.options }))?.question || undefined,
             translatedOptions:
-              translated.screeningQuestions?.[index]?.options?.length ===
-              question.options.length
-                ? translated.screeningQuestions[index].options
-                : undefined,
+              translated.screeningQuestions?.find((item) => item.id === question.id && item.sourceHash === getOpportunityContentHash({ question: question.question, options: question.options }))?.options,
           })
         );
         if (formattedJob.internshipDetails) {
@@ -921,9 +938,17 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
             learningOutcomes: translated.learningOutcomes,
           };
         }
+        formattedJob.contentLanguage = requestedLanguage;
+        formattedJob.translationStatus = translated.translationStatus;
+        formattedJob.translationFallback = false;
+      } else {
+        formattedJob.contentLanguage = "en";
+        formattedJob.translationFallback = true;
       }
     } catch (error) {
       console.error("Opportunity translation unavailable:", error.message);
+      formattedJob.contentLanguage = "en";
+      formattedJob.translationFallback = true;
     }
   }
 

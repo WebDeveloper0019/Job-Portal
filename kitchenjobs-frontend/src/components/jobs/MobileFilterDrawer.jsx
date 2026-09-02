@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { FilterPanelContent } from "./FilterSidebar";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function MobileFilterDrawer({
   open,
@@ -25,7 +25,7 @@ export default function MobileFilterDrawer({
 }
 
 function MobileFilterDrawerContent({ filters, onClose, onApply, onClear }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const [draft, setDraft] = useState(filters);
 
   useEffect(() => {

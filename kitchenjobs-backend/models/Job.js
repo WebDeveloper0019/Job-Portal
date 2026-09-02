@@ -249,6 +249,8 @@ const jobSchema = new mongoose.Schema(
     applicationsCount: { type: Number, min: 0, default: 0 },
     expiresAt: Date,
     publishedAt: { type: Date, default: Date.now, index: true },
+    translationSourceHash: { type: String, trim: true, maxlength: 64 },
+    translationSourceVersion: { type: Number, min: 0, default: 0 },
   },
   { timestamps: true }
 );

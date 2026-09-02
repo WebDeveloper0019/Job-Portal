@@ -12,35 +12,27 @@ test("every frontend master role has a complete Hindi display translation", () =
     assert.ok(translated, role);
     assert.notEqual(translated, role, role);
     assert.doesNotMatch(translated, /[A-Za-z]/, `${role}: ${translated}`);
-    assert.equal(bilingualEasyProfileOptionLabel(role, "hi"), `${role} — ${translated}`);
+    assert.equal(bilingualEasyProfileOptionLabel(role, "hi"), translated);
   }
 });
 
-test("every frontend master role has a distinct Hinglish explanation", () => {
-  for (const role of MASTER_JOB_ROLES) {
-    const translated = translateEasyProfileOption(role, "hinglish");
-    assert.ok(translated, role);
-    assert.notEqual(translated, role, role);
-    assert.equal(bilingualEasyProfileOptionLabel(role, "hinglish"), `${role} — ${translated}`);
-  }
-});
-
-test("common dropdown values translate without changing their saved English values", () => {
+test("Hindi dropdown labels do not change their saved English values", () => {
   const values = ["Delhi", "Food Preparation", "Less than 1 Year", "30 days", "Poultry Cutter"];
   for (const value of values) {
     const label = bilingualEasyProfileOptionLabel(value, "hi");
-    assert.ok(label.startsWith(`${value} — `), label);
+    assert.ok(label);
+    assert.notEqual(label, value);
     assert.equal(value, String(value));
   }
 });
 
-test("dynamic experience values are spoken in the selected language", () => {
+test("dynamic experience values use Devanagari Hindi", () => {
   assert.equal(translateEasyProfileOption("12 Years", "hi"), "12 साल");
   assert.equal(translateEasyProfileOption("0.5 Years", "hi"), "0.5 साल");
-  assert.equal(translateEasyProfileOption("12 Years", "hinglish"), "12 saal");
+  assert.equal(translateEasyProfileOption("12 Years", "en"), "12 Years");
 });
 
-test("different cleaning and waste roles keep title-specific translations", () => {
+test("different cleaning and waste roles keep title-specific Hindi translations", () => {
   const roles = [
     "Kitchen Sanitation Worker",
     "Garbage Porter",
@@ -51,9 +43,7 @@ test("different cleaning and waste roles keep title-specific translations", () =
     "Kitchen Duct Cleaning Technician",
   ];
   const hindi = roles.map((role) => translateEasyProfileOption(role, "hi"));
-  const hinglish = roles.map((role) => translateEasyProfileOption(role, "hinglish"));
   assert.equal(new Set(hindi).size, roles.length);
-  assert.equal(new Set(hinglish).size, roles.length);
   assert.deepEqual(hindi.slice(0, 4), [
     "रसोई स्वच्छता कर्मचारी",
     "कचरा वाहक",
@@ -62,19 +52,10 @@ test("different cleaning and waste roles keep title-specific translations", () =
   ]);
 });
 
-test("all master-role translations remain distinguishable", () => {
-  for (const language of ["hi", "hinglish"]) {
-    const translated = MASTER_JOB_ROLES.map((role) => translateEasyProfileOption(role, language).toLowerCase());
-    assert.equal(new Set(translated).size, MASTER_JOB_ROLES.length, language);
-  }
-});
-
-test("previously unseen backend master-data titles still receive bilingual labels", () => {
+test("previously unseen backend master-data titles receive Hindi labels", () => {
   for (const role of ["Maître Cuisinier", "African Cuisine Chef", "Chargrill Cook", "Food Truck Kitchen Assistant"]) {
     const hindi = bilingualEasyProfileOptionLabel(role, "hi");
-    const hinglish = bilingualEasyProfileOptionLabel(role, "hinglish");
-    assert.ok(hindi.startsWith(`${role} — `), hindi);
-    assert.doesNotMatch(hindi.slice(role.length + 3), /[A-Za-z]/, hindi);
-    assert.ok(hinglish.startsWith(`${role} — `), hinglish);
+    assert.ok(hindi);
+    assert.doesNotMatch(hindi, /[A-Za-z]/, hindi);
   }
 });

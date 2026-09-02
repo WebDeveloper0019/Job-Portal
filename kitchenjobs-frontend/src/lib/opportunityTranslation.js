@@ -86,6 +86,12 @@ const HINDI_LABELS = new Map([
   ["food preparation trainee", "भोजन तैयारी प्रशिक्षु"], ["kitchen stewarding trainee", "रसोई परिचारक प्रशिक्षु"],
 ]);
 
+
+
+
+
+
+
 const translateRolePhrase = (text) => {
   const replacements = [
     ["Executive Chef", "मुख्य शेफ"], ["Head Chef", "मुख्य शेफ"], ["Sous Chef", "सहायक मुख्य शेफ"],
@@ -102,7 +108,9 @@ const translateRolePhrase = (text) => {
 
 export const translateOpportunityText = (value, language) => {
   const text = String(value || "");
-  if (language !== "hi" || !text) return text;
+  if (!text) return text;
+
+  if (language !== "hi") return text;
   const normalized = text.trim().toLowerCase();
   if (HINDI_ROLE_NAMES.has(normalized)) return HINDI_ROLE_NAMES.get(normalized);
   if (HINDI_LABELS.has(normalized)) return HINDI_LABELS.get(normalized);
@@ -134,9 +142,13 @@ const HINDI_STATUS = new Map([
   ["monthly", "मासिक"], ["yearly", "वार्षिक"], ["daily", "दैनिक"], ["hourly", "प्रति घंटा"],
 ]);
 
+
+
 export const translateCandidateSystemText = (value, language) => {
   const text = String(value || "");
-  if (language !== "hi" || !text) return text;
+  if (!text) return text;
+
+  if (language !== "hi") return text;
   const exactStatus = HINDI_STATUS.get(text.trim().toLowerCase());
   if (exactStatus) return exactStatus;
   const exactMessages = new Map([

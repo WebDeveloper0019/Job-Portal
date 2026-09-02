@@ -42,6 +42,7 @@ import {
   getR2SignedUrl,
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
+import { isLiveLocale, liveLocales, normalizeLocale } from "../config/localeRegistry.js";
 
 const allowedProfileFields = [
   "headline",
@@ -81,6 +82,9 @@ const allowedSettingsFields = [
   "recruiterMessages",
   "aiProcessingConsent",
 ];
+
+const supportedCandidateUiLanguages = new Set(liveLocales);
+const normalizeCandidateUiLanguage = normalizeLocale;
 
 const sanitizeStringArray = (items, maxItems = 30) => {
   if (!Array.isArray(items)) return [];
@@ -508,6 +512,16 @@ const getOrCreateCandidate = async (userId) => {
     candidate = await candidate.populate("user", "name email phone role avatar consents isEmailVerified emailOtpVerified isPhoneVerified +avatarKey");
   }
 
+  const normalizedUiLanguage = normalizeCandidateUiLanguage(candidate.settings?.uiLanguage);
+  if (candidate.settings?.uiLanguage !== normalizedUiLanguage) {
+    await Candidate.updateOne(
+      { _id: candidate._id },
+      { $set: { "settings.uiLanguage": normalizedUiLanguage, "settings.uiLanguageConfirmationRequired": true } }
+    );
+    candidate.settings.uiLanguage = normalizedUiLanguage;
+    candidate.settings.uiLanguageConfirmationRequired = true;
+  }
+
   return candidate;
 };
 
@@ -780,6 +794,7 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
     try {
       const translatedCards = await translateOpportunityCards(
         [...jobRecommendations.jobs, ...internshipRecommendations.jobs].map((job) => ({
+          id: job.id || job._id,
           title: job.title,
           tags: job.matchReasons || [],
         })),
@@ -790,6 +805,8 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
           ...job,
           title: translatedCards[index]?.title || job.title,
           matchReasons: translatedCards[index]?.tags || job.matchReasons,
+          contentLanguage: translatedCards[index] ? requestedLanguage : "en",
+          translationFallback: !translatedCards[index],
         }));
         localizedInternships = internshipRecommendations.jobs.map((job, index) => {
           const translated = translatedCards[jobRecommendations.jobs.length + index];
@@ -797,6 +814,8 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
             ...job,
             title: translated?.title || job.title,
             matchReasons: translated?.tags || job.matchReasons,
+            contentLanguage: translated ? requestedLanguage : "en",
+            translationFallback: !translated,
           };
         });
       }
@@ -1156,6 +1175,17 @@ export const getCandidateAvatar = asyncHandler(async (req, res) => {
 
 export const updateCandidateSettings = asyncHandler(async (req, res) => {
   const settings = pickAllowedFields(req.body, allowedSettingsFields);
+  if (
+    settings.uiLanguage !== undefined &&
+    !isLiveLocale(settings.uiLanguage)
+  ) {
+    throw new ApiError(400, "Select either English or Hindi.");
+  }
+  if (settings.uiLanguage !== undefined) {
+    settings.uiLanguage = normalizeCandidateUiLanguage(settings.uiLanguage);
+    settings.uiLanguageConfirmationRequired = false;
+    settings.uiLanguageConfirmedAt = new Date();
+  }
   const updates = Object.fromEntries(Object.entries(settings).map(([key, value]) => [`settings.${key}`, value]));
   if (req.body.headline !== undefined) updates.headline = sanitizeText(req.body.headline, 140);
   const accountName = req.body.name !== undefined ? sanitizeName(req.body.name) : null;

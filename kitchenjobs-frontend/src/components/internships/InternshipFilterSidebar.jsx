@@ -9,11 +9,11 @@ import {
   POSTED_DATE_OPTIONS,
 } from "@/constants/jobFilters";
 import { INTERNSHIP_DURATION_OPTIONS } from "@/constants/internshipFilters";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const CheckboxGroup = ({ options, selected, onChange }) => {
-  const { language } = useCandidateLanguage();
+  const { language } = useLanguage();
   return (
   <div className="space-y-2.5">
     {options.map((option) => (
@@ -45,7 +45,7 @@ export function InternshipFilterContent({
   onChange,
   idPrefix = "internship-desktop",
 }) {
-  const { t, language } = useCandidateLanguage();
+  const { t, language } = useLanguage();
   const update = (key, value) => onChange({ ...filters, [key]: value });
 
   return (
@@ -102,7 +102,7 @@ export default function InternshipFilterSidebar({
   onChange,
   onClear,
 }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   return (
     <div className="rounded-[28px] border border-orange-100 bg-white p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">

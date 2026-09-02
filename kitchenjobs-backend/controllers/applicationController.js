@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Application from "../models/Application.js";
 import Candidate from "../models/Candidate.js";
+import { normalizeLocale } from "../config/localeRegistry.js";
 import Job from "../models/Job.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { normalizeCompanyLogo } from "../utils/companyLogo.js";
@@ -571,20 +572,22 @@ export const applyToJob = asyncHandler(async (req, res) => {
     });
   }
 
+  const candidateLocale = normalizeLocale(candidate.settings?.uiLanguage);
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   const jobUrl = clientUrl
-    ? `${clientUrl}/${job.jobType === "internship" ? "internships" : "jobs"}/${job.slug}`
+    ? `${clientUrl}/${candidateLocale}/${job.jobType === "internship" ? "internships" : "jobs"}/${job.slug}`
     : undefined;
 
   await sendEmailSafely(
     {
       to: candidate.user.email,
-      subject: `Application submitted: ${job.title}`,
+      subject: `${candidateLocale === "hi" ? "आवेदन जमा हो गया" : "Application submitted"}: ${job.title}`,
       html: applicationSubmittedEmail({
         name: candidate.user.name,
         jobTitle: job.title,
         companyName: job.company.name,
         jobUrl,
+        locale: candidateLocale,
       }),
       tags: [{ name: "category", value: "application_submitted" }],
     },
@@ -680,11 +683,12 @@ export const getMyApplications = asyncHandler(async (req, res) => {
     try {
       const cards = [
         ...formattedApplications.map((application) => ({
+          jobId: application.jobId,
           title: application.jobTitle,
           tags: [],
         })),
         ...(formattedUpcomingInterview
-          ? [{ title: formattedUpcomingInterview.jobTitle, tags: [] }]
+          ? [{ jobId: formattedUpcomingInterview.jobId, title: formattedUpcomingInterview.jobTitle, tags: [] }]
           : []),
       ];
       const translatedCards = await translateOpportunityCards(cards, requestedLanguage);
@@ -692,6 +696,8 @@ export const getMyApplications = asyncHandler(async (req, res) => {
         localizedApplications = formattedApplications.map((application, index) => ({
           ...application,
           jobTitle: translatedCards[index]?.title || application.jobTitle,
+          contentLanguage: translatedCards[index] ? requestedLanguage : "en",
+          translationFallback: !translatedCards[index],
         }));
         if (formattedUpcomingInterview) {
           localizedUpcomingInterview = {
@@ -699,6 +705,8 @@ export const getMyApplications = asyncHandler(async (req, res) => {
             jobTitle:
               translatedCards[formattedApplications.length]?.title ||
               formattedUpcomingInterview.jobTitle,
+            contentLanguage: translatedCards[formattedApplications.length] ? requestedLanguage : "en",
+            translationFallback: !translatedCards[formattedApplications.length],
           };
         }
       }

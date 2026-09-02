@@ -200,6 +200,8 @@ export const getMySavedJobs = asyncHandler(async (req, res) => {
       job: {
         ...item.job,
         title: translatedCards?.[index]?.title || item.job.title,
+        contentLanguage: translatedCards?.[index] ? requestedLanguage : "en",
+        translationFallback: isSupportedOpportunityLanguage(requestedLanguage) && !translatedCards?.[index],
         applied: Boolean(application),
         applicationId: application?._id || null,
         applicationStatus: application?.status || null,

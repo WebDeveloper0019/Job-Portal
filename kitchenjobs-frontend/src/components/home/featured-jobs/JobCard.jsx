@@ -8,11 +8,14 @@ import {
   IndianRupee,
   MapPin,
 } from "lucide-react";
+import { useLanguage } from "@/i18n/useLanguage";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function JobCard({ job }) {
+  const { language, localeHref, t } = useLanguage();
   return (
     <Link
-      href={`/jobs/${job.slug}`}
+      href={localeHref(`/jobs/${job.slug}`)}
       className="kj-card-interactive group relative flex h-full min-h-[300px] flex-col overflow-hidden p-5"
     >
       <div className="absolute -right-14 -top-14 h-32 w-32 rounded-full bg-orange-100/60 blur-2xl transition group-hover:bg-orange-200/70" />
@@ -29,7 +32,7 @@ export default function JobCard({ job }) {
                 {job.company}
               </p>
               <h3 className="kj-heading mt-1 text-lg leading-tight transition group-hover:text-orange-500">
-                {job.title}
+                {translateOpportunityText(job.title, language)}
               </h3>
             </div>
           </div>
@@ -37,25 +40,25 @@ export default function JobCard({ job }) {
           {job.featured && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-500">
               <BadgeCheck size={12} />
-              Featured
+              {t("featured")}
             </span>
           )}
         </div>
 
         <div className="grid gap-2.5 rounded-2xl border border-orange-100 bg-orange-50/30 p-4">
-          <Info icon={MapPin} value={job.location} />
-          <Info icon={BriefcaseBusiness} value={job.type} />
-          <Info icon={IndianRupee} value={job.salary} />
+          <Info icon={MapPin} value={translateOpportunityText(job.location, language)} />
+          <Info icon={BriefcaseBusiness} value={translateOpportunityText(job.type, language)} />
+          <Info icon={IndianRupee} value={translateOpportunityText(job.salary, language)} />
         </div>
 
         <div className="mt-auto flex items-center justify-between border-t border-orange-100 pt-4">
           <span className="body-font inline-flex items-center gap-1 text-xs text-gray-400">
             <Clock3 size={14} />
-            {job.posted}
+            {translateOpportunityText(job.posted, language)}
           </span>
 
           <span className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-orange-50 px-3 text-xs font-bold text-orange-500 transition group-hover:bg-orange-500 group-hover:text-white">
-            View job
+            {t("viewJob")}
             <ArrowRight size={14} />
           </span>
         </div>

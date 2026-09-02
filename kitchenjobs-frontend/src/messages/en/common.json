@@ -1,0 +1,8 @@
+{
+  "common": {
+    "language": "Language",
+    "english": "English",
+    "hindi": "हिन्दी",
+    "savedCount": "{count, plural, =0 {No saved jobs} one {One saved job} other {# saved jobs}}"
+  }
+}

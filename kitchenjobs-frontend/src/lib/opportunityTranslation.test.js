@@ -18,7 +18,6 @@ test("translates candidate roles and complete mega-menu labels", () => {
   assert.equal(translateOpportunityText("Food Safety Intern", "hi"), "खाद्य सुरक्षा प्रशिक्षु");
 });
 
-test("preserves values when English or Hinglish is selected", () => {
+test("preserves values when English is selected", () => {
   assert.equal(translateOpportunityText("Sous Chef", "en"), "Sous Chef");
-  assert.equal(translateOpportunityText("Sous Chef", "hinglish"), "Sous Chef");
 });

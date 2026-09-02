@@ -18,7 +18,6 @@ const containsPhrase = (text, phrase) => {
 
 const stemToken = (token) =>
   token
-    .replace(/(?:na|ne|ni|ta|te|ti|tha|the|thi)$/u, "")
     .replace(/(?:ना|ने|नी|ता|ते|ती|था|थे|थी)$/u, "");
 
 const containsStemmedPhrase = (text, phrase) => {
@@ -65,17 +64,17 @@ const ROLE_ALIASES = [
     "प्याज काटना", "प्याज़ काटना", "टमाटर काटना", "गाजर काटना", "गोभी काटना",
   ]],
   ["Poultry Cutter", [
-    "chicken cutting", "chicken cutter", "poultry cutting", "murga katna", "murgi katna",
+    "chicken cutting", "chicken cutter", "poultry cutting",
     "मुर्गी काटना", "मुर्गी काटने वाला", "मुर्गा काटना", "मुर्गा काटने वाला",
     "चिकन काटना", "चिकन काटने वाला", "मूजी काटने वाला", "मुजी काटने वाला",
   ]],
   ["Meat Cutter", [
-    "meat cutting", "meat cutter", "butcher work", "gosht katna", "maans katna",
+    "meat cutting", "meat cutter", "butcher work",
     "मीट काटना", "मीट काटने वाला", "मांस काटना", "मांस काटने वाला",
     "गोश्त काटना", "कसाई का काम",
   ]],
   ["Fish Cutter", [
-    "fish cutting", "fish cutter", "machli katna", "मछली काटना", "मछली काटने वाला",
+    "fish cutting", "fish cutter", "मछली काटना", "मछली काटने वाला",
     "फिश काटना", "फिश कटर",
   ]],
   ["Tandoor Chef", [
@@ -99,44 +98,44 @@ const ROLE_ALIASES = [
     "\u092c\u0947\u0915\u0930\u0940 \u0915\u093e \u0915\u093e\u092e", "\u092a\u0947\u0938\u094d\u091f\u094d\u0930\u0940",
   ]],
   ["Chinese Fast Food Cook", [
-    "chinese fast food", "chinese cook", "chowmein aur manchurian",
+    "chinese fast food", "chinese cook", "chowmein", "manchurian",
     "\u091a\u093e\u0907\u0928\u0940\u0938", "\u091a\u093e\u0907\u0928\u0940\u091c",
     "\u091a\u093e\u0907\u0928\u0940\u091c\u093c", "\u091a\u093e\u0907\u0928\u0940\u0938 \u092c\u0928\u093e\u0924\u093e",
     "\u091a\u093e\u0907\u0928\u0940\u091c \u092c\u0928\u093e\u0924\u093e", "\u091a\u093e\u0907\u0928\u0940\u091c\u093c \u0915\u0941\u0915",
   ]],
-  ["Dishwasher", ["bartan dhona", "bartan dhota", "plate dhona", "pot wash", "utensil wash", "बर्तन धोना", "बर्तन धोता", "प्लेट धोना"]],
-  ["Kitchen Cleaner", ["kitchen safai", "rasoi safai", "floor safai", "cleaning ka kaam", "किचन सफाई", "रसोई सफाई"]],
-  ["Kitchen Helper", ["kitchen help", "chef ki help", "sabki help", "helper ka kaam", "किचन हेल्पर", "शेफ की मदद"]],
-  ["Tandoor Chef", ["tandoor", "roti banana", "roti banata", "roti banata hoon", "naan banana", "roti lagana", "तंदूर", "रोटी बनाना", "रोटी बनाता", "रोटी बनाता हूं", "नान बनाना"]],
-  ["Cook", ["khana banana", "cooking ka kaam", "rasoiya", "bawarchi", "खाना बनाना", "रसोइया", "बावर्ची"]],
-  ["Packing Staff", ["khana pack", "food packing", "packet banana", "पैकिंग", "खाना पैक"]],
-  ["Waiter", ["khana serve", "table service", "customer ko khana", "guest service", "वेटर", "खाना परोसना"]],
-  ["Steward", ["steward", "table lagana", "service staff", "स्टेवर्ड", "टेबल लगाना"]],
-  ["Bakery Chef", ["cake banana", "bread banana", "bakery ka kaam", "केक बनाना", "ब्रेड बनाना", "बेकरी"]],
-  ["Vegetable Cutter", ["sabzi katna", "vegetable cutting", "सब्जी काटना"]],
-  ["Store Keeper", ["stock sambhalna", "saman ka hisab", "store ka kaam", "स्टॉक संभालना", "सामान का हिसाब"]],
-  ["Housekeeping Staff", ["room safai", "hotel room clean", "housekeeping", "कमरे की सफाई", "हाउसकीपिंग"]],
-  ["Barista", ["coffee banana", "coffee machine", "कॉफी बनाना"]],
-  ["Bartender", ["bar ka kaam", "drink banana", "बार का काम"]],
-  ["Momos Maker", ["momos maker", "momo maker", "momos banana", "momo banana", "मोमोज बनाना", "मोमोज़ बनाना", "मोमो बनाना"]],
-  ["Chinese Fast Food Cook", ["chinese fast food", "chinese cook", "chowmein aur manchurian", "चाइनीज फास्ट फूड", "चाइनीज़ कुक"]],
-  ["Chowmein Maker", ["chowmein banana", "chow mein", "noodles banana", "चाउमीन बनाना", "नूडल्स बनाना"]],
-  ["Chaat Maker", ["chaat banana", "chaat banata", "chaat aur golgappe", "chaat wala", "चाट बनाना", "चाट बनाता", "चाट और गोलगप्पे", "चाट वाला"]],
+  ["Dishwasher", ["pot wash", "utensil wash", "बर्तन धोना", "बर्तन धोता", "प्लेट धोना"]],
+  ["Kitchen Cleaner", ["kitchen cleaning", "floor cleaning", "किचन सफाई", "रसोई सफाई"]],
+  ["Kitchen Helper", ["kitchen helper", "help the chef", "किचन हेल्पर", "शेफ की मदद"]],
+  ["Tandoor Chef", ["tandoor", "तंदूर", "रोटी बनाना", "रोटी बनाता", "रोटी बनाता हूं", "नान बनाना"]],
+  ["Cook", ["cooking", "cook food", "खाना बनाना", "रसोइया", "बावर्ची"]],
+  ["Packing Staff", ["food packing", "पैकिंग", "खाना पैक"]],
+  ["Waiter", ["table service", "guest service", "वेटर", "खाना परोसना"]],
+  ["Steward", ["steward", "service staff", "स्टेवर्ड", "टेबल लगाना"]],
+  ["Bakery Chef", ["cake making", "bread making", "bakery work", "केक बनाना", "ब्रेड बनाना", "बेकरी"]],
+  ["Vegetable Cutter", ["vegetable cutting", "सब्जी काटना"]],
+  ["Store Keeper", ["stock management", "store work", "स्टॉक संभालना", "सामान का हिसाब"]],
+  ["Housekeeping Staff", ["room cleaning", "hotel room cleaning", "housekeeping", "कमरे की सफाई", "हाउसकीपिंग"]],
+  ["Barista", ["coffee making", "coffee machine", "कॉफी बनाना"]],
+  ["Bartender", ["bar work", "making drinks", "बार का काम"]],
+  ["Momos Maker", ["momos maker", "momo maker", "मोमोज बनाना", "मोमोज़ बनाना", "मोमो बनाना"]],
+  ["Chinese Fast Food Cook", ["chinese fast food", "chinese cook", "chowmein", "manchurian", "चाइनीज फास्ट फूड", "चाइनीज़ कुक"]],
+  ["Chowmein Maker", ["chow mein", "noodles", "चाउमीन बनाना", "नूडल्स बनाना"]],
+  ["Chaat Maker", ["chaat", "golgappe", "चाट बनाना", "चाट बनाता", "चाट और गोलगप्पे", "चाट वाला"]],
   ["Pani Puri Maker", ["pani puri", "golgappa", "gol gappe", "पानी पूरी", "गोलगप्पे"]],
-  ["Dosa Maker", ["dosa banana", "dosa master", "डोसा बनाना", "डोसा मास्टर"]],
-  ["South Indian Cook", ["south indian cook", "idli dosa", "sambar banana", "साउथ इंडियन कुक", "इडली डोसा"]],
-  ["Paratha Maker", ["paratha banana", "paratha master", "पराठा बनाना"]],
-  ["Roll Maker", ["roll banana", "kathi roll", "रोल बनाना", "काठी रोल"]],
-  ["Shawarma Maker", ["shawarma banana", "shawarma maker", "शावरमा बनाना"]],
-  ["Burger Maker", ["burger banana", "burger maker", "बर्गर बनाना"]],
-  ["Sandwich Maker", ["sandwich banana", "sandwich maker", "सैंडविच बनाना"]],
-  ["Pizza Maker", ["pizza banana", "pizza maker", "पिज़्ज़ा बनाना"]],
-  ["Tea Maker", ["chai banana", "tea maker", "chai wala", "चाय बनाना", "चाय वाला"]],
-  ["Juice Maker", ["juice banana", "juice maker", "juice wala", "जूस बनाना", "जूस वाला"]],
-  ["Street Food Cook", ["street food", "thele par khana", "rehdi ka kaam", "स्ट्रीट फूड", "ठेले पर खाना", "रेहड़ी"]],
-  ["Food Cart Cook", ["food cart", "thela chalata", "food van", "फूड कार्ट", "ठेला चलाता"]],
-  ["Dhaba Cook", ["dhaba cook", "dhabe mein khana", "ढाबा कुक", "ढाबे में खाना"]],
-  ["Sweet Maker", ["mithai banana", "sweet maker", "मिठाई बनाना", "हलवाई"]],
+  ["Dosa Maker", ["dosa", "dosa maker", "डोसा बनाना", "डोसा मास्टर"]],
+  ["South Indian Cook", ["south indian cook", "idli dosa", "sambar", "साउथ इंडियन कुक", "इडली डोसा"]],
+  ["Paratha Maker", ["paratha maker", "पराठा बनाना"]],
+  ["Roll Maker", ["roll maker", "kathi roll", "रोल बनाना", "काठी रोल"]],
+  ["Shawarma Maker", ["shawarma maker", "शावरमा बनाना"]],
+  ["Burger Maker", ["burger maker", "बर्गर बनाना"]],
+  ["Sandwich Maker", ["sandwich maker", "सैंडविच बनाना"]],
+  ["Pizza Maker", ["pizza maker", "पिज़्ज़ा बनाना"]],
+  ["Tea Maker", ["tea maker", "चाय बनाना", "चाय वाला"]],
+  ["Juice Maker", ["juice maker", "जूस बनाना", "जूस वाला"]],
+  ["Street Food Cook", ["street food", "स्ट्रीट फूड", "ठेले पर खाना", "रेहड़ी"]],
+  ["Food Cart Cook", ["food cart", "food van", "फूड कार्ट", "ठेला चलाता"]],
+  ["Dhaba Cook", ["dhaba cook", "ढाबा कुक", "ढाबे में खाना"]],
+  ["Sweet Maker", ["sweet maker", "मिठाई बनाना", "हलवाई"]],
 ];
 
 const SKILL_ALIASES = [
@@ -158,27 +157,27 @@ const SKILL_ALIASES = [
     "chinese", "chowmein", "noodles", "manchurian",
     "\u091a\u093e\u0907\u0928\u0940\u0938", "\u091a\u093e\u0907\u0928\u0940\u091c", "\u091a\u093e\u0907\u0928\u0940\u091c\u093c",
   ]],
-  ["Dishwashing", ["bartan", "plate dhona", "dish wash", "बर्तन", "प्लेट धोना"]],
-  ["Kitchen Cleaning", ["kitchen safai", "rasoi safai", "किचन सफाई", "रसोई सफाई"]],
-  ["Vegetable Cutting", ["sabzi katna", "vegetable cutting", "सब्जी काटना"]],
-  ["Food Preparation", ["food preparation", "khana taiyar", "prep work", "खाना तैयार"]],
-  ["Tandoor", ["tandoor", "roti banana", "naan banana", "तंदूर", "रोटी बनाना"]],
-  ["Indian Cooking", ["indian cooking", "khana banana", "dal sabzi", "भारतीय खाना", "दाल सब्जी"]],
+  ["Dishwashing", ["dish wash", "बर्तन", "प्लेट धोना"]],
+  ["Kitchen Cleaning", ["kitchen cleaning", "किचन सफाई", "रसोई सफाई"]],
+  ["Vegetable Cutting", ["vegetable cutting", "सब्जी काटना"]],
+  ["Food Preparation", ["food preparation", "prep work", "खाना तैयार"]],
+  ["Tandoor", ["tandoor", "तंदूर", "रोटी बनाना"]],
+  ["Indian Cooking", ["indian cooking", "भारतीय खाना", "दाल सब्जी"]],
   ["Bakery", ["bakery", "cake", "bread", "बेकरी", "केक", "ब्रेड"]],
-  ["Packing", ["packing", "khana pack", "पैकिंग", "खाना पैक"]],
-  ["Guest Service", ["guest service", "customer service", "khana serve", "गेस्ट सर्विस", "खाना परोसना"]],
-  ["Inventory", ["inventory", "stock", "saman ka hisab", "स्टॉक", "सामान का हिसाब"]],
+  ["Packing", ["packing", "पैकिंग", "खाना पैक"]],
+  ["Guest Service", ["guest service", "customer service", "गेस्ट सर्विस", "खाना परोसना"]],
+  ["Inventory", ["inventory", "stock", "स्टॉक", "सामान का हिसाब"]],
   ["Momos Making", ["momos", "momo", "मोमोज", "मोमो"]],
   ["Chinese Fast Food", ["chowmein", "noodles", "manchurian", "chinese fast food", "चाउमीन", "नूडल्स", "मंचूरियन"]],
   ["Chaat Preparation", ["chaat", "golgappa", "pani puri", "चाट", "गोलगप्पे", "पानी पूरी"]],
   ["Dosa Making", ["dosa", "idli", "sambar", "डोसा", "इडली", "सांभर"]],
-  ["Tea Preparation", ["chai", "tea", "चाय"]],
+  ["Tea Preparation", ["tea", "चाय"]],
   ["Juice Preparation", ["juice", "shake", "जूस", "शेक"]],
-  ["Street Food Preparation", ["street food", "thela", "rehdi", "स्ट्रीट फूड", "ठेला", "रेहड़ी"]],
+  ["Street Food Preparation", ["street food", "स्ट्रीट फूड", "ठेला", "रेहड़ी"]],
 ];
 
 const CITY_ALIASES = [
-  ["Delhi", ["delhi", "dilli", "दिल्ली"]],
+  ["Delhi", ["delhi", "दिल्ली"]],
   ["Gurgaon", ["gurugram", "gurgaon", "गुरुग्राम", "गुड़गांव"]],
   ["Gurugram", ["gurugram", "gurgaon", "गुरुग्राम", "गुड़गांव"]],
   ["Noida", ["noida", "नोएडा"]],
@@ -266,16 +265,16 @@ const findPhoneticLocation = (text, options = []) => {
 };
 
 const NUMBER_WORDS = new Map([
-  ["ek", 1], ["one", 1], ["एक", 1],
-  ["do", 2], ["two", 2], ["दो", 2],
-  ["teen", 3], ["three", 3], ["तीन", 3],
-  ["char", 4], ["chaar", 4], ["four", 4], ["चार", 4],
-  ["panch", 5], ["paanch", 5], ["five", 5], ["पांच", 5],
-  ["chhe", 6], ["six", 6], ["छह", 6],
-  ["saat", 7], ["seven", 7], ["सात", 7],
-  ["aath", 8], ["eight", 8], ["आठ", 8],
-  ["nau", 9], ["nine", 9], ["नौ", 9],
-  ["das", 10], ["ten", 10], ["दस", 10],
+  ["one", 1], ["एक", 1],
+  ["two", 2], ["दो", 2],
+  ["three", 3], ["तीन", 3],
+  ["four", 4], ["चार", 4],
+  ["five", 5], ["पांच", 5],
+  ["six", 6], ["छह", 6],
+  ["seven", 7], ["सात", 7],
+  ["eight", 8], ["आठ", 8],
+  ["nine", 9], ["नौ", 9],
+  ["ten", 10], ["दस", 10],
 ]);
 
 const findCanonicalOption = (text, options = []) => {
@@ -312,13 +311,13 @@ const findAlias = (text, aliases, availableOptions = []) => {
 };
 
 const extractExperience = (text) => {
-  if (["fresher", "naya hoon", "new candidate", "फ्रेशर", "नया हूँ"].some((phrase) => containsPhrase(text, phrase))) {
+  if (["fresher", "new candidate", "फ्रेशर", "नया हूँ"].some((phrase) => containsPhrase(text, phrase))) {
     return "Fresher";
   }
-  const digitMatch = text.match(/(\d{1,2})\s*(?:saal|sal|year|years|साल|वर्ष)/u);
+  const digitMatch = text.match(/(\d{1,2})\s*(?:year|years|साल|वर्ष)/u);
   if (digitMatch) return `${Math.min(Number(digitMatch[1]), 100)} Years`;
   for (const [word, value] of NUMBER_WORDS) {
-    if (containsPhrase(text, `${word} saal`) || containsPhrase(text, `${word} year`) || containsPhrase(text, `${word} साल`)) {
+    if (containsPhrase(text, `${word} year`) || containsPhrase(text, `${word} साल`)) {
       return `${value} Years`;
     }
   }
@@ -326,17 +325,17 @@ const extractExperience = (text) => {
 };
 
 const SALARY_NUMBER_WORDS = new Map([
-  ["fifteen", 15], ["pandrah", 15], ["पंद्रह", 15],
-  ["twenty", 20], ["bees", 20], ["bis", 20], ["बीस", 20],
-  ["twenty five", 25], ["pachis", 25], ["pachees", 25], ["पच्चीस", 25],
-  ["thirty", 30], ["tees", 30], ["tis", 30], ["तीस", 30],
-  ["thirty five", 35], ["paintis", 35], ["पैंतीस", 35],
-  ["forty", 40], ["chalis", 40], ["चालीस", 40],
-  ["fifty", 50], ["pachas", 50], ["पचास", 50],
-  ["sixty", 60], ["saath", 60], ["साठ", 60],
-  ["seventy", 70], ["sattar", 70], ["सत्तर", 70],
-  ["eighty", 80], ["assi", 80], ["अस्सी", 80],
-  ["ninety", 90], ["nabbe", 90], ["नब्बे", 90],
+  ["fifteen", 15], ["पंद्रह", 15],
+  ["twenty", 20], ["बीस", 20],
+  ["twenty five", 25], ["पच्चीस", 25],
+  ["thirty", 30], ["तीस", 30],
+  ["thirty five", 35], ["पैंतीस", 35],
+  ["forty", 40], ["चालीस", 40],
+  ["fifty", 50], ["पचास", 50],
+  ["sixty", 60], ["साठ", 60],
+  ["seventy", 70], ["सत्तर", 70],
+  ["eighty", 80], ["अस्सी", 80],
+  ["ninety", 90], ["नब्बे", 90],
 ]);
 
 const replaceSalaryNumberWords = (text) => {
@@ -349,20 +348,20 @@ const replaceSalaryNumberWords = (text) => {
 
 const extractSalary = (text) => {
   const normalizedText = replaceSalaryNumberWords(text);
-  const matches = [...normalizedText.matchAll(/(\d+(?:\.\d+)?)\s*(hazar|hazaar|thousand|हजार|lakh|lac|lpa|लाख)?/gu)];
+  const matches = [...normalizedText.matchAll(/(\d+(?:\.\d+)?)\s*(thousand|हजार|lpa|लाख)?/gu)];
   if (!matches.length) return undefined;
-  const hasThousandContext = matches.some((match) => ["hazar", "hazaar", "thousand", "हजार"].includes(match[2] || ""));
+  const hasThousandContext = matches.some((match) => ["thousand", "हजार"].includes(match[2] || ""));
   const hasFullAmount = matches.some((match) => Number(match[1]) >= 5000);
   const amounts = matches.map((match) => {
     let amount = Number(match[1]);
     const unit = match[2] || "";
-    if (["hazar", "hazaar", "thousand", "हजार"].includes(unit)) amount *= 1000;
-    else if (["lakh", "lac", "lpa", "लाख"].includes(unit)) amount *= 100000;
+    if (["thousand", "हजार"].includes(unit)) amount *= 1000;
+    else if (["lpa", "लाख"].includes(unit)) amount *= 100000;
     else if (matches.length >= 2 && amount >= 5 && amount < 1000 && (hasThousandContext || hasFullAmount)) amount *= 1000;
     return amount;
   }).filter((amount) => amount >= 5000 && amount <= 12000000);
   if (!amounts.length) return undefined;
-  const yearly = matches.some((match) => ["lakh", "lac", "lpa", "लाख"].includes(match[2] || "")) || /year|annual|saal|साल/u.test(text);
+  const yearly = matches.some((match) => ["lpa", "लाख"].includes(match[2] || "")) || /year|annual|साल/u.test(text);
   const minimum = amounts[0];
   const maximum = amounts.length > 1 ? amounts[1] : yearly ? minimum * 1.15 : minimum + 5000;
   return {
@@ -379,7 +378,7 @@ const TASK_ROLE_RULES = [
     role: "Vegetable Cutter",
     skills: ["Vegetable Cutting", "Food Preparation"],
     phrases: [
-      "cut vegetables", "vegetable cutting", "sabzi katna", "सब्जी काटना", "सब्जी काटने वाला",
+      "cut vegetables", "vegetable cutting", "सब्जी काटना", "सब्जी काटने वाला",
       "मूली काटना", "मूली काटने वाला", "आलू काटना", "आलू काटने वाला",
       "प्याज काटना", "प्याज़ काटना", "टमाटर काटना", "गाजर काटना", "गोभी काटना",
     ],
@@ -388,7 +387,7 @@ const TASK_ROLE_RULES = [
     role: "Poultry Cutter",
     skills: ["Meat Cutting", "Poultry Preparation"],
     phrases: [
-      "cut chicken", "chicken cutting", "poultry cutting", "murga katna", "murgi katna",
+      "cut chicken", "chicken cutting", "poultry cutting",
       "मुर्गी काटना", "मुर्गी काटने वाला", "मुर्गा काटना", "चिकन काटना",
       "चिकन काटने वाला", "मूजी काटने वाला", "मुजी काटने वाला",
     ],
@@ -397,7 +396,7 @@ const TASK_ROLE_RULES = [
     role: "Meat Cutter",
     skills: ["Meat Cutting"],
     phrases: [
-      "cut meat", "meat cutting", "butcher work", "gosht katna", "maans katna",
+      "cut meat", "meat cutting", "butcher work",
       "मीट काटना", "मीट काटने वाला", "मांस काटना", "गोश्त काटना", "कसाई का काम",
     ],
   },
@@ -405,7 +404,7 @@ const TASK_ROLE_RULES = [
     role: "Fish Cutter",
     skills: ["Fish Cutting", "Seafood Preparation"],
     phrases: [
-      "cut fish", "fish cutting", "machli katna", "मछली काटना", "मछली काटने वाला",
+      "cut fish", "fish cutting", "मछली काटना", "मछली काटने वाला",
       "फिश काटना",
     ],
   },
@@ -413,47 +412,42 @@ const TASK_ROLE_RULES = [
     role: "Dishwasher",
     skills: ["Dishwashing"],
     phrases: [
-      "wash utensils", "washing plates", "bartan dhona", "bartan dhota",
-      "बर्तन धोना", "बर्तन धोता", "भांडी धुणे", "বাসন ধোয়া", "பாத்திரம் கழுவ",
+      "wash utensils", "washing plates", "बर्तन धोना", "बर्तन धोता",
     ],
   },
   {
     role: "Kitchen Cleaner",
     skills: ["Kitchen Cleaning", "Hygiene"],
     phrases: [
-      "clean kitchen", "floor cleaning", "kitchen safai", "safai karta",
-      "किचन की सफाई", "सफाई करता", "स्वच्छता", "साफसफाई", "রান্নাঘর পরিষ্কার", "சமையலறை சுத்தம்",
+      "clean kitchen", "floor cleaning", "किचन की सफाई", "सफाई करता", "स्वच्छता", "साफसफाई",
     ],
   },
   {
     role: "Kitchen Helper",
     skills: ["Food Preparation", "Vegetable Cutting"],
     phrases: [
-      "help the chef", "kitchen help", "chef ki help", "sabzi katna",
-      "शेफ की मदद", "सब्जी काटना", "स्वयंपाकघरात मदत", "সবজি কাটা", "சமையலறை உதவி",
+      "help the chef", "kitchen help", "शेफ की मदद", "सब्जी काटना",
     ],
   },
   {
     role: "Cook",
     skills: ["Food Preparation", "Indian Cooking"],
     phrases: [
-      "cook food", "make food", "khana banana", "cooking karta",
-      "खाना बनाना", "खाना बनाता", "स्वयंपाक करतो", "রান্না করি", "சமையல் செய்கிறேன்",
+      "cook food", "make food", "खाना बनाना", "खाना बनाता",
     ],
   },
   {
     role: "Waiter",
     skills: ["Guest Service"],
     phrases: [
-      "serve food", "serve customers", "khana serve", "customer ko khana",
-      "खाना परोसना", "ग्राहक को खाना", "जेवण वाढणे", "খাবার পরিবেশন", "உணவு பரிமாற",
+      "serve food", "serve customers", "खाना परोसना", "ग्राहक को खाना",
     ],
   },
   {
     role: "Food Packing Staff",
     skills: ["Packing"],
     phrases: [
-      "pack food", "food packing", "khana pack", "खाना पैक", "पॅकिंग", "খাবার প্যাকিং", "உணவு பேக்கிங்",
+      "pack food", "food packing", "खाना पैक",
     ],
   },
 ];
@@ -539,11 +533,11 @@ export function parseCandidateVoice({
   ]);
   const experience = extractExperience(text);
   const salary = extractSalary(text);
-  const immediate = ["immediate", "turant", "abhi", "कल से", "तुरंत", "अभी"].some((phrase) => containsPhrase(text, phrase));
-  const willingToRelocate = ["relocate", "dusre shehar", "bahar ja", "दूसरे शहर", "बाहर जा"].some((phrase) => containsPhrase(text, phrase));
-  const openToLiveIn = ["live in", "rehne wali job", "accommodation", "रहने वाली नौकरी", "रहना मिलेगा"].some((phrase) => containsPhrase(text, phrase));
-  const noResume = ["no resume", "resume nahi", "cv nahi", "रिज्यूमे नहीं", "सीवी नहीं"].some((phrase) => containsPhrase(text, phrase));
-  const hasResume = !noResume && ["resume hai", "cv hai", "रिज्यूमे है", "सीवी है"].some((phrase) => containsPhrase(text, phrase));
+  const immediate = ["immediate", "start now", "कल से", "तुरंत", "अभी"].some((phrase) => containsPhrase(text, phrase));
+  const willingToRelocate = ["relocate", "another city", "दूसरे शहर", "बाहर जा"].some((phrase) => containsPhrase(text, phrase));
+  const openToLiveIn = ["live in", "accommodation", "रहने वाली नौकरी", "रहना मिलेगा"].some((phrase) => containsPhrase(text, phrase));
+  const noResume = ["no resume", "no cv", "रिज्यूमे नहीं", "सीवी नहीं"].some((phrase) => containsPhrase(text, phrase));
+  const hasResume = !noResume && ["have resume", "have cv", "रिज्यूमे है", "सीवी है"].some((phrase) => containsPhrase(text, phrase));
 
   const patch = {
     ...(role ? { preferredRole: role, currentRole: role } : {}),
@@ -574,12 +568,12 @@ export function parseCandidateVoice({
 }
 
 const YES_PHRASES = [
-  "yes", "yeah", "correct", "right", "save", "haan", "han", "ha ji",
-  "हाँ", "हां", "सही", "हो", "होय", "হ্যাঁ", "ஆம்", "சரி",
+  "yes", "yeah", "correct", "right", "save",
+  "हाँ", "हां", "सही",
 ];
 const NO_PHRASES = [
-  "no", "wrong", "change", "again", "nahi", "nahin", "galat",
-  "नहीं", "नही", "गलत", "नको", "না", "இல்லை", "தவறு",
+  "no", "wrong", "change", "again",
+  "नहीं", "नही", "गलत",
 ];
 
 export function parseVoiceConfirmation(transcript = "") {

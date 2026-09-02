@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { InternshipFilterContent } from "./InternshipFilterSidebar";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function InternshipMobileFilterDrawer({
   open,
@@ -24,7 +24,7 @@ export default function InternshipMobileFilterDrawer({
 }
 
 function Drawer({ filters, onClose, onApply, onClear }) {
-  const { t } = useCandidateLanguage();
+  const { t } = useLanguage();
   const [draft, setDraft] = useState(filters);
 
   useEffect(() => {

@@ -17,10 +17,10 @@ test("localized job location filters rewrite to the listing page", () => {
 test("localized job category and combined filters preserve the complete pretty path", () => {
   assert.deepEqual(
     resolveLocalizedOpportunityRoute(
-      "/hinglish/jobs/all-jobs/in-delhi/departments-kitchen-operations"
+      "/hi/jobs/all-jobs/in-delhi/departments-kitchen-operations"
     ),
     {
-      locale: "hinglish",
+      locale: "hi",
       pathname: "/jobs",
       prettyPath:
         "/jobs/all-jobs/in-delhi/departments-kitchen-operations",

@@ -25,7 +25,7 @@ function AdminShell({ children }) {
       <div className="min-w-0 flex-1 transition-all duration-300 ease-in-out">
         {/* <AppHeader /> */}
 
-        <main className="mx-auto w-full max-w-[1536px] min-w-0 p-4 md:p-6">
+        <main className="mx-auto w-full max-w-[1536px] min-w-0 p-3 sm:p-4 md:p-6">
           {children}
         </main>
       </div>

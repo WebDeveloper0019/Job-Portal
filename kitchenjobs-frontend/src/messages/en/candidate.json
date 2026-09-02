@@ -1,0 +1,9 @@
+{
+  "candidate": {
+    "profile": {
+      "title": "My profile",
+      "continue": "Continue profile",
+      "completion": "{percent, number}% complete"
+    }
+  }
+}

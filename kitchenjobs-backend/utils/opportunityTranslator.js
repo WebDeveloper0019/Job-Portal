@@ -2,6 +2,8 @@ import crypto from "crypto";
 import axios from "axios";
 import { z } from "zod";
 import { getCache, setCache } from "./cache.js";
+import OpportunityTranslation from "../models/OpportunityTranslation.js";
+import { isLiveLocale, localeRegistry, defaultLocale } from "../config/localeRegistry.js";
 
 const MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{1,80}$/;
 const memoryCache = new Map();
@@ -9,19 +11,12 @@ const inFlightTranslations = new Map();
 
 // Add future public-content languages here. Stored recruiter and candidate data
 // always remains in its original language; this registry only controls display copies.
-const languageRegistry = Object.freeze({
-  hi: {
-    label: "Hindi",
-    instruction: "simple, natural Hindi in Devanagari for Indian job seekers",
-  },
-  hinglish: {
-    label: "Hinglish",
-    instruction: "simple Hinglish written in Latin script for Indian job seekers",
-  },
-});
+const languageRegistry = Object.fromEntries(Object.entries(localeRegistry)
+  .filter(([locale, config]) => locale !== defaultLocale && config.status === "live")
+  .map(([locale, config]) => [locale, { label: config.nativeLabel, instruction: `simple, natural ${config.nativeLabel} (${config.tag}) in its native script for job seekers` }]));
 
 export const isSupportedOpportunityLanguage = (language) =>
-  Boolean(languageRegistry[String(language || "").toLowerCase()]);
+  isLiveLocale(language) && String(language || "").toLowerCase() !== "en";
 
 const translationSchema = {
   type: "OBJECT",
@@ -79,7 +74,7 @@ const translatedContentSchema = z
   })
   .strict();
 
-const sourceContent = (job, screeningQuestions = []) => ({
+export const buildOpportunityTranslationSource = (job, screeningQuestions = []) => ({
   title: String(job.title || ""),
   description: String(job.description || ""),
   responsibilities: job.responsibilities || [],
@@ -88,14 +83,14 @@ const sourceContent = (job, screeningQuestions = []) => ({
   skills: job.skills || [],
   learningOutcomes: job.internshipDetails?.learningOutcomes || [],
   aboutCompany: String(job.company?.description || ""),
-  hiringTimeline: "Recruiter usually responds within 3-5 working days.",
+  hiringTimeline: String(job.hiringTimeline || ""),
   screeningQuestions: screeningQuestions.map((item) => ({
     question: String(item?.question || ""),
     options: Array.isArray(item?.options) ? item.options : [],
   })),
 });
 
-const contentHash = (content) =>
+export const getOpportunityContentHash = (content) =>
   crypto.createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 24);
 
 const parseProviderResponse = (response) => {
@@ -112,7 +107,21 @@ const parseProviderResponse = (response) => {
   }
 };
 
-export const translateOpportunityContent = async (
+const protectedTokens = (text) => String(text).match(/https?:\/\/[^\s<>]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d+(?:[.,:/-]\d+)*/gi) || [];
+
+export function validateTranslatedFacts(source, translated, names = []) {
+  const check = (original, result) => {
+    if (Array.isArray(original)) return Array.isArray(result) && original.length === result.length && original.every((item, index) => check(item, result[index]));
+    if (original && typeof original === "object") return result && Object.keys(original).every((key) => check(original[key], result[key]));
+    if (typeof result !== "string" || Boolean(String(original).trim()) !== Boolean(result.trim())) return false;
+    const before = protectedTokens(original).sort();
+    const after = protectedTokens(result).sort();
+    return JSON.stringify(before) === JSON.stringify(after) && names.filter((name) => name && String(original).includes(name)).every((name) => result.includes(name));
+  };
+  return check(source, translated);
+}
+
+export const generateOpportunityTranslation = async (
   job,
   language,
   screeningQuestions = []
@@ -120,11 +129,11 @@ export const translateOpportunityContent = async (
   const languageConfig = languageRegistry[language];
   if (!languageConfig || !process.env.GEMINI_API_KEY) return null;
 
-  const source = sourceContent(job, screeningQuestions);
-  const cacheKey = `opportunity-translation:${language}:${job._id}:${contentHash(source)}`;
+  const source = buildOpportunityTranslationSource(job, screeningQuestions);
+  const cacheKey = `opportunity-translation:v2:${language}:${job._id}:${getOpportunityContentHash(source)}`;
   if (memoryCache.has(cacheKey)) return memoryCache.get(cacheKey);
   const cached = await getCache(cacheKey).catch(() => null);
-  if (cached) {
+  if (cached && validateTranslatedFacts(source, cached, [job.company?.name])) {
     memoryCache.set(cacheKey, cached);
     return cached;
   }
@@ -170,7 +179,7 @@ export const translateOpportunityContent = async (
     }
   ).then(async (response) => {
     const translated = parseProviderResponse(response);
-    if (!translated) return null;
+    if (!translated || !validateTranslatedFacts(source, translated, [job.company?.name])) return null;
     if (memoryCache.size >= 250) memoryCache.delete(memoryCache.keys().next().value);
     memoryCache.set(cacheKey, translated);
     await setCache(cacheKey, translated, 60 * 60 * 24 * 30).catch(() => false);
@@ -183,82 +192,31 @@ export const translateOpportunityContent = async (
   return request;
 };
 
-const cardTranslationSchema = {
-  type: "ARRAY",
-  maxItems: 20,
-  items: {
-    type: "OBJECT",
-    properties: {
-      title: { type: "STRING" },
-      tags: { type: "ARRAY", items: { type: "STRING" }, maxItems: 10 },
-    },
-    required: ["title", "tags"],
-  },
+export const usableStoredContent = (record) => {
+  if (!record) return null;
+  if (["generated", "reviewed", "outdated", "failed"].includes(record.status) && record.content) return record.content;
+  return record.previousContent || null;
 };
 
-const translatedCardsSchema = z.array(z.object({
-  title: z.string().max(300),
-  tags: z.array(z.string().max(160)).max(10),
-}).strict()).max(20);
+export const translateOpportunityContent = async (job, language) => {
+  if (!isSupportedOpportunityLanguage(language) || !job?._id) return null;
+  const record = await OpportunityTranslation.findOne({ job: job._id, locale: language }).lean();
+  const content = usableStoredContent(record);
+  if (!content) return null;
+  const currentHash = getOpportunityContentHash(buildOpportunityTranslationSource(job, job.screeningQuestions || []));
+  return { ...content, translationStatus: record.contentSourceHash === currentHash ? record.status : "outdated" };
+};
 
 export const translateOpportunityCards = async (cards, language) => {
-  const languageConfig = languageRegistry[language];
-  if (!languageConfig || !process.env.GEMINI_API_KEY) return null;
+  if (!isSupportedOpportunityLanguage(language)) return null;
   if (!Array.isArray(cards) || cards.length === 0) return [];
-
-  const source = cards.slice(0, 20).map((card) => ({
-    title: String(card.title || ""),
-    tags: Array.isArray(card.tags) ? card.tags.slice(0, 10) : [],
-  }));
-  const cacheKey = `opportunity-card-translation:${language}:${contentHash(source)}`;
-  if (memoryCache.has(cacheKey)) return memoryCache.get(cacheKey);
-  const cached = await getCache(cacheKey).catch(() => null);
-  if (cached) {
-    memoryCache.set(cacheKey, cached);
-    return cached;
-  }
-  if (inFlightTranslations.has(cacheKey)) return inFlightTranslations.get(cacheKey);
-
-  const configuredModel = process.env.GEMINI_TRANSLATION_MODEL || "gemini-3.5-flash";
-  const model = MODEL_PATTERN.test(configuredModel) ? configuredModel : "gemini-3.5-flash";
-  const request = axios.post(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-    {
-      systemInstruction: { parts: [{
-        text: `Translate job titles and tags into ${languageConfig.instruction}. Preserve company names, numbers, and meaning. Return the same array length and order, only as JSON.`,
-      }] },
-      contents: [{ role: "user", parts: [{ text: JSON.stringify(source) }] }],
-      store: false,
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 2048,
-        responseMimeType: "application/json",
-        responseSchema: cardTranslationSchema,
-      },
-    },
-    {
-      timeout: 20_000,
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": process.env.GEMINI_API_KEY,
-      },
-    }
-  ).then(async (response) => {
-    const payload = response.data?.candidates?.[0]?.content?.parts
-      ?.map((part) => part?.text || "").join("").trim();
-    if (!payload) return null;
-    let parsed;
-    try {
-      parsed = translatedCardsSchema.safeParse(JSON.parse(payload));
-    } catch {
-      return null;
-    }
-    if (!parsed.success || parsed.data.length !== source.length) return null;
-    memoryCache.set(cacheKey, parsed.data);
-    await setCache(cacheKey, parsed.data, 60 * 60 * 24 * 30).catch(() => false);
-    return parsed.data;
-  }).finally(() => inFlightTranslations.delete(cacheKey));
-
-  inFlightTranslations.set(cacheKey, request);
-  return request;
+  const ids = cards.map((card) => card.id || card.jobId || card._id).filter(Boolean);
+  if (!ids.length) return null;
+  const records = await OpportunityTranslation.find({ job: { $in: ids }, locale: language }).lean();
+  const byJob = new Map(records.map((record) => [String(record.job), usableStoredContent(record)]));
+  return cards.map((card) => {
+    const content = byJob.get(String(card.id || card.jobId || card._id));
+    // Tags and match reasons are distinct canonical data, not translated skills.
+    return content ? { title: content.title, contentLanguage: language } : null;
+  });
 };

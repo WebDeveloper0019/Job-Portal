@@ -1,0 +1,19 @@
+{
+  "promotions": {
+    "eyebrow": "KitchenJobs launch offer",
+    "title": "Free launch plans for candidates and recruiters",
+    "subtitle": "Separate redemption limits for each community. One verified account, one redemption, no auto-renewal.",
+    "candidateOffer": "Candidate offer",
+    "recruiterOffer": "Recruiter offer",
+    "copy": "Copy",
+    "copied": "Copied",
+    "claimCandidate": "Claim candidate offer",
+    "claimRecruiter": "Claim recruiter offer",
+    "close": "Close launch offer",
+    "imageAlt": "Kitchen professional meeting a recruiter",
+    "limits": "{days, plural, one {# day} other {# days}} · first {count, number}",
+    "reminderTitle": "{days, plural, one {# day} other {# days}} {accountType, select, candidate {Candidate} other {Recruiter}} {plan} free",
+    "reminderRule": "First {count, number} {accountType, select, candidate {candidates} other {recruiters}} · one use per verified account · no auto-renewal",
+    "useOffer": "Use offer"
+  }
+}

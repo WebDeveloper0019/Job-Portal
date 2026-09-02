@@ -86,12 +86,12 @@ export default function AboutUsPage() {
                 Browse Jobs <ArrowRight size={16} />
               </Link>
 
-              <a
+              <Link
                 href="/recruiter/jobs/new"
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:text-[#F97316] hover:shadow-lg"
               >
                 Post a Job
-              </a>
+              </Link>
             </div>
           </div>
 
@@ -318,12 +318,12 @@ export default function AboutUsPage() {
               Find Jobs
             </Link>
 
-            <a
+            <Link
               href="/register"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
               Create Account
-            </a>
+            </Link>
           </div>
         </div>
       </section>

@@ -7,11 +7,14 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
+import { useLanguage } from "@/i18n/useLanguage";
+import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
 export default function CompanyCard({ company }) {
+  const { language, localeHref, t } = useLanguage();
   return (
     <Link
-      href={`/companies/${company.slug}`}
+      href={localeHref(`/companies/${company.slug}`)}
       className="kj-card-interactive group relative block overflow-hidden p-6"
     >
       <div className="absolute -right-12 -top-12 h-32 w-32 rounded-full bg-orange-100/60 blur-2xl transition group-hover:bg-orange-200/70" />
@@ -28,7 +31,7 @@ export default function CompanyCard({ company }) {
                 {company.name}
               </h3>
               <p className="body-font mt-1 truncate text-sm text-gray-500">
-                {company.industry}
+                {translateOpportunityText(company.industry, language)}
               </p>
             </div>
           </div>
@@ -41,23 +44,23 @@ export default function CompanyCard({ company }) {
         {company.verified || company.rating ? (
           <div className="mb-5 flex flex-wrap gap-2">
             {company.verified ? (
-              <Badge icon={ShieldCheck} tone="success">Verified</Badge>
+              <Badge icon={ShieldCheck} tone="success">{t("verified")}</Badge>
             ) : null}
             {company.rating ? <Badge icon={Star}>{company.rating}</Badge> : null}
           </div>
         ) : null}
 
         <div className="grid gap-3 rounded-2xl border border-orange-100 bg-orange-50/30 p-4">
-          <Metric icon={BriefcaseBusiness} label="Open Jobs" value={company.jobs} />
-          <Metric icon={MapPin} label="Location" value={company.location} />
+          <Metric icon={BriefcaseBusiness} label={t("openJobs")} value={company.jobs} />
+          <Metric icon={MapPin} label={t("location")} value={translateOpportunityText(company.location, language)} />
         </div>
 
         <div className="mt-6 flex items-center justify-between">
           <p className="body-font text-sm font-medium text-gray-400">
-            {company.activelyHiring ? "Actively hiring" : "Company profile"}
+            {company.activelyHiring ? t("activelyHiring") : t("companyProfile")}
           </p>
           <span className="kj-heading inline-flex items-center gap-1 text-sm text-orange-500">
-            View Jobs
+            {t("viewJobs")}
             <ArrowRight
               size={15}
               className="transition group-hover:translate-x-1"

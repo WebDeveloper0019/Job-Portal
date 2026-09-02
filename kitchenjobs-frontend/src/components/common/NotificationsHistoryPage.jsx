@@ -12,7 +12,8 @@ import {
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { SimpleLoader } from "@/components/ui/kitchen";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
+import { getLocaleConfig } from "@/i18n/localeRegistry";
 import { translateCandidateSystemText } from "@/lib/opportunityTranslation";
 
 const filterOptions = [
@@ -56,7 +57,7 @@ const notificationMeta = {
 
 const formatDateTime = (value, language) => {
   if (!value) return "";
-  return new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", {
+  return new Intl.DateTimeFormat(getLocaleConfig(language).tag, {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -71,7 +72,7 @@ export default function NotificationsHistoryPage({
   backHref = "/",
   backLabel = "Back",
 }) {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref } = useLanguage();
   const [filter, setFilter] = useState("all");
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -137,19 +138,19 @@ export default function NotificationsHistoryPage({
   }, [loading, notifications.length, pagination.total, t]);
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-[32px] border border-orange-100 bg-white p-6 shadow-sm">
+    <div className="min-w-0 space-y-5 sm:space-y-6">
+      <section className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[32px] sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-black uppercase tracking-[0.22em] text-[#F97316]">
               {t("notificationCenter")}
             </p>
-            <h1 className="mt-2 text-3xl font-black text-slate-950">{title}</h1>
+            <h1 className="mt-2 text-2xl font-black text-slate-950 sm:text-3xl">{title}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
               {subtitle}
             </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
             <button
               type="button"
               onClick={markAllRead}
@@ -168,27 +169,27 @@ export default function NotificationsHistoryPage({
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-bold text-slate-500">{t("unread")}</p>
-          <p className="mt-3 text-3xl font-black text-slate-950">{unreadCount}</p>
+      <section className="grid grid-cols-3 gap-2 sm:gap-4">
+        <div className="rounded-[18px] border border-orange-100 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-5">
+          <p className="text-xs font-bold text-slate-500 sm:text-sm">{t("unread")}</p>
+          <p className="mt-2 text-2xl font-black text-slate-950 sm:mt-3 sm:text-3xl">{unreadCount}</p>
         </div>
-        <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-bold text-slate-500">{t("showing")}</p>
-          <p className="mt-3 text-3xl font-black text-slate-950">
+        <div className="rounded-[18px] border border-orange-100 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-5">
+          <p className="text-xs font-bold text-slate-500 sm:text-sm">{t("showing")}</p>
+          <p className="mt-2 text-2xl font-black text-slate-950 sm:mt-3 sm:text-3xl">
             {notifications.length}
           </p>
         </div>
-        <div className="rounded-[24px] border border-orange-100 bg-white p-5 shadow-sm">
-          <p className="text-sm font-bold text-slate-500">{t("filter")}</p>
-          <p className="mt-3 text-3xl font-black capitalize text-slate-950">
+        <div className="rounded-[18px] border border-orange-100 bg-white p-3 shadow-sm sm:rounded-[24px] sm:p-5">
+          <p className="text-xs font-bold text-slate-500 sm:text-sm">{t("filter")}</p>
+          <p className="mt-2 text-base font-black capitalize text-slate-950 sm:mt-3 sm:text-3xl">
             {t(filter)}
           </p>
         </div>
       </section>
 
-      <section className="rounded-[32px] border border-orange-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-orange-100 px-5 py-5 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-[24px] border border-orange-100 bg-white shadow-sm sm:rounded-[32px]">
+        <div className="flex flex-col gap-4 border-b border-orange-100 p-4 sm:px-5 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-xl font-black text-slate-950">{t("history")}</h2>
             <p className="mt-1 text-sm text-slate-500">{totalLabel}</p>
@@ -241,7 +242,7 @@ export default function NotificationsHistoryPage({
                 notificationMeta[notification.type] || notificationMeta.system;
               const Icon = meta.icon;
               const content = (
-                <div className="grid gap-4 p-5 transition hover:bg-orange-50/40 sm:grid-cols-[48px_minmax(0,1fr)_auto]">
+                <div className="grid grid-cols-[44px_minmax(0,1fr)] gap-3 p-4 transition hover:bg-orange-50/40 sm:grid-cols-[48px_minmax(0,1fr)_auto] sm:gap-4 sm:p-5">
                   <span className={`grid h-12 w-12 place-items-center rounded-2xl ${meta.tone}`}>
                     <Icon size={20} />
                   </span>
@@ -263,12 +264,12 @@ export default function NotificationsHistoryPage({
                       {t(meta.labelKey)} · {formatDateTime(notification.createdAt, language)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 sm:justify-end">
+                  <div className="col-span-2 grid grid-cols-2 items-center gap-2 sm:col-span-1 sm:flex sm:justify-end">
                     {notification.actionUrl ? (
                       <Link
                         href={localeHref(notification.actionUrl)}
                         onClick={() => markRead(notification)}
-                        className="inline-flex h-10 items-center justify-center rounded-xl bg-[#F97316] px-4 text-sm font-bold text-white hover:bg-orange-600"
+                        className="inline-flex h-11 items-center justify-center rounded-xl bg-[#F97316] px-4 text-sm font-bold text-white hover:bg-orange-600"
                       >
                         {t("open")}
                       </Link>
@@ -277,7 +278,7 @@ export default function NotificationsHistoryPage({
                       <button
                         type="button"
                         onClick={() => markRead(notification)}
-                        className="inline-flex h-10 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-bold text-[#F97316] hover:bg-orange-50"
+                        className="inline-flex h-11 items-center justify-center rounded-xl border border-orange-200 px-4 text-sm font-bold text-[#F97316] hover:bg-orange-50"
                       >
                         {t("markRead")}
                       </button>

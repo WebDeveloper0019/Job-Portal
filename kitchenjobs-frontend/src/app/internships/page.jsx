@@ -31,7 +31,7 @@ import {
 import { LOCATION_OPTIONS } from "@/constants/jobFilters";
 import { StateMessage } from "@/components/ui/kitchen";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { stripExperienceLocale } from "@/lib/candidateLocale";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
@@ -124,7 +124,7 @@ function Autocomplete({
   useLabel = false,
   className = "",
 }) {
-  const { t, language } = useCandidateLanguage();
+  const { t, language } = useLanguage();
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const search = value.trim().toLowerCase();
@@ -188,7 +188,7 @@ function Autocomplete({
 }
 
 function InternshipCardActions({ internship }) {
-  const { t, localeHref } = useCandidateLanguage();
+  const { t, localeHref } = useLanguage();
   const {
     authPrompt,
     busy,
@@ -222,7 +222,7 @@ function InternshipCardActions({ internship }) {
 }
 
 export default function InternshipsPage() {
-  const { t, language, localeHref } = useCandidateLanguage();
+  const { t, language, localeHref } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { useRef, useState } from "react";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function Dropdown({
   title,
@@ -11,7 +11,7 @@ export default function Dropdown({
   links = [],
   width = "w-64",
 }) {
-  const { localeHref } = useCandidateLanguage();
+  const { localeHref } = useLanguage();
   const [open, setOpen] = useState(false);
   const closeTimer = useRef(null);
 

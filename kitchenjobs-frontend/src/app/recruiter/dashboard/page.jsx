@@ -322,8 +322,8 @@ export default function RecruiterDashboardPage() {
   };
 
   return (
-    <div className="min-w-0 space-y-6 overflow-x-hidden">
-      <div className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm">
+    <div className="min-w-0 space-y-4 overflow-x-hidden sm:space-y-6">
+      <div className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:p-6">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold text-[#F97316]">
@@ -332,7 +332,7 @@ export default function RecruiterDashboardPage() {
             <h1 className="mt-2 text-2xl font-semibold text-gray-900">
               Welcome{recruiter.companyName ? `, ${recruiter.companyName}` : ""}
             </h1>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 hidden text-sm text-gray-500 sm:block">
               Manage your job posts, applications, and hiring pipeline from real KitchenJobs data.
             </p>
           </div>
@@ -390,10 +390,10 @@ export default function RecruiterDashboardPage() {
       ) : null}
 
       <div className="rounded-2xl border border-orange-100 bg-white shadow-sm">
-        <div className="flex flex-col gap-4 border-b border-orange-100 px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-b border-orange-100 px-4 py-4 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Jobs & Internships</h2>
-            <p className="mt-1 text-sm text-gray-500">
+            <p className="mt-1 hidden text-sm text-gray-500 sm:block">
               Switch between listings and manage applications and hiring stages.
             </p>
           </div>
@@ -406,7 +406,7 @@ export default function RecruiterDashboardPage() {
             </Link>
         </div>
 
-        <div className="flex gap-7 border-b border-orange-100 px-6" role="tablist" aria-label="Opportunity type">
+        <div className="flex gap-7 border-b border-orange-100 px-4 sm:px-6" role="tablist" aria-label="Opportunity type">
           {[
             { value: "jobs", label: "Jobs" },
             { value: "internships", label: "Internships" },
@@ -432,7 +432,7 @@ export default function RecruiterDashboardPage() {
           })}
         </div>
 
-        <div className="flex flex-col gap-3 border-b border-orange-100 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-2 border-b border-orange-100 px-4 py-3 sm:px-6 lg:flex lg:items-center lg:justify-between">
           <label className="flex h-11 w-full items-center gap-3 rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 transition lg:w-[420px]">
             <Search size={17} className="text-gray-400" />
             <input

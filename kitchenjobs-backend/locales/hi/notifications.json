@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "events": {
+    "APPLICATION_STATUS_UPDATED": { "title": "आवेदन की स्थिति बदली है", "message": "{jobTitle} के लिए आपके आवेदन की स्थिति: {status}।" },
+    "INTERVIEW_UPDATED": { "title": "इंटरव्यू की जानकारी बदली है", "message": "{jobTitle} के लिए आपके इंटरव्यू की जानकारी बदली है। पूरी जानकारी अपने आवेदन में देखें।" },
+    "INTERVIEW_CANCELLED": { "title": "इंटरव्यू रद्द हुआ", "message": "{jobTitle} के लिए आपका इंटरव्यू रद्द कर दिया गया है।" },
+    "INTERVIEW_REMINDER": { "title": "इंटरव्यू की याद दिलाएँ", "message": "{jobTitle} के लिए आपका इंटरव्यू {scheduledAt} को है।" }
+  },
+  "statuses": { "applied": "आवेदन किया", "shortlisted": "अगले चरण के लिए चुना गया", "interview_scheduled": "इंटरव्यू तय है", "hired": "नौकरी के लिए चुना गया", "rejected": "चयन नहीं हुआ", "withdrawn": "आवेदन वापस लिया" }
+}

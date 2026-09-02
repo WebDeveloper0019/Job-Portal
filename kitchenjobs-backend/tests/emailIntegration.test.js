@@ -5,6 +5,9 @@ import {
   accountStatusChangedEmail,
   applicationMilestoneEmail,
   applicationStatusEmail,
+  applicationSubmittedEmail,
+  interviewReminderEmail,
+  interviewScheduledEmail,
   contactInquiryEmail,
   opportunityModerationEmail,
   planUpdatedEmail,
@@ -41,6 +44,22 @@ test("application status email renders status and safely escapes notes", () => {
   assert.match(html, /Shortlisted/);
   assert.doesNotMatch(html, /<b>Bring documents<\/b>/);
   assert.match(html, /&lt;b&gt;Bring documents&lt;\/b&gt;/);
+});
+
+test("candidate transactional emails render reviewed Hindi and preserve source names", () => {
+  const common = { candidateName:"आशा", jobTitle:"Sous Chef", dashboardUrl:"https://kitchenjobs.in/hi/candidate/applications", locale:"hi" };
+  const status = applicationStatusEmail({...common, status:"अगले चरण के लिए चुना गया", note:"<b>Bring documents</b>"});
+  const submitted = applicationSubmittedEmail({name:"आशा",jobTitle:"Sous Chef",companyName:"ABC Kitchens",jobUrl:"https://kitchenjobs.in/hi/jobs/chef",locale:"hi"});
+  const interview = interviewScheduledEmail({...common,interview:{mode:"online",scheduledAt:"2026-09-01T04:30:00Z"}});
+  const reminder = interviewReminderEmail({...common,interview:{mode:"phone",scheduledAt:"2026-09-01T04:30:00Z"}});
+  for (const html of [status, submitted, interview, reminder]) {
+    assert.match(html, /[\u0900-\u097f]/);
+    assert.match(html, /Sous Chef/);
+    assert.doesNotMatch(html, /undefined|Invalid Date/);
+  }
+  assert.doesNotMatch(status, /<b>Bring documents<\/b>/);
+  assert.match(submitted, /ABC Kitchens/);
+  assert.match(interview, /hi\/candidate\/applications/);
 });
 
 test("application milestone email summarizes bulk applications", () => {

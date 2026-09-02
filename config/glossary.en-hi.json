@@ -1,0 +1,17 @@
+{
+  "job": { "en": "Job", "hi": "नौकरी" },
+  "candidate": { "en": "Candidate", "hi": "उम्मीदवार" },
+  "profile": { "en": "Profile", "hi": "प्रोफ़ाइल" },
+  "resume": { "en": "Resume", "hi": "रेज़्यूमे" },
+  "application": { "en": "Application", "hi": "आवेदन" },
+  "shortlisted": { "en": "Shortlisted", "hi": "चयनित सूची में" },
+  "interview": { "en": "Interview", "hi": "इंटरव्यू" },
+  "experience": { "en": "Work experience", "hi": "काम का अनुभव" },
+  "skills": { "en": "Skills", "hi": "काम के हुनर" },
+  "expectedSalary": { "en": "Expected salary", "hi": "अपेक्षित वेतन" },
+  "notifications": { "en": "Notifications", "hi": "सूचनाएँ" },
+  "fullTime": { "en": "Full-time", "hi": "पूरे समय" },
+  "partTime": { "en": "Part-time", "hi": "आंशिक समय" },
+  "nightShift": { "en": "Night shift", "hi": "रात की शिफ्ट" },
+  "safetyWarning": { "en": "Never pay money to get a job.", "hi": "नौकरी पाने के लिए कभी पैसे न दें।" }
+}

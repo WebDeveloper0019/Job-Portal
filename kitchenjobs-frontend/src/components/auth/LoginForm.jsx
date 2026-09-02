@@ -16,10 +16,12 @@ import {
   completeLoginNavigation,
   verifyLoginSession,
 } from "@/lib/completeLogin";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
+  const { t, localeHref } = useLanguage();
   const dispatch = useAppDispatch();
   const [step, setStep] = useState("credentials");
   const [formData, setFormData] = useState({
@@ -56,15 +58,15 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
     const { email, password } = formData;
 
     if (!email.trim()) {
-      errors.email = "Email is required.";
+      errors.email = t("emailRequired");
     } else if (!emailPattern.test(email.trim())) {
-      errors.email = "Please enter a valid email address.";
+      errors.email = t("emailInvalid");
     }
 
     if (!password.trim()) {
-      errors.password = "Password is required.";
+      errors.password = t("passwordRequired");
     } else if (password.length < 8 || password.length > 72) {
-      errors.password = "Password must be 8 to 72 characters long.";
+      errors.password = t("passwordLength");
     }
 
     setFormErrors(errors);
@@ -91,18 +93,18 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
 
       const payload = await readApiJson(
         response,
-        "We could not sign you in. Please try again."
+        t("loginFailure")
       );
 
       setOtpPhone(payload.data?.phone || "");
-      setMaskedPhone(payload.data?.maskedPhone || "your registered mobile number");
+      setMaskedPhone(payload.data?.maskedPhone || t("mobileNumber"));
       setStep("otp");
-      setOtpMessage("OTP sent successfully.");
+      setOtpMessage(t("otpSentSuccess"));
     } catch (error) {
       setLoginError(
         getFriendlyErrorMessage(
           error,
-          "We could not sign you in. Please try again."
+          t("loginFailure")
         )
       );
     } finally {
@@ -115,7 +117,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
 
     const otp = formData.otp.replace(/\D/g, "").slice(0, 6);
     if (!/^\d{6}$/.test(otp)) {
-      setFormErrors({ otp: "Enter the 6-digit OTP." });
+      setFormErrors({ otp: t("otpSixDigits") });
       return;
     }
 
@@ -133,7 +135,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
         }),
       });
 
-      await readApiJson(response, "We could not verify OTP. Please try again.");
+      await readApiJson(response, t("verifyOtpFailure"));
 
       const verifiedUser = await verifyLoginSession();
       dispatch(setCredentials({ user: verifiedUser }));
@@ -147,7 +149,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
       });
     } catch (error) {
       setLoginError(
-        getFriendlyErrorMessage(error, "We could not verify OTP. Please try again.")
+        getFriendlyErrorMessage(error, t("verifyOtpFailure"))
       );
     } finally {
       setIsSubmitting(false);
@@ -173,15 +175,15 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
 
       const payload = await readApiJson(
         response,
-        "We could not resend OTP. Please try again."
+        t("resendOtpFailure")
       );
 
       setOtpPhone(payload.data?.phone || otpPhone);
       setMaskedPhone(payload.data?.maskedPhone || maskedPhone);
-      setOtpMessage("A fresh OTP has been sent.");
+      setOtpMessage(t("freshOtpSent"));
     } catch (error) {
       setLoginError(
-        getFriendlyErrorMessage(error, "We could not resend OTP. Please try again.")
+        getFriendlyErrorMessage(error, t("resendOtpFailure"))
       );
     } finally {
       setIsSubmitting(false);
@@ -221,12 +223,12 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">
-            {step === "credentials" ? "Welcome back" : "Verify OTP"}
+            {step === "credentials" ? t("welcomeBack") : t("verifyOtp")}
           </h2>
           <p className="mt-2 text-sm text-gray-500">
             {step === "credentials"
-              ? "Enter your email and password to continue."
-              : `Enter the OTP sent to ${maskedPhone}.`}
+              ? t("loginHelp")
+              : t("enterOtpSent", { phone: maskedPhone })}
           </p>
         </div>
 
@@ -240,7 +242,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
           <form onSubmit={handleCredentialSubmit} className="space-y-5">
             <div>
               <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-gray-700">
-                Email
+                {t("emailAddress")}
               </label>
               <input
                 type="email"
@@ -248,7 +250,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
                 id="email"
                 value={formData.email}
                 onChange={handleChange}
-                placeholder="Enter your email"
+                placeholder={t("enterEmail")}
                 className={inputClass}
               />
               {formErrors.email && (
@@ -259,13 +261,13 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label htmlFor="password" className="text-sm font-medium text-gray-700">
-                  Password
+                  {t("password")}
                 </label>
                 <Link
-                  href="/forgot-password"
+                  href={localeHref("/forgot-password")}
                   className="text-xs font-semibold text-[#F97316] hover:underline"
                 >
-                  Forgot Password?
+                  {t("forgotPassword")}
                 </Link>
               </div>
 
@@ -276,14 +278,14 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
                   id="password"
                   value={formData.password}
                   onChange={handleChange}
-                  placeholder="Enter your password"
+                  placeholder={t("enterPassword")}
                   className={`${inputClass} pr-12`}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("hidePassword") : t("showPassword")}
                 >
                   {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
@@ -298,17 +300,17 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
               disabled={isSubmitting}
               className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
             >
-              {isSubmitting ? "Sending OTP..." : "Continue"}
+              {isSubmitting ? t("sendingOtp") : t("continue")}
             </button>
           </form>
         ) : (
           <form onSubmit={handleOtpSubmit} className="space-y-5">
             <div className="rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3 text-center">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#F97316]">
-                Secure Login
+                {t("secureLogin")}
               </p>
               <p className="mt-1 text-sm font-medium text-gray-700">
-                Use the 6-digit OTP sent to your registered mobile.
+                {t("otpInstruction")}
               </p>
             </div>
 
@@ -336,7 +338,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
               disabled={isSubmitting}
               className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
             >
-              {isSubmitting ? "Verifying..." : "Verify OTP & Login"}
+              {isSubmitting ? t("verifying") : t("verifyOtpLogin")}
             </button>
 
             <div className="flex items-center justify-between text-xs font-semibold">
@@ -350,7 +352,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
                 }}
                 className="text-gray-500 hover:text-gray-800"
               >
-                Change email/password
+                {t("changeEmailPassword")}
               </button>
               <button
                 type="button"
@@ -358,7 +360,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
                 disabled={isSubmitting}
                 className="text-[#F97316] hover:underline"
               >
-                Resend OTP
+                {t("resendOtp")}
               </button>
             </div>
           </form>
@@ -378,7 +380,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-orange-100" />
-          <span className="text-xs font-medium text-gray-400">OR</span>
+          <span className="text-xs font-medium text-gray-400">{t("or")}</span>
           <div className="h-px flex-1 bg-orange-100" />
         </div>
 
@@ -389,7 +391,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
           className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md active:scale-[0.98]"
         >
           <FcGoogle size={22} />
-          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
+          {isGoogleLoading ? t("connecting") : t("continueGoogle")}
         </button>
 
         {googleError && (
@@ -399,12 +401,12 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
         )}
 
         <p className="mt-6 text-center text-sm text-gray-600">
-          New to KitchenJobs?
+          {t("newToKitchenJobs")}
           <Link
-            href="/register"
+            href={localeHref("/register")}
             className="ml-1 font-semibold text-[#F97316] transition hover:text-orange-600 hover:underline"
           >
-            Create account
+            {t("createAccount")}
           </Link>
         </p>
       </div>

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import PromotionReminder from "@/components/billing/PromotionReminder";
 
 const money = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(paise || 0) / 100);
@@ -28,7 +28,7 @@ const submitToGateway = (checkout) => {
 };
 
 function CandidateCheckout() {
-  const { t, localeHref, language } = useCandidateLanguage();
+  const { t, localeHref, language } = useLanguage();
   const searchParams = useSearchParams();
   const planKey = searchParams.get("plan") || "";
   const cycle = searchParams.get("cycle") === "yearly" ? "yearly" : "monthly";
@@ -127,11 +127,11 @@ function CandidateCheckout() {
   if (loading) return <StateMessage type="loading" title={t("preparingCheckout")} />;
   if (!plan || plan.key === "free") return <StateMessage type="error" title={t("planNotAvailable")} description={t("choosePaidPlan")} />;
 
-  return <div className="mx-auto max-w-6xl space-y-6">
+  return <div className="mx-auto max-w-6xl min-w-0 space-y-5 sm:space-y-6">
     <PromotionReminder accountType="candidate" language={language} hrefPrefix={localeHref("").replace(/\/$/, "")} />
     <Link href={localeHref("/candidate/plans")} className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-orange-600"><ArrowLeft size={17} />{t("backToPlans")}</Link>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-      <form onSubmit={pay} className="rounded-[30px] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <form onSubmit={pay} className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-8">
         <div className="flex items-start gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><LockKeyhole size={22} /></div><div><p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{t("secureCheckout")}</p><h1 className="mt-1 text-2xl font-black text-slate-950 sm:text-3xl">{t("billingDetails")}</h1><p className="mt-2 text-sm leading-6 text-slate-500">{t("checkoutDescription")}</p></div></div>
         {error ? <p role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p> : null}
         <div className="mt-7 grid gap-5 sm:grid-cols-2">
@@ -156,13 +156,13 @@ function CandidateCheckout() {
         <button disabled={submitting} className="mt-7 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-70">{submitting ? <Loader2 size={18} className="animate-spin" /> : <ExternalLink size={18} />}{submitting ? t("openingPayment") : t("paySecurely", { amount: money(amount) })}</button>
         <p className="mt-3 text-center text-xs leading-5 text-slate-500">{t("paymentSecurityText")}</p>
       </form>
-      <aside className="rounded-[30px] border border-orange-100 bg-white p-6 shadow-sm lg:sticky lg:top-28">
+      <aside className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-6 lg:sticky lg:top-28">
         <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{t("orderSummary")}</p><h2 className="mt-3 text-2xl font-black text-slate-950">{plan.name}</h2><p className="mt-1 text-sm font-semibold capitalize text-slate-500">{t("membership", { cycle })}</p>
         <div className="my-6 border-y border-slate-100 py-5">{pricing?.offerApplied ? <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-emerald-700">{pricing.offerLabel}</span><span className="text-slate-400 line-through">{money(originalAmount)}</span></div> : null}<div className="flex items-center justify-between"><span className="text-sm text-slate-600">{t("planTotal")}</span><strong className="text-2xl text-slate-950">{money(amount)}</strong></div><p className="mt-2 text-xs text-slate-500">{t("billedOnce", { period: t(cycle === "yearly" ? "year" : "month") })}</p></div>
         <ul className="space-y-3 text-sm text-slate-600"><li className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />{t("priceServerCalculated")}</li><li className="flex gap-2"><ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />{t("paymentDetailsProtected")}</li></ul>
       </aside>
     </div>
-    {paymentFrame ? <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="secure-payment-title"><div className="my-auto w-full max-w-3xl overflow-hidden rounded-[26px] bg-white shadow-2xl"><div className="flex items-center justify-between border-b border-slate-200 px-5 py-4"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><CreditCard size={20} /></span><div><h2 id="secure-payment-title" className="font-black text-slate-950">{t("completeSecurePayment")}</h2><p className="text-xs text-slate-500">{t("hostedByCcavenue")}</p></div></div><button type="button" onClick={() => setPaymentFrame(null)} className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label={t("closePayment")}><X size={20} /></button></div><iframe ref={paymentFrameRef} title={t("securePaymentFrame")} src={paymentFrame.url} className="block w-full border-0 bg-white" style={{ height: `${paymentFrame.height}px` }} /></div></div> : null}
+    {paymentFrame ? <div className="fixed inset-0 z-[100] flex h-[100dvh] items-end justify-center overflow-hidden bg-slate-950/60 pt-3 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-labelledby="secure-payment-title"><div className="flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full max-w-3xl flex-col overflow-hidden rounded-t-[24px] bg-white shadow-2xl sm:max-h-[94dvh] sm:rounded-[26px]"><div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-5 sm:py-4"><div className="flex min-w-0 items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600"><CreditCard size={20} /></span><div className="min-w-0"><h2 id="secure-payment-title" className="font-black text-slate-950">{t("completeSecurePayment")}</h2><p className="text-xs text-slate-500">{t("hostedByCcavenue")}</p></div></div><button type="button" onClick={() => setPaymentFrame(null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100" aria-label={t("closePayment")}><X size={20} /></button></div><iframe ref={paymentFrameRef} title={t("securePaymentFrame")} src={paymentFrame.url} className="block min-h-0 w-full flex-1 border-0 bg-white" style={{ height: `${paymentFrame.height}px` }} /></div></div> : null}
   </div>;
 }
 

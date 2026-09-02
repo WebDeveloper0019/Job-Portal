@@ -2,6 +2,7 @@ import Notification from "../models/Notification.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { getSafePagination } from "../utils/querySafety.js";
+import { localizeNotification } from "../utils/notificationLocalization.js";
 
 export const getMyNotifications = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query, {
@@ -23,7 +24,7 @@ export const getMyNotifications = asyncHandler(async (req, res) => {
     success: true,
     data: {
       unreadCount,
-      notifications,
+      notifications: notifications.map((notification) => localizeNotification(notification, req.query.language || req.get("X-KJ-Locale") || "en")),
       pagination: {
         page,
         limit,

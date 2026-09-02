@@ -30,8 +30,9 @@ import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useAppSelector } from "@/redux/hooks";
 import { getUserSafeErrorMessage } from "@/lib/apiErrors";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
+import SpeakTextButton from "@/components/localization/SpeakTextButton";
 
 const formatDate = (value) => {
   if (!value) return "Not specified";
@@ -83,7 +84,7 @@ const formatApplicantCount = (count = 0) => {
 };
 
 export default function InternshipDetailsPage() {
-  const { t, language } = useCandidateLanguage();
+  const { t, language } = useLanguage();
   const { slug } = useParams();
   const router = useRouter();
   const { hasHydrated } = useAppSelector((state) => state.auth);
@@ -294,9 +295,10 @@ export default function InternshipDetailsPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-sm font-semibold text-gray-600">
-                      {internship.company}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-gray-600">
+                      <span>{internship.company}</span>
+                      {internship.companyVerified ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700"><CheckCircle2 aria-hidden="true" size={13} />{t("verifiedEmployer")}</span> : null}
+                    </div>
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-gray-500 sm:mt-3 sm:gap-4 sm:text-sm">
                       <span className="hidden items-center gap-1 sm:inline-flex">
                         <MapPin size={15} />
@@ -342,6 +344,10 @@ export default function InternshipDetailsPage() {
                 <InfoCard icon={CalendarDays} label={t("duration")} value={translateOpportunityText(internship.duration, language)} />
                 <InfoCard icon={Building2} label={t("openings")} value={translateOpportunityText(internship.openings, language)} />
               </div>
+              <SpeakTextButton
+                className="mt-3 w-full sm:w-auto"
+                text={`${translateOpportunityText(internship.title, language)}. ${internship.company}. ${t("location")}: ${translateOpportunityText(internship.location, language)}. ${t("monthlyStipend")}: ${translateOpportunityText(internship.salary, language)}. ${t("duration")}: ${translateOpportunityText(internship.duration, language)}. ${t("safetyWarning")}`}
+              />
               <button
                 type="button"
                 onClick={() => {

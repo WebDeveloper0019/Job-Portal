@@ -6,8 +6,10 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import JobCard from "./JobCard";
 import { SectionHeader } from "@/components/ui/kitchen";
 import { apiFetch } from "@/lib/apiClient";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function FeaturedJobs() {
+  const { language, localeHref, t } = useLanguage();
   const sliderRef = useRef(null);
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -19,12 +21,13 @@ export default function FeaturedJobs() {
       sort: "latest",
       opportunityType: "jobs",
       jobType: "full_time,part_time,contract,freelance,temporary",
+      language,
     });
 
     apiFetch(`/jobs?${query.toString()}`)
       .then(async (response) => {
         const result = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(result.message || "Unable to load jobs.");
+        if (!response.ok) throw new Error(result.message || t("jobsLoadError"));
         return result.data?.jobs || [];
       })
       .then((items) => {
@@ -45,7 +48,7 @@ export default function FeaturedJobs() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [language, t]);
 
   const scrollLeft = () => {
     sliderRef.current?.scrollBy({ left: -380, behavior: "smooth" });
@@ -63,22 +66,22 @@ export default function FeaturedJobs() {
       <div className="kj-container relative">
         <div className="mb-12">
           <SectionHeader
-            eyebrow="Latest Jobs"
-            title="Current kitchen"
-            accent="opportunities"
-            description="Explore active chef, cook, bakery, kitchen supervisor, production, packing and helper roles published by employers."
+            eyebrow={t("latestJobs")}
+            title={t("currentKitchen")}
+            accent={t("opportunities")}
+            description={t("latestJobsDescription")}
             action={
               <div className="flex items-center gap-3">
-                <SliderButton label="Previous featured jobs" onClick={scrollLeft}>
+                <SliderButton label={t("previousFeaturedJobs")} onClick={scrollLeft}>
                   <ChevronLeft size={20} />
                 </SliderButton>
 
-                <SliderButton label="Next featured jobs" onClick={scrollRight}>
+                <SliderButton label={t("nextFeaturedJobs")} onClick={scrollRight}>
                   <ChevronRight size={20} />
                 </SliderButton>
 
-                <Link href="/jobs" className="kj-button-secondary px-5">
-                  View All Jobs →
+                <Link href={localeHref("/jobs")} className="kj-button-secondary px-5">
+                  {t("viewAllJobs")} →
                 </Link>
               </div>
             }
@@ -99,12 +102,12 @@ export default function FeaturedJobs() {
           ))}
           {!loading && jobs.length === 0 ? (
             <div className="w-full rounded-2xl border border-dashed border-orange-200 bg-white p-8 text-center text-sm font-semibold text-gray-500">
-              New kitchen jobs will appear here after employers publish them.
+              {t("newKitchenJobsHere")}
             </div>
           ) : null}
           {loading ? (
             <div className="w-full rounded-2xl border border-orange-100 bg-white p-8 text-center text-sm font-semibold text-gray-500">
-              Loading current jobs...
+              {t("loadingCurrentJobs")}
             </div>
           ) : null}
         </div>

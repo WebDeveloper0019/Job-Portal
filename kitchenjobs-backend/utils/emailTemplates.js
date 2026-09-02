@@ -200,20 +200,21 @@ export const accountDeletionScheduledEmail = ({ name, deletionDate, loginUrl, ro
     `,
     action: loginUrl ? { label: "Keep my account", href: loginUrl } : undefined,
   });
-export const applicationSubmittedEmail = ({ name, jobTitle, companyName, jobUrl }) =>
-  layout({
-    eyebrow: "Application submitted",
-    title: `Your application for ${jobTitle} is in`,
+export const applicationSubmittedEmail = ({ name, jobTitle, companyName, jobUrl, locale = "en" }) => {
+  const hi = locale === "hi";
+  return layout({
+    eyebrow: hi ? "आवेदन जमा हो गया" : "Application submitted",
+    title: hi ? `${jobTitle} के लिए आपका आवेदन जमा हो गया है` : `Your application for ${jobTitle} is in`,
     content: `
-      ${greeting(name)}
+      ${hi ? `<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#374151">नमस्ते ${escapeHtml(name)},</p>` : greeting(name)}
       ${textParagraph(
-        `Your application to <strong style="color:#111827">${escapeHtml(
-          companyName
-        )}</strong> was submitted successfully. You can track its progress from your KitchenJobs dashboard.`
+        hi ? `<strong style="color:#111827">${escapeHtml(companyName)}</strong> में आपका आवेदन सफलतापूर्वक जमा हो गया है। इसकी स्थिति KitchenJobs डैशबोर्ड पर देखें।`
+          : `Your application to <strong style="color:#111827">${escapeHtml(companyName)}</strong> was submitted successfully. You can track its progress from your KitchenJobs dashboard.`
       )}
     `,
-    action: jobUrl ? { label: "View job", href: jobUrl } : undefined,
+    action: jobUrl ? { label: hi ? "नौकरी देखें" : "View job", href: jobUrl } : undefined,
   });
+};
 
 export const newApplicationEmail = ({
   recruiterName,
@@ -266,23 +267,25 @@ export const applicationStatusEmail = ({
   status,
   note,
   dashboardUrl,
-}) =>
-  layout({
-    eyebrow: "Application update",
+  locale = "en",
+}) => {
+  const hi = locale === "hi";
+  return layout({
+    eyebrow: hi ? "आवेदन की जानकारी" : "Application update",
     title: `${jobTitle}: ${status}`,
     content: `
-      ${greeting(candidateName)}
+      ${hi ? `<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#374151">नमस्ते ${escapeHtml(candidateName)},</p>` : greeting(candidateName)}
       ${textParagraph(
-        `Your application status is now <strong style="color:#111827">${escapeHtml(
-          status
-        )}</strong>.`
+        hi ? `आपके आवेदन की स्थिति अब <strong style="color:#111827">${escapeHtml(status)}</strong> है।`
+          : `Your application status is now <strong style="color:#111827">${escapeHtml(status)}</strong>.`
       )}
-      ${note ? messageBlock("Recruiter note", note) : ""}
+      ${note ? messageBlock(hi ? "भर्ती करने वाले की टिप्पणी" : "Recruiter note", note) : ""}
     `,
     action: dashboardUrl
-      ? { label: "View applications", href: dashboardUrl }
+      ? { label: hi ? "आवेदन देखें" : "View applications", href: dashboardUrl }
       : undefined,
   });
+};
 
 export const opportunityModerationEmail = ({
   recruiterName,
@@ -403,10 +406,10 @@ export const refundStatusEmail = ({
   });
 };
 
-const formatInterviewDate = (value) => {
+const formatInterviewDate = (value, locale = "en") => {
   if (!value) return "";
   try {
-    return new Intl.DateTimeFormat("en-IN", {
+    return new Intl.DateTimeFormat(locale === "hi" ? "hi-IN" : "en-IN", {
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -425,34 +428,36 @@ export const interviewScheduledEmail = ({
   interview = {},
   note,
   dashboardUrl,
+  locale = "en",
 }) => {
-  const modeLabels = {
+  const hi = locale === "hi";
+  const modeLabels = hi ? { online: "ऑनलाइन", in_person: "सामने मिलकर", phone: "फ़ोन" } : {
     online: "Online",
     in_person: "In person",
     phone: "Phone call",
   };
 
   return layout({
-    eyebrow: "Interview scheduled",
-    title: `Interview for ${jobTitle}`,
+    eyebrow: hi ? "इंटरव्यू तय है" : "Interview scheduled",
+    title: hi ? `${jobTitle} के लिए इंटरव्यू` : `Interview for ${jobTitle}`,
     content: `
-      ${greeting(candidateName)}
+      ${hi ? `<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#374151">नमस्ते ${escapeHtml(candidateName)},</p>` : greeting(candidateName)}
       ${textParagraph(
-        `Your interview has been scheduled for <strong style="color:#111827">${escapeHtml(
+        hi ? `<strong style="color:#111827">${escapeHtml(jobTitle)}</strong> के लिए आपका इंटरव्यू तय हो गया है। नीचे दी गई जानकारी देखें और समय पर तैयार रहें।` : `Your interview has been scheduled for <strong style="color:#111827">${escapeHtml(
           jobTitle
         )}</strong>. Please review the details below and be ready on time.`
       )}
       ${detailsTable([
-        ["Mode", modeLabels[interview.mode] || interview.mode],
-        ["Date and time", formatInterviewDate(interview.scheduledAt)],
-        ["Location", interview.location],
-        ["Meeting link", interview.meetingLink],
-        ["Interview notes", interview.notes],
+        [hi ? "तरीका" : "Mode", modeLabels[interview.mode] || interview.mode],
+        [hi ? "तारीख और समय" : "Date and time", formatInterviewDate(interview.scheduledAt, locale)],
+        [hi ? "जगह" : "Location", interview.location],
+        [hi ? "मीटिंग लिंक" : "Meeting link", interview.meetingLink],
+        [hi ? "इंटरव्यू की टिप्पणी" : "Interview notes", interview.notes],
       ])}
-      ${note ? messageBlock("Recruiter note", note) : ""}
+      ${note ? messageBlock(hi ? "भर्ती करने वाले की टिप्पणी" : "Recruiter note", note) : ""}
     `,
     action: dashboardUrl
-      ? { label: "View application", href: dashboardUrl }
+      ? { label: hi ? "आवेदन देखें" : "View application", href: dashboardUrl }
       : undefined,
   });
 };
@@ -462,33 +467,35 @@ export const interviewReminderEmail = ({
   jobTitle,
   interview = {},
   dashboardUrl,
+  locale = "en",
 }) => {
-  const modeLabels = {
+  const hi = locale === "hi";
+  const modeLabels = hi ? { online: "ऑनलाइन", in_person: "सामने मिलकर", phone: "फ़ोन" } : {
     online: "Online",
     in_person: "In person",
     phone: "Phone call",
   };
 
   return layout({
-    eyebrow: "Interview reminder",
-    title: `Reminder: ${jobTitle} interview`,
+    eyebrow: hi ? "इंटरव्यू की याद" : "Interview reminder",
+    title: hi ? `${jobTitle} के इंटरव्यू की याद` : `Reminder: ${jobTitle} interview`,
     content: `
-      ${greeting(candidateName)}
+      ${hi ? `<p style="margin:0 0 14px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.75;color:#374151">नमस्ते ${escapeHtml(candidateName)},</p>` : greeting(candidateName)}
       ${textParagraph(
-        `This is a reminder for your upcoming interview for <strong style="color:#111827">${escapeHtml(
+        hi ? `<strong style="color:#111827">${escapeHtml(jobTitle)}</strong> के लिए आपके आने वाले इंटरव्यू की यह याद है। अपना रिज़्यूमे तैयार रखें और कुछ मिनट पहले जुड़ें।` : `This is a reminder for your upcoming interview for <strong style="color:#111827">${escapeHtml(
           jobTitle
         )}</strong>. Please keep your resume ready and join a few minutes early.`
       )}
       ${detailsTable([
-        ["Mode", modeLabels[interview.mode] || interview.mode],
-        ["Date and time", formatInterviewDate(interview.scheduledAt)],
-        ["Location", interview.location],
-        ["Meeting link", interview.meetingLink],
-        ["Interview notes", interview.notes],
+        [hi ? "तरीका" : "Mode", modeLabels[interview.mode] || interview.mode],
+        [hi ? "तारीख और समय" : "Date and time", formatInterviewDate(interview.scheduledAt, locale)],
+        [hi ? "जगह" : "Location", interview.location],
+        [hi ? "मीटिंग लिंक" : "Meeting link", interview.meetingLink],
+        [hi ? "इंटरव्यू की टिप्पणी" : "Interview notes", interview.notes],
       ])}
     `,
     action: dashboardUrl
-      ? { label: "View interview details", href: dashboardUrl }
+      ? { label: hi ? "इंटरव्यू की जानकारी देखें" : "View interview details", href: dashboardUrl }
       : undefined,
   });
 };

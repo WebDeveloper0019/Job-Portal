@@ -5,6 +5,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const srcRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
+const legacyCatalogues = Object.fromEntries(["en", "hi"].map((locale) => [
+  locale,
+  JSON.parse(readFileSync(join(srcRoot, "messages", locale, "ui.json"), "utf8")).ui,
+]));
 
 const jsxFiles = (directory) => readdirSync(directory).flatMap((name) => {
   const path = join(directory, name);
@@ -13,11 +17,6 @@ const jsxFiles = (directory) => readdirSync(directory).flatMap((name) => {
 });
 
 test("candidate pages never render an unknown literal translation key", () => {
-  const dictionarySource = [
-    join(srcRoot, "components", "candidate", "CandidateLanguageProvider.jsx"),
-    join(srcRoot, "locales", "candidatePageTranslations.js"),
-  ].map((path) => readFileSync(path, "utf8")).join("\n");
-
   const pages = [
     ...jsxFiles(join(srcRoot, "app", "candidate")),
     ...jsxFiles(join(srcRoot, "components", "candidate")),
@@ -28,8 +27,7 @@ test("candidate pages never render an unknown literal translation key", () => {
     const source = readFileSync(page, "utf8");
     for (const match of source.matchAll(/\bt\("([A-Za-z0-9_]+)"/g)) {
       const key = match[1];
-      const keyPattern = new RegExp(`^\\s*${key}\\s*:`, "m");
-      if (!keyPattern.test(dictionarySource)) missing.add(key);
+      if (!legacyCatalogues.en[key] || !legacyCatalogues.hi[key]) missing.add(key);
     }
   }
 
@@ -116,7 +114,7 @@ test("easy profile city step renders a compact searchable all-India location pic
   assert.match(source, /stateOptions: INDIA_STATES/);
 });
 
-test("candidate dashboard and shared header provide all three language variants", () => {
+test("candidate dashboard and shared header provide English and Hindi", () => {
   const dashboardSources = [
     join(srcRoot, "app", "candidate", "dashboard", "page.jsx"),
     join(srcRoot, "app", "candidate", "dashboard", "loading.jsx"),
@@ -124,25 +122,21 @@ test("candidate dashboard and shared header provide all three language variants"
     join(srcRoot, "components", "candidate", "CandidateDashboardProvider.jsx"),
     join(srcRoot, "components", "common", "DashboardNotificationButton.jsx"),
   ].map((path) => readFileSync(path, "utf8")).join("\n");
-  const dictionarySource = [
-    join(srcRoot, "components", "candidate", "CandidateLanguageProvider.jsx"),
-    join(srcRoot, "locales", "candidatePageTranslations.js"),
-  ].map((path) => readFileSync(path, "utf8")).join("\n");
   const keys = new Set([
     ...[...dashboardSources.matchAll(/\bt\("([A-Za-z0-9_]+)"/g)].map((match) => match[1]),
     ...[...dashboardSources.matchAll(/\b(?:key|descriptionKey|labelKey):\s*"([A-Za-z0-9_]+)"/g)].map((match) => match[1]),
   ]);
 
   for (const key of keys) {
-    const objectDefinition = new RegExp(`\\b${key}:\\s*\\{[^}]*\\ben:\\s*"[^"]+"[^}]*\\b(?:hi|hinglish):\\s*"[^"]+"[^}]*\\b(?:hi|hinglish):\\s*"[^"]+"[^}]*\\}`, "s");
-    const messageDefinition = new RegExp(`\\b${key}:\\s*message\\(\\s*"[^"]+"\\s*,\\s*"[^"]+"\\s*,\\s*"[^"]+"\\s*\\)`);
-    assert.ok(
-      objectDefinition.test(dictionarySource) || messageDefinition.test(dictionarySource),
-      `Missing English, Hindi, or Hinglish dashboard translation for ${key}`
-    );
+    assert.ok(legacyCatalogues.en[key] && legacyCatalogues.hi[key], `Missing English or Hindi dashboard translation for ${key}`);
   }
 
   assert.match(dashboardSources, /translateOpportunityText\(job\.title, language\)/);
   assert.match(dashboardSources, /translateOpportunityText\(job\.location, language\)/);
   assert.match(dashboardSources, /translateCandidateSystemText\([\s\S]*?language/);
+});
+
+test("candidate translation catalogue contains exactly English and Hindi", () => {
+  assert.deepEqual(Object.keys(legacyCatalogues).sort(), ["en", "hi"]);
+  assert.deepEqual(Object.keys(legacyCatalogues.en).sort(), Object.keys(legacyCatalogues.hi).sort());
 });

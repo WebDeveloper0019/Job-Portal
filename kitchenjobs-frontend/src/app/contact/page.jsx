@@ -22,16 +22,18 @@ import {
   readApiJson,
 } from "@/lib/apiErrors";
 import { containsProhibitedFormContent } from "@/lib/formSecurity";
+import { useLanguage } from "@/i18n/useLanguage";
 
-const namePattern = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
+const namePattern = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{1,79}$/u;
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-const subjectPattern = /^[A-Za-z0-9][A-Za-z0-9\s.,'()&/-]{4,119}$/;
+const subjectPattern = /^[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}\s.,'()&/-]{4,119}$/u;
 const messagePattern = /^[\s\S]{20,1000}$/;
 const inputClass =
   "w-full rounded-2xl border border-orange-100 bg-white px-5 py-4 text-sm outline-none transition-all duration-300 focus:border-[#F97316] focus:shadow-[0_0_0_4px_rgba(249,115,22,0.12)]";
 const errorInputClass = "border-red-300 focus:border-red-500 focus:shadow-[0_0_0_4px_rgba(239,68,68,0.12)]";
 
 export default function ContactUsPage() {
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -69,32 +71,32 @@ export default function ContactUsPage() {
     const message = formData.message.trim();
 
     if (!name) {
-      errors.name = "Name is required.";
+      errors.name = t("contactNameRequired");
     } else if (!namePattern.test(name)) {
       errors.name =
-        "Use 2-80 letters only. Spaces, apostrophes, dots and hyphens are allowed.";
+        t("contactNameInvalid");
     }
 
     if (!email) {
-      errors.email = "Email is required.";
+      errors.email = t("contactEmailRequired");
     } else if (!emailPattern.test(email)) {
-      errors.email = "Enter a valid email address.";
+      errors.email = t("contactEmailInvalid");
     }
 
     if (!subject) {
-      errors.subject = "Subject is required.";
+      errors.subject = t("contactSubjectRequired");
     } else if (containsProhibitedFormContent(subject)) {
-      errors.subject = "Links and HTML are not allowed.";
+      errors.subject = t("contactUnsafeContent");
     } else if (!subjectPattern.test(subject)) {
-      errors.subject = "Subject must be 5-120 characters and use safe punctuation.";
+      errors.subject = t("contactSubjectInvalid");
     }
 
     if (!message) {
-      errors.message = "Message is required.";
+      errors.message = t("contactMessageRequired");
     } else if (containsProhibitedFormContent(message)) {
-      errors.message = "Links and HTML are not allowed.";
+      errors.message = t("contactUnsafeContent");
     } else if (!messagePattern.test(message)) {
-      errors.message = "Message must be between 20 and 1000 characters.";
+      errors.message = t("contactMessageInvalid");
     }
 
     setFormErrors(errors);
@@ -119,7 +121,7 @@ export default function ContactUsPage() {
       });
       const result = await readApiJson(
         response,
-        "We could not send your message. Please try again."
+        t("contactSendFailure")
       );
 
       setSuccessMessage(result.message);
@@ -137,7 +139,7 @@ export default function ContactUsPage() {
       setSubmitError(
         getFriendlyErrorMessage(
           error,
-          "We could not send your message. Please try again."
+          t("contactSendFailure")
         )
       );
     } finally {
@@ -148,26 +150,26 @@ export default function ContactUsPage() {
   const queryCards = [
     {
       icon: Building2,
-      title: "Corporate Queries",
-      desc: "For business partnerships, account support and corporate communication.",
+      title: t("corporateQueries"),
+      desc: t("corporateQueriesDescription"),
       email: "corporate@kitchenjobs.in",
     },
     {
       icon: UsersRound,
-      title: "Candidate Support",
-      desc: "For job seeker help, profile issues, resume support and application queries.",
+      title: t("candidateSupport"),
+      desc: t("candidateSupportDescription"),
       email: "support@kitchenjobs.in",
     },
     {
       icon: ShieldCheck,
-      title: "Grievances",
-      desc: "For reporting fake jobs, suspicious employers or platform-related concerns.",
+      title: t("grievances"),
+      desc: t("grievancesDescription"),
       email: "grievance@kitchenjobs.in",
     },
     {
       icon: BriefcaseBusiness,
-      title: "Employer Enquiries",
-      desc: "For hiring plans, job posting support and recruiter account assistance.",
+      title: t("employerEnquiries"),
+      desc: t("employerEnquiriesDescription"),
       email: "employers@kitchenjobs.in",
     },
   ];
@@ -182,17 +184,16 @@ export default function ContactUsPage() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#F97316] shadow-sm">
             <Sparkles size={14} />
-            Contact KitchenJobs.in
+            {t("contactKitchenJobs")}
           </span>
 
           <h1 className="heading-font mt-6 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-            Get in touch with our{" "}
-            <span className="text-[#F97316]">hospitality support team.</span>
+            {t("contactHeroPrefix")} {" "}
+            <span className="text-[#F97316]">{t("contactHeroAccent")}</span>
           </h1>
 
           <p className="mt-5 max-w-2xl text-sm leading-7 text-gray-600 md:text-base">
-            Have a question about jobs, hiring, profiles or employer services?
-            Our team is here to help candidates and hospitality businesses.
+            {t("contactHeroDescription")}
           </p>
         </div>
       </section>
@@ -251,20 +252,20 @@ export default function ContactUsPage() {
             </h2>
 
             <p className="mt-3 text-sm leading-7 text-gray-600">
-              Reach the KitchenJobs support team for hiring, candidate, and platform help.
+              {t("contactSupportDescription")}
             </p>
 
             <div className="mt-8 space-y-5 rounded-3xl bg-[#FFF7ED] p-6">
               <div className="flex gap-4">
                 <MapPin className="mt-1 shrink-0 text-[#F97316]" size={20} />
                 <div>
-                  <h4 className="heading-font font-bold">Office Address</h4>
+                  <h4 className="heading-font font-bold">{t("officeAddress")}</h4>
                   <p className="mt-1 text-sm leading-7 text-gray-600">
                     199-A East Azad Nagar,
                     <br />
                     Street No-10, Delhi 110051,
                     <br />
-                    India
+                    {t("india")}
                   </p>
                 </div>
               </div>
@@ -272,7 +273,7 @@ export default function ContactUsPage() {
               <div className="flex gap-4">
                 <Phone className="mt-1 shrink-0 text-[#F97316]" size={20} />
                 <div>
-                  <h4 className="heading-font font-bold">Phone</h4>
+                  <h4 className="heading-font font-bold">{t("phone")}</h4>
                   <p className="mt-1 text-sm text-gray-600">+91 98765 43210</p>
                 </div>
               </div>
@@ -280,7 +281,7 @@ export default function ContactUsPage() {
               <div className="flex gap-4">
                 <Mail className="mt-1 shrink-0 text-[#F97316]" size={20} />
                 <div>
-                  <h4 className="heading-font font-bold">Email</h4>
+                  <h4 className="heading-font font-bold">{t("email")}</h4>
                   <p className="mt-1 text-sm text-gray-600">
                     support@kitchenjobs.in
                   </p>
@@ -290,9 +291,9 @@ export default function ContactUsPage() {
               <div className="flex gap-4">
                 <Clock className="mt-1 shrink-0 text-[#F97316]" size={20} />
                 <div>
-                  <h4 className="heading-font font-bold">Working Hours</h4>
+                  <h4 className="heading-font font-bold">{t("workingHours")}</h4>
                   <p className="mt-1 text-sm text-gray-600">
-                    Monday to Friday, 10:00 AM to 6:00 PM
+                    {t("supportWorkingHours")}
                   </p>
                 </div>
               </div>
@@ -306,16 +307,15 @@ export default function ContactUsPage() {
         <div className="mx-auto grid max-w-6xl gap-8 rounded-[2rem] border border-orange-100 bg-gradient-to-br from-[#FFF7ED] to-white p-6 shadow-[0_25px_70px_rgba(249,115,22,0.08)] md:p-10 lg:grid-cols-2">
           <div>
             <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#F97316] shadow-sm">
-              Send Message
+              {t("sendMessage")}
             </span>
 
             <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-              Need personal assistance?
+              {t("needPersonalAssistance")}
             </h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-600">
-              Send the form with your account email and a clear description of
-              the issue. The support team will review the request and reply by email.
+              {t("personalAssistanceDescription")}
             </p>
 
             <div className="mt-8 flex items-center gap-4 rounded-3xl bg-white p-5 shadow-sm">
@@ -323,8 +323,7 @@ export default function ContactUsPage() {
                 <MessageCircle size={22} />
               </div>
               <p className="text-sm leading-6 text-gray-600">
-                For faster response, please mention whether you are a candidate
-                or employer.
+                {t("fasterResponseHint")}
               </p>
             </div>
           </div>
@@ -346,7 +345,7 @@ export default function ContactUsPage() {
                 name="name"
                 value={formData.name}
                 onChange={handleChange}
-                placeholder="Your Name"
+                placeholder={t("yourName")}
                 className={getInputClass("name")}
               />
               {formErrors.name && (
@@ -362,7 +361,7 @@ export default function ContactUsPage() {
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
-                placeholder="Email Address"
+                placeholder={t("emailAddress")}
                 className={getInputClass("email")}
               />
               {formErrors.email && (
@@ -378,7 +377,7 @@ export default function ContactUsPage() {
                 name="subject"
                 value={formData.subject}
                 onChange={handleChange}
-                placeholder="Subject"
+                placeholder={t("subject")}
                 className={getInputClass("subject")}
               />
               {formErrors.subject && (
@@ -394,7 +393,7 @@ export default function ContactUsPage() {
                 name="message"
                 value={formData.message}
                 onChange={handleChange}
-                placeholder="Write your message..."
+                placeholder={t("writeYourMessage")}
                 className={`${getInputClass("message")} resize-none`}
               />
               {formErrors.message && (
@@ -420,7 +419,7 @@ export default function ContactUsPage() {
               disabled={isSubmitting}
               className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#F97316] px-6 py-4 text-sm font-bold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              {isSubmitting ? "Sending..." : "Send Message"}
+              {isSubmitting ? t("sending") : t("sendMessage")}
               <Send size={17} />
             </button>
           </form>

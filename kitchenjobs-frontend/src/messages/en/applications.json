@@ -1,0 +1,10 @@
+{
+  "applications": {
+    "status": {
+      "applied": "Applied",
+      "shortlisted": "Shortlisted",
+      "hired": "Hired",
+      "rejected": "Not selected"
+    }
+  }
+}

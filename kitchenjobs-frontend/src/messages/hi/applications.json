@@ -1,0 +1,10 @@
+{
+  "applications": {
+    "status": {
+      "applied": "आवेदन किया",
+      "shortlisted": "चयनित सूची में",
+      "hired": "नौकरी मिली",
+      "rejected": "चयन नहीं हुआ"
+    }
+  }
+}

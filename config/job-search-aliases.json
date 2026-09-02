@@ -1,0 +1,22 @@
+{
+  "kitchen-assistant": {
+    "labels": { "en": "Kitchen Assistant", "hi": "रसोई सहायक" },
+    "aliases": ["kitchen assistant", "kitchen helper", "cook helper", "रसोई सहायक", "किचन हेल्पर", "rasoi sahayak"]
+  },
+  "cook": {
+    "labels": { "en": "Cook", "hi": "रसोइया" },
+    "aliases": ["cook", "कुक", "रसोइया", "rasoiya"]
+  },
+  "halwai": {
+    "labels": { "en": "Halwai", "hi": "हलवाई" },
+    "aliases": ["halwai", "sweet maker", "हलवाई", "mithai maker"]
+  },
+  "waiter": {
+    "labels": { "en": "Waiter", "hi": "वेटर" },
+    "aliases": ["waiter", "steward", "server", "वेटर", "स्टीवर्ड"]
+  },
+  "dishwasher": {
+    "labels": { "en": "Dishwasher", "hi": "बर्तन धोने वाला" },
+    "aliases": ["dishwasher", "dish washer", "pot washer", "बर्तन धोने वाला", "डिशवॉशर"]
+  }
+}

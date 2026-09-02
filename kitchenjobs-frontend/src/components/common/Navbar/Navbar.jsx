@@ -6,8 +6,10 @@ import MobileNav from "./MobileNav";
 import MobileBottomNav from "./MobileBottomNav";
 import Link from "next/link";
 import { UserRound } from "lucide-react";
+import { LanguageSelector, useLanguage } from "@/i18n/useLanguage";
 
 export default function Navbar() {
+  const { t, localeHref } = useLanguage();
   return (
     <header
       className="
@@ -38,9 +40,10 @@ export default function Navbar() {
 
           {/* Mobile */}
 
-          <div className="flex items-center gap-2 lg:hidden">
+          <div className="flex items-center gap-1.5 lg:hidden">
+            <LanguageSelector mobile />
             <MobileNav />
-            <Link href="/login" aria-label="Open profile or login" className="grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-orange-600 md:hidden"><UserRound size={22} /></Link>
+            <Link href={localeHref("/login")} aria-label={t("openProfileLogin")} className="grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-orange-600 md:hidden"><UserRound size={22} /></Link>
           </div>
         </div>
       </div>

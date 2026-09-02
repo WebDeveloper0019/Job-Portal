@@ -1,0 +1,19 @@
+{
+  "promotions": {
+    "eyebrow": "KitchenJobs लॉन्च ऑफ़र",
+    "title": "उम्मीदवारों और भर्ती करने वालों के लिए मुफ़्त लॉन्च योजना",
+    "subtitle": "दोनों के लिए अलग उपयोग सीमा है। एक सत्यापित खाते पर एक बार उपयोग करें। इसका अपने आप नवीनीकरण नहीं होगा।",
+    "candidateOffer": "उम्मीदवार ऑफ़र",
+    "recruiterOffer": "भर्ती ऑफ़र",
+    "copy": "कॉपी करें",
+    "copied": "कॉपी हो गया",
+    "claimCandidate": "उम्मीदवार ऑफ़र पाएं",
+    "claimRecruiter": "भर्ती ऑफ़र पाएं",
+    "close": "लॉन्च ऑफ़र बंद करें",
+    "imageAlt": "किचन कर्मचारी भर्ती करने वाले व्यक्ति से मिलते हुए",
+    "limits": "{days, plural, one {# दिन} other {# दिन}} · पहले {count, number}",
+    "reminderTitle": "{days, plural, one {# दिन} other {# दिन}} की {accountType, select, candidate {उम्मीदवार} other {भर्ती}} {plan} योजना मुफ़्त",
+    "reminderRule": "पहले {count, number} {accountType, select, candidate {उम्मीदवारों} other {भर्ती करने वालों}} के लिए · एक सत्यापित खाते पर एक बार · अपने आप नवीनीकरण नहीं",
+    "useOffer": "ऑफ़र पाएं"
+  }
+}

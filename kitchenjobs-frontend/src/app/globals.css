@@ -5,6 +5,7 @@
     BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-body: Inter, ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-devanagari: "Noto Sans Devanagari", "Nirmala UI", Mangal, sans-serif;
 }
 
 .heading-font {
@@ -19,7 +20,33 @@ body {
   font-family: var(--font-body), Arial, sans-serif;
 }
 
+html:lang(hi-IN) body,
+html:lang(hi-IN) .body-font,
+html:lang(hi-IN) .heading-font {
+  font-family: var(--font-devanagari), var(--font-body), sans-serif;
+}
+
 @media (max-width: 767px) {
+  html,
+  body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+
   .kj-mobile-page {
     --kj-mobile-gutter: clamp(1rem, 4.5vw, 1.25rem);
     background: #f8fafc;
@@ -111,11 +138,11 @@ body {
   }
 
   .kj-empty-state {
-    @apply flex flex-col items-center justify-center rounded-3xl border border-dashed border-orange-200 bg-orange-50/40 p-8 text-center;
+    @apply flex flex-col items-center justify-center rounded-3xl border border-dashed border-orange-200 bg-orange-50/40 p-5 text-center sm:p-8;
   }
 
   .kj-error-state {
-    @apply flex flex-col items-center justify-center rounded-3xl border border-red-100 bg-red-50 p-8 text-center text-sm font-semibold text-red-700;
+    @apply flex flex-col items-center justify-center rounded-3xl border border-red-100 bg-red-50 p-5 text-center text-sm font-semibold text-red-700 sm:p-8;
   }
 
   .kj-glow-orange {
@@ -944,7 +971,53 @@ span.flatpickr-weekday,
   outline-offset: 0 !important;
 }
 
+.kj-candidate-shell :where(section, article, form, fieldset, nav, header, footer, div) {
+  min-width: 0;
+}
+
+.kj-candidate-shell :where(img, video, canvas, svg) {
+  max-width: 100%;
+}
+
+.kj-candidate-shell :where(h1, h2, h3, h4, p, dd, a, button, label) {
+  overflow-wrap: anywhere;
+}
+
+.kj-candidate-shell :where(input, select, textarea) {
+  max-width: 100%;
+}
+
+@media (max-width: 767px) {
+  .kj-candidate-shell :where([role="dialog"]) {
+    max-height: 100dvh;
+  }
+
+  .kj-candidate-shell :where(button, a, summary, input, select) {
+    min-height: 44px;
+  }
+}
+
 .recruiter-workspace label:has(> input.bg-transparent:focus-visible) {
   border-color: #fb923c;
   box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.12);
+}
+html[data-locale-switching="true"] {
+  cursor: progress;
+}
+
+html[data-locale-switching="true"] #main-content {
+  opacity: 0.72;
+  transition: opacity 160ms ease;
+  pointer-events: none;
+}
+
+html:not([data-locale-switching="true"]) #main-content {
+  transition: opacity 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-locale-switching="true"] #main-content,
+  html:not([data-locale-switching="true"]) #main-content {
+    transition: none;
+  }
 }

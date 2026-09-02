@@ -1,0 +1,8 @@
+{
+  "common": {
+    "language": "भाषा",
+    "english": "English",
+    "hindi": "हिन्दी",
+    "savedCount": "{count, plural, =0 {कोई सहेजी गई नौकरी नहीं} one {एक सहेजी गई नौकरी} other {# सहेजी गई नौकरियाँ}}"
+  }
+}

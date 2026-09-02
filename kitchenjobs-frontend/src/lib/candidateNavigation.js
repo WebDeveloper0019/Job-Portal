@@ -9,6 +9,10 @@ const CANDIDATE_LINKED_PUBLIC_ROOTS = [
   "contact",
   "help-center",
   "notifications",
+  "privacy-policy",
+  "terms-conditions",
+  "cookie-policy",
+  "fraud-alert",
 ];
 
 const CANDIDATE_ACCOUNT_FLOW_ROOTS = [
@@ -25,11 +29,12 @@ const matchesRoot = (pathname, roots) => {
 };
 
 export const isCandidateLinkedPublicPath = (pathname = "") =>
-  /^\/(?:en|hi|hinglish)\/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:\/|$)/.test(pathname) ||
+  new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:/|$)`).test(pathname) ||
   matchesRoot(pathname, CANDIDATE_LINKED_PUBLIC_ROOTS);
 
 export const isCandidateAllowedPath = (pathname = "") =>
-  /^\/(?:en|hi|hinglish)\/candidate(?:\/|$)/.test(pathname) ||
+  new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/candidate(?:/|$)`).test(pathname) ||
   /^\/candidate(?:\/|$)/.test(pathname) ||
   isCandidateLinkedPublicPath(pathname) ||
   matchesRoot(pathname, CANDIDATE_ACCOUNT_FLOW_ROOTS);
+import { CANDIDATE_LOCALE_PATTERN } from "./candidateLocale.js";

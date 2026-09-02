@@ -1,15 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { FileCheck2, MessageSquare, Send } from "lucide-react";
+import { ArrowLeft, FileCheck2, MessageSquare, Send } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
-import { useCandidateLanguage } from "@/components/candidate/CandidateLanguageProvider";
+import { useLanguage } from "@/i18n/useLanguage";
+import { getLocaleConfig } from "@/i18n/localeRegistry";
 import { translateCandidateSystemText, translateOpportunityText } from "@/lib/opportunityTranslation";
 
 const formatDate = (value, language) =>
   value
-    ? new Intl.DateTimeFormat(language === "hi" ? "hi-IN" : "en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
+    ? new Intl.DateTimeFormat(getLocaleConfig(language).tag, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value))
     : "";
 
 const buildThreadItems = (workspace) => {
@@ -21,9 +22,10 @@ const buildThreadItems = (workspace) => {
 };
 
 export default function CandidateHiringInboxPage() {
-  const { t, language } = useCandidateLanguage();
+  const { t, language } = useLanguage();
   const [inbox, setInbox] = useState({ applications: [] });
   const [applicationId, setApplicationId] = useState("");
+  const [mobileThreadOpen, setMobileThreadOpen] = useState(false);
   const [workspace, setWorkspace] = useState({ messages: [], assignments: [] });
   const [messageBody, setMessageBody] = useState("");
   const [submissionDrafts, setSubmissionDrafts] = useState({});
@@ -39,6 +41,7 @@ export default function CandidateHiringInboxPage() {
     setInbox(data);
     const requested = new URLSearchParams(window.location.search).get("application");
     setApplicationId((current) => current || requested || data.applications?.[0]?._id || "");
+    if (requested) setMobileThreadOpen(true);
   }, [t]);
 
   const loadWorkspace = useCallback(async () => {
@@ -115,13 +118,13 @@ export default function CandidateHiringInboxPage() {
   if (loading) return <div className="rounded-3xl bg-white p-8 text-center">{t("loadingHiringInbox")}</div>;
 
   return (
-    <main className="mx-auto flex h-[calc(100vh-96px)] max-w-7xl flex-col gap-4 overflow-hidden px-4 py-4 sm:px-6">
+    <main className="mx-auto flex h-[calc(100dvh-9rem)] min-h-[480px] max-w-7xl flex-col gap-3 overflow-hidden sm:h-[calc(100dvh-10rem)] sm:gap-4">
       {error ? <div role="alert" className="rounded-2xl border border-red-100 bg-red-50 p-4 text-red-700">{error}</div> : null}
       {feedback ? <div role="status" className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-emerald-700">{feedback}</div> : null}
 
       <div className="grid min-h-0 flex-1 overflow-hidden rounded-3xl border border-orange-100 bg-white shadow-sm lg:grid-cols-[330px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col border-b border-slate-100 bg-white lg:border-b-0 lg:border-r">
-          <div className="border-b border-slate-100 p-5">
+        <aside className={`${mobileThreadOpen ? "hidden" : "flex"} min-h-0 flex-col border-b border-slate-100 bg-white lg:flex lg:border-b-0 lg:border-r`}>
+          <div className="border-b border-slate-100 p-4 sm:p-5">
             <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-500">{t("hiringInbox")}</p>
             <h1 className="mt-1 text-xl font-black text-slate-950">{t("conversations")}</h1>
           </div>
@@ -130,7 +133,7 @@ export default function CandidateHiringInboxPage() {
               <button
                 key={application._id}
                 type="button"
-                onClick={() => setApplicationId(application._id)}
+                onClick={() => { setApplicationId(application._id); setMobileThreadOpen(true); }}
                 className={`w-full rounded-2xl p-3 text-left transition ${String(application._id) === String(applicationId) ? "bg-orange-50 text-orange-800" : "hover:bg-slate-50"}`}
               >
                 <span className="block font-black">{application.jobSnapshot?.companyName || t("recruiter")}</span>
@@ -141,14 +144,15 @@ export default function CandidateHiringInboxPage() {
           </div>
         </aside>
 
-        <section className="flex min-h-0 min-w-0 flex-col bg-slate-50/70">
+        <section className={`${mobileThreadOpen ? "flex" : "hidden"} min-h-0 min-w-0 flex-col bg-slate-50/70 lg:flex`}>
           {!selectedApplication ? (
             <div className="grid flex-1 place-items-center p-8 text-center text-slate-500">{t("noConversations")}</div>
           ) : (
             <>
-              <header className="border-b border-slate-100 bg-white p-5">
-                <h2 className="text-xl font-black text-slate-950">{selectedApplication.jobSnapshot?.companyName || t("recruiter")}</h2>
-                <p className="mt-1 text-sm text-slate-500">{translateOpportunityText(selectedApplication.jobSnapshot?.title, language) || t("application")} · {translateCandidateSystemText(selectedApplication.status, language)}</p>
+              <header className="flex items-start gap-3 border-b border-slate-100 bg-white p-4 sm:p-5">
+                <button type="button" onClick={() => setMobileThreadOpen(false)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-600 lg:hidden" aria-label={t("back")}><ArrowLeft size={19} /></button>
+                <div className="min-w-0"><h2 className="text-lg font-black text-slate-950 sm:text-xl">{selectedApplication.jobSnapshot?.companyName || t("recruiter")}</h2>
+                <p className="mt-1 text-sm text-slate-500">{translateOpportunityText(selectedApplication.jobSnapshot?.title, language) || t("application")} · {translateCandidateSystemText(selectedApplication.status, language)}</p></div>
               </header>
 
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-6" aria-live="polite">
@@ -156,7 +160,7 @@ export default function CandidateHiringInboxPage() {
                   if (type === "message") {
                     const mine = item.senderRole === "candidate";
                     return (
-                      <div key={`message-${item._id}`} className={`max-w-[78%] rounded-2xl p-3 text-sm shadow-sm ${mine ? "ml-auto bg-orange-500 text-white" : "bg-white text-slate-800"}`}>
+                      <div key={`message-${item._id}`} className={`max-w-[88%] rounded-2xl p-3 text-sm shadow-sm sm:max-w-[78%] ${mine ? "ml-auto bg-orange-500 text-white" : "bg-white text-slate-800"}`}>
                         <p className="whitespace-pre-wrap">{item.body}</p>
                         <p className="mt-1 text-[11px] opacity-70">{formatDate(item.createdAt, language)}</p>
                       </div>
@@ -178,7 +182,7 @@ export default function CandidateHiringInboxPage() {
                           <div className="mt-3 grid gap-2">
                             <textarea value={submissionDrafts[item._id]?.response || ""} onChange={(event) => setSubmissionDrafts((current) => ({ ...current, [item._id]: { ...current[item._id], response: event.target.value } }))} placeholder={t("yourResponse")} className="min-h-20 rounded-xl border border-sky-100 p-3 text-sm outline-none focus:border-sky-400" />
                             <input value={submissionDrafts[item._id]?.link || ""} onChange={(event) => setSubmissionDrafts((current) => ({ ...current, [item._id]: { ...current[item._id], link: event.target.value } }))} placeholder={t("optionalWorkLink")} className="h-10 rounded-xl border border-sky-100 px-3 text-sm outline-none focus:border-sky-400" />
-                            <button type="button" onClick={() => submitAssignment(item)} disabled={action === `assignment-${item._id}`} className="w-fit rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{t("submitAssignment")}</button>
+                            <button type="button" onClick={() => submitAssignment(item)} disabled={action === `assignment-${item._id}`} className="w-full rounded-xl bg-sky-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50 sm:w-fit">{t("submitAssignment")}</button>
                           </div>
                         ) : null}
                       </div>
@@ -189,7 +193,7 @@ export default function CandidateHiringInboxPage() {
                       <div className="flex items-center gap-2 text-emerald-700"><CheckCircle2 size={18} /><span className="text-xs font-black uppercase">{t("offerLetter")}</span></div>
                       <h3 className="mt-2 font-black text-slate-950">{item.title}</h3>
                       <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">{item.terms}</p>
-                      {item.salaryAmount ? <p className="mt-3 font-black">₹{Number(item.salaryAmount).toLocaleString(language === "hi" ? "hi-IN" : "en-IN")} / {translateCandidateSystemText(item.salaryPeriod, language)}</p> : null}
+                      {item.salaryAmount ? <p className="mt-3 font-black">₹{Number(item.salaryAmount).toLocaleString(getLocaleConfig(language).tag)} / {translateCandidateSystemText(item.salaryPeriod, language)}</p> : null}
                       {item.status === "sent" ? (
                         <div className="mt-4 flex gap-2">
                           <button type="button" onClick={() => respondToOffer("accepted")} disabled={action.startsWith("offer-")} className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-black text-white disabled:opacity-50">{t("accept")}</button>
