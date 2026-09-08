@@ -107,18 +107,53 @@ const parseProviderResponse = (response) => {
   }
 };
 
-const protectedTokens = (text) => String(text).match(/https?:\/\/[^\s<>]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|\d+(?:[.,:/-]\d+)*/gi) || [];
+const normalizeDecimalDigits = (text) => String(text).replace(/[\u0966-\u096f]/g, (digit) =>
+  String(digit.codePointAt(0) - 0x0966)
+);
+
+const protectedFacts = (text) => {
+  const value = normalizeDecimalDigits(text);
+  return {
+    urls: (value.match(/https?:\/\/[^\s<>]+/gi) || []).map((item) => item.replace(/[.,;!?।]+$/, "").toLowerCase()).sort(),
+    emails: (value.match(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi) || []).map((item) => item.toLowerCase()).sort(),
+    // Compare the numeric values while allowing translated typography such as
+    // 1-2 -> 1–2 and 25,000 -> 25000.
+    numbers: (value.replace(/(?<=\d),(?=\d)/g, "").match(/\d+/g) || []).sort(),
+  };
+};
+
+export function getTranslationValidationIssue(source, translated, names = []) {
+  const check = (original, result, path) => {
+    if (Array.isArray(original)) {
+      if (!Array.isArray(result)) return `${path} is not an array`;
+      if (original.length !== result.length) return `${path} item count changed`;
+      for (let index = 0; index < original.length; index += 1) {
+        const issue = check(original[index], result[index], `${path}[${index}]`);
+        if (issue) return issue;
+      }
+      return null;
+    }
+    if (original && typeof original === "object") {
+      if (!result || typeof result !== "object") return `${path} is not an object`;
+      for (const key of Object.keys(original)) {
+        const issue = check(original[key], result[key], path ? `${path}.${key}` : key);
+        if (issue) return issue;
+      }
+      return null;
+    }
+    if (typeof result !== "string") return `${path} is not text`;
+    if (Boolean(String(original).trim()) !== Boolean(result.trim())) return `${path} changed between empty and non-empty`;
+    if (JSON.stringify(protectedFacts(original)) !== JSON.stringify(protectedFacts(result))) {
+      return `${path} changed a number, URL, or email`;
+    }
+    const changedName = names.find((name) => name && String(original).includes(name) && !result.includes(name));
+    return changedName ? `${path} changed a protected name` : null;
+  };
+  return check(source, translated, "content");
+}
 
 export function validateTranslatedFacts(source, translated, names = []) {
-  const check = (original, result) => {
-    if (Array.isArray(original)) return Array.isArray(result) && original.length === result.length && original.every((item, index) => check(item, result[index]));
-    if (original && typeof original === "object") return result && Object.keys(original).every((key) => check(original[key], result[key]));
-    if (typeof result !== "string" || Boolean(String(original).trim()) !== Boolean(result.trim())) return false;
-    const before = protectedTokens(original).sort();
-    const after = protectedTokens(result).sort();
-    return JSON.stringify(before) === JSON.stringify(after) && names.filter((name) => name && String(original).includes(name)).every((name) => result.includes(name));
-  };
-  return check(source, translated);
+  return !getTranslationValidationIssue(source, translated, names);
 }
 
 export const generateOpportunityTranslation = async (
@@ -189,9 +224,8 @@ export const generateOpportunityTranslation = async (
       const hasText = Boolean(candidate?.content?.parts?.some((part) => String(part?.text || "").trim()));
       throw new Error(`Translation response was invalid (finishReason=${finishReason}, text=${hasText ? "present" : "empty"})`);
     }
-    if (!validateTranslatedFacts(source, translated, [job.company?.name])) {
-      throw new Error("Translation response changed protected facts or field structure");
-    }
+    const validationIssue = getTranslationValidationIssue(source, translated, [job.company?.name]);
+    if (validationIssue) throw new Error(`Translation response validation failed: ${validationIssue}`);
     if (memoryCache.size >= 250) memoryCache.delete(memoryCache.keys().next().value);
     memoryCache.set(cacheKey, translated);
     await setCache(cacheKey, translated, 60 * 60 * 24 * 30).catch(() => false);

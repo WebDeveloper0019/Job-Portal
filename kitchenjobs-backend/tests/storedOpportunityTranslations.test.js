@@ -10,6 +10,8 @@ test("translation validation protects numbers, URLs, names, blank values and opt
   assert.equal(validateTranslatedFacts({text:"ABC Hotel"}, {text:"एबीसी होटल"}, ["ABC Hotel"]), false);
   assert.equal(validateTranslatedFacts({text:""}, {text:"Invented claim"}), false);
   assert.equal(validateTranslatedFacts({options:["Yes", "No"]}, {options:["हाँ"]}), false);
+  assert.equal(validateTranslatedFacts({text:"Experience: 1-2 years; salary 25,000"}, {text:"अनुभव: 1–2 वर्ष; वेतन 25000"}), true);
+  assert.equal(validateTranslatedFacts({text:"Room 12"}, {text:"कमरा १२"}), true);
 });
 
 test("failed regeneration retains the last usable content", () => {
