@@ -30,7 +30,7 @@ test("translates public opportunity content to Hindi and preserves structured fi
                 skills: ["रसोई की सफाई"],
                 learningOutcomes: [],
                 aboutCompany: "Khud Rang पाक-कला अनुभव प्रदान करता है।",
-                hiringTimeline: "",
+                hiringTimeline: "KJPROTECTEDTOKENA दिनों में",
                 screeningQuestions: [],
               }),
             }],
@@ -49,6 +49,7 @@ test("translates public opportunity content to Hindi and preserves structured fi
       requirements: ["Willing to learn"],
       benefits: ["Meals"],
       skills: ["Kitchen cleaning"],
+      hiringTimeline: "2 days",
       company: { name: "Khud Rang", description: "Khud Rang offers culinary experiences." },
     }, "hi");
 
@@ -57,6 +58,7 @@ test("translates public opportunity content to Hindi and preserves structured fi
     assert.match(captured.url, /generateContent$/);
     assert.equal(captured.options.headers["x-goog-api-key"], "test-translation-key");
     assert.equal(captured.body.generationConfig.responseMimeType, "application/json");
+    assert.match(captured.body.contents[0].parts[0].text, /KJPROTECTEDTOKEN/);
   } finally {
     axios.post = originalPost;
     if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
