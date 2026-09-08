@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import axios from "axios";
 import OpportunityTranslation from "../models/OpportunityTranslation.js";
-import { translateOpportunityContent, translateOpportunityCards, validateTranslatedFacts, usableStoredContent, getOpportunityContentHash, buildOpportunityTranslationSource } from "../utils/opportunityTranslator.js";
+import { translateOpportunityContent, translateOpportunityCards, validateTranslatedFacts, restoreTranslatedProtectedFacts, usableStoredContent, getOpportunityContentHash, buildOpportunityTranslationSource } from "../utils/opportunityTranslator.js";
 
 test("translation validation protects numbers, URLs, names, blank values and option ordering", () => {
   assert.equal(validateTranslatedFacts({ text: "ABC Hotel offers 25000. Visit https://example.com", options: ["Yes", "No"] }, { text: "ABC Hotel में 25000। देखें https://example.com", options: ["हाँ", "नहीं"] }, ["ABC Hotel"]), true);
@@ -12,6 +12,21 @@ test("translation validation protects numbers, URLs, names, blank values and opt
   assert.equal(validateTranslatedFacts({options:["Yes", "No"]}, {options:["हाँ"]}), false);
   assert.equal(validateTranslatedFacts({text:"Experience: 1-2 years; salary 25,000"}, {text:"अनुभव: 1–2 वर्ष; वेतन 25000"}), true);
   assert.equal(validateTranslatedFacts({text:"Room 12"}, {text:"कमरा १२"}), true);
+});
+
+test("translation restores canonical protected facts without accepting missing values", () => {
+  const source = { title: "Commis Chef 2", description: "Pay 25,000. Apply at jobs@example.com" };
+  const restored = restoreTranslatedProtectedFacts(source, {
+    title: "कमिस शेफ 3",
+    description: "वेतन 30,000। jobs@wrong.example पर आवेदन करें",
+  });
+  assert.deepEqual(restored, {
+    title: "कमिस शेफ 2",
+    description: "वेतन 25,000। jobs@example.com पर आवेदन करें",
+  });
+  assert.equal(validateTranslatedFacts(source, restored), true);
+  assert.equal(restoreTranslatedProtectedFacts({ title: "Chef 2" }, { title: "शेफ" }).title, "शेफ");
+  assert.equal(validateTranslatedFacts({ title: "Chef 2" }, { title: "शेफ" }), false);
 });
 
 test("failed regeneration retains the last usable content", () => {

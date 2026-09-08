@@ -122,6 +122,49 @@ const protectedFacts = (text) => {
   };
 };
 
+const PROTECTED_VALUE_PATTERN = /https?:\/\/[^\s<>]+|[\w.+-]+@[\w.-]+\.[a-z]{2,}|[0-9\u0966-\u096f]+(?:[.,:/\-–—][0-9\u0966-\u096f]+)*/gi;
+const protectedValueType = (value) => value.includes("://")
+  ? "urls"
+  : value.includes("@")
+    ? "emails"
+    : "numbers";
+
+export function restoreTranslatedProtectedFacts(source, translated) {
+  const restore = (original, result) => {
+    if (Array.isArray(original)) {
+      return Array.isArray(result) && original.length === result.length
+        ? result.map((item, index) => restore(original[index], item))
+        : result;
+    }
+    if (original && typeof original === "object") {
+      if (!result || typeof result !== "object") return result;
+      return Object.fromEntries(Object.entries(result).map(([key, value]) => [
+        key,
+        Object.hasOwn(original, key) ? restore(original[key], value) : value,
+      ]));
+    }
+    if (typeof original !== "string" || typeof result !== "string") return result;
+
+    const originals = { urls: [], emails: [], numbers: [] };
+    for (const value of original.match(PROTECTED_VALUE_PATTERN) || []) {
+      originals[protectedValueType(value)].push(value.replace(/[.,;!?।]+$/, ""));
+    }
+    const resultCounts = { urls: 0, emails: 0, numbers: 0 };
+    const resultValues = result.match(PROTECTED_VALUE_PATTERN) || [];
+    for (const value of resultValues) resultCounts[protectedValueType(value)] += 1;
+    if (Object.keys(originals).some((type) => originals[type].length !== resultCounts[type])) return result;
+
+    const indexes = { urls: 0, emails: 0, numbers: 0 };
+    return result.replace(PROTECTED_VALUE_PATTERN, (value) => {
+      const type = protectedValueType(value);
+      const replacement = originals[type][indexes[type]];
+      indexes[type] += 1;
+      return replacement ?? value;
+    });
+  };
+  return restore(source, translated);
+}
+
 export function getTranslationValidationIssue(source, translated, names = []) {
   const check = (original, result, path) => {
     if (Array.isArray(original)) {
@@ -217,13 +260,14 @@ export const generateOpportunityTranslation = async (
       },
     }
   ).then(async (response) => {
-    const translated = parseProviderResponse(response);
-    if (!translated) {
+    const parsedTranslation = parseProviderResponse(response);
+    if (!parsedTranslation) {
       const candidate = response.data?.candidates?.[0];
       const finishReason = candidate?.finishReason || "unknown";
       const hasText = Boolean(candidate?.content?.parts?.some((part) => String(part?.text || "").trim()));
       throw new Error(`Translation response was invalid (finishReason=${finishReason}, text=${hasText ? "present" : "empty"})`);
     }
+    const translated = restoreTranslatedProtectedFacts(source, parsedTranslation);
     const validationIssue = getTranslationValidationIssue(source, translated, [job.company?.name]);
     if (validationIssue) throw new Error(`Translation response validation failed: ${validationIssue}`);
     if (memoryCache.size >= 250) memoryCache.delete(memoryCache.keys().next().value);
