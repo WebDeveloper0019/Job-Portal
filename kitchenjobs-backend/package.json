@@ -18,6 +18,9 @@
     "migrate:canonical-roles": "node utils/migrateCanonicalJobRoles.js",
     "migrate:candidate-locales": "node utils/migrateCandidateLocales.js",
     "migrate:opportunity-translations": "node utils/migrateOpportunityTranslations.js",
+    "retry:opportunity-translation": "node utils/retryOpportunityTranslation.js",
+    "migrate:company-translations": "node utils/migrateCompanyTranslations.js",
+    "migrate:static-blogs": "node utils/migrateStaticBlogs.js",
     "i18n:generate": "node ../scripts/generateLocaleAdapters.mjs",
     "seed:admin": "node utils/seedAdmin.js"
   },

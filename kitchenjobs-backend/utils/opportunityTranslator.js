@@ -149,6 +149,10 @@ export const generateOpportunityTranslation = async (
   const timeout = Number.isFinite(configuredTimeout)
     ? Math.min(Math.max(configuredTimeout, 2_000), 30_000)
     : 20_000;
+  const configuredMaxOutputTokens = Number(process.env.GEMINI_TRANSLATION_MAX_OUTPUT_TOKENS || 8_192);
+  const maxOutputTokens = Number.isFinite(configuredMaxOutputTokens)
+    ? Math.min(Math.max(configuredMaxOutputTokens, 4_096), 16_384)
+    : 8_192;
 
   const request = axios.post(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -165,7 +169,7 @@ export const generateOpportunityTranslation = async (
       store: false,
       generationConfig: {
         temperature: 0.1,
-        maxOutputTokens: 4096,
+        maxOutputTokens,
         responseMimeType: "application/json",
         responseSchema: translationSchema,
       },
@@ -179,7 +183,15 @@ export const generateOpportunityTranslation = async (
     }
   ).then(async (response) => {
     const translated = parseProviderResponse(response);
-    if (!translated || !validateTranslatedFacts(source, translated, [job.company?.name])) return null;
+    if (!translated) {
+      const candidate = response.data?.candidates?.[0];
+      const finishReason = candidate?.finishReason || "unknown";
+      const hasText = Boolean(candidate?.content?.parts?.some((part) => String(part?.text || "").trim()));
+      throw new Error(`Translation response was invalid (finishReason=${finishReason}, text=${hasText ? "present" : "empty"})`);
+    }
+    if (!validateTranslatedFacts(source, translated, [job.company?.name])) {
+      throw new Error("Translation response changed protected facts or field structure");
+    }
     if (memoryCache.size >= 250) memoryCache.delete(memoryCache.keys().next().value);
     memoryCache.set(cacheKey, translated);
     await setCache(cacheKey, translated, 60 * 60 * 24 * 30).catch(() => false);
