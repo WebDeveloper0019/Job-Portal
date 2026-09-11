@@ -465,6 +465,6 @@ const hasAuthenticatedAdminSession = async (request) => {
 
 export const config = {
   matcher:
-    "/((?!api|_next/static|_next/image|images|favicon.ico|sitemap.xml|robots.txt).*)",
+    "/((?!api|_next/static|_next/image|images|favicon.ico|manifest.webmanifest|sitemap.xml|sitemap-index.xml|image-sitemap.xml|video-sitemap.xml|feed.xml|rss.xml|llms.txt|humans.txt|\.well-known/security.txt|robots.txt).*)",
 };
 

@@ -11,7 +11,7 @@ export default function robots() {
         "/api/",
       ],
     },
-    sitemap: `${siteBase}/sitemap.xml`,
+    sitemap: [`${siteBase}/sitemap-index.xml`, `${siteBase}/sitemap.xml`],
     host: siteBase,
   };
 }

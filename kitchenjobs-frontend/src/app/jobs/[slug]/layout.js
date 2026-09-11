@@ -6,15 +6,15 @@ import {
 } from "@/lib/publicOpportunitySeo";
 
 export async function generateMetadata({ params }) {
-  const { slug } = await params;
-  const job = await getPublicOpportunity(slug);
-  return buildOpportunityMetadata({ job, slug, section: "jobs" });
+  const { locale, slug } = await params;
+  const job = await getPublicOpportunity(slug, locale);
+  return buildOpportunityMetadata({ job, slug, section: "jobs", locale });
 }
 
 export default async function PublicJobLayout({ children, params }) {
-  const { slug } = await params;
-  const job = await getPublicOpportunity(slug);
-  const structuredData = buildJobPostingJsonLd({ job, slug, section: "jobs" });
+  const { locale, slug } = await params;
+  const job = await getPublicOpportunity(slug, locale);
+  const structuredData = buildJobPostingJsonLd({ job, slug, section: "jobs", locale });
 
   return (
     <>

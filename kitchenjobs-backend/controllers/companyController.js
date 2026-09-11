@@ -15,6 +15,9 @@ import ApiError from "../utils/ApiError.js";
 import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
 import { membershipCan, syncCompanyFromRecruiter } from "../utils/companyWorkspace.js";
 import { buildR2Key, deleteFromR2, uploadBufferToR2 } from "../utils/r2Storage.js";
+import { translateCompanyProfiles } from "../utils/companyTranslator.js";
+import { translateOpportunityCards } from "../utils/opportunityTranslator.js";
+import { prepareCompanyTranslations } from "../services/companyTranslations/service.js";
 
 const publicCompanyFilter = {
   visibility: "public",
@@ -22,13 +25,14 @@ const publicCompanyFilter = {
   "verification.status": "verified",
 };
 
-const serializeCompany = (company) => ({
+const serializeCompany = (company, translated = null) => ({
   id: company._id,
-  name: company.name,
+  name: translated?.displayName || company.name,
+  canonicalName: company.name,
   slug: company.slug,
-  headline: company.headline,
-  description: company.description,
-  industry: company.industry,
+  headline: translated?.headline || company.headline,
+  description: translated?.description || company.description,
+  industry: translated?.industry || company.industry,
   businessType: company.businessType,
   accountMode: company.accountMode,
   companySize: company.companySize,
@@ -37,8 +41,8 @@ const serializeCompany = (company) => ({
   coverImage: company.coverImage?.url || "",
   website: company.website,
   socialLinks: company.socialLinks,
-  benefits: company.benefits || [],
-  culture: company.culture || [],
+  benefits: translated?.benefits || company.benefits || [],
+  culture: translated?.culture || company.culture || [],
   media: (company.media || []).filter((item) => item.moderationStatus === "approved"),
   headquarters: company.headquarters,
   verified: company.verification?.status === "verified",
@@ -153,7 +157,8 @@ export const listPublicCompanies = asyncHandler(async (req, res) => {
     Company.find(filter).sort(sort).skip(skip).limit(limit).lean(),
     Company.countDocuments(filter),
   ]);
-  res.json({ success: true, data: { companies: companies.map(serializeCompany), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } } });
+  const translations = await translateCompanyProfiles(companies, req.query.language);
+  res.json({ success: true, data: { companies: companies.map((company) => serializeCompany(company, translations.get(String(company._id)))), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } } });
 });
 
 export const getPublicCompany = asyncHandler(async (req, res) => {
@@ -165,13 +170,18 @@ export const getPublicCompany = asyncHandler(async (req, res) => {
     CompanyLocation.find({ company: company._id, status: "active" }).sort({ type: 1, name: 1 }).lean(),
     refreshMarketplaceMetrics(company._id),
   ]);
-  const serialized = serializeCompany(company);
+  const translations = await translateCompanyProfiles([company], req.query.language);
+  const serialized = serializeCompany(company, translations.get(String(company._id)));
   serialized.metrics = { ...serialized.metrics, ...metrics };
-  res.json({ success: true, data: { company: serialized, locations, jobs } });
+  const translatedJobs = await translateOpportunityCards(jobs, req.query.language);
+  const localizedJobs = translatedJobs?.length
+    ? jobs.map((job, index) => translatedJobs[index]?.title ? { ...job, title: translatedJobs[index].title } : job)
+    : jobs;
+  res.json({ success: true, data: { company: serialized, locations, jobs: localizedJobs } });
 });
 
 export const listPublicCompanyJobs = asyncHandler(async (req, res) => {
-  const company = await Company.findOne({ slug: req.params.slug, ...publicCompanyFilter }).select("_id name slug").lean();
+  const company = await Company.findOne({ slug: req.params.slug, ...publicCompanyFilter }).lean();
   if (!company) throw new ApiError(404, "Company not found.");
   const { page, limit, skip } = getSafePagination(req.query, { defaultLimit: 12, maxLimit: 50 });
   const filter = publicJobFilter(company._id);
@@ -185,7 +195,14 @@ export const listPublicCompanyJobs = asyncHandler(async (req, res) => {
     Job.find(filter).sort({ isFeatured: -1, publishedAt: -1 }).skip(skip).limit(limit).lean(),
     Job.countDocuments(filter),
   ]);
-  res.json({ success: true, data: { company, jobs, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } } });
+  const [companyTranslations, translatedJobs] = await Promise.all([
+    translateCompanyProfiles([company], req.query.language),
+    translateOpportunityCards(jobs, req.query.language),
+  ]);
+  const localizedJobs = translatedJobs?.length
+    ? jobs.map((job, index) => translatedJobs[index]?.title ? { ...job, title: translatedJobs[index].title } : job)
+    : jobs;
+  res.json({ success: true, data: { company: serializeCompany(company, companyTranslations.get(String(company._id))), jobs: localizedJobs, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } } });
 });
 
 export const getPublicCompanyOutlet = asyncHandler(async (req, res) => {
@@ -194,7 +211,14 @@ export const getPublicCompanyOutlet = asyncHandler(async (req, res) => {
   const outlet = await CompanyLocation.findOne({ _id: req.params.locationId, company: company._id, status: "active" }).lean();
   if (!outlet) throw new ApiError(404, "Company outlet not found.");
   const jobs = await Job.find({ ...publicJobFilter(company._id), outletId: outlet._id }).sort({ publishedAt: -1 }).lean();
-  res.json({ success: true, data: { company: serializeCompany(company), outlet, jobs } });
+  const [companyTranslations, translatedJobs] = await Promise.all([
+    translateCompanyProfiles([company], req.query.language),
+    translateOpportunityCards(jobs, req.query.language),
+  ]);
+  const localizedJobs = translatedJobs?.length
+    ? jobs.map((job, index) => translatedJobs[index]?.title ? { ...job, title: translatedJobs[index].title } : job)
+    : jobs;
+  res.json({ success: true, data: { company: serializeCompany(company, companyTranslations.get(String(company._id))), outlet, jobs: localizedJobs } });
 });
 
 export const getPublicCompanyReviews = asyncHandler(async (req, res) => {
@@ -246,7 +270,8 @@ export const getSimilarCompanies = asyncHandler(async (req, res) => {
     ...publicCompanyFilter,
     $or: [{ businessType: company.businessType }, { industry: company.industry }, { "headquarters.city": company.headquarters?.city }],
   }).sort({ "metrics.activeJobsCount": -1, "metrics.responseRate": -1, "metrics.rating": -1 }).limit(6).lean();
-  res.json({ success: true, data: { companies: similar.map(serializeCompany) } });
+  const translations = await translateCompanyProfiles(similar, req.query.language);
+  res.json({ success: true, data: { companies: similar.map((item) => serializeCompany(item, translations.get(String(item._id)))) } });
 });
 
 export const getCompanyFollowStatus = asyncHandler(async (req, res) => {
@@ -365,6 +390,7 @@ export const updateCompany = asyncHandler(async (req, res) => {
   for (const key of allowed) if (req.body[key] !== undefined) company[key] = req.body[key];
   if (req.body.name && req.body.name !== previousName) company.slug = slugify(req.body.name, { lower: true, strict: true, trim: true });
   await company.save();
+  void prepareCompanyTranslations(company._id).catch((error) => console.error("[company-translation] enqueue failed:", error.message));
   await Recruiter.updateMany({ company: company._id }, { $set: { accountMode: company.accountMode } });
   res.json({ success: true, message: "Company updated successfully.", data: { company: serializeCompany(company) } });
 });

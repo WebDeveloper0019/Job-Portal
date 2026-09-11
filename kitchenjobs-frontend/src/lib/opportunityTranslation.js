@@ -49,6 +49,7 @@ const HINDI_LABELS = new Map([
   ["last 30 days", "पिछले 30 दिन"],
   ["urgent hiring", "तत्काल भर्ती"], ["urgent", "तत्काल"],
   ["immediate joining", "तुरंत नियुक्ति"], ["hotel", "होटल"],
+  ["hospitality", "आतिथ्य"], ["hospitality company", "आतिथ्य कंपनी"],
   ["restaurant", "रेस्तरां"], ["fine dining", "उच्च स्तरीय भोजन सेवा"],
   ["professional chefs", "पेशेवर शेफ"], ["cooks & food makers", "रसोइए और भोजन निर्माता"],
   ["bakery & sweets", "बेकरी और मिठाई"], ["prep & packing", "तैयारी और पैकिंग"],

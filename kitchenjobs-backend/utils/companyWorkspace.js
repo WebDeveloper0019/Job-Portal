@@ -2,6 +2,7 @@ import slugify from "slugify";
 import Company from "../models/Company.js";
 import CompanyLocation from "../models/CompanyLocation.js";
 import CompanyMembership from "../models/CompanyMembership.js";
+import { prepareCompanyTranslations } from "../services/companyTranslations/service.js";
 
 const clean = (value) => String(value || "").trim();
 
@@ -87,6 +88,7 @@ export const syncCompanyFromRecruiter = async (recruiter, user) => {
   }
   company.profileCompletion = completionForCompany(company);
   await company.save();
+  void prepareCompanyTranslations(company._id).catch((error) => console.error("[company-translation] enqueue failed:", error.message));
 
   if (!recruiter.company || String(recruiter.company) !== String(company._id)) {
     recruiter.company = company._id;

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { publicAlternates, siteUrl } from "@/lib/publicPageSeo";
 import { getLocaleConfig } from "@/i18n/localeRegistry";
+import { breadcrumbSchema } from "@/lib/breadcrumbSchema";
 
 export default async function PublicPageStructuredData({ page, locale }) {
   const t = await getTranslations({ locale, namespace: `seo.${page}` });
@@ -10,7 +11,7 @@ export default async function PublicPageStructuredData({ page, locale }) {
     "@type": "WebPage", "@id": `${url}#webpage`, url,
     name: t("title"), description: t("description"), inLanguage: getLocaleConfig(locale).tag,
     publisher: { "@id": organization["@id"] },
-  }];
+  }, breadcrumbSchema({ locale, items: [{ name: t("title"), url }] })];
   if (page === "hiring-solutions") {
     graph.push({ "@type": "Service", "@id": `${url}#service`, url, name: t("title"), description: t("description"), provider: { "@id": organization["@id"] } });
     graph.push({ "@type": "FAQPage", "@id": `${url}#faq`, inLanguage: getLocaleConfig(locale).tag,

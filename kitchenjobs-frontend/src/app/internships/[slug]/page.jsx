@@ -83,14 +83,14 @@ const formatApplicantCount = (count = 0) => {
   }`;
 };
 
-export default function InternshipDetailsPage() {
+export default function InternshipDetailsPage({ initialInternship = null }) {
   const { t, language } = useLanguage();
   const { slug } = useParams();
   const router = useRouter();
   const { hasHydrated } = useAppSelector((state) => state.auth);
   const applyIntentHandledRef = useRef(false);
-  const [internship, setInternship] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [internship, setInternship] = useState(initialInternship?.type === "Internship" ? initialInternship : null);
+  const [loading, setLoading] = useState(!initialInternship);
   const [error, setError] = useState("");
   const [notFoundData, setNotFoundData] = useState(null);
   const [applyModalOpen, setApplyModalOpen] = useState(false);

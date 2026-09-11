@@ -28,6 +28,7 @@ import {
   getPublicIdType,
 } from "../utils/publicJobId.js";
 import { resolveCanonicalRoleFromSearch, resolveRoleSearchAliases } from "../utils/multilingualJobSearch.js";
+import { translateCompanyProfiles } from "../utils/companyTranslator.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -232,6 +233,7 @@ export const formatJobCard = (job) => ({
   canonicalRoleKey: job.canonicalRoleKey,
   canonicalRoleName: job.canonicalRoleName,
   titleMode: job.titleMode,
+  companyId: job.companyId,
   company: job.company.name,
   location: job.location.city,
   locationDetails: job.location,
@@ -805,6 +807,10 @@ export const getJobs = asyncHandler(async (req, res) => {
         response.data?.jobs || [],
         requestedLanguage
       );
+      const companyTranslations = await translateCompanyProfiles(
+        (response.data?.jobs || []).map((job) => job.companyId),
+        requestedLanguage
+      );
       if (translatedCards) {
         localizedResponse = {
           ...response,
@@ -813,6 +819,7 @@ export const getJobs = asyncHandler(async (req, res) => {
             jobs: response.data.jobs.map((job, index) => ({
               ...job,
               title: translatedCards[index]?.title || job.title,
+              company: companyTranslations.get(String(job.companyId))?.displayName || job.company,
               tags: translatedCards[index]?.tags || job.tags,
               contentLanguage: translatedCards[index] ? requestedLanguage : "en",
               translationFallback: !translatedCards[index],

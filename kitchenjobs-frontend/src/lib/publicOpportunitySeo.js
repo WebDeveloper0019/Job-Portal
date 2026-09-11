@@ -1,5 +1,7 @@
 import "server-only";
 import { cache } from "react";
+import { defaultLocale, liveLocales, normalizeLocale } from "@/i18n/localeRegistry";
+import { breadcrumbSchema } from "@/lib/breadcrumbSchema";
 
 const apiBase = String(
   process.env.BACKEND_API_URL || "http://127.0.0.1:5000/api/v1"
@@ -8,10 +10,11 @@ const siteBase = String(
   process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"
 ).replace(/\/$/, "");
 
-export const getPublicOpportunity = cache(async (slug) => {
+export const getPublicOpportunity = cache(async (slug, requestedLocale = defaultLocale) => {
   if (!slug) return null;
+  const locale = normalizeLocale(requestedLocale);
   try {
-    const response = await fetch(`${apiBase}/jobs/${encodeURIComponent(slug)}`, {
+    const response = await fetch(`${apiBase}/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(locale)}`, {
       next: { revalidate: 60 },
       headers: { Accept: "application/json" },
     });
@@ -41,14 +44,21 @@ const employmentType = (value = "") => {
   }[key];
 };
 
-export const buildOpportunityMetadata = ({ job, slug, section }) => {
-  const canonical = `${siteBase}/${section}/${slug}`;
+const opportunityAlternates = (section, slug, requestedLocale) => {
+  const locale = normalizeLocale(requestedLocale);
+  const languages = Object.fromEntries(liveLocales.map((value) => [value, `${siteBase}/${value}/${section}/${slug}`]));
+  return { canonical: languages[locale], languages: { ...languages, "x-default": languages[defaultLocale] } };
+};
+
+export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultLocale }) => {
+  const alternates = opportunityAlternates(section, slug, locale);
+  const canonical = alternates.canonical;
   if (!job) {
     return {
       title: "Opportunity unavailable",
       description: "This opportunity is no longer available on KitchenJobs.in.",
       robots: { index: false, follow: false },
-      alternates: { canonical },
+      alternates,
     };
   }
 
@@ -58,15 +68,16 @@ export const buildOpportunityMetadata = ({ job, slug, section }) => {
     .trim()
     .slice(0, 160);
   const opportunityLabel = job.jobType === "internship" ? "Internship" : "Job";
-  const title = `${job.title} ${opportunityLabel} in ${job.location} at ${job.company} | KitchenJobs`;
+  const title = `${job.title} ${opportunityLabel} in ${job.location} at ${job.company}`;
+  const seoTitle = `${title.slice(0, 40).trim()} | KitchenJobs.in`;
 
   return {
-    title,
+    title: { absolute: seoTitle },
     description:
       description || `Apply for ${job.title} at ${job.company} in ${job.location}.`,
-    alternates: { canonical },
+    alternates,
     openGraph: {
-      title,
+      title: seoTitle,
       description,
       url: canonical,
       type: "website",
@@ -74,18 +85,18 @@ export const buildOpportunityMetadata = ({ job, slug, section }) => {
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: seoTitle,
       description,
       images: job.logo ? [absoluteUrl(job.logo)] : undefined,
     },
   };
 };
 
-export const buildJobPostingJsonLd = ({ job, slug, section }) => {
+export const buildJobPostingJsonLd = ({ job, slug, section, locale = defaultLocale }) => {
   if (!job) return null;
   const isInternship = job.jobType === "internship";
   if ((section === "internships") !== isInternship) return null;
-  const canonical = `${siteBase}/${section}/${slug}`;
+  const canonical = opportunityAlternates(section, slug, locale).canonical;
   const remote = job.workMode === "remote" || /remote|work from home/i.test(`${job.location} ${job.type}`);
   const salary = job.salaryDetails || {};
   const periodUnit = {
@@ -96,9 +107,9 @@ export const buildJobPostingJsonLd = ({ job, slug, section }) => {
   }[salary.period];
   const location = job.locationDetails || {};
 
-  return {
-    "@context": "https://schema.org",
+  const posting = {
     "@type": "JobPosting",
+    inLanguage: normalizeLocale(locale) === "hi" ? "hi-IN" : "en-IN",
     title: job.title,
     description: job.description,
     identifier: {
@@ -150,6 +161,19 @@ export const buildJobPostingJsonLd = ({ job, slug, section }) => {
           },
         }
       : {}),
+  };
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      posting,
+      breadcrumbSchema({
+        locale,
+        items: [
+          { name: section === "internships" ? "Internships" : "Jobs", url: `${siteBase}/${normalizeLocale(locale)}/${section}` },
+          { name: job.title, url: canonical },
+        ],
+      }),
+    ],
   };
 };
 

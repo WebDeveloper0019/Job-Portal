@@ -23,14 +23,17 @@ export const metadata = {
   },
   description:
     "Explore kitchen and hospitality jobs in India, or register as an employer to publish vacancies and manage applications.",
+  applicationName: "KitchenJobs.in",
+  manifest: "/manifest.webmanifest",
   other: {
     "google-adsense-account": "ca-pub-9012720481321002",
   },
   icons: {
     icon: [
       { url: "/images/logo/logo-icon.svg", type: "image/svg+xml" },
+      { url: "/images/favicon.ico", sizes: "any" },
     ],
-    shortcut: "/images/logo/logo-icon.svg",
+    shortcut: "/images/favicon.ico",
     apple: "/images/logo/logo-icon.svg",
   },
   openGraph: {
@@ -39,6 +42,11 @@ export const metadata = {
       "Find chef and cook jobs first, plus supervisor, bakery, packing, helper, cleaner and dishwasher roles across India.",
     siteName: "KitchenJobs.in",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "KitchenJobs.in - Kitchen Jobs & Hiring",
+    description: "Find kitchen and hospitality jobs or hire candidates across India.",
   },
 };
 

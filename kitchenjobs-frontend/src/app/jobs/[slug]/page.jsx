@@ -97,14 +97,14 @@ const formatApplicantCount = (count = 0) => {
   }`;
 };
 
-export default function JobDetailsPage() {
+export default function JobDetailsPage({ initialJob = null }) {
   const { t, language } = useLanguage();
   const { slug } = useParams();
   const router = useRouter();
   const { hasHydrated } = useAppSelector((state) => state.auth);
   const applyIntentHandledRef = useRef(false);
-  const [jobData, setJobData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [jobData, setJobData] = useState(initialJob?.type === "Internship" ? null : initialJob);
+  const [loading, setLoading] = useState(!initialJob);
   const [error, setError] = useState("");
   const [notFoundData, setNotFoundData] = useState(null);
   const [applyModalOpen, setApplyModalOpen] = useState(false);

@@ -10,5 +10,5 @@ export const sitemapPublicPaths = [
   "/contact-sales", "/about", "/contact", "/blog", "/career-guide",
   "/resume-tips", "/interview-tips", "/employer-guide", "/recruiter-faqs",
   "/help-center", "/fraud-alert", "/privacy-policy", "/terms-conditions",
-  "/cookie-policy", "/cancellation-refund-policy", "/sitemap",
+  "/cookie-policy", "/cancellation-refund-policy", "/sitemap", "/ai",
 ];

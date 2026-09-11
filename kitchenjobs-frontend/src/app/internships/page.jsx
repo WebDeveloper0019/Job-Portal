@@ -221,7 +221,7 @@ function InternshipCardActions({ internship }) {
   );
 }
 
-export default function InternshipsPage() {
+export default function InternshipsPage({ initialData = null }) {
   const { t, language, localeHref } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
@@ -231,12 +231,12 @@ export default function InternshipsPage() {
   const [heroLocation, setHeroLocation] = useState("");
   const [heroDuration, setHeroDuration] = useState("");
   const [sort, setSort] = useState("latest");
-  const [internships, setInternships] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [internships, setInternships] = useState(initialData?.jobs || []);
+  const [loading, setLoading] = useState(!initialData);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [nextCursor, setNextCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState(initialData?.pagination?.nextCursor || null);
+  const [hasMore, setHasMore] = useState(Boolean(initialData?.pagination?.hasMore));
   const [mobileOpen, setMobileOpen] = useState(false);
   const [requestKey, setRequestKey] = useState(0);
 

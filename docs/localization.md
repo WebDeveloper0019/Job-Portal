@@ -22,7 +22,9 @@ npm run build
 
 ## Dynamic opportunity content and search
 
-Recruiter-authored job content remains canonical source data. Create and edit operations mark the Hindi `OpportunityTranslation` record pending or outdated and enqueue bounded BullMQ work. The worker stores a source hash and validates protected facts such as names, numbers, URLs and ordered options before publishing. Candidate reads never call the translation provider: they return stored Hindi content immediately or English with `translationFallback: true`.
+Recruiter-authored job and company-profile content remains canonical source data. Create and edit operations mark the Hindi `OpportunityTranslation` or `CompanyTranslation` record pending or outdated and enqueue bounded BullMQ work. The workers store source hashes and validate protected facts such as names, numbers, URLs and ordered options before publishing. Candidate reads never call the translation provider: they return stored Hindi content immediately and safely fall back to the canonical English source while a translation is unavailable.
+
+Company translations expose a locale-specific display name (native-script transliteration) while retaining the canonical company name for identity, matching and URLs.
 
 Search resolves English, Devanagari and reviewed transliterated aliases to a stable `canonicalRoleKey`; for example `Kitchen Assistant`, `रसोई सहायक` and `rasoi sahayak` match the same role without translating each query at request time.
 
@@ -33,6 +35,8 @@ npm run migrate:candidate-locales
 npm run migrate:opportunity-translations
 npm run migrate:candidate-locales -- --apply
 npm run migrate:opportunity-translations -- --apply
+npm run migrate:company-translations
+npm run migrate:company-translations -- --apply
 ```
 
 The candidate migration maps unsupported historical preferences to English and records that confirmation is required. The opportunity migration queues existing jobs idempotently; it does not overwrite recruiter source fields.

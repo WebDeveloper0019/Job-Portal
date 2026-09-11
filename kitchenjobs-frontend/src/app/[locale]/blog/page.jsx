@@ -1,3 +1,7 @@
-// Shared implementation; legacy URLs redirect here.
-export { default } from "@/app/blog/page";
+import BlogPage from "@/app/blog/page";
+import { getPublicBlogListing } from "@/lib/publicContentSeo";
 
+export default async function Page({ params }) {
+  const { locale } = await params;
+  return <BlogPage initialData={await getPublicBlogListing(locale)} />;
+}

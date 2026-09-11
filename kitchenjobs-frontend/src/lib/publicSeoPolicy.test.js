@@ -25,13 +25,21 @@ test("sitemap static URLs are unique public routes with implemented locale pages
   }
 });
 
-test("Batch 1 metadata has complete English and Hindi messages and concise lengths", () => {
+test("public metadata has complete English and Hindi messages and concise lengths", () => {
   const catalogues = ["en", "hi"].map((locale) => JSON.parse(readFileSync(new URL(`../messages/${locale}/seo.json`, import.meta.url), "utf8")).seo);
   assert.deepEqual(Object.keys(catalogues[0]), Object.keys(catalogues[1]));
   for (const messages of catalogues) for (const [page, entry] of Object.entries(messages)) {
     assert.ok(`${entry.title} | KitchenJobs.in`.length < 60, `${page} title`);
     assert.ok(entry.description.length < 155, `${page} description`);
     assert.ok(entry.title.trim() && entry.description.trim());
+  }
+});
+
+test("Batch 2 starts with localized internship metadata", () => {
+  for (const locale of ["en", "hi"]) {
+    const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}/seo.json`, import.meta.url), "utf8")).seo;
+    assert.ok(messages.internships?.title.trim());
+    assert.ok(messages.internships?.description.trim());
   }
 });
 

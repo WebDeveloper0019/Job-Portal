@@ -19,6 +19,7 @@ import masterDataRoutes from "./routes/masterDataRoutes.js";
 import companyRoutes from "./routes/companyRoutes.js";
 import jobAlertRoutes from "./routes/jobAlertRoutes.js";
 import newsletterRoutes from "./routes/newsletterRoutes.js";
+import blogRoutes from "./routes/blogRoutes.js";
 import promotionRoutes from "./routes/promotionRoutes.js";
 import {
   getRecruiterBillingCatalog,
@@ -41,6 +42,7 @@ const publicCacheableApiPrefixes = [
   "/api/v1/jobs",
   "/api/v1/companies/public",
   "/api/v1/master-data",
+  "/api/v1/blogs",
   "/api/v1/billing/recruiter-catalog",
   "/api/v1/promotions/featured",
 ];
@@ -211,6 +213,7 @@ app.use("/api/v1/jobs", jobRoutes);
 app.use("/api/v1/companies", companyRoutes);
 app.use("/api/v1/job-alerts", jobAlertRoutes);
 app.use("/api/v1/newsletter", newsletterRoutes);
+app.use("/api/v1/blogs", blogRoutes);
 app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);

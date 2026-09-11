@@ -4,6 +4,30 @@
       "title": "Kitchen Jobs in India",
       "description": "Search current chef, cook, bakery and kitchen helper jobs. Review roles, employers and locations before applying."
     },
+    "internships": {
+      "title": "Kitchen Internships in India",
+      "description": "Explore current kitchen, bakery and hospitality internships with role, location, duration and stipend details."
+    },
+    "blog": {
+      "title": "Kitchen Career Advice and Hiring Guides",
+      "description": "Read practical kitchen career, resume, interview and hospitality hiring guidance from KitchenJobs.in."
+    },
+    "ai": {
+      "home": "Home",
+      "title": "KitchenJobs.in platform documentation",
+      "description": "A concise, machine-readable overview of KitchenJobs.in public content and canonical resources.",
+      "intro": "KitchenJobs.in connects kitchen and hospitality candidates with employers across India. Public pages cover active jobs, internships, verified company profiles, hiring information and career guidance.",
+      "publicTitle": "Public content",
+      "publicText": "Jobs and internships are recruiter-published opportunities. Company pages describe public employer profiles. Blog articles provide general career and hiring guidance.",
+      "localeTitle": "Localization and canonical URLs",
+      "localeText": "English content uses /en and Hindi content uses /hi. Each public page publishes canonical and language-alternate links; x-default resolves to English.",
+      "freshnessTitle": "Freshness and safe use",
+      "freshnessText": "Vacancies can expire or close. Always confirm the active state and valid-through date on the canonical page. Private candidate, recruiter, billing, checkout and operations routes are excluded from indexing.",
+      "jobs": "Jobs",
+      "internships": "Internships",
+      "companies": "Companies",
+      "blog": "Blog"
+    },
     "companies": {
       "title": "Explore Hospitality Employers",
       "description": "Explore company profiles, verification status, workplace information and available kitchen and hospitality vacancies."

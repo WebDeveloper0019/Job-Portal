@@ -24,16 +24,25 @@ const defaultForm = {
   title: "",
   slug: "",
   excerpt: "",
+  summary: "",
   content: "",
+  finalThought: "",
   category: "career_guide",
   tags: "",
   status: "draft",
+  isFeatured: false,
   coverImageUrl: "",
   coverImageKey: "",
   coverImageAlt: "",
   seoTitle: "",
   seoDescription: "",
   seoKeywords: "",
+  hiTitle: "",
+  hiExcerpt: "",
+  hiSummary: "",
+  hiContent: "",
+  hiFinalThought: "",
+  hiCoverImageAlt: "",
 };
 
 const fallbackCategories = [
@@ -105,16 +114,25 @@ export default function AdminAddBlogPage() {
           title: post?.title || "",
           slug: post?.slug || "",
           excerpt: post?.excerpt || "",
+          summary: post?.summary || "",
           content: post?.content || "",
+          finalThought: post?.finalThought || "",
           category: post?.category || "career_guide",
           tags: (post?.tags || []).join(", "),
           status: post?.status || "draft",
+          isFeatured: Boolean(post?.isFeatured),
           coverImageUrl: post?.coverImage?.url || "",
           coverImageKey: post?.coverImage?.key || "",
           coverImageAlt: post?.coverImage?.alt || "",
           seoTitle: post?.seo?.title || "",
           seoDescription: post?.seo?.description || "",
           seoKeywords: (post?.seo?.keywords || []).join(", "),
+          hiTitle: post?.translations?.hi?.title || "",
+          hiExcerpt: post?.translations?.hi?.excerpt || "",
+          hiSummary: post?.translations?.hi?.summary || "",
+          hiContent: post?.translations?.hi?.content || "",
+          hiFinalThought: post?.translations?.hi?.finalThought || "",
+          hiCoverImageAlt: post?.translations?.hi?.coverImageAlt || "",
         });
       } catch (requestError) {
         setError(requestError.message || "Unable to load blog post.");
@@ -215,7 +233,9 @@ export default function AdminAddBlogPage() {
             <label className="space-y-2 text-sm font-bold text-gray-700">Slug<input value={form.slug} onChange={(event) => updateSlug(event.target.value)} placeholder="auto-created-from-title" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <label className="space-y-2 text-sm font-bold text-gray-700">Category<select value={form.category} onChange={(event) => update("category", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100">{categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select></label>
             <label className="space-y-2 text-sm font-bold text-gray-700">Status<select value={form.status} onChange={(event) => update("status", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Excerpt<textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="flex items-center gap-3 rounded-xl border border-orange-100 bg-orange-50/50 px-4 py-3 text-sm font-bold text-gray-700 lg:col-span-2"><input type="checkbox" checked={form.isFeatured} onChange={(event) => update("isFeatured", event.target.checked)} className="h-4 w-4 accent-orange-500" />Feature this article above other published posts</label>
+            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Excerpt <span className="font-normal text-gray-400">— short preview used on blog cards</span><textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Article summary <span className="font-normal text-gray-400">— optional overview shown before the article</span><textarea value={form.summary} onChange={(event) => update("summary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <div className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
               <span>Content</span>
               <div className="overflow-hidden rounded-xl border border-gray-200 bg-white focus-within:border-orange-400 focus-within:ring-4 focus-within:ring-orange-100">
@@ -248,6 +268,8 @@ export default function AdminAddBlogPage() {
               </div>
               <p className="text-xs font-medium text-gray-500">Editor stores clean markdown-style content for blog rendering.</p>
             </div>
+            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Final thought <span className="font-normal text-gray-400">— optional article-specific closing message</span><textarea value={form.finalThought} onChange={(event) => update("finalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 lg:col-span-2"><h2 className="text-lg font-black text-gray-900">Hindi translation</h2><p className="mt-1 text-xs font-medium text-gray-500">Leave individual fields blank to use the English value on Hindi pages.</p><div className="mt-5 grid gap-5 lg:grid-cols-2"><label className="space-y-2 text-sm font-bold text-gray-700">Hindi title<input value={form.hiTitle} onChange={(event) => update("hiTitle", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700">Hindi cover alt text<input value={form.hiCoverImageAlt} onChange={(event) => update("hiCoverImageAlt", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi excerpt<textarea value={form.hiExcerpt} onChange={(event) => update("hiExcerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi article summary<textarea value={form.hiSummary} onChange={(event) => update("hiSummary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi content <span className="font-normal text-gray-400">— Markdown supported</span><textarea value={form.hiContent} onChange={(event) => update("hiContent", event.target.value)} rows={14} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal leading-7" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi final thought<textarea value={form.hiFinalThought} onChange={(event) => update("hiFinalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label></div></div>
             <label className="space-y-2 text-sm font-bold text-gray-700">Tags<input value={form.tags} onChange={(event) => update("tags", event.target.value)} placeholder="chef, interview, resume" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <div className="space-y-2 text-sm font-bold text-gray-700">
               <span>Cover image</span>

@@ -42,6 +42,11 @@ export async function generateMetadata({ params } = {}) {
       type: "website",
       locale: getLocaleConfig(locale).tag.replace("-", "_"),
     },
+    twitter: {
+      card: "summary_large_image",
+      title: seo.title,
+      description: seo.description,
+    },
   };
 }
 
@@ -82,6 +87,23 @@ const page = async ({ params } = {}) => {
         url: siteBase,
         publisher: { "@id": `${siteBase}/#organization` },
         inLanguage: getLocaleConfig(locale).tag,
+        potentialAction: {
+          "@type": "SearchAction",
+          target: {
+            "@type": "EntryPoint",
+            urlTemplate: `${siteBase}/${locale}/jobs?keyword={search_term_string}`,
+          },
+          "query-input": "required name=search_term_string",
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [{
+          "@type": "ListItem",
+          position: 1,
+          name: t("home"),
+          item: `${siteBase}/${locale}`,
+        }],
       },
       {
         "@type": "FAQPage",

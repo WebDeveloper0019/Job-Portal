@@ -2796,7 +2796,9 @@ const formatBlogPost = (post) => ({
   title: post.title,
   slug: post.slug,
   excerpt: post.excerpt,
+  summary: post.summary || "",
   content: post.content,
+  finalThought: post.finalThought || "",
   category: post.category,
   tags: post.tags || [],
   coverImage: post.coverImage || {},
@@ -2804,6 +2806,8 @@ const formatBlogPost = (post) => ({
   author: formatUserSummary(post.author),
   seo: post.seo || {},
   views: post.views || 0,
+  isFeatured: Boolean(post.isFeatured),
+  translations: post.translations || {},
   publishedAt: post.publishedAt,
   createdAt: post.createdAt,
   updatedAt: post.updatedAt,
@@ -2991,7 +2995,9 @@ const pickBlogPayload = (body = {}) => ({
   title: String(body.title || "").trim(),
   slug: String(body.slug || "").trim().toLowerCase(),
   excerpt: String(body.excerpt || "").trim(),
+  summary: String(body.summary || "").trim(),
   content: String(body.content || "").trim(),
+  finalThought: String(body.finalThought || "").trim(),
   category: body.category || "career_guide",
   tags: Array.isArray(body.tags)
     ? body.tags.map((tag) => String(tag).trim()).filter(Boolean).slice(0, 12)
@@ -3001,6 +3007,7 @@ const pickBlogPayload = (body = {}) => ({
         .filter(Boolean)
         .slice(0, 12),
   status: body.status || "draft",
+  isFeatured: Boolean(body.isFeatured),
   coverImage: {
     url: String(body.coverImage?.url || body.coverImageUrl || "").trim(),
     key: String(body.coverImage?.key || body.coverImageKey || "").trim(),
@@ -3019,6 +3026,16 @@ const pickBlogPayload = (body = {}) => ({
           .map((keyword) => keyword.trim())
           .filter(Boolean)
           .slice(0, 20),
+  },
+  translations: {
+    hi: {
+      title: String(body.translations?.hi?.title || body.hiTitle || "").trim(),
+      excerpt: String(body.translations?.hi?.excerpt || body.hiExcerpt || "").trim(),
+      summary: String(body.translations?.hi?.summary || body.hiSummary || "").trim(),
+      content: String(body.translations?.hi?.content || body.hiContent || "").trim(),
+      finalThought: String(body.translations?.hi?.finalThought || body.hiFinalThought || "").trim(),
+      coverImageAlt: String(body.translations?.hi?.coverImageAlt || body.hiCoverImageAlt || "").trim(),
+    },
   },
 });
 
@@ -3069,7 +3086,7 @@ export const createAdminBlogPost = asyncHandler(async (req, res) => {
   if (!payload.title || !payload.content) {
     throw new ApiError(400, "Blog title and content are required.");
   }
-  const post = await BlogPost.create({ ...payload, author: req.user._id });
+  const post = await BlogPost.create({ ...payload, author: req.user._id, ...(payload.status === "published" ? { publishedAt: new Date() } : {}) });
 
   await writeAdminAuditLog(req, {
     action: "blog_created",
@@ -3091,6 +3108,9 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Blog title and content are required.");
   }
 
+  const existingPost = await BlogPost.findById(req.params.postId).select("status publishedAt").lean();
+  if (!existingPost) throw new ApiError(404, "Blog post not found.");
+  if (payload.status === "published" && !existingPost.publishedAt) payload.publishedAt = new Date();
   const post = await BlogPost.findByIdAndUpdate(req.params.postId, payload, {
     new: true,
     runValidators: true,

@@ -1,6 +1,15 @@
 import mongoose from "mongoose";
 import slugify from "slugify";
 
+const localizedBlogContentSchema = new mongoose.Schema({
+  title: { type: String, trim: true, maxlength: 180 },
+  excerpt: { type: String, trim: true, maxlength: 320 },
+  summary: { type: String, trim: true, maxlength: 1000 },
+  content: { type: String, trim: true, maxlength: 30000 },
+  finalThought: { type: String, trim: true, maxlength: 2000 },
+  coverImageAlt: { type: String, trim: true, maxlength: 160 },
+}, { _id: false });
+
 const blogPostSchema = new mongoose.Schema(
   {
     title: {
@@ -19,7 +28,9 @@ const blogPostSchema = new mongoose.Schema(
       index: true,
     },
     excerpt: { type: String, trim: true, maxlength: 320 },
+    summary: { type: String, trim: true, maxlength: 1000 },
     content: { type: String, required: true, trim: true, maxlength: 30000 },
+    finalThought: { type: String, trim: true, maxlength: 2000 },
     category: {
       type: String,
       default: "career_guide",
@@ -47,6 +58,10 @@ const blogPostSchema = new mongoose.Schema(
       keywords: [{ type: String, trim: true, maxlength: 60 }],
     },
     views: { type: Number, min: 0, default: 0 },
+    isFeatured: { type: Boolean, default: false, index: true },
+    translations: {
+      hi: { type: localizedBlogContentSchema, default: undefined },
+    },
     publishedAt: Date,
   },
   { timestamps: true }
@@ -63,6 +78,7 @@ blogPostSchema.pre("validate", function () {
 
 blogPostSchema.index({ title: "text", excerpt: "text", content: "text", tags: "text" });
 blogPostSchema.index({ status: 1, publishedAt: -1 });
+blogPostSchema.index({ status: 1, isFeatured: -1, publishedAt: -1 });
 
 const BlogPost = mongoose.model("BlogPost", blogPostSchema);
 
