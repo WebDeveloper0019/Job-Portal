@@ -1,4 +1,8 @@
+"use client";
+
 import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useLanguage } from "@/i18n/useLanguage";
 import {
   ArrowRight,
   BadgeCheck,
@@ -18,58 +22,60 @@ import {
 } from "lucide-react";
 
 export default function HiringSolutionsPage() {
+  const { t, localeHref } = useLanguage();
+  const seo = useTranslations("seo.hiring-solutions");
   const solutions = [
     {
       icon: BriefcaseBusiness,
-      title: "Job Posting",
-      desc: "Post chef, cook, bakery, hotel, restaurant and cafe jobs with role-based details.",
+      title: t("hiringJobPosting"),
+      desc: t("hiringJobPostingText"),
     },
     {
       icon: Search,
-      title: "Candidate Search",
-      desc: "Find hospitality candidates by role, city, skills, experience and salary expectation.",
+      title: t("hiringCandidateSearch"),
+      desc: t("hiringCandidateSearchText"),
     },
     {
       icon: Filter,
-      title: "Smart Shortlisting",
-      desc: "Filter applications faster and focus only on relevant hospitality talent.",
+      title: t("hiringSmartShortlisting"),
+      desc: t("hiringSmartShortlistingText"),
     },
     {
       icon: ShieldCheck,
-      title: "Verified Hiring",
-      desc: "Build trust with company verification, recruiter profile and genuine job postings.",
+      title: t("hiringVerifiedHiring"),
+      desc: t("hiringVerifiedHiringText"),
     },
   ];
 
   const benefits = [
-    ["Hospitality Focused", "Hire from a platform made specifically for chefs, cooks, bakers, hotels, cafes and restaurants."],
-    ["Faster Applications", "Reach active candidates looking for kitchen, service and hotel roles across India."],
-    ["Better Matching", "Shortlist candidates based on practical skills, location preference and experience."],
-    ["Employer Dashboard", "Manage job posts, applications, candidate profiles and hiring status from one place."],
+    [t("hiringHospitalityFocused"), t("hiringHospitalityFocusedText")],
+    [t("hiringFasterApplications"), t("hiringFasterApplicationsText")],
+    [t("hiringBetterMatching"), t("hiringBetterMatchingText")],
+    [t("hiringEmployerDashboard"), t("hiringEmployerDashboardText")],
   ];
 
   const steps = [
-    ["01", "Create recruiter account", "Register your company and complete basic employer details."],
-    ["02", "Post your job", "Add role, salary, location, shift timing, experience and required skills."],
-    ["03", "Review candidates", "Receive applications and shortlist profiles that match your hiring needs."],
-    ["04", "Hire faster", "Contact candidates, schedule interviews and close positions quickly."],
+    ["01", t("hiringCreateAccount"), t("hiringCreateAccountText")],
+    ["02", t("hiringPostJob"), t("hiringPostJobText")],
+    ["03", t("hiringReviewCandidates"), t("hiringReviewCandidatesText")],
+    ["04", t("hiringHireFaster"), t("hiringHireFasterText")],
   ];
 
   const plans = [
     {
-      name: "Starter Hiring",
-      desc: "For small restaurants, cafes and single-location kitchens.",
-      features: ["Basic job posting", "Candidate applications", "Employer profile", "Email support"],
+      name: t("hiringStarterPlan"),
+      desc: t("hiringStarterPlanText"),
+      features: [t("hiringBasicPosting"), t("hiringCandidateApplications"), t("hiringEmployerProfile"), t("hiringEmailSupport")],
     },
     {
-      name: "Growth Hiring",
-      desc: "For hotels, cloud kitchens and growing restaurant chains.",
-      features: ["Multiple job posts", "Candidate search", "Featured jobs", "Application management"],
+      name: t("hiringGrowthPlan"),
+      desc: t("hiringGrowthPlanText"),
+      features: [t("hiringCandidateApplications"), t("hiringSmartShortlisting"), t("hiringFasterApplications"), t("hiringApplicationManagement")],
     },
     {
-      name: "Enterprise Hiring",
-      desc: "For large hospitality brands and multi-location hiring teams.",
-      features: ["Bulk hiring support", "Priority visibility", "Team access", "Dedicated support"],
+      name: t("hiringEnterprisePlan"),
+      desc: t("hiringEnterprisePlanText"),
+      features: [t("hiringBulkSupport"), t("hiringPriorityVisibility"), t("hiringEmployerProfile"), t("hiringDedicatedSupport")],
     },
   ];
 
@@ -83,33 +89,31 @@ export default function HiringSolutionsPage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={16} />
-              Hiring Solutions
+              {t("hiringSolutions")}
             </span>
 
             <h1 className="heading-font mt-6 text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-              Hire reliable hospitality talent{" "}
-              <span className="text-[#F97316]">faster.</span>
+              {t("hireReliableTalent")} {" "}
+              <span className="text-[#F97316]">{t("hiringIndia")}</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-7 text-gray-600 md:text-base">
-              KitchenJobs helps hotels, restaurants, cafes, cloud kitchens and
-              hospitality businesses find chefs, cooks, bakers, service staff
-              and kitchen teams with a focused hiring platform.
+              {t("hiringHeroText")}
             </p>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                href="/recruiter"
+                href="/recruiter/register"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
-                Start Hiring <ArrowRight size={16} />
+                {t("startHiring")} <ArrowRight size={16} />
               </Link>
 
               <Link
-                href="/contact"
+                href={localeHref("/contact-sales")}
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:text-[#F97316] hover:shadow-lg"
               >
-                Talk to Sales
+                {t("talkToSales")}
               </Link>
             </div>
           </div>
@@ -119,16 +123,15 @@ export default function HiringSolutionsPage() {
               <UsersRound className="text-[#F97316]" size={42} />
 
               <h2 className="heading-font mt-6 text-2xl font-extrabold">
-                Built for hospitality hiring teams
+                {t("builtForHiringTeams")}
               </h2>
 
               <p className="mt-4 text-sm leading-7 text-gray-300">
-                From single restaurant hiring to multi-city hotel recruitment,
-                manage your hiring pipeline with clarity and speed.
+                {t("builtForHiringTeamsText")}
               </p>
 
               <div className="mt-6 grid grid-cols-2 gap-3">
-                {["Chefs", "Cooks", "Bakers", "Hotel Staff"].map((item) => (
+                {[t("chefs"), t("cooks"), t("bakers"), t("hotelStaff")].map((item) => (
                   <div
                     key={item}
                     className="rounded-2xl bg-white/10 px-4 py-3 text-sm font-semibold"
@@ -145,10 +148,10 @@ export default function HiringSolutionsPage() {
       <section className="mx-auto max-w-6xl px-5 py-14 lg:px-8">
         <div className="grid gap-5 md:grid-cols-4">
           {[
-            ["Post", "Hospitality jobs"],
-            ["Search", "Candidate profiles"],
-            ["Track", "Applications"],
-            ["Manage", "Hiring workflows"],
+            [t("post"), t("hospitalityJobs")],
+            [t("manage"), t("candidateProfiles")],
+            [t("track"), t("applications")],
+            [t("manage"), t("hiringWorkflows")],
           ].map(([value, label]) => (
             <div
               key={label}
@@ -166,11 +169,11 @@ export default function HiringSolutionsPage() {
       <section className="mx-auto max-w-6xl px-5 pb-16 lg:px-8">
         <div>
           <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-            Solutions
+            {t("solutions")}
           </span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-            Everything employers need to hire better
+            {t("everythingEmployersNeed")}
           </h2>
         </div>
 
@@ -206,20 +209,18 @@ export default function HiringSolutionsPage() {
             <Zap className="text-[#F97316]" size={38} />
 
             <h2 className="heading-font mt-6 text-3xl font-extrabold">
-              Why KitchenJobs for hiring?
+              {t("whyKitchenJobsHiring")}
             </h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-300">
-              General job portals are too broad. KitchenJobs is focused only on
-              hospitality, so employers can reach relevant candidates faster and
-              reduce hiring noise.
+              {t("whyKitchenJobsHiringText")}
             </p>
 
             <Link
               href="/recruiter/jobs/new"
               className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              Post a Job <ArrowRight size={16} />
+              {t("postAJob")} <ArrowRight size={16} />
             </Link>
           </div>
 
@@ -240,11 +241,11 @@ export default function HiringSolutionsPage() {
       <section className="mx-auto max-w-6xl px-5 py-16 lg:px-8">
         <div>
           <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-            Hiring Process
+            {t("hiringProcess")}
           </span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-            Simple process from posting to hiring
+            {t("simpleHiringProcess")}
           </h2>
         </div>
 
@@ -270,11 +271,11 @@ export default function HiringSolutionsPage() {
         <div className="mx-auto max-w-6xl px-5 lg:px-8">
           <div className="text-center">
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
-              Hiring Plans
+              {t("hiringPlans")}
             </span>
 
             <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-              Flexible hiring options for every business
+              {t("flexibleHiringOptions")}
             </h2>
           </div>
 
@@ -305,10 +306,10 @@ export default function HiringSolutionsPage() {
                 </div>
 
                 <Link
-                  href="/contact"
+                  href={localeHref("/pricing")}
                   className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-5 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-100"
                 >
-                  Get Started <ArrowRight size={16} />
+                  {t("hiringViewPricing")} <ArrowRight size={16} />
                 </Link>
               </div>
             ))}
@@ -321,18 +322,18 @@ export default function HiringSolutionsPage() {
           {[
             {
               icon: ChefHat,
-              title: "Kitchen Roles",
-              text: "Hire chefs, commis chefs, cooks, helpers and kitchen supervisors.",
+              title: t("hiringKitchenRoles"),
+              text: t("hiringKitchenRolesText"),
             },
             {
               icon: Building2,
-              title: "Hospitality Teams",
-              text: "Find hotel staff, housekeeping, front office and service candidates.",
+              title: t("hiringHospitalityTeams"),
+              text: t("hiringHospitalityTeamsText"),
             },
             {
               icon: FileCheck,
-              title: "Verified Companies",
-              text: "Build trust with candidates through complete company details.",
+              title: t("hiringVerifiedCompanies"),
+              text: t("hiringVerifiedCompaniesText"),
             },
           ].map((item) => {
             const Icon = item.icon;
@@ -357,32 +358,44 @@ export default function HiringSolutionsPage() {
         </div>
       </section>
 
+      <section className="mx-auto max-w-6xl px-5 pb-16 lg:px-8">
+        <h2 className="heading-font text-3xl font-extrabold md:text-4xl">{seo("faqTitle")}</h2>
+        <div className="mt-7 space-y-3">
+          {["post", "verify", "price", "hire"].map((key) => (
+            <details key={key} className="group rounded-2xl border border-orange-100 bg-white px-5 py-4 shadow-sm">
+              <summary className="cursor-pointer text-sm font-black text-slate-900">{seo(`${key}Question`)}</summary>
+              <p className="mt-3 border-t border-orange-100 pt-3 text-sm leading-6 text-slate-600">{seo(`${key}Answer`)}</p>
+            </details>
+          ))}
+        </div>
+        <Link href={localeHref("/employer-guide")} className="mt-6 inline-flex text-sm font-bold text-orange-600">{t("employerGuide")}</Link>
+      </section>
+
       <section className="px-5 pb-20">
         <div className="mx-auto max-w-5xl rounded-[2rem] bg-gradient-to-r from-orange-500 via-orange-500 to-orange-600 px-6 py-14 text-center text-white shadow-[0_30px_90px_rgba(249,115,22,0.28)]">
           <Target className="mx-auto text-white" size={38} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Ready to hire hospitality talent?
+            {t("readyToHireTalent")}
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Post jobs, shortlist relevant candidates and build your kitchen,
-            hotel or restaurant team faster with KitchenJobs.
+            {t("readyToHireTalentText")}
           </p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
-              href="/recruiter"
+              href="/recruiter/register"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
-              Start Hiring
+              {t("startHiring")}
             </Link>
 
             <Link
-              href="/contact"
+              href={localeHref("/contact-sales")}
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
-              Contact Sales
+              {t("contactSales")}
             </Link>
           </div>
         </div>

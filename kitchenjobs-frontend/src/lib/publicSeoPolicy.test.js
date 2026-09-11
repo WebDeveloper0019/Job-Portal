@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync, existsSync } from "node:fs";
+import { isPrivateSeoPath, sitemapPublicPaths } from "./publicSeoPolicy.js";
+
+test("private SEO policy covers both languages without matching employer marketing", () => {
+  for (const prefix of ["", "/en", "/hi"]) {
+    for (const path of ["/candidate/dashboard", "/candidate/checkout", "/recruiter", "/recruiter/register", "/kj-ops-console/dashboard", "/login", "/reset-password", "/verify-email", "/notifications"]) {
+      assert.equal(isPrivateSeoPath(`${prefix}${path}`), true, `${prefix}${path}`);
+    }
+    for (const path of ["/", "/jobs", "/companies", "/hiring-solutions", "/recruiter-pricing", "/recruiter-faqs"]) {
+      assert.equal(isPrivateSeoPath(`${prefix}${path}`), false, `${prefix}${path}`);
+    }
+  }
+});
+
+test("sitemap static URLs are unique public routes with implemented locale pages", () => {
+  assert.equal(new Set(sitemapPublicPaths).size, sitemapPublicPaths.length);
+  assert.ok(!sitemapPublicPaths.includes("/recruiter-pricing"));
+  for (const path of sitemapPublicPaths) {
+    assert.equal(isPrivateSeoPath(path), false);
+    assert.ok(!path.includes("?") && !path.includes("/in-"));
+    const route = new URL(`../app/[locale]${path}/page`, import.meta.url);
+    assert.ok([".js", ".jsx"].some((extension) => existsSync(`${route.pathname.replace(/^\/(?:([A-Za-z]:))/, "$1")}${extension}`)), path);
+  }
+});
+
+test("Batch 1 metadata has complete English and Hindi messages and concise lengths", () => {
+  const catalogues = ["en", "hi"].map((locale) => JSON.parse(readFileSync(new URL(`../messages/${locale}/seo.json`, import.meta.url), "utf8")).seo);
+  assert.deepEqual(Object.keys(catalogues[0]), Object.keys(catalogues[1]));
+  for (const messages of catalogues) for (const [page, entry] of Object.entries(messages)) {
+    assert.ok(`${entry.title} | KitchenJobs.in`.length < 60, `${page} title`);
+    assert.ok(entry.description.length < 155, `${page} description`);
+    assert.ok(entry.title.trim() && entry.description.trim());
+  }
+});
+
+test("employer FAQ translations contain matching complete answers", () => {
+  for (const locale of ["en", "hi"]) {
+    const entry = JSON.parse(readFileSync(new URL(`../messages/${locale}/seo.json`, import.meta.url), "utf8")).seo["hiring-solutions"];
+    for (const key of ["post", "verify", "price", "hire"]) {
+      assert.ok(entry[`${key}Question`]?.trim());
+      assert.ok(entry[`${key}Answer`]?.trim());
+    }
+  }
+});

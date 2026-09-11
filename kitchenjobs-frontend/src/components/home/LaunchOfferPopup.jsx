@@ -8,16 +8,12 @@ import { useTranslations } from "next-intl";
 import { useLanguage } from "@/i18n/useLanguage";
 
 const STORAGE_KEY = "kitchenjobs_launch_offer_v2_seen";
-const defaults = {
-  candidate: { code: "KJPREMIUM100", planKey: "premium", billingCycle: "monthly", durationDays: 30, maxRedemptions: 100 },
-  recruiter: { code: "KJHIRE100", planKey: "growth", billingCycle: "monthly", durationDays: 30, maxRedemptions: 100 },
-};
 export default function LaunchOfferPopup() {
   const t = useTranslations("promotions");
   const { localeHref } = useLanguage();
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState("");
-  const [promotions, setPromotions] = useState(defaults);
+  const [promotions, setPromotions] = useState({});
   const candidate = promotions.candidate;
   const recruiter = promotions.recruiter;
   const candidateHref = candidate ? localeHref(`/candidate/checkout?plan=${candidate.planKey}&cycle=${candidate.billingCycle}&coupon=${encodeURIComponent(candidate.code)}`) : "";
@@ -36,7 +32,7 @@ export default function LaunchOfferPopup() {
   const dismiss = () => { try { localStorage.setItem(STORAGE_KEY, "1"); } catch {} setOpen(false); };
   useEffect(() => { if (!open) return; const key = (event) => event.key === "Escape" && dismiss(); document.addEventListener("keydown", key); return () => document.removeEventListener("keydown", key); }, [open]);
   const copyCode = async (type, code) => { try { await navigator.clipboard.writeText(code); setCopied(type); setTimeout(() => setCopied(""), 1600); } catch {} };
-  if (!open) return null;
+  if (!open || (!candidate && !recruiter)) return null;
 
   return <div className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && dismiss()}>
     <section role="dialog" aria-modal="true" aria-labelledby="launch-title" className="relative my-auto grid max-h-[calc(100dvh-24px)] w-full max-w-[760px] overflow-y-auto rounded-[22px] bg-white shadow-2xl md:grid-cols-[260px_1fr]">

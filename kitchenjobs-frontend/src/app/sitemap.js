@@ -1,3 +1,6 @@
+import { liveLocales, defaultLocale } from "@/i18n/localeRegistry";
+import { sitemapPublicPaths } from "@/lib/publicSeoPolicy";
+
 const siteBase = String(
   process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"
 ).replace(/\/$/, "");
@@ -6,36 +9,31 @@ const apiBase = String(
 ).replace(/\/$/, "");
 
 export default async function sitemap() {
-  const staticRoutes = [
-    "",
-    "/jobs",
-    "/internships",
-    "/companies",
-    "/about",
-    "/contact",
-    "/blog",
-  ].map((path) => ({
-    url: `${siteBase}${path}`,
-    lastModified: new Date(),
-    changeFrequency: path ? "daily" : "hourly",
-    priority: path ? 0.8 : 1,
-  }));
+  const localizedEntries = (path, lastModified) => {
+    const languages = Object.fromEntries(liveLocales.map((locale) => [locale, `${siteBase}/${locale}${path}`]));
+    return liveLocales.map((locale) => ({
+      url: languages[locale],
+      ...(lastModified && Number.isFinite(Date.parse(lastModified)) ? { lastModified } : {}),
+      alternates: { languages: { ...languages, "x-default": languages[defaultLocale] } },
+    }));
+  };
+  const staticRoutes = sitemapPublicPaths.flatMap((path) => localizedEntries(path));
 
   try {
     const response = await fetch(`${apiBase}/jobs/sitemap`, {
       next: { revalidate: 900 },
+      signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return staticRoutes;
     const payload = await response.json();
     const jobs = payload.data?.jobs || [];
     return [
       ...staticRoutes,
-      ...jobs.map((job) => ({
-        url: `${siteBase}/${job.jobType === "internship" ? "internships" : "jobs"}/${job.slug}`,
-        lastModified: job.updatedAt || job.publishedAt,
-        changeFrequency: "daily",
-        priority: 0.9,
-      })),
+      ...jobs.filter((job) => job.slug && (!job.expiresAt || Date.parse(job.expiresAt) > Date.now()))
+        .flatMap((job) => localizedEntries(
+          `/${job.jobType === "internship" ? "internships" : "jobs"}/${encodeURIComponent(job.slug)}`,
+          job.updatedAt || job.publishedAt
+        )),
     ];
   } catch {
     return staticRoutes;

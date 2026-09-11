@@ -28,9 +28,9 @@ export default function HeroSection() {
               {t("platformEyebrow")}
             </div>
 
-            <h1 className="kj-heading text-4xl leading-tight sm:text-5xl xl:text-6xl">
+            <p aria-hidden="true" className="kj-heading text-4xl leading-tight sm:text-5xl xl:text-6xl">
               {t("homeHeroTitlePrefix")} <span className="kj-accent">{t("homeHeroTitleAccent")}</span>
-            </h1>
+            </p>
 
             <p className="kj-body mt-6 max-w-xl text-lg">
               {t("homeHeroDescription")}

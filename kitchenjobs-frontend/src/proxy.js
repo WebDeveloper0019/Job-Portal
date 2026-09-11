@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from "next/server";
 import { isPrettyJobFilterPath } from "@/lib/jobFilterUrl";
+import { isPrivateSeoPath } from "@/lib/publicSeoPolicy";
 import { isPrettyInternshipFilterPath } from "@/lib/internshipFilterUrl";
 import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
@@ -13,6 +14,8 @@ import {
   CANDIDATE_LOCALE_COOKIE,
   CANDIDATE_LOCALE_PATTERN,
   getCandidateLocaleFromPathname,
+  isLocalizedExperiencePath,
+  isLocalizedPublicOpportunityPath,
   localizeCandidatePath,
   localizeExperiencePath,
   normalizeCandidateLocale,
@@ -41,22 +44,24 @@ export async function proxy(request) {
       response.headers.append("set-cookie", cookie);
     }
     response.headers.set("Content-Security-Policy", contentSecurityPolicy);
-    const isListingPage =
-      pathname === "/jobs" ||
-      pathname === "/internships" ||
-      isPrettyJobFilterPath(pathname) ||
-      isPrettyInternshipFilterPath(pathname);
+    const publicPath = stripExperienceLocale(pathname);
+    const isFilteredListing = isPrettyJobFilterPath(publicPath) || isPrettyInternshipFilterPath(publicPath);
+    const isListingPage = publicPath === "/jobs" || publicPath === "/internships" || publicPath === "/companies" || isFilteredListing;
     const hasUtilityQuery = [...request.nextUrl.searchParams.keys()].some(
       (key) => key !== "prettyPath"
     );
-    if (isListingPage && hasUtilityQuery) {
+    if (isPrivateSeoPath(pathname)) {
+      response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    } else if (isListingPage && (hasUtilityQuery || isFilteredListing)) {
       response.headers.set("X-Robots-Tag", "noindex, follow");
     }
     if (isListingPage) {
       const siteBase = String(
         process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"
       ).replace(/\/$/, "");
-      response.headers.set("Link", `<${siteBase}${pathname}>; rel="canonical"`);
+      const localePrefix = getCandidateLocaleFromPathname(pathname);
+      const listingPath = publicPath.startsWith("/internships") ? "/internships" : publicPath.startsWith("/companies") ? "/companies" : "/jobs";
+      response.headers.set("Link", `<${siteBase}/${localePrefix || "en"}${listingPath}>; rel="canonical"`);
     }
     return response;
   };
@@ -123,7 +128,7 @@ export async function proxy(request) {
     return secure(NextResponse.redirect(url));
   }
 
-  if (pathname === "/" || /^\/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications|login|register|forgot-password|reset-password|verify-email|create-password|help-center|privacy-policy|terms-conditions|cookie-policy|fraud-alert)(?:\/|$)/.test(pathname)) {
+  if (pathname === "/" || isLocalizedExperiencePath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = localizeExperiencePath(pathname, preferredLocale);
     return secure(NextResponse.redirect(url));
@@ -131,7 +136,7 @@ export async function proxy(request) {
 
   if (
     candidateLocale &&
-    (new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/(?:candidate|jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications|login|register|forgot-password|reset-password|verify-email|create-password|help-center|privacy-policy|terms-conditions|cookie-policy|fraud-alert)(?:/|$)`).test(pathname) || new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/?$`).test(pathname))
+    (isLocalizedPublicOpportunityPath(pathname) || new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/?$`).test(pathname))
   ) {
     const url = request.nextUrl.clone();
     const localizedRoute = resolveLocalizedOpportunityRoute(pathname);

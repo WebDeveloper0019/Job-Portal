@@ -1,3 +1,4 @@
-// Shared implementation; legacy URLs redirect here.
-export { default, metadata } from "@/app/jobs/layout";
+import { publicPageMetadata } from "@/lib/publicPageSeo";
 
+export const generateMetadata = ({ params }) => publicPageMetadata("jobs", params);
+export default function JobsLayout({ children }) { return children; }

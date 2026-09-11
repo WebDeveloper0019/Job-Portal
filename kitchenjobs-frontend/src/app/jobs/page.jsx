@@ -215,6 +215,7 @@ function HeroAutocomplete({
             setOpen(true);
           }}
           placeholder={placeholder}
+          aria-label={placeholder}
           autoComplete="off"
           className="w-full min-w-0 bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-400"
         />
@@ -247,7 +248,7 @@ function HeroAutocomplete({
   );
 }
 
-export default function JobsPage() {
+export default function JobsPage({ initialData = null }) {
   const { t, language, localeHref } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
@@ -257,12 +258,12 @@ export default function JobsPage() {
   const [heroLocation, setHeroLocation] = useState("");
   const [sort, setSort] = useState("latest");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [jobs, setJobs] = useState(initialData?.jobs || []);
+  const [loading, setLoading] = useState(!initialData);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
-  const [nextCursor, setNextCursor] = useState(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [nextCursor, setNextCursor] = useState(initialData?.pagination?.nextCursor || null);
+  const [hasMore, setHasMore] = useState(Boolean(initialData?.pagination?.hasMore));
   const [requestKey, setRequestKey] = useState(0);
 
   useEffect(() => {

@@ -32,11 +32,11 @@ const textValue = (value, fallback = "") => {
   return fallback;
 };
 
-export default function MobileHome() {
+export default function MobileHome({ howItWorks, trustAndFaq, initialJobs, initialInternships }) {
   const { language, localeHref, t } = useLanguage();
-  const [jobs, setJobs] = useState([]);
-  const [internships, setInternships] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [jobs, setJobs] = useState(initialJobs?.slice(0, 5) || []);
+  const [internships, setInternships] = useState(initialInternships || []);
+  const [loading, setLoading] = useState(!initialJobs || !initialInternships);
 
   useEffect(() => {
     let active = true;
@@ -72,9 +72,9 @@ export default function MobileHome() {
           <p className="text-[11px] font-black uppercase leading-4 tracking-[0.13em] text-orange-600">
             {t("platformEyebrow")}
           </p>
-          <h1 className="mt-2.5 max-w-[22rem] text-[clamp(1.75rem,8.2vw,2.25rem)] font-black leading-[1.12] tracking-[-0.035em] text-slate-950">
+          <p aria-hidden="true" className="mt-2.5 max-w-[22rem] text-[clamp(1.75rem,8.2vw,2.25rem)] font-black leading-[1.12] tracking-[-0.035em] text-slate-950">
             {t("homeHeroTitlePrefix")} <span className="text-orange-500">{t("homeHeroTitleAccent")}</span>
-          </h1>
+          </p>
           <p className="mt-2.5 text-[15px] leading-6 text-slate-600">
             {t("homeHeroDescription")}
           </p>
@@ -119,6 +119,8 @@ export default function MobileHome() {
         <OpportunityRow items={internships} loading={loading} type="internship" />
       </MobileSection>
 
+      {howItWorks}
+
       <MobileSection title={t("careerResources")}>
         <div className="grid gap-2.5">
           {resources.map(({ labelKey, href, icon: Icon }) => (
@@ -131,6 +133,8 @@ export default function MobileHome() {
         </div>
       </MobileSection>
 
+      {trustAndFaq}
+
       <section className="kj-mobile-section pt-2">
         <div className="kj-mobile-container">
           <div className="rounded-[22px] bg-slate-950 p-5 text-white shadow-[0_18px_40px_rgba(15,23,42,0.18)]">
@@ -142,7 +146,7 @@ export default function MobileHome() {
             </div>
           </div>
 
-          <Link href="/recruiter" className="mt-4 flex min-h-[72px] items-center gap-3 rounded-[20px] border border-orange-200 bg-orange-50 px-4 py-3 shadow-sm transition active:scale-[0.99]">
+          <Link href={localeHref("/hiring-solutions")} className="mt-4 flex min-h-[72px] items-center gap-3 rounded-[20px] border border-orange-200 bg-orange-50 px-4 py-3 shadow-sm transition active:scale-[0.99]">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white text-orange-600 shadow-sm"><Building2 aria-hidden="true" size={21} /></span>
             <span className="min-w-0"><strong className="block text-sm font-black text-slate-950">{t("hiringKitchenTalent")}</strong><span className="mt-0.5 block text-xs leading-4 text-slate-600">{t("recruiterSolutions")}</span></span>
             <ArrowRight aria-hidden="true" size={19} className="ml-auto shrink-0 text-orange-600" />

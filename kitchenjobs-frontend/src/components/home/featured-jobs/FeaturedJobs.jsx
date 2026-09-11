@@ -8,11 +8,11 @@ import { SectionHeader } from "@/components/ui/kitchen";
 import { apiFetch } from "@/lib/apiClient";
 import { useLanguage } from "@/i18n/useLanguage";
 
-export default function FeaturedJobs() {
+export default function FeaturedJobs({ initialJobs }) {
   const { language, localeHref, t } = useLanguage();
   const sliderRef = useRef(null);
-  const [jobs, setJobs] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [jobs, setJobs] = useState(initialJobs?.map((job) => ({ ...job, featured: Boolean(job.isFeatured) })) || []);
+  const [loading, setLoading] = useState(!initialJobs);
 
   useEffect(() => {
     let active = true;

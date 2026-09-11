@@ -22,7 +22,7 @@ export const metadata = {
     template: "%s | KitchenJobs.in",
   },
   description:
-    "Find chef, sous chef, commis chef, cook, baker, kitchen supervisor, packing, helper, cleaner and dishwasher jobs from verified employers across India.",
+    "Explore kitchen and hospitality jobs in India, or register as an employer to publish vacancies and manage applications.",
   other: {
     "google-adsense-account": "ca-pub-9012720481321002",
   },

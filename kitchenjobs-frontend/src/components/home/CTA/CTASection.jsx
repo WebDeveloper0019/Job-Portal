@@ -40,7 +40,7 @@ export default function CTASection() {
               </Link>
 
               <Link
-                href="/recruiter"
+                href="/recruiter/register"
                 className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-7 py-4 font-semibold backdrop-blur-md transition hover:bg-white/20"
               >
                 <BriefcaseBusiness size={18} />

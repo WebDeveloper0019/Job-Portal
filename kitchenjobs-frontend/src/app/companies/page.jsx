@@ -21,12 +21,12 @@ const businessLabels = {
   other: "businessHospitalityCompany",
 };
 
-export default function CompaniesPage() {
+export default function CompaniesPage({ initialData = null }) {
   const { language, localeHref, t } = useLanguage();
-  const [companies, setCompanies] = useState([]);
+  const [companies, setCompanies] = useState(initialData?.companies || []);
   const [keyword, setKeyword] = useState("");
   const [businessType, setBusinessType] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -75,9 +75,9 @@ export default function CompaniesPage() {
           <div className="mt-8 grid gap-3 rounded-2xl border border-orange-100 bg-white p-3 shadow-sm md:grid-cols-[1fr_240px]">
             <label className="flex items-center gap-3 rounded-xl bg-gray-50 px-4">
               <Search className="text-gray-400" size={20} />
-              <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder={t("searchCompaniesPlaceholder")} className="h-12 w-full bg-transparent text-sm outline-none" />
+              <input aria-label={t("searchCompaniesPlaceholder")} value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder={t("searchCompaniesPlaceholder")} className="h-12 w-full bg-transparent text-sm outline-none" />
             </label>
-            <select value={businessType} onChange={(event) => setBusinessType(event.target.value)} className="h-12 rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-orange-400">
+            <select aria-label={t("allCompanyTypes")} value={businessType} onChange={(event) => setBusinessType(event.target.value)} className="h-12 rounded-xl border border-gray-200 bg-white px-4 text-sm outline-none focus:border-orange-400">
               <option value="">{t("allCompanyTypes")}</option>
               {Object.entries(businessLabels).map(([value, labelKey]) => <option key={value} value={value}>{t(labelKey)}</option>)}
             </select>

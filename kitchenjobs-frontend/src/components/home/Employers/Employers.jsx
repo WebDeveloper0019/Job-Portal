@@ -6,7 +6,7 @@ import { ArrowRight, Building2 } from "lucide-react";
 import { useLanguage } from "@/i18n/useLanguage";
 
 export default function Employers() {
-  const { t } = useLanguage();
+  const { t, localeHref } = useLanguage();
   return (
     <section className="kj-container py-16">
       <div className="kj-card grid gap-8 overflow-hidden bg-gradient-to-br from-orange-50 via-white to-white p-8 lg:grid-cols-[1fr_360px] lg:p-10">
@@ -25,12 +25,12 @@ export default function Employers() {
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/recruiter" className="kj-button-primary">
+            <Link href="/recruiter/register" className="kj-button-primary">
               {t("startHiring")}
               <ArrowRight size={16} />
             </Link>
 
-            <Link href="/contact-sales" className="kj-button-secondary">
+            <Link href={localeHref("/contact-sales")} className="kj-button-secondary">
               {t("talkToSales")}
             </Link>
           </div>

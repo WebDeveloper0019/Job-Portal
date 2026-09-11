@@ -9,12 +9,6 @@ export default function robots() {
       allow: "/",
       disallow: [
         "/api/",
-        "/candidate/",
-        "/recruiter/",
-        "/kj-ops-console/",
-        "/auth/",
-        "/checkout",
-        "/cart",
       ],
     },
     sitemap: `${siteBase}/sitemap.xml`,

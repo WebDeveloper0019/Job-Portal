@@ -12,7 +12,7 @@ export const CANDIDATE_LOCALE_STORAGE_KEY = "kj_language_chosen";
 export const CANDIDATE_LOCALE_PATTERN = CANDIDATE_LOCALES.join("|");
 
 const LOCALIZED_EXPERIENCE_ROOTS =
-  "candidate|jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications|login|register|forgot-password|reset-password|verify-email|create-password|help-center|privacy-policy|terms-conditions|cookie-policy|fraud-alert";
+  "candidate|jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications|login|register|forgot-password|reset-password|verify-email|create-password|help-center|privacy-policy|terms-conditions|cookie-policy|fraud-alert|about|cancellation-refund-policy|contact-sales|employer-guide|hiring-solutions|pricing|recruiter-faqs|recruiter-pricing|sitemap|success-stories";
 
 export const normalizeCandidateLocale = normalizeLocale;
 
@@ -30,6 +30,9 @@ export const stripCandidateLocale = (pathname = "") =>
 
 export const isLocalizedPublicOpportunityPath = (pathname = "") =>
   new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/(?:${LOCALIZED_EXPERIENCE_ROOTS})(?:/|$)`).test(String(pathname));
+
+export const isLocalizedExperiencePath = (pathname = "") =>
+  new RegExp(`^/(?:${LOCALIZED_EXPERIENCE_ROOTS})(?:/|$)`).test(String(pathname));
 
 export const stripExperienceLocale = (pathname = "") =>
   String(pathname).replace(new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})(?=/|$)`), "") || "/";

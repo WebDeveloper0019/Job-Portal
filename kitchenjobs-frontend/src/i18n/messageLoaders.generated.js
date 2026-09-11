@@ -11,8 +11,10 @@ export const messageLoaders = {
     import("../messages/en/payments.json"),
     import("../messages/en/profileEditor.json"),
     import("../messages/en/promotions.json"),
+    import("../messages/en/publicPages.json"),
     import("../messages/en/resumeEditor.json"),
     import("../messages/en/safety.json"),
+    import("../messages/en/seo.json"),
     import("../messages/en/ui.json"),
   ]),
   "hi": () => Promise.all([
@@ -26,8 +28,10 @@ export const messageLoaders = {
     import("../messages/hi/payments.json"),
     import("../messages/hi/profileEditor.json"),
     import("../messages/hi/promotions.json"),
+    import("../messages/hi/publicPages.json"),
     import("../messages/hi/resumeEditor.json"),
     import("../messages/hi/safety.json"),
+    import("../messages/hi/seo.json"),
     import("../messages/hi/ui.json"),
   ])
 };

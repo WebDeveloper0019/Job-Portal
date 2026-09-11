@@ -1,0 +1,25 @@
+{
+  "seo": {
+    "jobs": {
+      "title": "Kitchen Jobs in India",
+      "description": "Search current chef, cook, bakery and kitchen helper jobs. Review roles, employers and locations before applying."
+    },
+    "companies": {
+      "title": "Explore Hospitality Employers",
+      "description": "Explore company profiles, verification status, workplace information and available kitchen and hospitality vacancies."
+    },
+    "hiring-solutions": {
+      "title": "Hire Kitchen Staff in India",
+      "description": "Post kitchen vacancies, review applications, track candidate stages and schedule interviews. Explore recruiter plans.",
+      "faqTitle": "Employer hiring questions",
+      "postQuestion": "How do I post a kitchen job?",
+      "postAnswer": "Register as an employer, create company and outlet details, then draft and submit your vacancy for review.",
+      "verifyQuestion": "Are all employers verified?",
+      "verifyAnswer": "No. A verified badge appears only after verification approval. It does not guarantee workplace quality.",
+      "priceQuestion": "How much does posting cost?",
+      "priceAnswer": "Current recruiter plans, posting credits, prices and inclusions are listed on the Pricing page. Contact sales for plan guidance.",
+      "hireQuestion": "Does KitchenJobs guarantee applications or hires?",
+      "hireAnswer": "No. KitchenJobs is a self-service hiring portal. Employers review applications, schedule interviews and make their own hiring decisions."
+    }
+  }
+}
