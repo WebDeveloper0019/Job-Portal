@@ -26,6 +26,10 @@ const readingMinutes = (content = "") => Math.max(1, Math.ceil(String(content).t
 
 const localizePost = (post, language) => {
   const translation = language === "hi" ? post.translations?.hi : null;
+  const faqs = (post.faqs || []).map((faq, index) => ({
+    question: translation?.faqs?.[index]?.question || faq.question,
+    answer: translation?.faqs?.[index]?.answer || faq.answer,
+  }));
   return {
     id: post._id,
     title: translation?.title || post.title,
@@ -34,6 +38,7 @@ const localizePost = (post, language) => {
     summary: translation?.summary || post.summary || "",
     content: translation?.content || post.content,
     finalThought: translation?.finalThought || post.finalThought || "",
+    faqs,
     category: post.category,
     categoryLabel: categoryLabel(post.category, language),
     tags: post.tags || [],
@@ -65,6 +70,20 @@ export const getPublishedBlogPosts = asyncHandler(async (req, res) => {
     BlogPost.distinct("category", publishedFilter()),
   ]);
   res.json({ success: true, data: { posts: posts.map((post) => localizePost(post, req.query.language)), categories: categories.sort().map((slug) => ({ slug, name: categoryLabel(slug, req.query.language) })), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } } });
+});
+
+export const getPublishedBlogSitemap = asyncHandler(async (_req, res) => {
+  const posts = await BlogPost.find(publishedFilter())
+    .select("slug publishedAt updatedAt coverImage translations.hi.title translations.hi.content")
+    .sort({ publishedAt: -1 })
+    .lean();
+  res.json({ success: true, data: { posts: posts.map((post) => ({
+    slug: post.slug,
+    publishedAt: post.publishedAt,
+    updatedAt: post.updatedAt,
+    coverImage: post.coverImage,
+    availableLocales: post.translations?.hi?.title && post.translations?.hi?.content ? ["en", "hi"] : ["en"],
+  })) } });
 });
 
 export const getPublishedBlogPostBySlug = asyncHandler(async (req, res) => {

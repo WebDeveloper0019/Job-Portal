@@ -1,6 +1,11 @@
 import mongoose from "mongoose";
 import slugify from "slugify";
 
+const blogFaqSchema = new mongoose.Schema({
+  question: { type: String, required: true, trim: true, maxlength: 240 },
+  answer: { type: String, required: true, trim: true, maxlength: 2000 },
+}, { _id: false });
+
 const localizedBlogContentSchema = new mongoose.Schema({
   title: { type: String, trim: true, maxlength: 180 },
   excerpt: { type: String, trim: true, maxlength: 320 },
@@ -8,6 +13,7 @@ const localizedBlogContentSchema = new mongoose.Schema({
   content: { type: String, trim: true, maxlength: 30000 },
   finalThought: { type: String, trim: true, maxlength: 2000 },
   coverImageAlt: { type: String, trim: true, maxlength: 160 },
+  faqs: { type: [blogFaqSchema], default: undefined },
 }, { _id: false });
 
 const blogPostSchema = new mongoose.Schema(
@@ -31,6 +37,7 @@ const blogPostSchema = new mongoose.Schema(
     summary: { type: String, trim: true, maxlength: 1000 },
     content: { type: String, required: true, trim: true, maxlength: 30000 },
     finalThought: { type: String, trim: true, maxlength: 2000 },
+    faqs: { type: [blogFaqSchema], default: [] },
     category: {
       type: String,
       default: "career_guide",

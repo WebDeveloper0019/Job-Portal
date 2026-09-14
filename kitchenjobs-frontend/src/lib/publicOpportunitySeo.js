@@ -9,6 +9,11 @@ const apiBase = String(
 const siteBase = String(
   process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"
 ).replace(/\/$/, "");
+const translatedLocales = new Set(["hi"]);
+const isUntranslatedLocale = (locale, job) => {
+  const normalized = normalizeLocale(locale);
+  return translatedLocales.has(normalized) && (job?.translationFallback === true || job?.contentLanguage !== normalized);
+};
 
 export const getPublicOpportunity = cache(async (slug, requestedLocale = defaultLocale) => {
   if (!slug) return null;
@@ -52,6 +57,9 @@ const opportunityAlternates = (section, slug, requestedLocale) => {
 
 export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultLocale }) => {
   const alternates = opportunityAlternates(section, slug, locale);
+  if (isUntranslatedLocale(locale, job)) {
+    alternates.languages = { en: alternates.languages.en, "x-default": alternates.languages["x-default"] };
+  }
   const canonical = alternates.canonical;
   if (!job) {
     return {
@@ -76,6 +84,7 @@ export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultL
     description:
       description || `Apply for ${job.title} at ${job.company} in ${job.location}.`,
     alternates,
+    ...(isUntranslatedLocale(locale, job) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: seoTitle,
       description,

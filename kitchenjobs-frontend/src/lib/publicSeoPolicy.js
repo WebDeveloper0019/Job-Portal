@@ -6,9 +6,9 @@ export function isPrivateSeoPath(pathname) {
 }
 
 export const sitemapPublicPaths = [
-  "", "/jobs", "/internships", "/companies", "/hiring-solutions", "/pricing",
+  "", "/jobs", "/internships", "/companies", "/hiring-solutions", "/pricing", "/recruiter-pricing",
   "/contact-sales", "/about", "/contact", "/blog", "/career-guide",
   "/resume-tips", "/interview-tips", "/employer-guide", "/recruiter-faqs",
   "/help-center", "/fraud-alert", "/privacy-policy", "/terms-conditions",
-  "/cookie-policy", "/cancellation-refund-policy", "/sitemap", "/ai",
+  "/cookie-policy", "/cancellation-refund-policy", "/success-stories", "/sitemap", "/ai",
 ];

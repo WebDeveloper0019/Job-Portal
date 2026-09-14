@@ -8,6 +8,7 @@ import {
   getCompanyFollowStatus,
   getMyCompanies,
   getPublicCompany,
+  getPublicCompanySitemap,
   getPublicCompanyOutlet,
   getPublicCompanyReviews,
   getPublicCompanySalaryInsights,
@@ -29,6 +30,7 @@ import { uploadCompanyCoverImageFile, uploadCompanyMediaImageFile } from "../mid
 
 const router = express.Router();
 router.get("/", listPublicCompanies);
+router.get("/public/sitemap", getPublicCompanySitemap);
 router.get("/public/:slug", getPublicCompany);
 router.get("/public/:slug/jobs", listPublicCompanyJobs);
 router.get("/public/:slug/locations/:locationId", getPublicCompanyOutlet);

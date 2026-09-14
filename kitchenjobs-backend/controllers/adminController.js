@@ -2799,6 +2799,7 @@ const formatBlogPost = (post) => ({
   summary: post.summary || "",
   content: post.content,
   finalThought: post.finalThought || "",
+  faqs: post.faqs || [],
   category: post.category,
   tags: post.tags || [],
   coverImage: post.coverImage || {},
@@ -2998,6 +2999,10 @@ const pickBlogPayload = (body = {}) => ({
   summary: String(body.summary || "").trim(),
   content: String(body.content || "").trim(),
   finalThought: String(body.finalThought || "").trim(),
+  faqs: (Array.isArray(body.faqs) ? body.faqs : [])
+    .map((item) => ({ question: String(item?.question || "").trim(), answer: String(item?.answer || "").trim() }))
+    .filter((item) => item.question && item.answer)
+    .slice(0, 12),
   category: body.category || "career_guide",
   tags: Array.isArray(body.tags)
     ? body.tags.map((tag) => String(tag).trim()).filter(Boolean).slice(0, 12)
@@ -3035,6 +3040,10 @@ const pickBlogPayload = (body = {}) => ({
       content: String(body.translations?.hi?.content || body.hiContent || "").trim(),
       finalThought: String(body.translations?.hi?.finalThought || body.hiFinalThought || "").trim(),
       coverImageAlt: String(body.translations?.hi?.coverImageAlt || body.hiCoverImageAlt || "").trim(),
+      faqs: (Array.isArray(body.translations?.hi?.faqs) ? body.translations.hi.faqs : Array.isArray(body.hiFaqs) ? body.hiFaqs : [])
+        .map((item) => ({ question: String(item?.question || "").trim(), answer: String(item?.answer || "").trim() }))
+        .filter((item) => item.question && item.answer)
+        .slice(0, 12),
     },
   },
 });

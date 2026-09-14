@@ -1422,6 +1422,7 @@
     "confirmPassword": "पासवर्ड की पुष्टि करें",
     "resettingPassword": "पासवर्ड बदला जा रहा है...",
     "loginOtp": "लॉग इन OTP",
-    "registrationOtp": "पंजीकरण OTP"
+    "registrationOtp": "पंजीकरण OTP",
+    "blogFaqTitle": "अक्सर पूछे जाने वाले सवाल"
   }
 }

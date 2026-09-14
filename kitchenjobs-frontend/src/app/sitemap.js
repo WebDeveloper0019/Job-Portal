@@ -9,33 +9,46 @@ const apiBase = String(
 ).replace(/\/$/, "");
 
 export default async function sitemap() {
-  const localizedEntries = (path, lastModified) => {
-    const languages = Object.fromEntries(liveLocales.map((locale) => [locale, `${siteBase}/${locale}${path}`]));
-    return liveLocales.map((locale) => ({
+  const localizedEntries = (path, lastModified, availableLocales = liveLocales) => {
+    const locales = liveLocales.filter((locale) => availableLocales.includes(locale));
+    const languages = Object.fromEntries(locales.map((locale) => [locale, `${siteBase}/${locale}${path}`]));
+    return locales.map((locale) => ({
       url: languages[locale],
       ...(lastModified && Number.isFinite(Date.parse(lastModified)) ? { lastModified } : {}),
-      alternates: { languages: { ...languages, "x-default": languages[defaultLocale] } },
+      alternates: { languages: { ...languages, "x-default": `${siteBase}/${defaultLocale}${path}` } },
     }));
   };
   const staticRoutes = sitemapPublicPaths.flatMap((path) => localizedEntries(path));
 
-  try {
-    const response = await fetch(`${apiBase}/jobs/sitemap`, {
+  const fetchSitemapData = async (path) => {
+    try {
+      const response = await fetch(`${apiBase}${path}`, {
       next: { revalidate: 900 },
       signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return staticRoutes;
-    const payload = await response.json();
-    const jobs = payload.data?.jobs || [];
-    return [
-      ...staticRoutes,
-      ...jobs.filter((job) => job.slug && (!job.expiresAt || Date.parse(job.expiresAt) > Date.now()))
-        .flatMap((job) => localizedEntries(
-          `/${job.jobType === "internship" ? "internships" : "jobs"}/${encodeURIComponent(job.slug)}`,
-          job.updatedAt || job.publishedAt
-        )),
-    ];
-  } catch {
-    return staticRoutes;
-  }
+      });
+      if (!response.ok) return null;
+      return (await response.json()).data || null;
+    } catch { return null; }
+  };
+  const [jobData, companyData, blogData] = await Promise.all([
+    fetchSitemapData("/jobs/sitemap"),
+    fetchSitemapData("/companies/public/sitemap"),
+    fetchSitemapData("/blogs/sitemap"),
+  ]);
+  const jobs = (jobData?.jobs || []).filter((job) => job.slug && (!job.expiresAt || Date.parse(job.expiresAt) > Date.now()))
+    .flatMap((job) => localizedEntries(`/${job.jobType === "internship" ? "internships" : "jobs"}/${encodeURIComponent(job.slug)}`, job.updatedAt || job.publishedAt, job.availableLocales || ["en"]));
+  const companiesById = new Map((companyData?.companies || []).map((company) => [String(company.id), company]));
+  const companies = (companyData?.companies || []).flatMap((company) => [
+    ...localizedEntries(`/companies/${encodeURIComponent(company.slug)}`, company.updatedAt, company.availableLocales || ["en"]),
+    ...(company.activeJobsCount > 0 ? localizedEntries(`/companies/${encodeURIComponent(company.slug)}/jobs`, company.updatedAt, company.availableLocales || ["en"]) : []),
+  ]);
+  const locations = (companyData?.locations || []).flatMap((location) => {
+    const company = companiesById.get(String(location.companyId));
+    return company ? localizedEntries(`/companies/${encodeURIComponent(company.slug)}/locations/${encodeURIComponent(location.id)}`, location.updatedAt, company.availableLocales || ["en"]) : [];
+  });
+  const blogs = (blogData?.posts || []).filter((post) => post.slug)
+    .flatMap((post) => localizedEntries(`/blog/${encodeURIComponent(post.slug)}`, post.updatedAt || post.publishedAt, post.availableLocales || ["en"]));
+  return [...staticRoutes, ...jobs, ...companies, ...locations, ...blogs];
 }
+
+export const dynamic = "force-dynamic";

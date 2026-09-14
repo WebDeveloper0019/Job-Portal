@@ -13,8 +13,10 @@ import {
   List,
   ListOrdered,
   Loader2,
+  Plus,
   Quote,
   Save,
+  Trash2,
   UploadCloud,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
@@ -27,6 +29,7 @@ const defaultForm = {
   summary: "",
   content: "",
   finalThought: "",
+  faqs: [],
   category: "career_guide",
   tags: "",
   status: "draft",
@@ -43,6 +46,7 @@ const defaultForm = {
   hiContent: "",
   hiFinalThought: "",
   hiCoverImageAlt: "",
+  hiFaqs: [],
 };
 
 const fallbackCategories = [
@@ -117,6 +121,7 @@ export default function AdminAddBlogPage() {
           summary: post?.summary || "",
           content: post?.content || "",
           finalThought: post?.finalThought || "",
+          faqs: post?.faqs || [],
           category: post?.category || "career_guide",
           tags: (post?.tags || []).join(", "),
           status: post?.status || "draft",
@@ -133,6 +138,7 @@ export default function AdminAddBlogPage() {
           hiContent: post?.translations?.hi?.content || "",
           hiFinalThought: post?.translations?.hi?.finalThought || "",
           hiCoverImageAlt: post?.translations?.hi?.coverImageAlt || "",
+          hiFaqs: post?.translations?.hi?.faqs || [],
         });
       } catch (requestError) {
         setError(requestError.message || "Unable to load blog post.");
@@ -269,7 +275,8 @@ export default function AdminAddBlogPage() {
               <p className="text-xs font-medium text-gray-500">Editor stores clean markdown-style content for blog rendering.</p>
             </div>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Final thought <span className="font-normal text-gray-400">— optional article-specific closing message</span><textarea value={form.finalThought} onChange={(event) => update("finalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 lg:col-span-2"><h2 className="text-lg font-black text-gray-900">Hindi translation</h2><p className="mt-1 text-xs font-medium text-gray-500">Leave individual fields blank to use the English value on Hindi pages.</p><div className="mt-5 grid gap-5 lg:grid-cols-2"><label className="space-y-2 text-sm font-bold text-gray-700">Hindi title<input value={form.hiTitle} onChange={(event) => update("hiTitle", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700">Hindi cover alt text<input value={form.hiCoverImageAlt} onChange={(event) => update("hiCoverImageAlt", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi excerpt<textarea value={form.hiExcerpt} onChange={(event) => update("hiExcerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi article summary<textarea value={form.hiSummary} onChange={(event) => update("hiSummary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi content <span className="font-normal text-gray-400">— Markdown supported</span><textarea value={form.hiContent} onChange={(event) => update("hiContent", event.target.value)} rows={14} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal leading-7" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi final thought<textarea value={form.hiFinalThought} onChange={(event) => update("hiFinalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label></div></div>
+            <FaqEditor title="Article FAQs" description="Add only questions answered visibly on this article. Complete pairs are included in FAQ structured data." items={form.faqs} onChange={(items) => update("faqs", items)} />
+            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 lg:col-span-2"><h2 className="text-lg font-black text-gray-900">Hindi translation</h2><p className="mt-1 text-xs font-medium text-gray-500">Leave individual fields blank to use the English value on Hindi pages.</p><div className="mt-5 grid gap-5 lg:grid-cols-2"><label className="space-y-2 text-sm font-bold text-gray-700">Hindi title<input value={form.hiTitle} onChange={(event) => update("hiTitle", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700">Hindi cover alt text<input value={form.hiCoverImageAlt} onChange={(event) => update("hiCoverImageAlt", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi excerpt<textarea value={form.hiExcerpt} onChange={(event) => update("hiExcerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi article summary<textarea value={form.hiSummary} onChange={(event) => update("hiSummary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi content <span className="font-normal text-gray-400">— Markdown supported</span><textarea value={form.hiContent} onChange={(event) => update("hiContent", event.target.value)} rows={14} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal leading-7" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi final thought<textarea value={form.hiFinalThought} onChange={(event) => update("hiFinalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><FaqEditor title="Hindi FAQs" description="Keep these rows in the same order as the English FAQs. Blank translations fall back to English." items={form.hiFaqs} onChange={(items) => update("hiFaqs", items)} compact /></div></div>
             <label className="space-y-2 text-sm font-bold text-gray-700">Tags<input value={form.tags} onChange={(event) => update("tags", event.target.value)} placeholder="chef, interview, resume" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <div className="space-y-2 text-sm font-bold text-gray-700">
               <span>Cover image</span>
@@ -309,4 +316,13 @@ export default function AdminAddBlogPage() {
       ) : null}
     </div>
   );
+}
+
+function FaqEditor({ title, description, items, onChange, compact = false }) {
+  const updateItem = (index, field, value) => onChange(items.map((item, itemIndex) => itemIndex === index ? { ...item, [field]: value } : item));
+  const removeItem = (index) => onChange(items.filter((_, itemIndex) => itemIndex !== index));
+  return <section className={`${compact ? "lg:col-span-2" : "rounded-2xl border border-orange-100 bg-orange-50/30 p-5 lg:col-span-2"}`}>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-lg font-black text-gray-900">{title}</h2><p className="mt-1 text-xs font-medium text-gray-500">{description}</p></div><button type="button" disabled={items.length >= 12} onClick={() => onChange([...items, { question: "", answer: "" }])} className="inline-flex items-center gap-2 rounded-lg border border-orange-200 bg-white px-3 py-2 text-xs font-black text-orange-600 disabled:opacity-40"><Plus size={14} />Add FAQ</button></div>
+    <div className="mt-4 space-y-4">{items.map((item, index) => <div key={index} className="rounded-xl border border-gray-200 bg-white p-4"><div className="flex items-center justify-between"><span className="text-xs font-black uppercase tracking-wide text-gray-500">FAQ {index + 1}</span><button type="button" onClick={() => removeItem(index)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label={`Remove FAQ ${index + 1}`}><Trash2 size={15} /></button></div><label className="mt-3 block text-xs font-bold text-gray-600">Question<input value={item.question} onChange={(event) => updateItem(index, "question", event.target.value)} maxLength={240} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal" /></label><label className="mt-3 block text-xs font-bold text-gray-600">Answer<textarea value={item.answer} onChange={(event) => updateItem(index, "answer", event.target.value)} maxLength={2000} rows={3} className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-normal" /></label></div>)}</div>
+  </section>;
 }

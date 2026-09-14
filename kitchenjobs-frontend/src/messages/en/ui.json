@@ -1422,6 +1422,7 @@
     "confirmPassword": "Confirm password",
     "resettingPassword": "Resetting password...",
     "loginOtp": "Login OTP",
-    "registrationOtp": "Registration OTP"
+    "registrationOtp": "Registration OTP",
+    "blogFaqTitle": "Frequently asked questions"
   }
 }

@@ -32,6 +32,78 @@
       "title": "Explore Hospitality Employers",
       "description": "Explore company profiles, verification status, workplace information and available kitchen and hospitality vacancies."
     },
+    "about": {
+      "title": "About KitchenJobs.in",
+      "description": "Learn how KitchenJobs.in supports kitchen and hospitality candidates and employers across India."
+    },
+    "contact": {
+      "title": "Contact KitchenJobs.in",
+      "description": "Contact KitchenJobs.in for account, job-search, employer or platform support."
+    },
+    "contact-sales": {
+      "title": "Contact KitchenJobs.in Sales",
+      "description": "Speak with KitchenJobs.in about recruiter plans and tools for hiring kitchen and hospitality staff."
+    },
+    "pricing": {
+      "title": "KitchenJobs.in Pricing",
+      "description": "Review current KitchenJobs.in recruiter plans, posting credits, prices and included hiring tools."
+    },
+    "recruiter-pricing": {
+      "title": "Recruiter Plans and Pricing",
+      "description": "Compare current recruiter plans, job-posting credits and hiring features on KitchenJobs.in."
+    },
+    "career-guide": {
+      "title": "Kitchen Career Guide",
+      "description": "Explore practical guidance for building a career in kitchen, bakery and hospitality roles."
+    },
+    "resume-tips": {
+      "title": "Resume Tips for Kitchen Jobs",
+      "description": "Create a clear kitchen-job resume that presents your skills, experience and availability accurately."
+    },
+    "interview-tips": {
+      "title": "Kitchen Job Interview Tips",
+      "description": "Prepare for kitchen and hospitality interviews with practical questions, examples and readiness advice."
+    },
+    "employer-guide": {
+      "title": "Kitchen Hiring Guide for Employers",
+      "description": "Learn how to publish accurate vacancies, review applicants and manage kitchen hiring on KitchenJobs.in."
+    },
+    "recruiter-faqs": {
+      "title": "Recruiter Frequently Asked Questions",
+      "description": "Find answers about recruiter accounts, vacancy publishing, applications, plans and hiring workflows."
+    },
+    "help-center": {
+      "title": "KitchenJobs.in Help Center",
+      "description": "Find guidance for candidate accounts, recruiter tools, applications, vacancies, safety and support."
+    },
+    "fraud-alert": {
+      "title": "Job Fraud and Safety Guidance",
+      "description": "Learn how to recognize suspicious job activity, protect your information and report concerns."
+    },
+    "success-stories": {
+      "title": "KitchenJobs.in Success Stories",
+      "description": "Read stories and experiences shared by kitchen candidates and hospitality employers."
+    },
+    "privacy-policy": {
+      "title": "Privacy Policy",
+      "description": "Read how KitchenJobs.in collects, uses, stores and protects personal information."
+    },
+    "terms-conditions": {
+      "title": "Terms and Conditions",
+      "description": "Review the terms governing candidate, recruiter and visitor use of KitchenJobs.in."
+    },
+    "cookie-policy": {
+      "title": "Cookie Policy",
+      "description": "Learn how KitchenJobs.in uses cookies and similar technologies and how you can manage preferences."
+    },
+    "cancellation-refund-policy": {
+      "title": "Cancellation and Refund Policy",
+      "description": "Review cancellation, refund and subscription rules that apply to eligible KitchenJobs.in purchases."
+    },
+    "sitemap": {
+      "title": "KitchenJobs.in Site Directory",
+      "description": "Browse public KitchenJobs.in job, company, employer, career, support and policy sections."
+    },
     "hiring-solutions": {
       "title": "Hire Kitchen Staff in India",
       "description": "Post kitchen vacancies, review applications, track candidate stages and schedule interviews. Explore recruiter plans.",

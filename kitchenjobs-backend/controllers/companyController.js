@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import slugify from "slugify";
 import Company from "../models/Company.js";
+import CompanyTranslation from "../models/CompanyTranslation.js";
 import CompanyLocation from "../models/CompanyLocation.js";
 import CompanyMembership, { COMPANY_ROLES } from "../models/CompanyMembership.js";
 import Job from "../models/Job.js";
@@ -48,6 +49,8 @@ const serializeCompany = (company, translated = null) => ({
   verified: company.verification?.status === "verified",
   profileCompletion: company.profileCompletion,
   metrics: company.metrics,
+  contentLanguage: translated ? "hi" : "en",
+  translationFallback: !translated,
 });
 
 const requireMembership = async (userId, companyId, permission) => {
@@ -159,6 +162,27 @@ export const listPublicCompanies = asyncHandler(async (req, res) => {
   ]);
   const translations = await translateCompanyProfiles(companies, req.query.language);
   res.json({ success: true, data: { companies: companies.map((company) => serializeCompany(company, translations.get(String(company._id)))), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } } });
+});
+
+export const getPublicCompanySitemap = asyncHandler(async (_req, res) => {
+  const companies = await Company.find(publicCompanyFilter)
+    .select("_id slug updatedAt metrics.activeJobsCount")
+    .sort({ updatedAt: -1 })
+    .lean();
+  const locations = await CompanyLocation.find({
+    company: { $in: companies.map((company) => company._id) },
+    status: "active",
+  }).select("_id company updatedAt").lean();
+  const hindiTranslations = await CompanyTranslation.find({
+    company: { $in: companies.map((company) => company._id) },
+    locale: "hi",
+    $or: [{ content: { $exists: true } }, { previousContent: { $exists: true } }],
+  }).select("company").lean();
+  const translatedIds = new Set(hindiTranslations.map((record) => String(record.company)));
+  res.json({ success: true, data: {
+    companies: companies.map((company) => ({ id: company._id, slug: company.slug, updatedAt: company.updatedAt, activeJobsCount: company.metrics?.activeJobsCount || 0, availableLocales: translatedIds.has(String(company._id)) ? ["en", "hi"] : ["en"] })),
+    locations: locations.map((location) => ({ id: location._id, companyId: location.company, updatedAt: location.updatedAt })),
+  } });
 });
 
 export const getPublicCompany = asyncHandler(async (req, res) => {

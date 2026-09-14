@@ -8,13 +8,13 @@ import { readApiJson } from "@/lib/apiErrors";
 import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
-export default function CompanyJobsPage({ params }) {
+export default function CompanyJobsPage({ params, initialData = null }) {
   const { language, localeHref, t } = useLanguage();
   const { slug } = use(params);
   const [filters, setFilters] = useState({ keyword: "", city: "", category: "", jobType: "" });
   const [query, setQuery] = useState(filters);
   const [page, setPage] = useState(1);
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(initialData);
   const [error, setError] = useState("");
 
   useEffect(() => {

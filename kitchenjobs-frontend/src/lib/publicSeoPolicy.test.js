@@ -16,7 +16,8 @@ test("private SEO policy covers both languages without matching employer marketi
 
 test("sitemap static URLs are unique public routes with implemented locale pages", () => {
   assert.equal(new Set(sitemapPublicPaths).size, sitemapPublicPaths.length);
-  assert.ok(!sitemapPublicPaths.includes("/recruiter-pricing"));
+  assert.ok(sitemapPublicPaths.includes("/recruiter-pricing"));
+  assert.ok(sitemapPublicPaths.includes("/success-stories"));
   for (const path of sitemapPublicPaths) {
     assert.equal(isPrivateSeoPath(path), false);
     assert.ok(!path.includes("?") && !path.includes("/in-"));
@@ -40,6 +41,14 @@ test("Batch 2 starts with localized internship metadata", () => {
     const messages = JSON.parse(readFileSync(new URL(`../messages/${locale}/seo.json`, import.meta.url), "utf8")).seo;
     assert.ok(messages.internships?.title.trim());
     assert.ok(messages.internships?.description.trim());
+  }
+});
+
+test("Batch 3 public pages have route-specific metadata layouts", () => {
+  const routes = ["about", "contact", "contact-sales", "pricing", "recruiter-pricing", "career-guide", "resume-tips", "interview-tips", "employer-guide", "recruiter-faqs", "help-center", "fraud-alert", "success-stories", "privacy-policy", "terms-conditions", "cookie-policy", "cancellation-refund-policy", "sitemap"];
+  for (const route of routes) {
+    const layout = new URL(`../app/[locale]/${route}/layout.js`, import.meta.url);
+    assert.ok(existsSync(layout.pathname.replace(/^\/(?:([A-Za-z]:))/, "$1")), route);
   }
 });
 

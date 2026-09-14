@@ -8,10 +8,10 @@ import { readApiJson } from "@/lib/apiErrors";
 import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 
-export default function CompanyLocationPage({ params }) {
+export default function CompanyLocationPage({ params, initialData = null }) {
   const { language, localeHref, t } = useLanguage();
   const { slug, locationId } = use(params);
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(initialData);
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;

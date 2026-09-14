@@ -1,5 +1,6 @@
 import Job from "../models/Job.js";
 import Company from "../models/Company.js";
+import OpportunityTranslation from "../models/OpportunityTranslation.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { normalizeCompanyLogo } from "../utils/companyLogo.js";
 import ApiError from "../utils/ApiError.js";
@@ -978,11 +979,17 @@ export const getPublicJobSitemap = asyncHandler(async (_req, res) => {
       { expiresAt: { $exists: false } },
     ],
   })
-    .select("slug jobType publishedAt updatedAt expiresAt")
+    .select("_id slug jobType publishedAt updatedAt expiresAt")
     .sort({ updatedAt: -1 })
     .limit(50000)
     .lean();
 
+  const hindiTranslations = await OpportunityTranslation.find({
+    job: { $in: jobs.map((job) => job._id) },
+    locale: "hi",
+    $or: [{ content: { $exists: true } }, { previousContent: { $exists: true } }],
+  }).select("job").lean();
+  const translatedIds = new Set(hindiTranslations.map((record) => String(record.job)));
   res.setHeader("Cache-Control", "public, max-age=300, s-maxage=900");
-  res.status(200).json({ success: true, data: { jobs } });
+  res.status(200).json({ success: true, data: { jobs: jobs.map((job) => ({ ...job, availableLocales: translatedIds.has(String(job._id)) ? ["en", "hi"] : ["en"] })) } });
 });
