@@ -20,7 +20,6 @@ import {
   getAdminBlogPostById,
   getAdminBlogPosts,
   getAdminBlogCategories,
-  forceDeleteAdminCandidate,
   getAdminCandidateById,
   getAdminCandidates,
   getAdminComplaintById,
@@ -39,6 +38,7 @@ import {
   updateAdminCandidateSubscription,
   updateAdminCandidateRefund,
   getAdminUsers,
+  getAdminDeletedUsers,
   getRecruiterVerificationById,
   getRecruiterVerifications,
   getAdminInvoices,
@@ -50,6 +50,8 @@ import {
   rejectCandidateAvatar,
   rejectRecruiterVerification,
   saveAdminAssignment,
+  scheduleAdminUserDeletion,
+  restoreAdminDeletedUser,
   updateAdminApplicationStatus,
   updateAdminBlogCategory,
   updateAdminBlogPost,
@@ -67,7 +69,11 @@ import {
   uploadAdminBlogCoverImage,
 } from "../controllers/adminController.js";
 import { protectAdmin } from "../middlewares/auth.middleware.js";
-import { requireAdminAccess } from "../middlewares/adminAccess.middleware.js";
+import {
+  requireAdminAccess,
+  requireAnyAdminAccess,
+  requireSupremeAdmin,
+} from "../middlewares/adminAccess.middleware.js";
 import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
 import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
 import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
@@ -77,10 +83,9 @@ const router = express.Router();
 
 router.use(protectAdmin);
 
-router.use("/activity-logs", requireAdminAccess("settings"));
-router.use("/settings", requireAdminAccess("settings"));
-router.use("/assignments", requireAdminAccess("settings"));
-router.use("/users", requireAdminAccess("users"));
+router.use("/activity-logs", requireAdminAccess("audit_logs"));
+router.use("/settings", requireSupremeAdmin);
+router.use("/assignments", requireSupremeAdmin);
 router.use("/jobs", requireAdminAccess("jobs"));
 router.use("/applications", requireAdminAccess("applications"));
 router.use("/notifications", requireAdminAccess("notifications"));
@@ -96,13 +101,12 @@ router.use("/payments", requireAdminAccess("billing"));
 router.use("/complaints", requireAdminAccess("support"));
 router.use("/inquiries", requireAdminAccess("support"));
 router.use("/endorsements", requireAdminAccess("verification"));
-router.use("/recruiters", requireAdminAccess("verification"));
 router.use("/company-content", requireAdminAccess("verification"));
 router.use("/cms", requireAdminAccess("cms"));
 
 router.get(
   "/dashboard/overview",
-  requireAdminAccess("reports"),
+  requireAdminAccess("dashboard"),
   getAdminDashboardOverview
 );
 router.get("/activity-logs", getAdminActivityLogs);
@@ -111,13 +115,15 @@ router.get("/settings/roles", getAdminRoles);
 router.get("/assignments", getAdminAssignments);
 router.post("/assignments", saveAdminAssignment);
 router.delete("/assignments/:assignmentId", deleteAdminAssignment);
-router.patch("/users/:userId/status", updateAdminUserStatus);
-router.get("/users/candidates", getAdminCandidates);
-router.get("/users/candidates/:candidateId", getAdminCandidateById);
-router.patch("/users/candidates/:candidateId/avatar/approve", approveCandidateAvatar);
-router.patch("/users/candidates/:candidateId/avatar/reject", rejectCandidateAvatar);
-router.delete("/users/candidates/:candidateId/force-delete", forceDeleteAdminCandidate);
-router.get("/users/admins", getAdminUsers);
+router.get("/users/deleted", requireAnyAdminAccess("candidates", "recruiters"), getAdminDeletedUsers);
+router.patch("/users/:userId/restore", requireAnyAdminAccess("candidates", "recruiters"), restoreAdminDeletedUser);
+router.delete("/users/:userId", requireAnyAdminAccess("candidates", "recruiters"), scheduleAdminUserDeletion);
+router.patch("/users/:userId/status", requireAnyAdminAccess("candidates", "recruiters"), updateAdminUserStatus);
+router.get("/users/candidates", requireAdminAccess("candidates"), getAdminCandidates);
+router.get("/users/candidates/:candidateId", requireAdminAccess("candidates"), getAdminCandidateById);
+router.patch("/users/candidates/:candidateId/avatar/approve", requireAdminAccess("candidates"), approveCandidateAvatar);
+router.patch("/users/candidates/:candidateId/avatar/reject", requireAdminAccess("candidates"), rejectCandidateAvatar);
+router.get("/users/admins", requireSupremeAdmin, getAdminUsers);
 router.get("/cms/blog-categories", getAdminBlogCategories);
 router.post("/cms/blog-categories", createAdminBlogCategory);
 router.patch("/cms/blog-categories/:categoryId", updateAdminBlogCategory);
@@ -170,24 +176,28 @@ router.get("/inquiries/:inquiryId", getAdminInquiryById);
 router.patch("/inquiries/:inquiryId/status", updateAdminInquiryStatus);
 router.post("/inquiries/:inquiryId/notes", addAdminInquiryNote);
 router.post("/inquiries/:inquiryId/reply", replyAdminInquiry);
-router.get("/recruiters/verifications", getRecruiterVerifications);
+router.get("/recruiters/verifications", requireAnyAdminAccess("recruiters", "verification"), getRecruiterVerifications);
 router.get(
   "/recruiters/:recruiterId/verification",
+  requireAnyAdminAccess("recruiters", "verification"),
   getRecruiterVerificationById
 );
 router.patch(
   "/recruiters/:recruiterId/verification/approve",
+  requireAdminAccess("verification"),
   approveRecruiterVerification
 );
 router.patch(
   "/recruiters/:recruiterId/verification/reject",
+  requireAdminAccess("verification"),
   rejectRecruiterVerification
 );
 router.patch(
   "/recruiters/:recruiterId/verification/update-access",
+  requireAdminAccess("verification"),
   updateRecruiterVerificationAccess
 );
-router.patch("/users/:userId/contact", updateAdminUserContact);
+router.patch("/users/:userId/contact", requireAnyAdminAccess("candidates", "recruiters"), updateAdminUserContact);
 router.get("/company-content", getPendingCompanyContent);
 router.patch("/company-content/reviews/:reviewId", moderateCompanyReview);
 router.patch("/company-content/companies/:companyId/cover", moderateCompanyCoverImage);

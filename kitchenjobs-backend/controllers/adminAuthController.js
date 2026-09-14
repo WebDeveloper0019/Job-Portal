@@ -182,16 +182,19 @@ const buildAdminPayload = (user) => {
 
 const buildAdminPayloadWithAccess = async (user) => {
   const assignment = await getAdminAccessAssignment(user);
+  const legacyImplicitFullAccess = assignment && !assignment.isOwner && ["administrative", "supreme_admin"].includes(assignment.accessLevel);
   const access = assignment
     ? {
         isOwner: Boolean(assignment.isOwner),
-        accessLevel: assignment.accessLevel || "team_member",
-        modules: assignment.modules || [],
+        accessLevel: assignment.isOwner ? "supreme_admin" : "assigned_admin",
+        adminRole: assignment.isOwner ? "supreme_admin" : "assigned_admin",
+        modules: legacyImplicitFullAccess ? [] : assignment.modules || [],
         status: assignment.status || "active",
       }
     : {
         isOwner: false,
-        accessLevel: "team_member",
+        accessLevel: "assigned_admin",
+        adminRole: "assigned_admin",
         modules: [],
         status: "unassigned",
       };
@@ -231,7 +234,7 @@ const adminProfileChangeOtpEmail = ({ name, otp, expiresInMinutes }) => `
     <p>Hi ${escapeHtml(name || "Admin")},</p>
     <p>Use this OTP to confirm your admin email/phone change request:</p>
     <p style="font-size:28px;font-weight:800;letter-spacing:8px;color:#f97316">${escapeHtml(otp)}</p>
-    <p>This OTP is valid for ${expiresInMinutes} minutes. If you did not request this change, contact the main Administrative admin immediately.</p>
+    <p>This OTP is valid for ${expiresInMinutes} minutes. If you did not request this change, contact the Supreme Admin immediately.</p>
   </div>
 `;
 

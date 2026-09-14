@@ -25,16 +25,17 @@ const navItems = [
     icon: <LayoutDashboard size={20} />,
     name: "Dashboard",
     path: "/kj-ops-console/dashboard",
-    module: "reports",
+    module: "dashboard",
   },
   {
     icon: <Users size={20} />,
     name: "Users",
-    module: "users",
+    modules: ["candidates", "recruiters", "admin_management"],
     subItems: [
-      { name: "Candidates", path: "/kj-ops-console/users/candidates", pro: false },
-      { name: "Recruiters", path: "/kj-ops-console/users/recruiters", pro: false },
-      { name: "Admin Users", path: "/kj-ops-console/users/admin-users", pro: false },
+      { name: "Candidates", path: "/kj-ops-console/users/candidates", module: "candidates", pro: false },
+      { name: "Recruiters", path: "/kj-ops-console/users/recruiters", module: "recruiters", pro: false },
+      { name: "Deleted Users", path: "/kj-ops-console/users/deleted", modules: ["candidates", "recruiters"], pro: false },
+      { name: "Admin Users", path: "/kj-ops-console/users/admin-users", module: "admin_management", pro: false },
     ],
   },
   {
@@ -113,12 +114,13 @@ const othersItems = [
 
   {
     icon: <Settings size={20} />,
-    name: "Settings",
-    module: "settings",
+    name: "Administration",
+    modules: ["settings", "master_data", "audit_logs"],
     subItems: [
-      { name: "Platform Settings", path: "/kj-ops-console/settings", pro: false },
-      { name: "Roles & Permissions", path: "/kj-ops-console/settings/roles", pro: false },
-      { name: "Master Data", path: "/kj-ops-console/settings/master-data", pro: false },
+      { name: "Platform Settings", path: "/kj-ops-console/settings", module: "settings", pro: false },
+      { name: "Roles & Permissions", path: "/kj-ops-console/settings/roles", module: "settings", pro: false },
+      { name: "Master Data", path: "/kj-ops-console/settings/master-data", module: "master_data", pro: false },
+      { name: "Audit Logs", path: "/kj-ops-console/activity-logs", module: "audit_logs", pro: false },
     ],
   },
   {
@@ -140,13 +142,24 @@ const AppSidebar = ({ admin }) => {
   const [subMenuHeight, setSubMenuHeight] = useState({});
   const subMenuRefs = useRef({});
   const access = useMemo(() => getAdminAccess(admin), [admin]);
+  const filterAccessibleItems = useCallback((items) => items.flatMap((item) => {
+    const itemModules = item.modules || (item.module ? [item.module] : []);
+    const itemVisible = access.unrestricted || itemModules.some((moduleName) => access.modules.has(moduleName));
+    if (!itemVisible) return [];
+    if (!item.subItems) return [item];
+    const subItems = item.subItems.filter((subItem) => {
+      const subModules = subItem.modules || (subItem.module ? [subItem.module] : itemModules);
+      return access.unrestricted || subModules.some((moduleName) => access.modules.has(moduleName));
+    });
+    return subItems.length ? [{ ...item, subItems }] : [];
+  }), [access]);
   const visibleNavItems = useMemo(
-    () => navItems.filter((item) => access.unrestricted || access.modules.has(item.module)),
-    [access]
+    () => filterAccessibleItems(navItems),
+    [filterAccessibleItems]
   );
   const visibleOtherItems = useMemo(
-    () => othersItems.filter((item) => access.unrestricted || access.modules.has(item.module)),
-    [access]
+    () => filterAccessibleItems(othersItems),
+    [filterAccessibleItems]
   );
   const homePath = getAdminHomePath(admin);
 

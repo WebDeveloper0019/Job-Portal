@@ -1,0 +1,69 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { assignmentHasModule } from "../middlewares/adminAccess.middleware.js";
+import {
+  ADMIN_ASSIGNMENT_MODULES,
+  ASSIGNED_ADMIN_MODULES,
+  SUPREME_ONLY_ADMIN_MODULES,
+} from "../models/AdminAssignment.js";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("assigned admins receive only explicit modules", () => {
+  const jobsOnly = { isOwner: false, accessLevel: "assigned_admin", modules: ["jobs"] };
+  assert.equal(assignmentHasModule(jobsOnly, "jobs"), true);
+  for (const denied of ["candidates", "applications", "recruiters", "billing", "reports", "settings", "admin_management"]) {
+    assert.equal(assignmentHasModule(jobsOnly, denied), false, `${denied} must be denied`);
+  }
+  assert.ok(ADMIN_ASSIGNMENT_MODULES.includes("admin_management"));
+  assert.deepEqual(SUPREME_ONLY_ADMIN_MODULES, ["admin_management", "settings"]);
+  assert.equal(ASSIGNED_ADMIN_MODULES.includes("settings"), false);
+});
+
+test("legacy administrative flag no longer grants unrestricted backend access", async () => {
+  const middleware = await read("../middlewares/adminAccess.middleware.js");
+  assert.doesNotMatch(middleware, /accessLevel\s*===\s*["']administrative["']/);
+  assert.match(middleware, /if \(assignment\.isOwner\)/);
+  assert.equal(assignmentHasModule({ isOwner: false, accessLevel: "administrative", modules: ADMIN_ASSIGNMENT_MODULES }, "jobs"), false);
+  assert.match(middleware, /requireSupremeAdmin/);
+});
+
+test("admin management, settings and assignment APIs require Supreme Admin", async () => {
+  const routes = await read("../routes/adminRoutes.js");
+  assert.match(routes, /router\.use\("\/settings", requireSupremeAdmin\)/);
+  assert.match(routes, /router\.use\("\/assignments", requireSupremeAdmin\)/);
+  assert.match(routes, /router\.get\("\/users\/admins", requireSupremeAdmin/);
+  assert.match(routes, /requireAdminAccess\("candidates"\), getAdminCandidates/);
+  assert.match(routes, /requireAnyAdminAccess\("recruiters", "verification"\)/);
+});
+
+test("privilege escalation payloads and second Supreme Admin are rejected", async () => {
+  const controller = await read("../controllers/adminController.js");
+  assert.match(controller, /\["supreme_admin", "administrative"\]\.includes\(requestedAccessLevel\)/);
+  assert.match(controller, /A Supreme Admin already exists/);
+  assert.match(controller, /Only the Supreme Admin can manage admin assignments/);
+  assert.match(controller, /targetIsOwner[\s\S]{0,120}Supreme Admin cannot be changed/);
+});
+
+test("ordinary users use a 10-day recovery queue while admin deletion is immediate", async () => {
+  const controller = await read("../controllers/adminController.js");
+  const accountDeletion = await read("../utils/accountDeletion.js");
+  assert.match(controller, /graceDays: 10/);
+  assert.match(controller, /status: "pending_deletion"/);
+  assert.match(controller, /cancelScheduledAccountDeletion/);
+  assert.match(controller, /User\.deleteOne\(\{ _id: adminUser\._id, role: "admin" \}\)/);
+  assert.match(controller, /The Supreme Admin cannot be deleted/);
+  assert.match(accountDeletion, /safeGraceDays \* DAY_MS/);
+});
+
+test("database and migration preserve exactly one explicit Supreme Admin", async () => {
+  const model = await read("../models/AdminAssignment.js");
+  const migration = await read("../utils/migrateAdminRbac.js");
+  assert.match(model, /partialFilterExpression: \{ isOwner: true \}/);
+  assert.match(migration, /SUPREME_ADMIN_EMAIL/);
+  assert.match(migration, /CONFIRM_SUPREME_ADMIN_EMAIL/);
+  assert.match(migration, /withTransaction/);
+  assert.match(migration, /accessLevel: "supreme_admin"/);
+  assert.match(migration, /accessLevel = "assigned_admin"/);
+});

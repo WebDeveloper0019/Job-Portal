@@ -12,13 +12,20 @@ const existingOwner = await AdminAssignment.findOne({ isOwner: true })
   .lean();
 
 if (existingOwner?.adminUser) {
-  console.log(`Main admin already configured: ${existingOwner.adminUser.email}`);
+  await AdminAssignment.updateOne({ _id: existingOwner._id }, { $set: { title: "Supreme Admin", accessLevel: "supreme_admin", modules: ADMIN_ASSIGNMENT_MODULES, status: "active" } });
+  console.log(`Supreme Admin already configured: ${existingOwner.adminUser.email}`);
   process.exit(0);
 }
 
+const configuredEmail = String(process.env.SUPREME_ADMIN_EMAIL || "").trim().toLowerCase();
+if (!configuredEmail) {
+  console.error("Set SUPREME_ADMIN_EMAIL to the exact owner account email before running seed:admin.");
+  process.exit(1);
+}
 const firstActiveAdmin = await User.findOne({
   role: "admin",
   status: "active",
+  ...(configuredEmail ? { email: configuredEmail } : {}),
 })
   .sort({ createdAt: 1, _id: 1 })
   .select("_id name email role status")
@@ -35,8 +42,8 @@ await AdminAssignment.findOneAndUpdate(
   { adminUser: firstActiveAdmin._id },
   {
     $set: {
-      title: "Main Administrative",
-      accessLevel: "administrative",
+      title: "Supreme Admin",
+      accessLevel: "supreme_admin",
       isOwner: true,
       modules: ADMIN_ASSIGNMENT_MODULES,
       status: "active",
@@ -50,5 +57,5 @@ await AdminAssignment.findOneAndUpdate(
   { upsert: true, runValidators: true }
 );
 
-console.log(`Main admin owner configured from DB: ${firstActiveAdmin.email}`);
+console.log(`Supreme Admin configured from DB: ${firstActiveAdmin.email}`);
 process.exit(0);

@@ -147,7 +147,7 @@ const userSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["active", "blocked", "deleted"],
+      enum: ["active", "blocked", "pending_deletion", "deleted"],
       default: "active",
     },
 
@@ -171,6 +171,16 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 300,
+    },
+    deletionRequestedBy: {
+      type: String,
+      enum: ["self", "admin"],
+      default: undefined,
+    },
+    deletionRequestedByAdmin: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: undefined,
     },
     deletionPreviousState: {
       profileVisibility: {

@@ -19,12 +19,16 @@ import SavedJob from "../models/SavedJob.js";
 import AuthOtp from "../models/authOtp.model.js";
 import AdminAuditLog from "../models/AdminAuditLog.js";
 import AdminProfileChange from "../models/AdminProfileChange.js";
+import AdminPasskey from "../models/AdminPasskey.js";
+import AdminPasskeyChallenge from "../models/AdminPasskeyChallenge.js";
+import RefreshSession from "../models/RefreshSession.js";
 import Complaint from "../models/Complaint.js";
 import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
+  ASSIGNED_ADMIN_MODULES,
 } from "../models/AdminAssignment.js";
 import {
   RECRUITER_BILLING_PLANS,
@@ -77,7 +81,11 @@ import {
   runMongoTransaction,
 } from "../utils/mongoTransaction.js";
 import { recordAdminAuditEvent } from "../utils/adminAudit.js";
-import { finalizeAccountDeletion } from "../utils/accountDeletion.js";
+import {
+  cancelScheduledAccountDeletion,
+  finalizeAccountDeletion,
+  scheduleAccountDeletion,
+} from "../utils/accountDeletion.js";
 import { notifyGoogleOpportunityIndex } from "../utils/googleIndexing.js";
 import {
   normalizeOpportunityTitle,
@@ -167,13 +175,16 @@ const formatUserSummary = (user) => ({
   deletionScheduledAt: user?.deletionScheduledAt,
   deletionCancelledAt: user?.deletionCancelledAt,
   deletionReason: user?.deletionReason || "",
+  deletionRequestedBy: user?.deletionRequestedBy || "",
+  deletionRequestedByAdmin: user?.deletionRequestedByAdmin,
 });
 
 const formatAdminAssignment = (assignment) => ({
   id: assignment._id,
   adminUser: formatUserSummary(assignment.adminUser),
   title: assignment.title || "Operations assignment",
-  accessLevel: assignment.accessLevel || "team_member",
+  accessLevel: assignment.isOwner ? "supreme_admin" : "assigned_admin",
+  adminRole: assignment.isOwner ? "supreme_admin" : "assigned_admin",
   isOwner: Boolean(assignment.isOwner),
   modules: assignment.modules || [],
   notes: assignment.notes || "",
@@ -205,13 +216,13 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
   const existingOwner = await AdminAssignment.findOne({ isOwner: true }).lean();
   if (existingOwner) return existingOwner;
 
+  const configuredEmail = String(process.env.SUPREME_ADMIN_EMAIL || "").trim().toLowerCase();
+  if (!configuredEmail) return null;
   const firstAdmin = await User.findOne({
     role: "admin",
     status: "active",
-  })
-    .sort({ createdAt: 1, _id: 1 })
-    .select("_id")
-    .lean();
+    email: configuredEmail,
+  }).select("_id").lean();
 
   if (!firstAdmin || String(firstAdmin._id) !== String(adminUser._id)) {
     return null;
@@ -221,8 +232,8 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
     { adminUser: adminUser._id },
     {
       $set: {
-        title: "Main Administrative",
-        accessLevel: "administrative",
+        title: "Supreme Admin",
+        accessLevel: "supreme_admin",
         isOwner: true,
         modules: ADMIN_ASSIGNMENT_MODULES,
         status: "active",
@@ -247,6 +258,20 @@ const isOwnerAdminUser = async (user) => {
     }).lean()) || (await ensureOwnerAssignmentForFirstAdmin(user));
 
   return Boolean(assignment?.isOwner && assignment.status === "active");
+};
+
+const assertAdminCanManageUserRole = (req, role) => {
+  if (req.adminAssignment?.isOwner) return;
+  const modules = new Set(req.adminAssignment?.modules || []);
+  const requiredModule = role === "candidate" ? "candidates" : role === "recruiter" ? "recruiters" : "admin_management";
+  if (modules.has(requiredModule) || (modules.has("users") && requiredModule !== "admin_management")) return;
+  throw new ApiError(403, `You do not have ${requiredModule} permission.`);
+};
+
+const adminHasModule = (req, moduleName) => {
+  if (req.adminAssignment?.isOwner) return true;
+  const modules = new Set(req.adminAssignment?.modules || []);
+  return modules.has(moduleName) || (modules.has("users") && ["candidates", "recruiters"].includes(moduleName));
 };
 
 const formatLocation = (location) => {
@@ -427,7 +452,8 @@ const buildRecruiterManagementStats = async () => {
 export const getRecruiterVerifications = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query);
 
-  const filter = {};
+  const visibleRecruiterUserIds = await User.find({ role: "recruiter", status: { $in: ["active", "blocked"] } }).distinct("_id");
+  const filter = { user: { $in: visibleRecruiterUserIds } };
 
   if (req.query.status && req.query.status !== "all") {
     filter["verification.status"] = req.query.status;
@@ -545,10 +571,10 @@ export const getRecruiterVerificationById = asyncHandler(async (req, res) => {
       stats: {
         jobs: jobStats,
         applications: applicationStatus,
-        billing,
+        ...(adminHasModule(req, "billing") ? { billing } : {}),
       },
       jobs,
-      transactions: transactions.map(formatAdminTransaction),
+      transactions: adminHasModule(req, "billing") ? transactions.map(formatAdminTransaction) : [],
     },
   });
 });
@@ -572,6 +598,7 @@ export const updateAdminUserStatus = asyncHandler(async (req, res) => {
   if (user.role === "admin") {
     throw new ApiError(403, "Admin accounts cannot be blocked from this screen.");
   }
+  assertAdminCanManageUserRole(req, user.role);
 
   user.status = status;
   user.tokenVersion = Number(user.tokenVersion || 0) + 1;
@@ -712,7 +739,7 @@ export const updateAdminUserContact = asyncHandler(async (req, res) => {
   if (user.role === "admin" && !(await isOwnerAdminUser(req.user))) {
     throw new ApiError(
       403,
-      "Only the main Administrative admin can update another admin account."
+      "Only the Supreme Admin can update another admin account."
     );
   }
 
@@ -1046,53 +1073,56 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
       .lean(),
   ]);
 
+  const dashboardModules = new Set(req.adminAssignment?.modules || []);
+  const canSee = (moduleName) => Boolean(req.adminAssignment?.isOwner || dashboardModules.has(moduleName) || (dashboardModules.has("users") && ["candidates", "recruiters"].includes(moduleName)));
+
   res.status(200).json({
     success: true,
     data: {
       generatedAt: new Date(),
-      users: {
+      users: canSee("candidates") || canSee("recruiters") ? {
         total: totalUsers,
         candidates: totalCandidates,
         recruiters: totalRecruiterUsers,
         blocked: blockedUsers,
         newToday: newUsersToday,
         newLast7Days: newUsers7Days,
-      },
-      recruiters: {
+      } : undefined,
+      recruiters: canSee("recruiters") || canSee("verification") ? {
         total: totalRecruiters,
         pending: pendingRecruiters,
         verified: verifiedRecruiters,
         rejected: rejectedRecruiters,
-      },
-      jobs: {
+      } : undefined,
+      jobs: canSee("jobs") ? {
         total: totalJobs,
         active: activeJobs,
         draft: draftJobs,
         paused: pausedJobs,
         closed: closedJobs,
-      },
-      internships: {
+      } : undefined,
+      internships: canSee("jobs") ? {
         total: totalInternships,
         active: activeInternships,
-      },
-      applications: {
+      } : undefined,
+      applications: canSee("applications") ? {
         total: totalApplications,
         today: applicationsToday,
         last7Days: applications7Days,
-      },
-      revenue: {
+      } : undefined,
+      revenue: canSee("billing") ? {
         total: totalRevenueAgg[0]?.total || 0,
         last30Days: revenue30DaysAgg[0]?.total || 0,
-      },
+      } : undefined,
       latest: {
-        recruiters: latestRecruiters.map((recruiter) => ({
+        recruiters: canSee("recruiters") || canSee("verification") ? latestRecruiters.map((recruiter) => ({
           id: recruiter._id,
           companyName: recruiter.companyName || recruiter.verification?.companyLegalName || "Company profile",
           status: recruiter.verification?.status || "not_started",
           email: recruiter.user?.email || recruiter.contactPerson?.email || "",
           createdAt: recruiter.createdAt,
-        })),
-        jobs: latestJobs.map((job) => ({
+        })) : [],
+        jobs: canSee("jobs") ? latestJobs.map((job) => ({
           id: job._id,
           title: job.title,
           slug: job.slug,
@@ -1103,15 +1133,15 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
           city: job.location?.city || "",
           applicationsCount: job.applicationsCount || 0,
           createdAt: job.createdAt,
-        })),
-        applications: latestApplications.map((application) => ({
+        })) : [],
+        applications: canSee("applications") ? latestApplications.map((application) => ({
           id: application._id,
           status: application.status,
           jobTitle: application.jobSnapshot?.title || "Job",
           candidateName: application.candidateSnapshot?.name || "Candidate",
           companyName: application.jobSnapshot?.companyName || "Company",
           appliedAt: application.appliedAt,
-        })),
+        })) : [],
       },
     },
   });
@@ -1147,7 +1177,8 @@ export const getAdminCandidates = asyncHandler(async (req, res) => {
     maxLimit: 100,
   });
 
-  const filter = {};
+  const visibleCandidateUserIds = await User.find({ role: "candidate", status: { $in: ["active", "blocked"] } }).distinct("_id");
+  const filter = { user: { $in: visibleCandidateUserIds } };
   if (req.query.openToWork && req.query.openToWork !== "all") {
     filter.openToWork = req.query.openToWork === "true";
   }
@@ -1418,10 +1449,24 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
     { total: 0, active: 0, blocked: 0, deleted: 0 }
   );
 
+  const accessRows = await AdminAssignment.find({ adminUser: { $in: users.map((user) => user._id) } })
+    .select("adminUser isOwner accessLevel modules status")
+    .lean();
+  const accessByAdminId = new Map(accessRows.map((row) => [String(row.adminUser), row]));
+
   res.status(200).json({
     success: true,
     data: {
-      admins: users.map(formatUserSummary),
+      admins: users.map((user) => {
+        const access = accessByAdminId.get(String(user._id));
+        return {
+          ...formatUserSummary(user),
+          adminRole: access?.isOwner ? "supreme_admin" : "assigned_admin",
+          assignmentId: access?._id,
+          modules: access?.isOwner ? ADMIN_ASSIGNMENT_MODULES : access?.modules || [],
+          assignmentStatus: access?.status || "unassigned",
+        };
+      }),
       stats,
       pagination: {
         page,
@@ -3048,6 +3093,99 @@ const pickBlogPayload = (body = {}) => ({
   },
 });
 
+export const scheduleAdminUserDeletion = asyncHandler(async (req, res) => {
+  const user = await User.findById(req.params.userId).select("role status name email");
+  if (!user) throw new ApiError(404, "User not found.");
+  if (!['candidate', 'recruiter'].includes(user.role)) {
+    throw new ApiError(403, "Admin accounts use immediate permanent deletion from Admin Management.");
+  }
+  if (user.role !== "admin") assertAdminCanManageUserRole(req, user.role);
+  assertAdminCanManageUserRole(req, user.role);
+
+  const { deletionScheduledAt } = await scheduleAccountDeletion({
+    userId: user._id,
+    expectedRole: user.role,
+    reason: req.body?.reason || "Deleted by Supreme Admin",
+    graceDays: 10,
+    requestedBy: "admin",
+    requestedByAdmin: req.user._id,
+  });
+
+  await writeAdminAuditLog(req, {
+    action: "user_deletion_scheduled",
+    entityType: "user",
+    entityId: user._id,
+    message: `${user.role} ${user.email} moved to Deleted Users for 10 days.`,
+    metadata: { role: user.role, deletionScheduledAt },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "User moved to Deleted Users. It can be restored for 10 days.",
+    data: { userId: user._id, deletionScheduledAt },
+  });
+});
+
+export const getAdminDeletedUsers = asyncHandler(async (req, res) => {
+  const { page, limit, skip } = getSafePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
+  const assignedModules = new Set(req.adminAssignment?.modules || []);
+  const visibleRoles = req.adminAssignment?.isOwner || assignedModules.has("users")
+    ? ["candidate", "recruiter"]
+    : [
+        ...(assignedModules.has("candidates") ? ["candidate"] : []),
+        ...(assignedModules.has("recruiters") ? ["recruiter"] : []),
+      ];
+  const filter = { role: { $in: visibleRoles }, status: "pending_deletion" };
+  if (visibleRoles.includes(req.query.role)) filter.role = req.query.role;
+  const keyword = getSafeSearchRegex(req.query.keyword, 80);
+  if (keyword) filter.$or = [{ name: keyword }, { email: keyword }, { phone: keyword }];
+
+  const [users, total] = await Promise.all([
+    User.find(filter)
+      .select("name email phone role status deletionRequestedAt deletionScheduledAt deletionReason deletionRequestedBy deletionRequestedByAdmin createdAt")
+      .populate("deletionRequestedByAdmin", "name email role status")
+      .sort({ deletionScheduledAt: 1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
+    User.countDocuments(filter),
+  ]);
+
+  res.status(200).json({
+    success: true,
+    data: {
+      users: users.map(formatUserSummary),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 },
+    },
+  });
+});
+
+export const restoreAdminDeletedUser = asyncHandler(async (req, res) => {
+  const user = await User.findOne({
+    _id: req.params.userId,
+    role: { $in: ["candidate", "recruiter"] },
+    status: "pending_deletion",
+  }).select("+tokenVersion +deletionFailure");
+  if (!user) throw new ApiError(404, "Recoverable deleted user not found.");
+  assertAdminCanManageUserRole(req, user.role);
+  if (!user.deletionScheduledAt || new Date(user.deletionScheduledAt) <= new Date()) {
+    await finalizeAccountDeletion(user);
+    throw new ApiError(410, "The 10-day recovery period has expired.");
+  }
+  const restored = await cancelScheduledAccountDeletion(user);
+  if (!restored) throw new ApiError(409, "This user can no longer be restored.");
+
+  await writeAdminAuditLog(req, {
+    action: "user_deletion_restored",
+    entityType: "user",
+    entityId: user._id,
+    message: `${user.role} ${user.email} restored from Deleted Users.`,
+    metadata: { role: user.role },
+  });
+
+  res.status(200).json({ success: true, message: "User restored successfully.", data: { user: formatUserSummary(user) } });
+});
+
 export const uploadAdminBlogCoverImage = asyncHandler(async (req, res) => {
   if (!req.file) {
     throw new ApiError(400, "Please select a blog cover image.");
@@ -3303,7 +3441,8 @@ export const getAdminAssignments = asyncHandler(async (req, res) => {
     data: {
       assignments: assignments.map(formatAdminAssignment),
       admins: admins.map(formatUserSummary),
-      modules: ADMIN_ASSIGNMENT_MODULES,
+      modules: ASSIGNED_ADMIN_MODULES,
+      allModules: ADMIN_ASSIGNMENT_MODULES,
       stats: {
         totalAssignments: assignments.length,
         activeAssignments: assignments.filter((item) => item.status === "active").length,
@@ -3315,15 +3454,16 @@ export const getAdminAssignments = asyncHandler(async (req, res) => {
 
 export const saveAdminAssignment = asyncHandler(async (req, res) => {
   const adminUserId = String(req.body?.adminUserId || "").trim();
-  const requestedAccessLevel = String(req.body?.accessLevel || "team_member").trim();
-  const accessLevel = requestedAccessLevel === "administrative" ? "administrative" : "team_member";
-  const modules = accessLevel === "administrative"
-    ? ADMIN_ASSIGNMENT_MODULES
-    : Array.isArray(req.body?.modules)
+  const requestedAccessLevel = String(req.body?.accessLevel || "assigned_admin").trim();
+  if (["supreme_admin", "administrative"].includes(requestedAccessLevel)) {
+    throw new ApiError(409, "A Supreme Admin already exists. New and existing staff must use Assigned Admin access.");
+  }
+  const accessLevel = "assigned_admin";
+  const modules = Array.isArray(req.body?.modules)
     ? [...new Set(req.body.modules.map((item) => String(item || "").trim()))]
     : [];
   const invalidModules = modules.filter(
-    (moduleName) => !ADMIN_ASSIGNMENT_MODULES.includes(moduleName)
+    (moduleName) => !ASSIGNED_ADMIN_MODULES.includes(moduleName)
   );
   const title = String(req.body?.title || "Operations assignment").trim().slice(0, 120);
   const notes = String(req.body?.notes || "").trim().slice(0, 500);
@@ -3338,12 +3478,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Select a valid admin team member.");
   }
 
-  if (accessLevel === "administrative" && !requesterIsOwner) {
-    throw new ApiError(
-      403,
-      "Only the main Administrative admin can grant Administrative access."
-    );
-  }
+  if (!requesterIsOwner) throw new ApiError(403, "Only the Supreme Admin can manage admin assignments.");
 
   if (shouldCreateAdmin) {
     if (name.length < 2) {
@@ -3427,21 +3562,16 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
   }
 
   const targetIsOwner = await isOwnerAdminUser(adminUser);
-  if (targetIsOwner && !requesterIsOwner) {
-    throw new ApiError(403, "Only the main Administrative admin can update this owner account.");
-  }
-
-  if (targetIsOwner && (accessLevel !== "administrative" || status !== "active")) {
-    throw new ApiError(403, "The main Administrative admin must remain active with Administrative access.");
-  }
+  if (targetIsOwner) throw new ApiError(403, "The Supreme Admin cannot be changed through staff assignments.");
 
   const assignment = await AdminAssignment.findOneAndUpdate(
     { adminUser: adminUser._id },
     {
       $set: {
         adminUser: adminUser._id,
-        title: title || (accessLevel === "administrative" ? "Administrative" : "Operations assignment"),
+        title: title || "Operations assignment",
         accessLevel,
+        isOwner: false,
         modules,
         notes,
         status,
@@ -3456,6 +3586,9 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
     .populate("adminUser", "name email phone role status isEmailVerified isPhoneVerified")
     .populate("assignedBy", "name email role status")
     .populate("updatedBy", "name email role status");
+
+  // Permission changes revoke existing sessions so stale access cannot survive.
+  await User.updateOne({ _id: adminUser._id }, { $inc: { tokenVersion: 1 } });
 
   await writeAdminAuditLog(req, {
     action: createdAdmin
@@ -3492,8 +3625,8 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
         : "Your KitchenJobs admin assignment was updated",
       html: adminAccessEmail({
         name: adminUser.name,
-        position: title || (accessLevel === "administrative" ? "Administrative" : "Admin team member"),
-        modules: accessLevel === "administrative" ? ["All admin modules"] : modules,
+        position: title || "Assigned Admin",
+        modules,
         assignedBy: req.user?.name || req.user?.email,
         loginUrl: `${clientUrl}/kj-ops-access`,
         resetUrl: `${clientUrl}/kj-ops-access/reset-password`,
@@ -3546,23 +3679,21 @@ export const deleteAdminAssignment = asyncHandler(async (req, res) => {
   const assignedIsOwner = Boolean(assignment.isOwner) || (await isOwnerAdminUser(adminUser));
 
   if (assignedIsOwner) {
-    throw new ApiError(403, "The main Administrative admin cannot be deleted.");
+    throw new ApiError(403, "The Supreme Admin cannot be deleted.");
   }
 
   if (String(adminUser._id) === String(req.user._id)) {
     throw new ApiError(403, "You cannot delete your own admin account.");
   }
 
-  if (assignment.accessLevel === "administrative" && !requesterIsOwner) {
-    throw new ApiError(
-      403,
-      "Only the main Administrative admin can delete another Administrative admin."
-    );
-  }
+  if (!requesterIsOwner) throw new ApiError(403, "Only the Supreme Admin can permanently delete an Assigned Admin.");
 
   await Promise.all([
     AdminAssignment.deleteMany({ adminUser: adminUser._id }),
     AdminProfileChange.deleteMany({ adminUser: adminUser._id }),
+    AdminPasskey.deleteMany({ user: adminUser._id }),
+    AdminPasskeyChallenge.deleteMany({ user: adminUser._id }),
+    RefreshSession.deleteMany({ user: adminUser._id }),
     AuthOtp.deleteMany({ user: adminUser._id }),
     Notification.deleteMany({ recipient: adminUser._id }),
     User.deleteOne({ _id: adminUser._id, role: "admin" }),
@@ -3593,25 +3724,19 @@ export const getAdminRoles = asyncHandler(async (req, res) => {
     data: {
       roles: [
         {
-          key: "admin",
-          name: "Admin",
-          description: "Full KitchenJobs operations access.",
-          permissions: [
-            "dashboard.read",
-            "users.manage",
-            "jobs.manage",
-            "applications.manage",
-            "recruiters.verify",
-            "billing.review",
-            "support.reply",
-            "cms.manage",
-            "reports.read",
-            "settings.read",
-          ],
+          key: "supreme_admin",
+          name: "Supreme Admin",
+          description: "Single protected platform owner with unrestricted access.",
+          modules: ADMIN_ASSIGNMENT_MODULES,
+        },
+        {
+          key: "assigned_admin",
+          name: "Assigned Admin",
+          description: "Staff administrator with explicit module permissions only.",
+          modules: ASSIGNED_ADMIN_MODULES,
         },
       ],
-      note:
-        "Current backend user model supports candidate, recruiter and admin roles. Fine-grained RBAC can be added later without changing this admin surface.",
+      note: "Module permissions are enforced by backend middleware. Settings and Admin Management remain Supreme Admin only.",
     },
   });
 });

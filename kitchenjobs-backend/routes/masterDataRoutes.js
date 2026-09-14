@@ -15,7 +15,7 @@ const router = express.Router();
 router.get("/countries", getMasterCountries);
 router.get("/search", searchMasterData);
 
-router.use("/admin", protectAdmin, requireAdminAccess("settings"));
+router.use("/admin", protectAdmin, requireAdminAccess("master_data"));
 router.get("/admin", listAdminMasterData);
 router.post("/admin", createAdminMasterData);
 router.patch("/admin/:itemId", updateAdminMasterData);

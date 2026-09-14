@@ -26,7 +26,7 @@ import { hashPassword } from "./passwordSecurity.js";
 import { deleteFromR2 } from "./r2Storage.js";
 import { revokeUserRefreshSessions } from "./refreshSessions.js";
 
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const PROCESSING_STALE_MS = 30 * 60 * 1000;
 
 const cleanReason = (value) =>
@@ -96,11 +96,15 @@ export const scheduleAccountDeletion = async ({
   expectedRole,
   reason,
   now = new Date(),
+  graceDays = 30,
+  requestedBy = "self",
+  requestedByAdmin,
 }) => {
   const user = await User.findById(userId).select(
     "+tokenVersion +deletionFailure"
   );
-  if (!user || user.role !== expectedRole || user.status !== "active") {
+  const allowedStatuses = requestedBy === "admin" ? ["active", "blocked"] : ["active"];
+  if (!user || user.role !== expectedRole || !allowedStatuses.includes(user.status)) {
     throw new ApiError(404, "Account not found.");
   }
   if (expectedRole === "recruiter") await assertRecruiterCanDelete(user._id);
@@ -112,7 +116,8 @@ export const scheduleAccountDeletion = async ({
     );
   }
 
-  const deletionScheduledAt = new Date(now.getTime() + THIRTY_DAYS_MS);
+  const safeGraceDays = Math.max(1, Math.min(30, Number(graceDays) || 30));
+  const deletionScheduledAt = new Date(now.getTime() + safeGraceDays * DAY_MS);
   user.deletionRequestedAt = now;
   user.deletionScheduledAt = deletionScheduledAt;
   user.deletionCancelledAt = undefined;
@@ -120,6 +125,9 @@ export const scheduleAccountDeletion = async ({
   user.deletionCompletedAt = undefined;
   user.deletionFailure = undefined;
   user.deletionReason = cleanReason(reason) || undefined;
+  user.deletionRequestedBy = requestedBy === "admin" ? "admin" : "self";
+  user.deletionRequestedByAdmin = requestedBy === "admin" ? requestedByAdmin : undefined;
+  if (requestedBy === "admin") user.status = "pending_deletion";
   user.deletionPreviousState = candidate
     ? {
         profileVisibility: candidate.settings?.profileVisibility || "public",
@@ -147,7 +155,7 @@ export const scheduleAccountDeletion = async ({
 export const cancelScheduledAccountDeletion = async (user) => {
   if (
     !user ||
-    user.status !== "active" ||
+    !["active", "pending_deletion"].includes(user.status) ||
     !user.deletionScheduledAt ||
     new Date(user.deletionScheduledAt) <= new Date()
   ) {
@@ -175,6 +183,9 @@ export const cancelScheduledAccountDeletion = async (user) => {
   user.deletionFailure = undefined;
   user.deletionReason = undefined;
   user.deletionPreviousState = undefined;
+  user.deletionRequestedBy = undefined;
+  user.deletionRequestedByAdmin = undefined;
+  user.status = "active";
   await user.save();
   return true;
 };
@@ -427,7 +438,7 @@ export const finalizeAccountDeletion = async (userOrId, { now = new Date() } = {
   );
   if (!user || user.status === "deleted") return false;
   if (
-    user.status !== "active" ||
+    !["active", "pending_deletion"].includes(user.status) ||
     !user.deletionScheduledAt ||
     new Date(user.deletionScheduledAt) > now
   ) {
@@ -498,6 +509,8 @@ export const finalizeAccountDeletion = async (userOrId, { now = new Date() } = {
           deletionPreviousState: 1,
           deletionProcessingAt: 1,
           deletionFailure: 1,
+          deletionRequestedBy: 1,
+          deletionRequestedByAdmin: 1,
           "consents.ipAddress": 1,
           "consents.userAgent": 1,
         },
@@ -521,7 +534,7 @@ export const finalizeAccountDeletion = async (userOrId, { now = new Date() } = {
 export const claimExpiredAccountDeletion = async ({ now = new Date() } = {}) =>
   User.findOneAndUpdate(
     {
-      status: "active",
+      status: { $in: ["active", "pending_deletion"] },
       role: { $in: ["candidate", "recruiter"] },
       deletionScheduledAt: { $lte: now },
       $or: [

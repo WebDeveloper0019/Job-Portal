@@ -1,18 +1,31 @@
 import mongoose from "mongoose";
 
 export const ADMIN_ASSIGNMENT_MODULES = [
-  "users",
+  "dashboard",
+  "candidates",
+  "recruiters",
   "jobs",
   "applications",
-  "recruiters",
   "verification",
   "billing",
   "notifications",
   "reports",
   "support",
   "cms",
+  "master_data",
+  "audit_logs",
+  "admin_management",
   "settings",
 ];
+
+export const SUPREME_ONLY_ADMIN_MODULES = ["admin_management", "settings"];
+export const ASSIGNED_ADMIN_MODULES = ADMIN_ASSIGNMENT_MODULES.filter(
+  (moduleName) => !SUPREME_ONLY_ADMIN_MODULES.includes(moduleName)
+);
+
+// Kept only so existing records can be migrated without failing validation.
+// New assignments never receive these values.
+export const LEGACY_ADMIN_ASSIGNMENT_MODULES = ["users"];
 
 const adminAssignmentSchema = new mongoose.Schema(
   {
@@ -31,8 +44,8 @@ const adminAssignmentSchema = new mongoose.Schema(
     },
     accessLevel: {
       type: String,
-      enum: ["administrative", "team_member"],
-      default: "team_member",
+      enum: ["supreme_admin", "assigned_admin", "administrative", "team_member"],
+      default: "assigned_admin",
       index: true,
     },
     isOwner: {
@@ -42,7 +55,7 @@ const adminAssignmentSchema = new mongoose.Schema(
     modules: [
       {
         type: String,
-        enum: ADMIN_ASSIGNMENT_MODULES,
+        enum: [...ADMIN_ASSIGNMENT_MODULES, ...LEGACY_ADMIN_ASSIGNMENT_MODULES],
       },
     ],
     notes: {

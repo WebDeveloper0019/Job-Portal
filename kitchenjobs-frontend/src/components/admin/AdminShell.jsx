@@ -1,7 +1,9 @@
 ﻿"use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ShieldX } from "lucide-react";
 import { SidebarProvider, useSidebar } from "@/context/SidebarContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import AppHeader from "@/layout/AppHeader";
@@ -11,7 +13,6 @@ import { apiFetch } from "@/lib/apiClient";
 import {
   adminCanAccessPath,
   getAdminHomePath,
-  getAdminModuleForPath,
 } from "@/lib/adminAccess";
 import "flatpickr/dist/flatpickr.css";
 
@@ -58,25 +59,36 @@ function ShellContent({ children, initialAdmin }) {
     };
   }, []);
 
-  const requiredModule = getAdminModuleForPath(pathname);
   const canAccessRoute = adminCanAccessPath(admin, pathname);
 
-  useEffect(() => {
-    if (isCheckingAdmin || canAccessRoute) return;
-    window.location.replace(
-      requiredModule === null ? "/not-found" : getAdminHomePath(admin)
-    );
-  }, [admin, canAccessRoute, isCheckingAdmin, requiredModule]);
-
-  if (isCheckingAdmin || !canAccessRoute) {
+  if (isCheckingAdmin) {
     return (
       <div className={`${adminFontClassName} grid min-h-screen place-items-center bg-slate-50 px-4`}>
         <div className="rounded-3xl border border-orange-100 bg-white p-8 text-center shadow-sm">
           <div className="mx-auto h-10 w-10 animate-spin rounded-full border-4 border-orange-100 border-t-orange-500" />
           <p className="mt-4 text-sm font-bold text-slate-700">
-            {isCheckingAdmin ? "Checking admin session..." : "Checking page access..."}
+            Checking admin session...
           </p>
         </div>
+      </div>
+    );
+  }
+
+  if (!canAccessRoute) {
+    return (
+      <div className={`${adminFontClassName} grid min-h-screen place-items-center bg-slate-50 px-4`}>
+        <section className="w-full max-w-lg rounded-3xl border border-orange-100 bg-white p-8 text-center shadow-xl shadow-orange-100/40">
+          <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-orange-50 text-orange-600">
+            <ShieldX size={32} />
+          </div>
+          <h1 className="mt-5 text-2xl font-black text-slate-950">Access Denied</h1>
+          <p className="mt-3 text-sm font-semibold leading-6 text-slate-600">
+            You don&apos;t have permission to access this section. The Supreme Admin has not assigned this module to your account.
+          </p>
+          <Link href={getAdminHomePath(admin)} className="mt-6 inline-flex rounded-xl bg-orange-600 px-5 py-3 text-sm font-black text-white hover:bg-orange-700">
+            Go to Dashboard
+          </Link>
+        </section>
       </div>
     );
   }

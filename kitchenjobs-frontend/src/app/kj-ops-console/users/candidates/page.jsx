@@ -10,6 +10,7 @@ import {
   FileText,
   Loader2,
   Search,
+  Trash2,
   UserCheck,
   Users,
   XCircle,
@@ -112,6 +113,24 @@ export default function AdminCandidatesPage() {
       await loadCandidates();
     } catch (requestError) {
       setError(requestError.message || "Unable to update candidate account.");
+    } finally {
+      setActionId("");
+    }
+  };
+
+  const deleteUser = async (candidate) => {
+    const userId = candidate.user?.id || candidate.user?._id;
+    if (!userId || !window.confirm(`Move ${candidate.user?.email || "this candidate"} to Deleted Users? They can be restored for 10 days.`)) return;
+    setActionId(`${candidate.id}-delete`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/${userId}`, { method: "DELETE", body: JSON.stringify({ reason: "Deleted from candidate management" }) });
+      const result = await readApiJson(response, "Unable to delete candidate.");
+      setMessage(result.message || "Candidate moved to Deleted Users.");
+      await loadCandidates();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to delete candidate.");
     } finally {
       setActionId("");
     }
@@ -345,6 +364,9 @@ export default function AdminCandidatesPage() {
                             ) : (
                               <Ban size={16} />
                             )}
+                          </button>
+                          <button type="button" disabled={actionId === `${candidate.id}-delete`} onClick={() => deleteUser(candidate)} className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:opacity-50" aria-label="Delete candidate with 10-day recovery">
+                            {actionId === `${candidate.id}-delete` ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                           </button>
                         </div>
                       </td>

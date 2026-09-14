@@ -22,7 +22,8 @@
     "migrate:company-translations": "node utils/migrateCompanyTranslations.js",
     "migrate:static-blogs": "node utils/migrateStaticBlogs.js",
     "i18n:generate": "node ../scripts/generateLocaleAdapters.mjs",
-    "seed:admin": "node utils/seedAdmin.js"
+    "seed:admin": "node utils/seedAdmin.js",
+    "migrate:admin-rbac": "node utils/migrateAdminRbac.js"
   },
   "keywords": [],
   "author": "",

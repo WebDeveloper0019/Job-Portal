@@ -118,7 +118,7 @@ test("application quota and unlock consumption are transactionally serialized", 
   assert.match(relationModel, /viewCountedAt: Date/);
 });
 
-test("admin access requires MFA, verified passkeys, assignment and reports access", async () => {
+test("admin access requires MFA, verified passkeys, assignment and dashboard access", async () => {
   const auth = await read("../controllers/adminAuthController.js");
   const routes = await read("../routes/adminRoutes.js");
 
@@ -135,6 +135,6 @@ test("admin access requires MFA, verified passkeys, assignment and reports acces
   assert.match(auth, /modules: access\.modules/);
   assert.match(
     routes,
-    /"\/dashboard\/overview",\s*requireAdminAccess\("reports"\)/
+    /"\/dashboard\/overview",\s*requireAdminAccess\("dashboard"\)/
   );
 });

@@ -12,6 +12,7 @@ import {
   Loader2,
   Search,
   ShieldCheck,
+  Trash2,
   UserCheck,
   XCircle,
 } from "lucide-react";
@@ -209,6 +210,24 @@ export default function AdminRecruitersPage() {
     }
   };
 
+  const deleteUser = async (recruiter) => {
+    const userId = recruiter.user?.id || recruiter.user?._id;
+    if (!userId || !window.confirm(`Move ${recruiter.user?.email || "this recruiter"} to Deleted Users? They can be restored for 10 days.`)) return;
+    setActionId(`${recruiter.id}-delete`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/${userId}`, { method: "DELETE", body: JSON.stringify({ reason: "Deleted from recruiter management" }) });
+      const result = await readApiJson(response, "Unable to delete recruiter.");
+      setMessage(result.message || "Recruiter moved to Deleted Users.");
+      await fetchRecruiters();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to delete recruiter.");
+    } finally {
+      setActionId("");
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm lg:flex-row lg:items-center">
@@ -395,6 +414,9 @@ export default function AdminRecruitersPage() {
                             aria-label="Approve recruiter"
                           >
                             {actionId === recruiter.id ? <Loader2 size={16} className="animate-spin" /> : <CheckCircle2 size={16} />}
+                          </button>
+                          <button type="button" disabled={actionId === `${recruiter.id}-delete`} onClick={() => deleteUser(recruiter)} className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:opacity-50" aria-label="Delete recruiter with 10-day recovery">
+                            {actionId === `${recruiter.id}-delete` ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
                           </button>
                           <button
                             type="button"

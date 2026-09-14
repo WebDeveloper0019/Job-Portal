@@ -9,13 +9,13 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
   const existingOwner = await AdminAssignment.findOne({ isOwner: true }).lean();
   if (existingOwner) return existingOwner;
 
+  const configuredEmail = String(process.env.SUPREME_ADMIN_EMAIL || "").trim().toLowerCase();
+  if (!configuredEmail) return null;
   const firstAdmin = await User.findOne({
     role: "admin",
     status: "active",
-  })
-    .sort({ createdAt: 1, _id: 1 })
-    .select("_id")
-    .lean();
+    email: configuredEmail,
+  }).select("_id").lean();
 
   if (!firstAdmin || String(firstAdmin._id) !== String(adminUser._id)) {
     return null;
@@ -25,8 +25,8 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
     { adminUser: adminUser._id },
     {
       $set: {
-        title: "Main Administrative",
-        accessLevel: "administrative",
+        title: "Supreme Admin",
+        accessLevel: "supreme_admin",
         isOwner: true,
         modules: ADMIN_ASSIGNMENT_MODULES,
         status: "active",
@@ -51,6 +51,57 @@ export const getAdminAccessAssignment = async (adminUser) => {
   );
 };
 
+export const assignmentHasModule = (assignment, moduleName) => {
+  // Old non-owner "administrative" assignments were populated with every
+  // module automatically. Treat them as unassigned until the RBAC migration
+  // or the Supreme Admin explicitly saves a new Assigned Admin assignment.
+  if (!assignment?.isOwner && ["administrative", "supreme_admin"].includes(assignment?.accessLevel)) {
+    return false;
+  }
+  const modules = new Set(assignment?.modules || []);
+  if (modules.has(moduleName)) return true;
+  // Backward-compatible access until legacy `users` assignments are resaved.
+  if (modules.has("users") && ["candidates", "recruiters"].includes(moduleName)) {
+    return true;
+  }
+  return false;
+};
+
+export const requireSupremeAdmin = async (req, _res, next) => {
+  try {
+    if (!req.user?._id || req.user.role !== "admin") {
+      return next(new ApiError(403, "Admin access required."));
+    }
+    const assignment = await getAdminAccessAssignment(req.user);
+    if (!assignment?.isOwner || assignment.status !== "active") {
+      return next(new ApiError(403, "Supreme Admin access required."));
+    }
+    req.adminAssignment = assignment;
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const requireAnyAdminAccess = (...moduleNames) => async (req, _res, next) => {
+  try {
+    if (!req.user?._id || req.user.role !== "admin") {
+      return next(new ApiError(403, "Admin access required."));
+    }
+    const assignment = await getAdminAccessAssignment(req.user);
+    if (!assignment || assignment.status !== "active") {
+      return next(new ApiError(403, "Your admin access is not assigned."));
+    }
+    if (assignment.isOwner || moduleNames.some((name) => assignmentHasModule(assignment, name))) {
+      req.adminAssignment = assignment;
+      return next();
+    }
+    return next(new ApiError(403, "You do not have access to this admin module."));
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
   try {
     if (!req.user?._id || req.user.role !== "admin") {
@@ -63,28 +114,34 @@ export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
       return next(
         new ApiError(
           403,
-          "Your admin access is not assigned. Contact the Administrative admin."
+          "Your admin access is not assigned. Contact the Supreme Admin."
         )
       );
     }
 
-    if (moduleName === "settings" && !assignment.isOwner) {
+    if (["settings", "admin_management"].includes(moduleName) && !assignment.isOwner) {
       return next(
         new ApiError(
           403,
-          "Only the main Administrative admin can access platform settings."
+          "Only the Supreme Admin can access this module."
         )
       );
     }
 
-    if (assignment.isOwner || assignment.accessLevel === "administrative") return next();
+    if (assignment.isOwner) {
+      req.adminAssignment = assignment;
+      return next();
+    }
 
-    if (assignment.modules?.includes(moduleName)) return next();
+    if (assignmentHasModule(assignment, moduleName)) {
+      req.adminAssignment = assignment;
+      return next();
+    }
 
     return next(
       new ApiError(
         403,
-        "You do not have access to this admin module. Contact the Administrative admin."
+        "You do not have access to this admin module. Contact the Supreme Admin."
       )
     );
   } catch (error) {

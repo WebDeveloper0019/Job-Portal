@@ -262,7 +262,7 @@ export default function AdminProfilePage() {
           Profile & security details
         </h1>
         <p className="mt-2 max-w-2xl text-sm text-gray-500">
-          Manage your Administrative identity. Email and phone changes are validated and protected from duplicates.
+          Manage your admin identity. Email and phone changes are validated and protected from duplicates.
         </p>
       </div>
 

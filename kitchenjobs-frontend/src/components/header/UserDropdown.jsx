@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { LogOut, Settings, ShieldCheck, User } from "lucide-react";
 import { Dropdown } from "../ui/dropdown/Dropdown";
 import { apiFetch } from "@/lib/apiClient";
+import { adminCanAccessPath } from "@/lib/adminAccess";
 
 export default function UserDropdown() {
   const [isOpen, setIsOpen] = useState(false);
@@ -38,6 +39,7 @@ export default function UserDropdown() {
   }, []);
 
   const closeDropdown = () => setIsOpen(false);
+  const adminRoleLabel = admin?.isOwner ? "Supreme Admin" : "Assigned Admin";
 
   const handleAdminLogout = async () => {
     closeDropdown();
@@ -64,7 +66,7 @@ export default function UserDropdown() {
             {admin?.name || "Admin"}
           </span>
           <span className="block max-w-[150px] truncate text-xs font-semibold text-gray-500">
-            Administrative
+            {adminRoleLabel}
           </span>
         </span>
 
@@ -101,7 +103,7 @@ export default function UserDropdown() {
             {admin?.email || "admin@kitchenjobs.in"}
           </span>
           <span className="mt-2 inline-flex rounded-full bg-white px-3 py-1 text-xs font-black text-orange-700">
-            Administrative
+            {adminRoleLabel.toUpperCase()}
           </span>
         </div>
 
@@ -110,7 +112,7 @@ export default function UserDropdown() {
             ["/kj-ops-console/profile", "Edit profile", User],
             ["/kj-ops-console/settings", "Admin settings", Settings],
             ["/kj-ops-console/activity-logs", "Activity logs", ShieldCheck],
-          ].map(([href, label, Icon]) => (
+          ].filter(([href]) => adminCanAccessPath(admin, href)).map(([href, label, Icon]) => (
             <Link
               key={href}
               href={href}

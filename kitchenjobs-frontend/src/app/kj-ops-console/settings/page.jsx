@@ -21,7 +21,7 @@ const DEFAULT_FORM = {
   email: "",
   phone: "",
   title: "Operations assignment",
-  accessLevel: "team_member",
+  accessLevel: "assigned_admin",
   modules: [],
   notes: "",
   status: "active",
@@ -74,10 +74,7 @@ export default function AdminSettingsPage() {
     () => admins.filter((admin) => !ownerAdminIds.has(admin.id)),
     [admins, ownerAdminIds]
   );
-  const workAssignments = useMemo(
-    () => assignments.filter((assignment) => !assignment.isOwner),
-    [assignments]
-  );
+  const workAssignments = assignments;
 
   const load = async () => {
     setLoading(true);
@@ -133,7 +130,7 @@ export default function AdminSettingsPage() {
       email: "",
       phone: "",
       title: assignment.title || "Operations assignment",
-      accessLevel: assignment.accessLevel || "team_member",
+      accessLevel: "assigned_admin",
       modules: assignment.modules || [],
       notes: assignment.notes || "",
       status: assignment.status || "active",
@@ -168,6 +165,7 @@ export default function AdminSettingsPage() {
   };
 
   const deleteAssignment = async (assignmentId) => {
+    if (!window.confirm("Permanently delete this Assigned Admin now? This does not use the 10-day user recovery period and cannot be undone.")) return;
     setSaving(true);
     setError("");
     setSuccess("");
@@ -278,7 +276,7 @@ export default function AdminSettingsPage() {
                 Assign admin work
               </h2>
               <p className="text-sm text-gray-500">
-                Assign multiple platform areas to one admin team member.
+                Create Assigned Admins and grant only the modules they need.
               </p>
             </div>
           </div>
@@ -392,35 +390,9 @@ export default function AdminSettingsPage() {
               </div>
             )}
 
-            <div>
-              <p className="text-sm font-bold text-gray-700">Access level</p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {[
-                  ["administrative", "Administrative", "Full access to all admin modules"],
-                  ["team_member", "Assigned member", "Access based on assigned work"],
-                ].map(([value, label, description]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        accessLevel: value,
-                        modules: value === "administrative" ? modules : current.modules,
-                        title: value === "administrative" ? "Administrative" : current.title,
-                      }))
-                    }
-                    className={`rounded-2xl border p-4 text-left transition ${
-                      form.accessLevel === value
-                        ? "border-orange-500 bg-orange-50"
-                        : "border-gray-200 bg-white hover:border-orange-200"
-                    }`}
-                  >
-                    <span className="block text-sm font-black text-gray-900">{label}</span>
-                    <span className="mt-1 block text-xs font-semibold text-gray-500">{description}</span>
-                  </button>
-                ))}
-              </div>
+            <div className="rounded-2xl border border-orange-200 bg-orange-50 p-4">
+              <p className="text-sm font-black text-orange-900">ASSIGNED ADMIN</p>
+              <p className="mt-1 text-xs font-semibold text-orange-700">Explicit module access only. The single Supreme Admin role cannot be assigned here.</p>
             </div>
 
             <label className="block">
@@ -441,31 +413,19 @@ export default function AdminSettingsPage() {
 
             <div>
               <p className="text-sm font-bold text-gray-700">Modules</p>
-              {form.accessLevel === "administrative" ? (
-                <p className="mt-1 text-xs font-semibold text-emerald-700">
-                  Administrative access includes every module automatically.
-                </p>
-              ) : null}
               <div className="mt-2 flex flex-wrap gap-2">
                 {modules.map((moduleName) => {
-                  const selected =
-                    form.accessLevel === "administrative" ||
-                    form.modules.includes(moduleName);
+                  const selected = form.modules.includes(moduleName);
                   return (
                     <button
                       key={moduleName}
                       type="button"
-                      onClick={() =>
-                        form.accessLevel === "administrative"
-                          ? undefined
-                          : toggleModule(moduleName)
-                      }
+                      onClick={() => toggleModule(moduleName)}
                       className={`rounded-full border px-3 py-2 text-xs font-black transition ${
                         selected
                           ? "border-orange-500 bg-orange-500 text-white shadow-sm"
                           : "border-orange-100 bg-orange-50 text-orange-700 hover:border-orange-300"
                       }`}
-                      disabled={form.accessLevel === "administrative"}
                     >
                       {moduleLabel(moduleName)}
                     </button>
@@ -522,7 +482,7 @@ export default function AdminSettingsPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <h2 className="text-lg font-black text-gray-900">
-                Current assignments
+                Current Admin Assignments
               </h2>
               <p className="text-sm text-gray-500">
                 Live responsibilities connected to backend records.
@@ -567,34 +527,44 @@ export default function AdminSettingsPage() {
                     >
                       View logs
                     </Link>
-                    <button
-                      type="button"
-                      onClick={() => editAssignment(assignment)}
-                      className="rounded-full border border-orange-100 bg-white px-3 py-2 text-xs font-black text-orange-700 hover:border-orange-300"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteAssignment(assignment.id)}
-                      disabled={saving}
-                      className="rounded-full border border-red-100 bg-white px-3 py-2 text-xs font-black text-red-600 hover:border-red-300"
-                      aria-label="Remove assignment"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    {!assignment.isOwner ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => editAssignment(assignment)}
+                          className="rounded-full border border-orange-100 bg-white px-3 py-2 text-xs font-black text-orange-700 hover:border-orange-300"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteAssignment(assignment.id)}
+                          disabled={saving}
+                          className="rounded-full border border-red-100 bg-white px-3 py-2 text-xs font-black text-red-600 hover:border-red-300"
+                          aria-label="Permanently delete Assigned Admin"
+                          title="Permanently delete Assigned Admin"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <StatPill tone={assignment.accessLevel === "administrative" ? "green" : "orange"}>
-                    {assignment.accessLevel === "administrative"
-                        ? "Administrative"
-                        : "Assigned member"}
+                  <StatPill tone={assignment.isOwner ? "green" : "orange"}>
+                    {assignment.isOwner ? "SUPREME ADMIN" : "ASSIGNED ADMIN"}
                   </StatPill>
-                  {(assignment.modules || []).map((moduleName) => (
-                    <StatPill key={moduleName}>{moduleLabel(moduleName)}</StatPill>
-                  ))}
+                  {assignment.isOwner ? (
+                    <StatPill tone="green">Full platform access · All modules</StatPill>
+                  ) : (
+                    <>
+                      <StatPill>{(assignment.modules || []).length} modules</StatPill>
+                      {(assignment.modules || []).map((moduleName) => (
+                        <StatPill key={moduleName}>{moduleLabel(moduleName)}</StatPill>
+                      ))}
+                    </>
+                  )}
                   <StatPill tone={assignment.status === "active" ? "green" : "orange"}>
                     {assignment.status}
                   </StatPill>

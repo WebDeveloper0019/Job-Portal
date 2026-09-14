@@ -152,29 +152,6 @@ export default function AdminCandidateDetailPage() {
   };
 
 
-  const forceDeleteCandidate = async () => {
-    if (!candidate?.id) return;
-    const confirmed = window.confirm(
-      "Delete this candidate account immediately? This revokes access now and cannot be undone from this screen."
-    );
-    if (!confirmed) return;
-
-    setAction("force-delete");
-    setError("");
-    setMessage("");
-    try {
-      const response = await apiFetch(`/admin/users/candidates/${candidate.id}/force-delete`, {
-        method: "DELETE",
-      });
-      const result = await readApiJson(response, "Unable to delete candidate account.");
-      setMessage(result.message || "Candidate account deleted immediately.");
-      await loadCandidate();
-    } catch (requestError) {
-      setError(requestError.message || "Unable to delete candidate account.");
-    } finally {
-      setAction("");
-    }
-  };
   if (loading) {
     return (
       <div className="grid min-h-[420px] place-items-center rounded-2xl border border-gray-200 bg-white">

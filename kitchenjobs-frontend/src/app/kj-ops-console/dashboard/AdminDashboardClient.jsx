@@ -112,25 +112,25 @@ export default function AdminDashboardClient() {
   const actionItems = useMemo(() => {
     const data = overview || {};
     return [
-      {
+      data.recruiters ? {
         label: "Recruiter verifications pending",
         value: data.recruiters?.pending || 0,
         href: "/kj-ops-console/users/recruiters",
         tone: "amber",
-      },
-      {
+      } : null,
+      data.jobs ? {
         label: "Draft jobs waiting cleanup",
         value: data.jobs?.draft || 0,
         href: "/kj-ops-console/jobs/pending",
         tone: "slate",
-      },
-      {
+      } : null,
+      data.users ? {
         label: "Blocked users",
         value: data.users?.blocked || 0,
         href: "/kj-ops-console/users/candidates",
         tone: "orange",
-      },
-    ];
+      } : null,
+    ].filter(Boolean);
   }, [overview]);
 
   if (loading) {
@@ -159,13 +159,13 @@ export default function AdminDashboardClient() {
               Live platform health from users, recruiters, jobs, internships, applications, and billing records.
             </p>
           </div>
-          <Link
+          {overview?.recruiters ? <Link
             href="/kj-ops-console/users/recruiters"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-black text-white shadow-lg shadow-orange-200 hover:bg-orange-700"
           >
             <ShieldCheck className="h-4 w-4" />
             Review recruiters
-          </Link>
+          </Link> : null}
         </div>
       </section>
 
@@ -176,37 +176,37 @@ export default function AdminDashboardClient() {
       ) : null}
 
       <section className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
+        {overview?.users ? <StatCard
           title="Total users"
           value={formatNumber(overview?.users?.total)}
           helper={`${formatNumber(overview?.users?.newLast7Days)} joined in last 7 days`}
           icon={Users}
-        />
-        <StatCard
+        /> : null}
+        {overview?.jobs ? <StatCard
           title="Active jobs"
           value={formatNumber(overview?.jobs?.active)}
           helper={`${formatNumber(overview?.jobs?.total)} total job posts`}
           icon={BriefcaseBusiness}
           tone="green"
-        />
-        <StatCard
+        /> : null}
+        {overview?.applications ? <StatCard
           title="Applications"
           value={formatNumber(overview?.applications?.total)}
           helper={`${formatNumber(overview?.applications?.last7Days)} received in last 7 days`}
           icon={ClipboardList}
           tone="slate"
-        />
-        <StatCard
+        /> : null}
+        {overview?.revenue ? <StatCard
           title="Revenue"
           value={formatMoney(overview?.revenue?.total)}
           helper={`${formatMoney(overview?.revenue?.last30Days)} in last 30 days`}
           icon={IndianRupee}
           tone="amber"
-        />
+        /> : null}
       </section>
 
       <section className="grid gap-5 lg:grid-cols-3">
-        <div className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm lg:col-span-2">
+        {actionItems.length ? <div className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm lg:col-span-2">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-black text-slate-950">Needs action</h2>
@@ -226,9 +226,9 @@ export default function AdminDashboardClient() {
               </Link>
             ))}
           </div>
-        </div>
+        </div> : null}
 
-        <div className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm">
+        {overview?.users || overview?.internships ? <div className="rounded-3xl border border-orange-100 bg-white p-5 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="grid h-11 w-11 place-items-center rounded-xl bg-orange-50 text-orange-700">
               <TrendingUp size={21} />
@@ -239,24 +239,24 @@ export default function AdminDashboardClient() {
             </div>
           </div>
           <div className="mt-5 space-y-3">
-            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 text-sm font-bold">
+            {overview?.users ? <><div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 text-sm font-bold">
               <span>Candidates</span>
               <span>{formatNumber(overview?.users?.candidates)}</span>
             </div>
             <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 text-sm font-bold">
               <span>Recruiters</span>
               <span>{formatNumber(overview?.users?.recruiters)}</span>
-            </div>
-            <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 text-sm font-bold">
+            </div></> : null}
+            {overview?.internships ? <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 text-sm font-bold">
               <span>Internships</span>
               <span>{formatNumber(overview?.internships?.active)} active</span>
-            </div>
+            </div> : null}
           </div>
-        </div>
+        </div> : null}
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+        {overview?.recruiters ? <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-black text-slate-950">Latest recruiters</h2>
@@ -280,9 +280,9 @@ export default function AdminDashboardClient() {
               </div>
             ))}
           </div>
-        </div>
+        </div> : null}
 
-        <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+        {overview?.jobs ? <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="text-lg font-black text-slate-950">Latest jobs</h2>
@@ -311,7 +311,7 @@ export default function AdminDashboardClient() {
               </div>
             ))}
           </div>
-        </div>
+        </div> : null}
       </section>
 
       <section className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
