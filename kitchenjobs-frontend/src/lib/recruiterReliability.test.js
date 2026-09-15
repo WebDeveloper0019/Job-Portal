@@ -29,7 +29,7 @@ test("recruiter purchases go directly to combined checkout", async () => {
     source("../app/recruiter/cart/page.jsx"),
     source("../app/recruiter/checkout/page.jsx"),
   ]);
-  assert.match(catalog, /Buy now/);
+  assert.match(catalog, /t\("buyNow"\)/);
   assert.match(catalog, /router\.push\(authenticated \? "\/recruiter\/checkout"/);
   assert.doesNotMatch(catalog, /Add to cart|Add plan to cart/);
   assert.match(cartPage, /redirect\("\/recruiter\/checkout"\)/);

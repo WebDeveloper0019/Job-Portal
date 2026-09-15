@@ -252,8 +252,8 @@ const RegisterForm = () => {
 
         {fromGoogleLogin && step === "details" ? (
           <div className="mb-5 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-left text-sm leading-5 text-orange-900">
-            <strong className="block">Create your account to continue</strong>
-            <span className="text-xs text-orange-700">Review and accept the Terms below, then choose Continue with Google again.</span>
+            <strong className="block">{t("createAccountToContinue")}</strong>
+            <span className="text-xs text-orange-700">{t("acceptTermsGoogleAgain")}</span>
           </div>
         ) : null}
 
@@ -468,7 +468,7 @@ const RegisterForm = () => {
                   setError("");
                 }}
                 autoFocus
-                ariaLabel="Registration OTP"
+                ariaLabel={t("registrationOtp")}
               />
 
               {formErrors.otp && (

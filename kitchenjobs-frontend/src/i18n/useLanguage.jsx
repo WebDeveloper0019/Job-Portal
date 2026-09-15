@@ -31,11 +31,13 @@ export function useLanguage() {
   const localeHref = useCallback((path) => localizeExperiencePath(path, language), [language]);
   const setLanguage = useCallback((value) => {
     const locale = normalizeLocale(value);
-    if (locale === language) return;
     try { window.localStorage.setItem(CANDIDATE_LOCALE_STORAGE_KEY, locale); } catch { /* Cookies still preserve the choice. */ }
     document.cookie = `${CANDIDATE_LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
     document.cookie = `kj_locale_explicit=${locale}; Path=/; Max-Age=31536000; SameSite=Lax`;
     document.cookie = "kj_locale_confirmation_required=; Path=/; Max-Age=0; SameSite=Lax";
+    // Choosing the already-active locale is still an explicit choice. Persist it
+    // before returning so the first-visit dialog does not reopen on later visits.
+    if (locale === language) return;
     if (user?.role === "candidate") apiFetch("/candidate/settings", {method:"PATCH",body:JSON.stringify({uiLanguage:locale})})
       .then((response) => { if (!response.ok) warnSync(); }).catch(warnSync);
     const current = `${pathname}${window.location.search}${window.location.hash}`;

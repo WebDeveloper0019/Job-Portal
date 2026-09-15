@@ -159,20 +159,22 @@ test("scheduled reconciliation validates currency and catalog saves share one au
 });
 
 test("admin audits use a durable outbox and one-time cancellation wording is truthful", async () => {
-  const [admin, audit, candidate, recruiter, policy] = await Promise.all([
+  const [admin, audit, candidate, recruiter, policy, policyMessages] = await Promise.all([
     source("../controllers/adminController.js"),
     source("../utils/adminAudit.js"),
     source("../controllers/candidateBillingController.js"),
     source("../controllers/recruiterBillingController.js"),
     source("../../kitchenjobs-frontend/src/app/cancellation-refund-policy/page.jsx"),
+    source("../../kitchenjobs-frontend/src/messages/en/publicPages.json"),
   ]);
   assert.match(admin, /recordAdminAuditEvent/);
   assert.match(audit, /AdminAuditOutbox\.create/);
   assert.match(audit, /Failure of both writes is intentionally fail/);
   assert.match(candidate, /one-time plan and does not auto-renew/);
   assert.match(recruiter, /one-time plan and does not auto-renew/);
-  assert.match(policy, /candidate and recruiter plans/i);
-  assert.match(policy, /do not renew automatically/i);
+  assert.match(policy, /cancellation_refund_policy_938a763bf5/);
+  assert.match(policyMessages, /candidate and recruiter plans/i);
+  assert.match(policyMessages, /do not renew automatically/i);
 });
 
 test("deterministic recruiter matching is billed and described honestly", async () => {

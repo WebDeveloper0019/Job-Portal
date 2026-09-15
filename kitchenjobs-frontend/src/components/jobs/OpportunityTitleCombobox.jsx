@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Check, Loader2, Plus } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
@@ -12,9 +13,10 @@ export default function OpportunityTitleCombobox({
   jobType = "full_time",
   category = "",
   onChange,
-  placeholder = "Search or enter a hospitality role",
+  placeholder = "",
   disabled = false,
 }) {
+  const t = useTranslations("ui");
   const listId = useId();
   const requestRef = useRef(0);
   const [open, setOpen] = useState(false);
@@ -36,13 +38,13 @@ export default function OpportunityTitleCombobox({
         });
         if (category && category !== "other") params.set("category", category);
         let response = await apiFetch(`/master-data/search?${params.toString()}`);
-        let result = await readApiJson(response, "Unable to load title suggestions.");
+        let result = await readApiJson(response, t("titleSuggestionsFailure"));
         let suggestions = result.data?.suggestions || [];
 
         if (!suggestions.length && category) {
           params.delete("category");
           response = await apiFetch(`/master-data/search?${params.toString()}`);
-          result = await readApiJson(response, "Unable to load title suggestions.");
+          result = await readApiJson(response, t("titleSuggestionsFailure"));
           suggestions = result.data?.suggestions || [];
         }
 
@@ -57,7 +59,7 @@ export default function OpportunityTitleCombobox({
       }
     }, 220);
     return () => window.clearTimeout(timer);
-  }, [category, disabled, jobType, open, value]);
+  }, [category, disabled, jobType, open, t, value]);
 
   const selectRole = (role) => {
     const suggestedCategory = role.metadata?.categories?.[0];
@@ -113,7 +115,7 @@ export default function OpportunityTitleCombobox({
         aria-controls={listId}
         autoComplete="off"
         maxLength={140}
-        placeholder={placeholder}
+        placeholder={placeholder || t("searchHospitalityRole")}
         onFocus={() => setOpen(true)}
         onBlur={() => window.setTimeout(() => setOpen(false), 150)}
         onKeyDown={handleKeyDown}
@@ -154,7 +156,7 @@ export default function OpportunityTitleCombobox({
               }`}
             >
               <span>{role.name}</span>
-              <span className="text-[11px] text-slate-400">Suggested</span>
+              <span className="text-[11px] text-slate-400">{t("suggested")}</span>
             </button>
           ))}
           <button
@@ -174,8 +176,8 @@ export default function OpportunityTitleCombobox({
       ) : null}
       <p className="mt-1 text-xs text-slate-500">
         {titleMode === "catalog" && canonicalRoleId
-          ? "Suggested KitchenJobs role selected."
-          : "Custom titles are allowed and will be checked during moderation."}
+          ? t("suggestedRoleSelected")
+          : t("customTitleModeration")}
       </p>
     </div>
   );

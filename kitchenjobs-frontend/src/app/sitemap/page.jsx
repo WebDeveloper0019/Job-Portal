@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import {
   BriefcaseBusiness,
   MapPin,
@@ -11,80 +12,81 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-export default function SiteMap() {
+export default async function SiteMap() {
+  const t = await getTranslations("publicPages");
   const sitemapGroups = [
     {
       icon: BriefcaseBusiness,
-      title: "Jobs by Category",
+      title: t("sitemap_8e2cd6e318"),
       links: [
-        ["Chef Jobs", "/jobs/chef-jobs"],
-        ["Cook Jobs", "/jobs/cook-jobs"],
-        ["Bakery Jobs", "/jobs/bakery-jobs"],
-        ["Hotel Jobs", "/jobs/hotel-jobs"],
-        ["Cafe Jobs", "/jobs/cafe-jobs"],
-        ["Restaurant Jobs", "/jobs/restaurant-jobs"],
+        [t("sitemap_8bf7d9132c"), "/jobs/chef-jobs"],
+        [t("sitemap_de5bc9d39d"), "/jobs/cook-jobs"],
+        [t("sitemap_51a28eb05d"), "/jobs/bakery-jobs"],
+        [t("sitemap_c4c93a6924"), "/jobs/hotel-jobs"],
+        [t("sitemap_f5937572d7"), "/jobs/cafe-jobs"],
+        [t("sitemap_378035a359"), "/jobs/restaurant-jobs"],
       ],
     },
     {
       icon: MapPin,
-      title: "Jobs by Location",
+      title: t("sitemap_1beb473248"),
       links: [
-        ["Jobs in Delhi", "/jobs/all-jobs/in-delhi"],
-        ["Jobs in Mumbai", "/jobs/all-jobs/in-mumbai"],
-        ["Jobs in Bangalore", "/jobs/all-jobs/in-bangalore"],
-        ["Jobs in Hyderabad", "/jobs/all-jobs/in-hyderabad"],
-        ["Jobs in Chennai", "/jobs/all-jobs/in-chennai"],
-        ["Jobs in Pune", "/jobs/all-jobs/in-pune"],
+        [t("sitemap_63726007dd"), "/jobs/all-jobs/in-delhi"],
+        [t("sitemap_e5176338e6"), "/jobs/all-jobs/in-mumbai"],
+        [t("sitemap_8bccfbce3a"), "/jobs/all-jobs/in-bangalore"],
+        [t("sitemap_6d52ea41d3"), "/jobs/all-jobs/in-hyderabad"],
+        [t("sitemap_d6c02411ac"), "/jobs/all-jobs/in-chennai"],
+        [t("sitemap_558ffb48dd"), "/jobs/all-jobs/in-pune"],
       ],
     },
     {
       icon: Users,
-      title: "For Job Seekers",
+      title: t("sitemap_1dd6e6b1ee"),
       links: [
-        ["Login", "/login"],
-        ["Register / Sign Up", "/register"],
-        ["Find Jobs", "/jobs"],
-        ["Create Resume", "/candidate/resume"],
-        ["Saved Jobs", "/candidate/saved-jobs"],
+        [t("sitemap_9d6322c1f4"), "/login"],
+        [t("sitemap_bba54ee336"), "/register"],
+        [t("sitemap_545d4c22f7"), "/jobs"],
+        [t("sitemap_2ed68e6882"), "/candidate/resume"],
+        [t("sitemap_6d722b3471"), "/candidate/saved-jobs"],
       ],
     },
     {
       icon: Building2,
-      title: "For Employers",
+      title: t("sitemap_d6e081cda7"),
       links: [
-        ["Employer Login", "/recruiter"],
-        ["Post a Job", "/recruiter/jobs/new"],
-        ["Recruiter Dashboard", "/recruiter/dashboard"],
+        [t("sitemap_408d2eea7a"), "/recruiter"],
+        [t("sitemap_7b7729f15e"), "/recruiter/jobs/new"],
+        [t("sitemap_0c8d8c92ac"), "/recruiter/dashboard"],
       ],
     },
     {
       icon: Info,
-      title: "Company Information",
+      title: t("sitemap_c1327eec10"),
       links: [
-        ["About Us", "/about"],
-        ["Contact Us", "/contact"],
-        ["Privacy Policy", "/privacy-policy"],
-        ["Terms & Conditions", "/terms-conditions"],
-        ["Cancellation & Refund Policy", "/cancellation-refund-policy"],
+        [t("sitemap_5d8c71abc5"), "/about"],
+        [t("sitemap_98b67063cf"), "/contact"],
+        [t("sitemap_506ff39462"), "/privacy-policy"],
+        [t("sitemap_173f5f9f26"), "/terms-conditions"],
+        [t("sitemap_d5a3fb28c9"), "/cancellation-refund-policy"],
       ],
     },
     {
       icon: HelpCircle,
-      title: "Help & Support",
+      title: t("sitemap_1f8ecc2426"),
       links: [
-        ["Fraud Alert", "/fraud-alert"],
-        ["Help Center", "/help-center"],
-        ["Support", "/contact"],
+        [t("sitemap_8803a3291c"), "/fraud-alert"],
+        [t("sitemap_a78cebc442"), "/help-center"],
+        [t("sitemap_be91940b79"), "/contact"],
       ],
     },
     {
       icon: ShieldCheck,
-      title: "Legal & Policies",
+      title: t("sitemap_524992b943"),
       links: [
-        ["Privacy Policy", "/privacy-policy"],
-        ["Terms & Conditions", "/terms-conditions"],
-        ["Cancellation & Refund Policy", "/cancellation-refund-policy"],
-        ["Cookie Policy", "/cookie-policy"],
+        [t("sitemap_506ff39462"), "/privacy-policy"],
+        [t("sitemap_173f5f9f26"), "/terms-conditions"],
+        [t("sitemap_d5a3fb28c9"), "/cancellation-refund-policy"],
+        [t("sitemap_ee290b3ddb"), "/cookie-policy"],
       ],
     },
   ];
@@ -98,17 +100,13 @@ export default function SiteMap() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
             <ShieldCheck size={16} />
-            Website Navigation
-          </span>
+            {t("sitemap_097b2a0a86")}</span>
 
           <h1 className="heading-font mt-6 text-4xl font-extrabold tracking-tight md:text-5xl">
-            Sitemap
-          </h1>
+            {t("sitemap_4db550cd98")}</h1>
 
           <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
-            Quickly explore important pages, job categories, employer tools,
-            candidate features and policy pages available on KitchenJobs.in.
-          </p>
+            {t("sitemap_ce9e0fe1da")}</p>
         </div>
       </section>
 
@@ -159,28 +157,23 @@ export default function SiteMap() {
 
           <div className="mt-10 rounded-[2rem] bg-[#111827] p-8 text-white transition-all duration-300 hover:-translate-y-1">
             <h2 className="heading-font text-2xl font-extrabold">
-              Looking for hospitality jobs?
-            </h2>
+              {t("sitemap_c6992424f1")}</h2>
 
             <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-300">
-              Start exploring chef, cook, hotel, cafe, bakery and restaurant
-              jobs across India.
-            </p>
+              {t("sitemap_a15fdf2d88")}</p>
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/jobs"
                 className="rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
-                Browse Jobs
-              </Link>
+                {t("sitemap_3be0e96e4d")}</Link>
 
               <Link
                 href="/register"
                 className="rounded-full border border-white/20 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
               >
-                Create Account
-              </Link>
+                {t("sitemap_0dffe234b4")}</Link>
             </div>
           </div>
         </div>

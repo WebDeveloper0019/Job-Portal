@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 ﻿import {
   AlertTriangle,
   Clock3,
@@ -14,50 +15,51 @@ export const metadata = {
     "Read KitchenJobs.in cancellation and refund policy for eligible candidate and recruiter paid services.",
 };
 
-export default function CancellationRefundPolicy() {
+export default async function CancellationRefundPolicy() {
+  const t = await getTranslations("publicPages");
   const policyCards = [
     {
       icon: RefreshCcw,
-      title: "7-Day Refund Window",
-      text: "Eligible paid services may be refunded when a valid refund request is raised within 7 calendar days from the payment date.",
+      title: t("cancellation_refund_policy_9b12b7d2df"),
+      text: t("cancellation_refund_policy_2b5418a821"),
     },
     {
       icon: CreditCard,
-      title: "Original Payment Method",
-      text: "Approved refunds are processed back to the original payment method, subject to bank and payment gateway timelines.",
+      title: t("cancellation_refund_policy_9bc09d1ed5"),
+      text: t("cancellation_refund_policy_2518ba5879"),
     },
     {
       icon: Clock3,
-      title: "Processing Timeline",
-      text: "After approval, refunds are usually initiated within 7-10 business days. Bank settlement may take additional time.",
+      title: t("cancellation_refund_policy_835f810bf0"),
+      text: t("cancellation_refund_policy_44cf1cf620"),
     },
     {
       icon: ShieldCheck,
-      title: "Fair Usage",
-      text: "Refund eligibility may be affected if paid credits, candidate unlocks, resume downloads, or premium services have already been used.",
+      title: t("cancellation_refund_policy_b4e5dcf440"),
+      text: t("cancellation_refund_policy_f75c6cbfee"),
     },
   ];
 
   const cancellationRules = [
-    "Candidate and recruiter plans sold on KitchenJobs.in are currently prepaid, one-time purchases. They do not renew automatically and no future payment is taken unless you make another purchase.",
-    "Recording a cancellation confirms that the current plan will end on its displayed expiry date. Paid access remains available through that date.",
-    "Cancellation does not automatically refund a completed payment. A refund must be requested separately within the eligibility window below.",
-    "If cancellation is requested within 7 calendar days of payment and the service is eligible, the refund request will be reviewed under this policy.",
+    t("cancellation_refund_policy_938a763bf5"),
+    t("cancellation_refund_policy_f475a6e57a"),
+    t("cancellation_refund_policy_4b0f56a7b8"),
+    t("cancellation_refund_policy_72ed0e3d61"),
   ];
 
   const refundRules = [
-    "Refund requests must be raised within 7 calendar days from the payment date.",
-    "The request must include the registered email or phone number, payment/order ID, plan name, payment date, and reason for refund.",
-    "Refunds are available only for eligible paid plans or services purchased directly through KitchenJobs.in.",
-    "KitchenJobs may verify usage history before approving a refund, including job posts used, candidate profiles unlocked, resume downloads, featured listings, interview credits, or other consumed services.",
+    t("cancellation_refund_policy_39ac5d016a"),
+    t("cancellation_refund_policy_d73e3792fe"),
+    t("cancellation_refund_policy_0d3e5af4e3"),
+    t("cancellation_refund_policy_6a5a00b872"),
   ];
 
   const nonRefundableItems = [
-    "Payments where the 7-day refund window has expired.",
-    "Used job credits, featured job credits, candidate unlocks, resume downloads, interview credits, or consumed premium features.",
-    "Custom enterprise services, manual onboarding, bulk hiring campaigns, integrations, or branding work once started, unless a written agreement says otherwise.",
-    "Accounts suspended or restricted for policy violation, misuse, fraud, spam, or unlawful activity.",
-    "Taxes, gateway fees, bank charges, or third-party deductions where they are not reversible by the payment provider.",
+    t("cancellation_refund_policy_9ccd52ad33"),
+    t("cancellation_refund_policy_839174f58f"),
+    t("cancellation_refund_policy_90051fac32"),
+    t("cancellation_refund_policy_c8a2cef0a8"),
+    t("cancellation_refund_policy_3e0e0bc153"),
   ];
 
   return (
@@ -69,22 +71,16 @@ export default function CancellationRefundPolicy() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
             <RefreshCcw size={16} />
-            Payments & Refunds
-          </span>
+            {t("cancellation_refund_policy_a4239c6e52")}</span>
 
           <h1 className="heading-font mt-6 text-4xl font-extrabold tracking-tight md:text-5xl">
-            Cancellation & Refund Policy
-          </h1>
+            {t("cancellation_refund_policy_d5a3fb28c9")}</h1>
 
           <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
-            This policy explains how cancellations and refunds work for paid
-            KitchenJobs.in candidate plans, recruiter plans, credits, premium
-            listings, and related paid services.
-          </p>
+            {t("cancellation_refund_policy_8389ce857b")}</p>
 
           <p className="mt-4 text-sm font-semibold text-gray-700">
-            Last updated: July 17, 2026
-          </p>
+            {t("cancellation_refund_policy_a0b6d3def9")}</p>
         </div>
       </section>
 
@@ -97,14 +93,9 @@ export default function CancellationRefundPolicy() {
               </div>
               <div>
                 <h2 className="heading-font text-2xl font-bold">
-                  Simple policy: 7-day refund window
-                </h2>
+                  {t("cancellation_refund_policy_15a5e7040e")}</h2>
                 <p className="mt-3 text-sm leading-8 text-gray-600 md:text-base">
-                  If you purchase an eligible paid service from KitchenJobs.in,
-                  you can request a refund within 7 calendar days from the
-                  payment date. Refund approval depends on plan usage, service
-                  consumption, account status, and payment verification.
-                </p>
+                  {t("cancellation_refund_policy_6b79918783")}</p>
               </div>
             </div>
           </div>
@@ -133,12 +124,12 @@ export default function CancellationRefundPolicy() {
           </div>
 
           <div className="mt-12 space-y-10">
-            <PolicySection title="1. Cancellation Policy" items={cancellationRules} />
+            <PolicySection title={t("cancellation_refund_policy_95f8600e3e")} items={cancellationRules} />
 
-            <PolicySection title="2. Refund Eligibility" items={refundRules} />
+            <PolicySection title={t("cancellation_refund_policy_44a0b355fa")} items={refundRules} />
 
             <PolicySection
-              title="3. Non-Refundable Cases"
+              title={t("cancellation_refund_policy_a0b266ddc2")}
               items={nonRefundableItems}
             />
 
@@ -149,78 +140,60 @@ export default function CancellationRefundPolicy() {
                 </div>
                 <div>
                   <h2 className="heading-font text-xl font-bold">
-                    4. Payment Gateway & Bank Timelines
-                  </h2>
+                    {t("cancellation_refund_policy_6bca31a02c")}</h2>
                   <p className="mt-3 text-sm leading-8 text-gray-600 md:text-base">
-                    KitchenJobs.in may use payment gateway providers such as
-                    CCAvenue to process payments. Once a refund is approved and
-                    initiated, final credit to your bank account, card, UPI, or
-                    wallet depends on the payment gateway and your bank or
-                    payment provider.
-                  </p>
+                    {t("cancellation_refund_policy_c1c173569b")}</p>
                 </div>
               </div>
             </div>
 
             <div className="rounded-3xl border border-orange-100 bg-white p-6">
               <h2 className="heading-font text-xl font-bold">
-                5. How to Request a Refund
-              </h2>
+                {t("cancellation_refund_policy_eaae68d7fb")}</h2>
               <p className="mt-3 text-sm leading-8 text-gray-600 md:text-base">
-                To request a refund, email us within 7 calendar days of payment
-                with your registered account details and payment information.
-              </p>
+                {t("cancellation_refund_policy_76ad0977a7")}</p>
 
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 <div className="rounded-2xl bg-orange-50 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#F97316]">
-                    Required Details
-                  </p>
+                    {t("cancellation_refund_policy_5ad63e605f")}</p>
                   <ul className="mt-3 space-y-2 text-sm leading-7 text-gray-600">
-                    <li>Registered email or phone number</li>
-                    <li>Payment/order ID</li>
-                    <li>Plan or service purchased</li>
-                    <li>Payment date</li>
-                    <li>Reason for refund request</li>
+                    <li>{t("cancellation_refund_policy_01a98130a8")}</li>
+                    <li>{t("cancellation_refund_policy_52d6e73f77")}</li>
+                    <li>{t("cancellation_refund_policy_2a406530ab")}</li>
+                    <li>{t("cancellation_refund_policy_65d5165f25")}</li>
+                    <li>{t("cancellation_refund_policy_1d3aa1f823")}</li>
                   </ul>
                 </div>
 
                 <div className="rounded-2xl bg-gray-50 p-5">
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-gray-500">
-                    Contact
-                  </p>
+                    {t("cancellation_refund_policy_2b5c3d2672")}</p>
                   <a
                     href="mailto:support@kitchenjobs.in"
                     className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-[#F97316] hover:text-orange-700"
                   >
                     <Mail size={16} />
-                    support@kitchenjobs.in
-                  </a>
+                    {t("cancellation_refund_policy_4e1e1e7616")}</a>
                   <p className="mt-3 text-sm leading-7 text-gray-600">
-                    Please use the same email address linked to your
-                    KitchenJobs.in account whenever possible.
-                  </p>
+                    {t("cancellation_refund_policy_2bf64a3499")}</p>
                 </div>
               </div>
             </div>
 
             <div className="rounded-3xl border border-gray-200 bg-white p-6">
               <h2 className="heading-font text-xl font-bold">
-                6. Business & Billing Entity
-              </h2>
+                {t("cancellation_refund_policy_5056ad45e3")}</h2>
               <div className="mt-4 space-y-2 text-sm leading-7 text-gray-600 md:text-base">
                 <p>
                   <span className="font-semibold text-gray-900">
-                    BRAND COEUS c/o Rajeev Goyal
-                  </span>
+                    {t("cancellation_refund_policy_4305c6eb34")}</span>
                 </p>
                 <p>
-                  199-A East Azad Nagar, Street No-10, Delhi 110051, India.
-                </p>
+                  {t("cancellation_refund_policy_a61533582e")}</p>
                 <p>
-                  <span className="font-semibold text-gray-900">GST:</span>{" "}
-                  07AKJPG8100A3ZQ
-                </p>
+                  <span className="font-semibold text-gray-900">{t("cancellation_refund_policy_f0101a075b")}</span>{" "}
+                  {t("cancellation_refund_policy_01d3d65519")}</p>
               </div>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import CookiePreferenceButton from "@/components/privacy/CookiePreferenceButton";
 import {
@@ -14,55 +15,56 @@ import {
   UserCheck,
 } from "lucide-react";
 
-export default function CookiesPage() {
+export default async function CookiesPage() {
+  const t = await getTranslations("publicPages");
   const cookieTypes = [
     {
       icon: Lock,
-      title: "Essential Cookies",
-      desc: "Required for login, security, session management and basic website functionality.",
+      title: t("cookie_policy_b68d841d95"),
+      desc: t("cookie_policy_74bbd5b1f7"),
     },
     {
       icon: BarChart3,
-      title: "Analytics Cookies",
-      desc: "Help us understand how visitors use KitchenJobs.in so we can improve performance.",
+      title: t("cookie_policy_a88287b9cd"),
+      desc: t("cookie_policy_23c492c55f"),
     },
     {
       icon: Settings,
-      title: "Preference Cookies",
-      desc: "Remember user choices such as location preference, saved filters and browsing settings.",
+      title: t("cookie_policy_95d3520f4a"),
+      desc: t("cookie_policy_049af1d681"),
     },
     {
       icon: UserCheck,
-      title: "Personalization Cookies",
-      desc: "Support better job recommendations, relevant content and improved user experience.",
+      title: t("cookie_policy_283462cc36"),
+      desc: t("cookie_policy_34ceea05fe"),
     },
     {
       icon: Cookie,
-      title: "Advertising Cookies",
-      desc: "Advertising cookies are currently disabled because no advertising script is loaded.",
+      title: t("cookie_policy_07119a7ce6"),
+      desc: t("cookie_policy_fe205516b8"),
     },
   ];
 
   const sections = [
     [
-      "What Are Cookies?",
-      "Cookies are small text files stored on your device when you visit a website. They help websites remember information about your visit and improve your browsing experience.",
+      t("cookie_policy_0d223b8958"),
+      t("cookie_policy_8ed963b89a"),
     ],
     [
-      "Why We Use Cookies",
-      "KitchenJobs.in may use cookies to keep users signed in, improve website performance, remember preferences, analyze traffic and provide a better job search experience.",
+      t("cookie_policy_bac9e3a982"),
+      t("cookie_policy_27ec8c8575"),
     ],
     [
-      "Third-Party Cookies",
-      "We may use trusted third-party tools for analytics, security, performance monitoring or communication. These tools may place cookies according to their own policies.",
+      t("cookie_policy_57d6c18e5b"),
+      t("cookie_policy_d83dc92165"),
     ],
     [
-      "Managing Cookies",
-      "You can manage or disable cookies through your browser settings. However, disabling essential cookies may affect login, account access and some platform features.",
+      t("cookie_policy_4d572d128e"),
+      t("cookie_policy_83179c35e4"),
     ],
     [
-      "Updates To This Policy",
-      "KitchenJobs.in may update this Cookie Policy from time to time. Any changes will be posted on this page with the latest review date.",
+      t("cookie_policy_558239287d"),
+      t("cookie_policy_6fab70475f"),
     ],
   ];
 
@@ -76,22 +78,16 @@ export default function CookiesPage() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
             <Sparkles size={16} />
-            Cookie Policy
-          </span>
+            {t("cookie_policy_ee290b3ddb")}</span>
 
           <h1 className="heading-font mt-6 text-4xl font-extrabold tracking-tight md:text-5xl">
-            Cookie Policy
-          </h1>
+            {t("cookie_policy_ee290b3ddb")}</h1>
 
           <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
-            This Cookie Policy explains how KitchenJobs.in uses cookies and
-            similar technologies to improve security, performance,
-            personalization and your overall browsing experience.
-          </p>
+            {t("cookie_policy_36836884ee")}</p>
 
           <p className="mt-4 text-sm font-semibold text-[#F97316]">
-            Last Reviewed Date: 17/07/2026
-          </p>
+            {t("cookie_policy_e54ebe4996")}</p>
         </div>
       </section>
 
@@ -100,17 +96,10 @@ export default function CookiesPage() {
         <div className="rounded-[2rem] border border-orange-100 bg-white p-6 shadow-[0_25px_70px_rgba(249,115,22,0.08)] md:p-10">
           <div className="space-y-6 text-sm leading-8 text-gray-600 md:text-base">
             <p>
-              KitchenJobs.in uses essential cookies to provide a safe and
-              reliable service. Optional advertising technology is disabled
-              unless you explicitly accept it through the cookie preference
-              control.
-            </p>
+              {t("cookie_policy_970443f18b")}</p>
 
             <p>
-              Cookies help us remember your preferences, improve job search,
-              protect accounts and understand how users interact with our
-              platform.
-            </p>
+              {t("cookie_policy_e576287236")}</p>
           </div>
 
           <div className="mt-10 grid gap-5 md:grid-cols-2">
@@ -155,30 +144,24 @@ export default function CookiesPage() {
             ))}
             <div className="rounded-3xl border border-orange-100 bg-[#FFFBF7] p-6">
               <h3 className="heading-font text-xl font-bold text-[#111827]">
-                Google AdSense
-              </h3>
+                {t("cookie_policy_2696093ce6")}</h3>
               <p className="mt-3 text-sm leading-7 text-gray-600">
-                KitchenJobs currently uses only the AdSense publisher-account
-                verification meta tag. This tag does not load advertisements or
-                set advertising cookies. If advertising is enabled later, its
-                script will require the applicable cookie choice. Learn more in{" "}
+                {t("cookie_policy_1740719275")}{" "}
                 <a
                   href="https://policies.google.com/technologies/ads"
                   target="_blank"
                   rel="noreferrer"
                   className="font-bold text-orange-600 underline underline-offset-4"
                 >
-                  Google&apos;s advertising information
-                </a>{" "}
-                and{" "}
+                  {t("cookie_policy_f89525d7d1")}</a>{" "}
+                {t("cookie_policy_6201111b83")}{" "}
                 <a
                   href="https://policies.google.com/privacy"
                   target="_blank"
                   rel="noreferrer"
                   className="font-bold text-orange-600 underline underline-offset-4"
                 >
-                  Google&apos;s Privacy Policy
-                </a>
+                  {t("cookie_policy_78d88c9f6f")}</a>
                 .
               </p>
             </div>
@@ -190,14 +173,10 @@ export default function CookiesPage() {
 
               <div>
                 <h3 className="heading-font text-lg font-bold">
-                  Cookie Control
-                </h3>
+                  {t("cookie_policy_82b2efe773")}</h3>
 
                 <p className="mt-2 text-sm leading-7 text-gray-600">
-                  Essential cookies keep account and security features working.
-                  Advertising cookies are optional and can be accepted or
-                  withdrawn at any time.
-                </p>
+                  {t("cookie_policy_12a17bb3db")}</p>
                 <CookiePreferenceButton className="mt-4 rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white hover:bg-orange-600" />
               </div>
             </div>
@@ -207,20 +186,16 @@ export default function CookiesPage() {
             <Mail className="text-[#F97316]" size={32} />
 
             <h2 className="heading-font mt-5 text-2xl font-extrabold">
-              Contact Us
-            </h2>
+              {t("cookie_policy_98b67063cf")}</h2>
 
             <p className="mt-3 text-sm leading-7 text-gray-300">
-              If you have any questions about this Cookie Policy, please
-              contact the KitchenJobs.in support team.
-            </p>
+              {t("cookie_policy_f79d023899")}</p>
 
             <a
               href="mailto:support@kitchenjobs.in"
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              support@kitchenjobs.in
-              <ArrowRight size={15} />
+              {t("cookie_policy_4e1e1e7616")}<ArrowRight size={15} />
             </a>
           </div>
 
@@ -230,16 +205,14 @@ export default function CookiesPage() {
               className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-5 py-3 text-sm font-bold text-gray-700 transition-all duration-300 hover:-translate-y-1 hover:text-[#F97316] hover:shadow-lg"
             >
               <ShieldCheck size={16} />
-              Privacy Policy
-            </Link>
+              {t("cookie_policy_506ff39462")}</Link>
 
             <Link
               href="/terms-conditions"
               className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-5 py-3 text-sm font-bold text-gray-700 transition-all duration-300 hover:-translate-y-1 hover:text-[#F97316] hover:shadow-lg"
             >
               <FileText size={16} />
-              Terms & Conditions
-            </Link>
+              {t("cookie_policy_173f5f9f26")}</Link>
           </div>
         </div>
       </section>

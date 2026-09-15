@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -14,46 +15,47 @@ import {
   UsersRound,
 } from "lucide-react";
 
-export default function CareerGuidePage() {
+export default async function CareerGuidePage() {
+  const t = await getTranslations("publicPages");
   const guides = [
     {
       icon: ChefHat,
-      title: "Chef Career Path",
-      desc: "Understand how to grow from commis chef to executive chef with the right skills and experience.",
+      title: t("career_guide_f56b55b782"),
+      desc: t("career_guide_341882e148"),
     },
     {
       icon: ClipboardCheck,
-      title: "Resume Preparation",
-      desc: "Create a clean hospitality resume that highlights kitchen skills, work experience and achievements.",
+      title: t("career_guide_2042fd2aef"),
+      desc: t("career_guide_033ad43038"),
     },
     {
       icon: UsersRound,
-      title: "Interview Preparation",
-      desc: "Prepare for common hotel, restaurant and cloud kitchen interview questions.",
+      title: t("career_guide_f34528e9fd"),
+      desc: t("career_guide_9219177c25"),
     },
     {
       icon: TrendingUp,
-      title: "Salary Growth",
-      desc: "Learn how skills, cuisine knowledge, city and experience affect your hospitality salary.",
+      title: t("career_guide_ede3d1c130"),
+      desc: t("career_guide_8735b72519"),
     },
   ];
 
   const steps = [
-    ["01", "Choose your role", "Select chef, cook, baker, steward, service staff, housekeeping or hotel operations based on your interest."],
-    ["02", "Build your profile", "Add skills, experience, preferred city, expected salary and availability."],
-    ["03", "Apply smartly", "Apply only to relevant jobs that match your experience, location and salary expectations."],
-    ["04", "Grow your career", "Keep improving your skills, communication, hygiene knowledge and team management."],
+    ["01", t("career_guide_6cda88bdf5"), t("career_guide_ad7e9c0a2c")],
+    ["02", t("career_guide_10404bd619"), t("career_guide_f47171405f")],
+    ["03", t("career_guide_b0c14c3d7f"), t("career_guide_6bed082110")],
+    ["04", t("career_guide_a7606d2c2c"), t("career_guide_35ad9f1293")],
   ];
 
   const categories = [
-    "Chef Jobs",
-    "Cook Jobs",
-    "Bakery Jobs",
-    "Hotel Jobs",
-    "Cafe Jobs",
-    "Restaurant Jobs",
-    "Cloud Kitchen Jobs",
-    "Housekeeping Jobs",
+    t("career_guide_8bf7d9132c"),
+    t("career_guide_de5bc9d39d"),
+    t("career_guide_51a28eb05d"),
+    t("career_guide_c4c93a6924"),
+    t("career_guide_f5937572d7"),
+    t("career_guide_378035a359"),
+    t("career_guide_2d9a2fae0f"),
+    t("career_guide_9f1970d24b"),
   ];
 
   return (
@@ -66,34 +68,29 @@ export default function CareerGuidePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={16} />
-              KitchenJobs Career Guide
-            </span>
+              {t("career_guide_a5395a373a")}</span>
 
             <h1 className="heading-font mt-6 text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-              Build a better career in{" "}
-              <span className="text-[#F97316]">hospitality.</span>
+              {t("career_guide_fc29c02886")}{" "}
+              <span className="text-[#F97316]">{t("career_guide_b7c037d5fc")}</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-7 text-gray-600 md:text-base">
-              Explore practical guidance for chefs, cooks, bakers, hotel staff
-              and restaurant professionals. Learn how to prepare your resume,
-              crack interviews and grow faster in the hospitality industry.
-            </p>
+              {t("career_guide_e4faa1c6f4")}</p>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/jobs"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
-                Browse Jobs <ArrowRight size={16} />
+                {t("career_guide_3be0e96e4d")}<ArrowRight size={16} />
               </Link>
 
               <Link
                 href="/blog"
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:text-[#F97316] hover:shadow-lg"
               >
-                Read Articles
-              </Link>
+                {t("career_guide_78e4bda83b")}</Link>
             </div>
           </div>
 
@@ -102,16 +99,15 @@ export default function CareerGuidePage() {
               <BookOpen className="text-[#F97316]" size={38} />
 
               <h2 className="heading-font mt-5 text-2xl font-extrabold">
-                Career checklist
-              </h2>
+                {t("career_guide_e03540b040")}</h2>
 
               <div className="mt-6 space-y-4">
                 {[
-                  "Create a professional profile",
-                  "Upload updated resume",
-                  "Add skill-based keywords",
-                  "Apply to relevant jobs",
-                  "Prepare for interviews",
+                  t("career_guide_e3e6352e7a"),
+                  t("career_guide_aaf255d033"),
+                  t("career_guide_2c36ca056e"),
+                  t("career_guide_dacfc043ed"),
+                  t("career_guide_23032fce0c"),
                 ].map((item) => (
                   <div
                     key={item}
@@ -132,10 +128,10 @@ export default function CareerGuidePage() {
       <section className="mx-auto max-w-6xl px-5 py-16 lg:px-8">
         <div className="grid gap-5 md:grid-cols-4">
           {[
-            ["Resume", "Practical guidance"],
-            ["Interview", "Preparation tips"],
-            ["Skills", "Role guidance"],
-            ["Anytime", "Online access"],
+            [t("career_guide_d640c7421d"), t("career_guide_9b8abb9dad")],
+            [t("career_guide_4effe44735"), t("career_guide_e68d0b8d98")],
+            [t("career_guide_66d0f523a3"), t("career_guide_b36c5ecae9")],
+            [t("career_guide_72b28d4cab"), t("career_guide_412e0f09fb")],
           ].map(([value, label]) => (
             <div
               key={label}
@@ -151,12 +147,10 @@ export default function CareerGuidePage() {
 
         <div className="mt-16">
           <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-            Career Topics
-          </span>
+            {t("career_guide_12dabf7481")}</span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-            Everything you need to grow professionally
-          </h2>
+            {t("career_guide_427a314046")}</h2>
 
           <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {guides.map((item) => {
@@ -190,17 +184,13 @@ export default function CareerGuidePage() {
           <div className="grid gap-10 md:grid-cols-[0.8fr_1.2fr] md:items-center">
             <div>
               <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
-                Step by Step
-              </span>
+                {t("career_guide_7ec4ac8af9")}</span>
 
               <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-                How to move forward in your career
-              </h2>
+                {t("career_guide_d6d5117d7c")}</h2>
 
               <p className="mt-4 text-sm leading-7 text-gray-600 md:text-base">
-                A clear career plan helps you apply better, prepare better and
-                grow faster in hospitality roles.
-              </p>
+                {t("career_guide_4bc5644575")}</p>
             </div>
 
             <div className="grid gap-5">
@@ -231,19 +221,17 @@ export default function CareerGuidePage() {
           <div className="flex flex-wrap items-end justify-between gap-5">
             <div>
               <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-                Popular Searches
-              </span>
+                {t("career_guide_0f178c0268")}</span>
 
               <h2 className="heading-font mt-5 text-3xl font-extrabold">
-                Explore hospitality career options
-              </h2>
+                {t("career_guide_a04d7badcf")}</h2>
             </div>
 
             <Link
               href="/jobs"
               className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-5 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              View Jobs <ArrowRight size={16} />
+              {t("career_guide_cf89bb5127")}<ArrowRight size={16} />
             </Link>
           </div>
 
@@ -273,28 +261,23 @@ export default function CareerGuidePage() {
           <Target className="mx-auto text-white" size={38} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Ready to find your next hospitality role?
-          </h2>
+            {t("career_guide_a73ab0325b")}</h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Create your profile, improve your resume and apply to chef, cook,
-            bakery, hotel and restaurant jobs across India.
-          </p>
+            {t("career_guide_cf05f62287")}</p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/register"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
-              Create Account
-            </Link>
+              {t("career_guide_0dffe234b4")}</Link>
 
             <Link
               href="/jobs"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
-              Browse Jobs
-            </Link>
+              {t("career_guide_3be0e96e4d")}</Link>
           </div>
         </div>
       </section>

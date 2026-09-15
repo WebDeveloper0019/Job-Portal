@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import {
   ChefHat,
   BriefcaseBusiness,
@@ -15,39 +16,40 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
-export default function AboutUsPage() {
+export default async function AboutUsPage() {
+  const t = await getTranslations("publicPages");
   const stats = [
-    { icon: UsersRound, value: "Profiles", label: "Candidate tools" },
-    { icon: Building2, value: "Hiring", label: "Employer tools" },
-    { icon: BriefcaseBusiness, value: "Roles", label: "Hospitality focus" },
-    { icon: MapPin, value: "India", label: "Focused Hiring" },
+    { icon: UsersRound, value: t("about_535e52e4a2"), label: t("about_743e748999") },
+    { icon: Building2, value: t("about_4e414af41b"), label: t("about_dfce55275b") },
+    { icon: BriefcaseBusiness, value: t("about_c253370554"), label: t("about_7270e67cfe") },
+    { icon: MapPin, value: t("about_abd1492145"), label: t("about_669c863dd2") },
   ];
 
   const values = [
     {
       icon: ChefHat,
-      title: "Hospitality Focused",
-      desc: "Made specifically for chefs, cooks, bakers, hotel staff, restaurants, cafes and cloud kitchens.",
+      title: t("about_e4e3555bfc"),
+      desc: t("about_a7331b43bd"),
     },
     {
       icon: ShieldCheck,
-      title: "Trusted Opportunities",
-      desc: "We help candidates discover genuine openings from reliable hospitality employers.",
+      title: t("about_dfbb2a1666"),
+      desc: t("about_62916c5efd"),
     },
     {
       icon: Target,
-      title: "Simple Hiring",
-      desc: "Our goal is to make hiring faster, cleaner and easier for both candidates and employers.",
+      title: t("about_2802e69da6"),
+      desc: t("about_8318728d78"),
     },
   ];
 
   const categories = [
-    { icon: ChefHat, title: "Chef Jobs" },
-    { icon: Utensils, title: "Cook Jobs" },
-    { icon: CakeSlice, title: "Bakery Jobs" },
-    { icon: Hotel, title: "Hotel Jobs" },
-    { icon: Coffee, title: "Cafe Jobs" },
-    { icon: Building2, title: "Restaurant Jobs" },
+    { icon: ChefHat, title: t("about_8bf7d9132c") },
+    { icon: Utensils, title: t("about_de5bc9d39d") },
+    { icon: CakeSlice, title: t("about_51a28eb05d") },
+    { icon: Hotel, title: t("about_c4c93a6924") },
+    { icon: Coffee, title: t("about_f5937572d7") },
+    { icon: Building2, title: t("about_378035a359") },
   ];
 
   return (
@@ -61,37 +63,31 @@ export default function AboutUsPage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={14} />
-              About KitchenJobs.in
-            </span>
+              {t("about_a2e227735c")}</span>
             
             
             <h1 className="heading-font mt-6 text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-              India’s focused career platform for{" "}
+              {t("about_7220b8c7b7")}{" "}
               <span className="text-[#F97316]">
-                hospitality professionals.
-              </span>
+                {t("about_2fe86e40df")}</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-7 text-gray-600 md:text-base">
-              KitchenJobs.in connects chefs, cooks, bakers, hotel staff,
-              restaurant teams and hospitality employers through a clean,
-              modern and trusted hiring experience.
-            </p>
+              {t("about_04b99691f0")}</p>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/jobs"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
-                Browse Jobs <ArrowRight size={16} />
+                {t("about_3be0e96e4d")}<ArrowRight size={16} />
               </Link>
 
               <Link
                 href="/recruiter/jobs/new"
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:text-[#F97316] hover:shadow-lg"
               >
-                Post a Job
-              </Link>
+                {t("about_7b7729f15e")}</Link>
             </div>
           </div>
 
@@ -132,19 +128,13 @@ export default function AboutUsPage() {
       <section className="px-5 py-20 lg:px-8">
         <div className="mx-auto max-w-5xl rounded-[2rem] border border-orange-100 bg-gradient-to-br from-[#FFF7ED] to-white p-8 text-center shadow-[0_25px_70px_rgba(249,115,22,0.08)] md:p-12">
           <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#F97316] shadow-sm">
-            Our Vision
-          </span>
+            {t("about_cd4903482c")}</span>
 
           <h2 className="heading-font mx-auto mt-6 max-w-3xl text-3xl font-extrabold tracking-tight md:text-4xl">
-            A better hiring experience for the people who run kitchens, hotels
-            and restaurants.
-          </h2>
+            {t("about_dad5aa19f2")}</h2>
 
           <p className="mx-auto mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
-            Hospitality hiring needs speed, trust and skill-based matching.
-            KitchenJobs is designed to make this process simple for candidates
-            and employers without unnecessary clutter.
-          </p>
+            {t("about_0ff6cb17b2")}</p>
         </div>
       </section>
 
@@ -153,12 +143,10 @@ export default function AboutUsPage() {
         <div className="mx-auto max-w-6xl px-5 lg:px-8">
           <div className="max-w-2xl">
             <span className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-[#F97316] shadow-sm">
-              What We Do
-            </span>
+              {t("about_97f1f68356")}</span>
 
             <h2 className="heading-font mt-5 text-3xl font-extrabold tracking-tight md:text-4xl">
-              We bring hospitality jobs and talent into one simple platform.
-            </h2>
+              {t("about_873b0f95cd")}</h2>
           </div>
 
           <div className="mt-10 grid gap-5 md:grid-cols-3">
@@ -192,12 +180,10 @@ export default function AboutUsPage() {
       <section className="mx-auto max-w-6xl px-5 py-20 lg:px-8">
         <div className="text-center">
           <span className="rounded-full bg-orange-50 px-4 py-2 text-xs font-semibold text-[#F97316]">
-            Industries We Serve
-          </span>
+            {t("about_9a04f9f5fd")}</span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold tracking-tight md:text-4xl">
-            Built only for hospitality careers
-          </h2>
+            {t("about_2dcbee139f")}</h2>
         </div>
 
         <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -227,27 +213,18 @@ export default function AboutUsPage() {
             <Target className="text-[#F97316]" size={36} />
 
             <h2 className="heading-font mt-6 text-3xl font-extrabold">
-              Our Mission
-            </h2>
+              {t("about_15071e06f8")}</h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-300">
-              To help hospitality professionals find the right opportunity
-              faster and help employers hire reliable talent without complicated
-              hiring tools.
-            </p>
+              {t("about_05095502c9")}</p>
           </div>
 
           <div className="rounded-[2rem] border border-orange-100 bg-gradient-to-br from-[#FFF7ED] to-white p-8 shadow-[0_20px_60px_rgba(249,115,22,0.08)] transition-all duration-300 hover:-translate-y-2 hover:shadow-[0_30px_80px_rgba(249,115,22,0.14)]">
             <h2 className="heading-font text-3xl font-extrabold">
-              Why KitchenJobs exists
-            </h2>
+              {t("about_12907a3e63")}</h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-600">
-              Chefs, cooks, bakers, service staff and hotel professionals need a
-              platform made for their industry. KitchenJobs is not a general job
-              board. It is focused on hospitality careers, practical hiring and
-              real growth.
-            </p>
+              {t("about_62e90d4687")}</p>
           </div>
         </div>
       </section>
@@ -256,19 +233,17 @@ export default function AboutUsPage() {
       <section className="mx-auto max-w-6xl px-5 py-20 lg:px-8">
         <div className="text-center">
           <span className="rounded-full bg-orange-50 px-4 py-2 text-xs font-semibold text-[#F97316]">
-            Our Journey
-          </span>
+            {t("about_a8e2100913")}</span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold tracking-tight md:text-4xl">
-            Built step by step for hospitality hiring
-          </h2>
+            {t("about_5aa8ceec05")}</h2>
         </div>
 
         <div className="mt-12 grid gap-5 md:grid-cols-3">
           {[
-            ["2026", "KitchenJobs Started"],
-            ["Phase 1", "Candidate Platform"],
-            ["Phase 2", "Employer Hiring Tools"],
+            ["2026", t("about_a5e09a8e1a")],
+            [t("about_e20821b54c"), t("about_07c23970f7")],
+            [t("about_c33607debd"), t("about_b6ddbd1f3c")],
           ].map(([year, title]) => (
             <div
               key={title}
@@ -298,32 +273,26 @@ export default function AboutUsPage() {
       <section className="px-5 pb-20">
         <div className="mx-auto max-w-5xl rounded-[2rem] bg-gradient-to-r from-orange-500 via-orange-500 to-orange-600 px-6 py-14 text-center text-white shadow-[0_30px_90px_rgba(249,115,22,0.28)] transition-all duration-300 hover:scale-[1.01]">
           <span className="rounded-full bg-white/20 px-4 py-2 text-xs font-semibold">
-            Join KitchenJobs
-          </span>
+            {t("about_abf258c2a3")}</span>
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Ready to grow your hospitality career?
-          </h2>
+            {t("about_4962f57e34")}</h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Whether you are searching for your next role or hiring trusted
-            hospitality talent, KitchenJobs is made for you.
-          </p>
+            {t("about_89044dfd54")}</p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/jobs"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
-              Find Jobs
-            </Link>
+              {t("about_545d4c22f7")}</Link>
 
             <Link
               href="/register"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
-              Create Account
-            </Link>
+              {t("about_0dffe234b4")}</Link>
           </div>
         </div>
       </section>

@@ -9,14 +9,14 @@ import { readApiJson } from "@/lib/apiErrors";
 import { useLanguage } from "@/i18n/useLanguage";
 
 export default function TopHiringCompanies() {
-  const { localeHref, t } = useLanguage();
+  const { language, localeHref, t } = useLanguage();
   const [companies, setCompanies] = useState([]);
 
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const response = await apiFetch("/companies?activelyHiring=true&limit=6");
+        const response = await apiFetch(`/companies?activelyHiring=true&limit=6&language=${encodeURIComponent(language)}`);
         const result = await readApiJson(response, t("companiesLoadError"));
         if (active) setCompanies((result.data?.companies || []).map((company) => {
           const activeJobs = Number(company.metrics?.activeJobsCount || 0);
@@ -41,7 +41,7 @@ export default function TopHiringCompanies() {
       }
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [t]);
+  }, [language, t]);
 
   return (
     <section className="kj-section-soft">

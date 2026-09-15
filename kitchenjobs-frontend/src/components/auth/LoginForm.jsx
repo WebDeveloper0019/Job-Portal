@@ -326,7 +326,7 @@ const LoginForm = ({ callbackUrl = "", intent = "", notice = "" }) => {
                   setLoginError("");
                 }}
                 autoFocus
-                ariaLabel="Login OTP"
+                ariaLabel={t("loginOtp")}
               />
               {formErrors.otp && (
                 <p className="mt-1 text-xs text-red-500">{formErrors.otp}</p>

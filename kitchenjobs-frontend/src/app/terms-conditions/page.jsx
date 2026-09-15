@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 ﻿import {
   ShieldCheck,
   FileText,
@@ -8,27 +9,28 @@
   Mail,
 } from "lucide-react";
 
-export default function TermsConditions() {
+export default async function TermsConditions() {
+  const t = await getTranslations("publicPages");
   const highlights = [
     {
       icon: UserCheck,
-      title: "User Eligibility",
-      text: "Users must be at least 18 years old and legally capable of entering into agreements.",
+      title: t("terms_conditions_b7b1645426"),
+      text: t("terms_conditions_19ff478f8d"),
     },
     {
       icon: BriefcaseBusiness,
-      title: "Platform Usage",
-      text: "KitchenJobs.in serves as a platform connecting hospitality employers and job seekers.",
+      title: t("terms_conditions_e70f232b47"),
+      text: t("terms_conditions_624f694eca"),
     },
     {
       icon: Lock,
-      title: "Account Security",
-      text: "Users are responsible for maintaining the confidentiality of their account credentials.",
+      title: t("terms_conditions_26d8b6785d"),
+      text: t("terms_conditions_bae1559bee"),
     },
     {
       icon: ShieldCheck,
-      title: "Policy Compliance",
-      text: "All users must comply with platform policies and applicable laws while using our services.",
+      title: t("terms_conditions_2fbb942202"),
+      text: t("terms_conditions_9df9ac6038"),
     },
   ];
 
@@ -42,18 +44,13 @@ export default function TermsConditions() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
             <ShieldCheck size={16} />
-            Terms & Conditions
-          </span>
+            {t("terms_conditions_173f5f9f26")}</span>
 
           <h1 className="heading-font mt-6 text-4xl font-extrabold tracking-tight md:text-5xl">
-            Terms & Conditions
-          </h1>
+            {t("terms_conditions_173f5f9f26")}</h1>
 
           <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
-            These Terms & Conditions govern your access to and use of
-            KitchenJobs.in. By using our platform, you agree to follow the
-            rules, responsibilities and policies outlined below.
-          </p>
+            {t("terms_conditions_32091d170c")}</p>
         </div>
       </section>
 
@@ -63,15 +60,10 @@ export default function TermsConditions() {
           {/* Intro */}
           <div className="space-y-6 text-sm leading-8 text-gray-600 md:text-base">
             <p>
-              Welcome to KitchenJobs.in. By accessing or using our website,
-              services and platform, you agree to comply with these Terms &
-              Conditions. Please read them carefully before using our services.
-            </p>
+              {t("terms_conditions_a32c745430")}</p>
 
             <p>
-              These terms apply to all users including candidates, employers,
-              recruiters and visitors who access or use the platform.
-            </p>
+              {t("terms_conditions_a07eb998c4")}</p>
           </div>
 
           {/* Highlight Cards */}
@@ -104,40 +96,40 @@ export default function TermsConditions() {
           <div className="mt-10 space-y-8">
             {[
               [
-                "Eligibility",
-                "Users must be at least 18 years old and legally capable of entering into binding agreements. By registering on KitchenJobs.in, you confirm that the information provided by you is accurate and complete.",
+                t("terms_conditions_dfa9dfa5ca"),
+                t("terms_conditions_8b8b698766"),
               ],
               [
-                "User Accounts",
-                "You are responsible for maintaining the confidentiality of your account credentials. Any activity performed through your account shall be considered your responsibility.",
+                t("terms_conditions_067b2320ae"),
+                t("terms_conditions_1bef89aafd"),
               ],
               [
-                "Job Applications",
-                "Candidates may apply to jobs posted on the platform. KitchenJobs.in does not guarantee interviews, employment opportunities or job offers.",
+                t("terms_conditions_b449291481"),
+                t("terms_conditions_c52e6bd1d1"),
               ],
               [
-                "Employer Responsibilities",
-                "Employers must post genuine job opportunities and provide accurate company information. Fraudulent, misleading or discriminatory job postings are strictly prohibited.",
+                t("terms_conditions_9e4371d515"),
+                t("terms_conditions_c7f269d019"),
               ],
               [
-                "Prohibited Activities",
-                "Users may not misuse the platform, upload harmful content, distribute spam, violate laws, attempt unauthorized access or interfere with website operations.",
+                t("terms_conditions_52cf86603a"),
+                t("terms_conditions_28bc394b8b"),
               ],
               [
-                "Intellectual Property",
-                "All content, branding, logos, designs, graphics and software available on KitchenJobs.in remain the property of KitchenJobs.in and may not be copied without permission.",
+                t("terms_conditions_0ceef38a02"),
+                t("terms_conditions_32bf746468"),
               ],
               [
-                "Limitation of Liability",
-                "KitchenJobs.in acts solely as a platform connecting candidates and employers. We are not responsible for employment decisions, salary disputes or actions taken by third parties.",
+                t("terms_conditions_4cda35a235"),
+                t("terms_conditions_aaa6e06af2"),
               ],
               [
-                "Account Suspension",
-                "We reserve the right to suspend or terminate accounts that violate these Terms & Conditions or engage in activities harmful to the platform.",
+                t("terms_conditions_4d782a5dd7"),
+                t("terms_conditions_259a8a81d1"),
               ],
               [
-                "Changes to Terms",
-                "KitchenJobs.in may modify these Terms & Conditions at any time. Continued use of the platform after changes are published constitutes acceptance of the revised terms.",
+                t("terms_conditions_5183b98246"),
+                t("terms_conditions_70e6b722c6"),
               ],
             ].map(([title, text]) => (
               <div
@@ -165,14 +157,10 @@ export default function TermsConditions() {
 
               <div>
                 <h3 className="heading-font text-lg font-bold">
-                  Important Notice
-                </h3>
+                  {t("terms_conditions_03d3ba93c6")}</h3>
 
                 <p className="mt-2 text-sm leading-7 text-gray-600">
-                  Violation of these Terms & Conditions may result in account
-                  suspension, removal of content, restriction of access or
-                  permanent termination from the platform.
-                </p>
+                  {t("terms_conditions_008579c74d")}</p>
               </div>
             </div>
           </div>
@@ -186,25 +174,21 @@ export default function TermsConditions() {
 
               <div>
                 <h2 className="heading-font text-xl font-bold text-[#111827]">
-                  Operator & Business Details
-                </h2>
+                  {t("terms_conditions_a3ee03fd64")}</h2>
 
                 <div className="mt-3 space-y-2 text-sm leading-7 text-gray-600">
                   <p>
-                    KitchenJobs.in is operated by{" "}
+                    {t("terms_conditions_ad175bb7e5")}{" "}
                     <span className="font-semibold text-gray-800">
-                      BRAND COEUS c/o Rajeev Goyal
-                    </span>
+                      {t("terms_conditions_4305c6eb34")}</span>
                     .
                   </p>
                   <p>
-                    Registered address: 199-A East Azad Nagar, Street No-10, Delhi 110051, India.
-                  </p>
+                    {t("terms_conditions_fdd7cd55e6")}</p>
                   <p>
-                    GST:{" "}
+                    {t("terms_conditions_f0101a075b")}{" "}
                     <span className="font-semibold text-gray-800">
-                      07AKJPG8100A3ZQ
-                    </span>
+                      {t("terms_conditions_01d3d65519")}</span>
                   </p>
                 </div>
               </div>
@@ -216,20 +200,16 @@ export default function TermsConditions() {
             <Mail className="text-[#F97316]" size={32} />
 
             <h2 className="heading-font mt-5 text-2xl font-extrabold">
-              Contact Us
-            </h2>
+              {t("terms_conditions_98b67063cf")}</h2>
 
             <p className="mt-3 text-sm leading-7 text-gray-300">
-              If you have any questions regarding these Terms & Conditions,
-              please contact our support team.
-            </p>
+              {t("terms_conditions_1321ab556b")}</p>
 
             <a
               href="mailto:support@kitchenjobs.in"
               className="mt-5 inline-flex rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              support@kitchenjobs.in
-            </a>
+              {t("terms_conditions_4e1e1e7616")}</a>
           </div>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -14,70 +15,71 @@ import {
   UsersRound,
 } from "lucide-react";
 
-export default function RecruiterFAQsPage() {
+export default async function RecruiterFAQsPage() {
+  const t = await getTranslations("publicPages");
   const faqs = [
     {
-      question: "How can I post a job on KitchenJobs.in?",
+      question: t("recruiter_faqs_8c6b8b0e41"),
       answer:
-        "You can create a recruiter account, complete your company details and post jobs with role, salary, location, shift timing, experience and required skills.",
+        t("recruiter_faqs_328bc359b5"),
     },
     {
-      question: "What type of hiring is KitchenJobs built for?",
+      question: t("recruiter_faqs_57920319f1"),
       answer:
-        "KitchenJobs is focused on kitchen-related work at every level, including chefs, cooks, bakers, supervisors, food preparation, packing, helpers and cleaners.",
+        t("recruiter_faqs_d8b11701c1"),
     },
     {
-      question: "Can I search candidate profiles?",
+      question: t("recruiter_faqs_f6f8ab74b1"),
       answer:
-        "Candidate search will be available based on your recruiter plan. You can filter candidates by role, city, skills, experience and salary expectation.",
+        t("recruiter_faqs_b016b76ad8"),
     },
     {
-      question: "How does company verification work?",
+      question: t("recruiter_faqs_428e4d4087"),
       answer:
-        "Recruiters may need to provide basic company details and documents. Verification helps candidates trust your job postings and employer profile.",
+        t("recruiter_faqs_4467c7c144"),
     },
     {
-      question: "Can I manage applications from dashboard?",
+      question: t("recruiter_faqs_df634d8462"),
       answer:
-        "Yes. Recruiters can view applicants, shortlist candidates, update application status and manage hiring activity from the recruiter dashboard.",
+        t("recruiter_faqs_5b28182f8d"),
     },
     {
-      question: "Are job posts reviewed before publishing?",
+      question: t("recruiter_faqs_0812abb3b3"),
       answer:
-        "Some job posts may be reviewed to ensure they are genuine, clear and suitable for the hospitality industry.",
+        t("recruiter_faqs_d28794af1b"),
     },
     {
-      question: "Can I hire for multiple locations?",
+      question: t("recruiter_faqs_997abb2f1d"),
       answer:
-        "Yes. You can post jobs for different cities, branches, outlets, hotels, restaurants or cloud kitchen locations.",
+        t("recruiter_faqs_dd965e3c2f"),
     },
     {
-      question: "What kind of roles can I hire for?",
+      question: t("recruiter_faqs_98d34c9587"),
       answer:
-        "You can hire chefs, cooks, bakers, supervisors, production staff, local food makers, cutters, packing staff, kitchen helpers, cleaners and dishwashers.",
+        t("recruiter_faqs_ac344ca3fb"),
     },
   ];
 
   const categories = [
     {
       icon: BriefcaseBusiness,
-      title: "Job Posting",
-      desc: "Questions about posting, editing and managing job listings.",
+      title: t("recruiter_faqs_2f5ef937fa"),
+      desc: t("recruiter_faqs_7a73adef87"),
     },
     {
       icon: UsersRound,
-      title: "Candidate Search",
-      desc: "Learn how recruiters can find and shortlist candidates.",
+      title: t("recruiter_faqs_7bb05675a7"),
+      desc: t("recruiter_faqs_a8f2d4eeb9"),
     },
     {
       icon: ShieldCheck,
-      title: "Verification",
-      desc: "Company verification, document checks and trust signals.",
+      title: t("recruiter_faqs_7140f4f19d"),
+      desc: t("recruiter_faqs_d4339c4538"),
     },
     {
       icon: ClipboardCheck,
-      title: "Applications",
-      desc: "Manage applicants, shortlists and interview pipeline.",
+      title: t("recruiter_faqs_98e33b0f31"),
+      desc: t("recruiter_faqs_52447dfd2f"),
     },
   ];
 
@@ -91,34 +93,29 @@ export default function RecruiterFAQsPage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={16} />
-              Recruiter FAQs
-            </span>
+              {t("recruiter_faqs_381e78abb1")}</span>
 
             <h1 className="heading-font mt-6 text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-              Answers for hospitality{" "}
-              <span className="text-[#F97316]">recruiters.</span>
+              {t("recruiter_faqs_f66fb0d84e")}{" "}
+              <span className="text-[#F97316]">{t("recruiter_faqs_d84b7baf47")}</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-7 text-gray-600 md:text-base">
-              Find answers about job posting, candidate search, recruiter
-              verification, hiring plans, applications and employer dashboard
-              features on KitchenJobs.in.
-            </p>
+              {t("recruiter_faqs_2c7ad5c814")}</p>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/recruiter"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-semibold text-white shadow-[0_18px_45px_rgba(249,115,22,0.28)] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
-                Start Hiring <ArrowRight size={16} />
+                {t("recruiter_faqs_362f9728eb")}<ArrowRight size={16} />
               </Link>
 
               <Link
                 href="/contact"
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:border-orange-300 hover:text-[#F97316] hover:shadow-lg"
               >
-                Contact Support
-              </Link>
+                {t("recruiter_faqs_f8d47b82e2")}</Link>
             </div>
           </div>
 
@@ -127,16 +124,13 @@ export default function RecruiterFAQsPage() {
               <HelpCircle className="text-[#F97316]" size={42} />
 
               <h2 className="heading-font mt-6 text-2xl font-extrabold">
-                Hiring support made simple
-              </h2>
+                {t("recruiter_faqs_934560ad31")}</h2>
 
               <p className="mt-4 text-sm leading-7 text-gray-300">
-                Get clarity on how KitchenJobs helps hotels, restaurants, cafes
-                and cloud kitchens hire faster with focused hospitality tools.
-              </p>
+                {t("recruiter_faqs_d9c54c2f02")}</p>
 
               <div className="mt-6 space-y-3">
-                {["Post jobs", "Shortlist candidates", "Verify company"].map(
+                {[t("recruiter_faqs_f511963855"), t("recruiter_faqs_f7349a3e26"), t("recruiter_faqs_32ec04aa71")].map(
                   (item) => (
                     <div
                       key={item}
@@ -183,12 +177,10 @@ export default function RecruiterFAQsPage() {
       <section className="mx-auto max-w-5xl px-5 pb-16 lg:px-8">
         <div className="text-center">
           <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-            Common Questions
-          </span>
+            {t("recruiter_faqs_dfbe4d437b")}</span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-            Frequently asked questions
-          </h2>
+            {t("recruiter_faqs_e956a9404b")}</h2>
         </div>
 
         <div className="mt-10 space-y-4">
@@ -222,19 +214,16 @@ export default function RecruiterFAQsPage() {
             <Building2 className="text-[#F97316]" size={38} />
 
             <h2 className="heading-font mt-6 text-3xl font-extrabold">
-              Need help with hiring?
-            </h2>
+              {t("recruiter_faqs_7df1ac5fcd")}</h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-300">
-              Our team can help you understand job posting, employer plans,
-              candidate search and dashboard features.
-            </p>
+              {t("recruiter_faqs_34daaa54f8")}</p>
 
             <Link
               href="/contact"
               className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              Contact Support <ArrowRight size={16} />
+              {t("recruiter_faqs_f8d47b82e2")}<ArrowRight size={16} />
             </Link>
           </div>
 
@@ -242,19 +231,16 @@ export default function RecruiterFAQsPage() {
             <MessageCircle className="text-[#F97316]" size={38} />
 
             <h2 className="heading-font mt-6 text-3xl font-extrabold">
-              Want to speak with sales?
-            </h2>
+              {t("recruiter_faqs_095ad1a2a0")}</h2>
 
             <p className="mt-4 text-sm leading-7 text-gray-600">
-              For bulk hiring, enterprise plans or multiple-location hiring,
-              you can connect with our recruiter support team.
-            </p>
+              {t("recruiter_faqs_a4dad2b019")}</p>
 
             <Link
               href="/hiring-solutions"
               className="mt-7 inline-flex items-center gap-2 rounded-full border border-orange-200 bg-orange-50 px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:bg-orange-100"
             >
-              View Hiring Solutions <ArrowRight size={16} />
+              {t("recruiter_faqs_1fa959731e")}<ArrowRight size={16} />
             </Link>
           </div>
         </div>
@@ -265,28 +251,23 @@ export default function RecruiterFAQsPage() {
           <Target className="mx-auto text-white" size={38} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Ready to hire hospitality talent?
-          </h2>
+            {t("recruiter_faqs_61e3c3557c")}</h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Create your recruiter account, post jobs and start receiving
-            applications from hospitality candidates.
-          </p>
+            {t("recruiter_faqs_298c076b30")}</p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/recruiter"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
-              Start Hiring
-            </Link>
+              {t("recruiter_faqs_362f9728eb")}</Link>
 
             <Link
               href="/contact"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
-              Ask Question
-            </Link>
+              {t("recruiter_faqs_be6ac359e0")}</Link>
           </div>
         </div>
       </section>

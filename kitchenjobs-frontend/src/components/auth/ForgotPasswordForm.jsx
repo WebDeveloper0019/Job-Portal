@@ -3,15 +3,19 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { FcGoogle } from "react-icons/fc";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const phonePattern = /^[6-9]\d{9}$/;
 
 const ForgotPasswordForm = () => {
+  const t = useTranslations("ui");
+  const { localeHref } = useLanguage();
   const router = useRouter();
   const [phone, setPhone] = useState("");
   const [formError, setFormError] = useState("");
@@ -26,12 +30,12 @@ const ForgotPasswordForm = () => {
     const sanitizedPhone = phone.replace(/\D/g, "").slice(-10);
 
     if (!sanitizedPhone) {
-      setFormError("Mobile number is required.");
+      setFormError(t("phoneRequired"));
       return;
     }
 
     if (!phonePattern.test(sanitizedPhone)) {
-      setFormError("Enter a valid 10-digit Indian mobile number.");
+      setFormError(t("phoneInvalid"));
       return;
     }
 
@@ -45,12 +49,12 @@ const ForgotPasswordForm = () => {
         body: JSON.stringify({ phone: sanitizedPhone }),
       });
 
-      await readApiJson(response, "We could not send reset OTP. Please try again.");
-      setStatusMessage("Reset OTP sent. Opening password reset page...");
-      router.push(`/reset-password?phone=${encodeURIComponent(sanitizedPhone)}`);
+      await readApiJson(response, t("resetOtpSendFailure"));
+      setStatusMessage(t("resetOtpSentOpening"));
+      router.push(localeHref(`/reset-password?phone=${encodeURIComponent(sanitizedPhone)}`));
     } catch (error) {
       setFormError(
-        getFriendlyErrorMessage(error, "We could not send reset OTP. Please try again.")
+        getFriendlyErrorMessage(error, t("resetOtpSendFailure"))
       );
     } finally {
       setIsSubmitting(false);
@@ -90,11 +94,11 @@ const ForgotPasswordForm = () => {
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">
-            Forgot password?
+            {t("forgotPassword")}
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Enter your registered mobile number and we&apos;ll send a reset OTP.
+            {t("forgotPasswordHelp")}
           </p>
         </div>
 
@@ -104,7 +108,7 @@ const ForgotPasswordForm = () => {
               htmlFor="phone"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Mobile Number
+              {t("mobileNumber")}
             </label>
 
             <input
@@ -117,7 +121,7 @@ const ForgotPasswordForm = () => {
                 setFormError("");
                 setStatusMessage("");
               }}
-              placeholder="Enter your registered mobile number"
+              placeholder={t("registeredMobilePlaceholder")}
               className={inputClass}
               inputMode="numeric"
               maxLength={10}
@@ -138,13 +142,13 @@ const ForgotPasswordForm = () => {
             disabled={isSubmitting}
             className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
           >
-            {isSubmitting ? "Sending OTP..." : "Send Reset OTP"}
+            {isSubmitting ? t("sendingOtp") : t("sendResetOtp")}
           </button>
         </form>
 
         <div className="my-5 flex items-center gap-3">
           <div className="h-px flex-1 bg-orange-100" />
-          <span className="text-xs font-medium text-gray-400">OR</span>
+          <span className="text-xs font-medium text-gray-400">{t("or")}</span>
           <div className="h-px flex-1 bg-orange-100" />
         </div>
 
@@ -155,7 +159,7 @@ const ForgotPasswordForm = () => {
           className="flex h-12 w-full items-center justify-center gap-3 rounded-xl border border-orange-100 bg-white text-sm font-semibold text-gray-700 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-orange-200 hover:bg-[#FFFCFA] hover:shadow-md active:scale-[0.98]"
         >
           <FcGoogle size={22} />
-          {isGoogleLoading ? "Connecting..." : "Continue with Google"}
+          {isGoogleLoading ? t("connecting") : t("continueGoogle")}
         </button>
 
         {googleError && (
@@ -165,12 +169,12 @@ const ForgotPasswordForm = () => {
         )}
 
         <p className="mt-6 text-center text-sm text-gray-600">
-          Remember your password?
+          {t("rememberPassword")}
           <Link
-            href="/login"
+            href={localeHref("/login")}
             className="ml-1 font-semibold text-[#F97316] transition hover:text-orange-600 hover:underline"
           >
-            Login
+            {t("login")}
           </Link>
         </p>
       </div>

@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useLanguage } from "@/i18n/useLanguage";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -7,42 +10,25 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 
-const candidateSteps = [
-  {
-    icon: UserRoundCheck,
-    title: "Create a focused profile",
-    description:
-      "Add your hospitality experience, skills, preferred location and role interests.",
-  },
-  {
-    icon: Search,
-    title: "Find relevant openings",
-    description:
-      "Use role, location and job-type filters to narrow the published listings.",
-  },
-  {
-    icon: FileText,
-    title: "Apply and track progress",
-    description:
-      "Submit applications and follow their status from your candidate dashboard.",
-  },
-];
-
 export default function PlatformGuidePage() {
+  const { t, localeHref } = useLanguage();
+  const candidateSteps = [
+    {icon: UserRoundCheck, title: t("guideFocusedProfile"), description: t("guideFocusedProfileText")},
+    {icon: Search, title: t("guideRelevantOpenings"), description: t("guideRelevantOpeningsText")},
+    {icon: FileText, title: t("guideTrackProgress"), description: t("guideTrackProgressText")},
+  ];
   return (
     <main className="min-h-screen bg-[#FFFBF7] text-slate-950">
       <section className="border-b border-orange-100 bg-[#FFF7ED]">
         <div className="mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <p className="text-sm font-black uppercase tracking-[0.22em] text-orange-600">
-            Platform guide
+            {t("platformGuide")}
           </p>
           <h1 className="mt-5 max-w-3xl text-4xl font-black tracking-tight md:text-5xl">
-            How KitchenJobs supports hospitality hiring
+            {t("platformGuideTitle")}
           </h1>
           <p className="mt-5 max-w-2xl text-base leading-7 text-slate-600">
-            This page explains the available candidate and recruiter workflows.
-            Customer outcomes and testimonials will appear only after they can be
-            backed by verified production data and publication consent.
+            {t("platformGuideDescription")}
           </p>
         </div>
       </section>
@@ -64,22 +50,22 @@ export default function PlatformGuidePage() {
       <section className="mx-auto grid max-w-6xl gap-6 px-5 pb-20 md:grid-cols-2 lg:px-8">
         <div className="rounded-3xl bg-slate-950 p-8 text-white">
           <Search className="text-orange-400" size={30} />
-          <h2 className="mt-5 text-2xl font-black">For candidates</h2>
+          <h2 className="mt-5 text-2xl font-black">{t("forCandidates")}</h2>
           <p className="mt-3 text-sm leading-7 text-slate-300">
-            Browse published roles, maintain your profile, save jobs and track applications.
+            {t("platformCandidatesText")}
           </p>
-          <Link href="/jobs" className="mt-6 inline-flex items-center gap-2 font-black text-orange-400">
-            Browse jobs <ArrowRight size={16} />
+          <Link href={localeHref("/jobs")} className="mt-6 inline-flex items-center gap-2 font-black text-orange-400">
+            {t("browseJobs")} <ArrowRight size={16} />
           </Link>
         </div>
         <div className="rounded-3xl border border-orange-100 bg-white p-8">
           <BriefcaseBusiness className="text-orange-600" size={30} />
-          <h2 className="mt-5 text-2xl font-black">For employers</h2>
+          <h2 className="mt-5 text-2xl font-black">{t("forEmployers")}</h2>
           <p className="mt-3 text-sm leading-7 text-slate-600">
-            Publish jobs, review applications, manage hiring stages and schedule interviews.
+            {t("platformEmployersText")}
           </p>
           <Link href="/recruiter" className="mt-6 inline-flex items-center gap-2 font-black text-orange-600">
-            Explore recruiter tools <ArrowRight size={16} />
+            {t("exploreRecruiterTools")} <ArrowRight size={16} />
           </Link>
         </div>
       </section>

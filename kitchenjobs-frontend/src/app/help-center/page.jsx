@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -19,76 +20,77 @@ import {
   WalletCards,
 } from "lucide-react";
 
-export default function HelpCenterPage() {
+export default async function HelpCenterPage() {
+  const t = await getTranslations("publicPages");
   const categories = [
     {
       icon: UserCircle,
-      title: "Candidate Help",
-      desc: "Profile, resume, applications, saved jobs and account support.",
-      links: ["Create profile", "Upload resume", "Apply for jobs"],
+      title: t("help_center_181c3910ed"),
+      desc: t("help_center_4fdd92897d"),
+      links: [t("help_center_61d30d997d"), t("help_center_67df01e232"), t("help_center_e5b2f0da28")],
     },
     {
       icon: Building2,
-      title: "Recruiter Help",
-      desc: "Job posting, applicants, company verification and hiring dashboard.",
-      links: ["Post a job", "View applicants", "Verify company"],
+      title: t("help_center_3a714196e0"),
+      desc: t("help_center_90d6c16bbd"),
+      links: [t("help_center_e81247e0e2"), t("help_center_b6891071d6"), t("help_center_32ec04aa71")],
     },
     {
       icon: WalletCards,
-      title: "Plans & Payments",
-      desc: "Subscriptions, invoices, billing, upgrades and failed payments.",
-      links: ["Payment failed", "Download invoice", "Upgrade plan"],
+      title: t("help_center_8699bf1f24"),
+      desc: t("help_center_f90e75b7b8"),
+      links: [t("help_center_17aadc092f"), t("help_center_4f67fd09c3"), t("help_center_39b7ec1e84")],
     },
     {
       icon: Lock,
-      title: "Login & Security",
-      desc: "Password reset, OTP, email verification and account protection.",
-      links: ["Reset password", "OTP issue", "Secure account"],
+      title: t("help_center_8b26a8d1cd"),
+      desc: t("help_center_9438354552"),
+      links: [t("help_center_e0edfeb3a7"), t("help_center_47ef51eb46"), t("help_center_4b1d0adb11")],
     },
   ];
 
   const popularArticles = [
     [
-      "How do I create my candidate profile?",
-      "Register as a candidate, add personal details, work experience, skills, preferred city and upload your resume.",
+      t("help_center_288443230e"),
+      t("help_center_52f6d6f2d0"),
     ],
     [
-      "How do I apply for jobs?",
-      "Open any job listing, review the details and click apply. You can track your applications from your candidate dashboard.",
+      t("help_center_ceb4c8487b"),
+      t("help_center_6a6a52da66"),
     ],
     [
-      "How can recruiters post a job?",
-      "Recruiters can create an account, complete company details and post jobs from the recruiter dashboard.",
+      t("help_center_f097d078ae"),
+      t("help_center_95ffc2e64a"),
     ],
     [
-      "How does company verification work?",
-      "Recruiters may need to submit business details or documents to improve trust and visibility on the platform.",
+      t("help_center_428e4d4087"),
+      t("help_center_cb2e66d216"),
     ],
     [
-      "What should I do if payment fails?",
-      "Check your payment method and try again. If the amount is deducted, contact support with your transaction details.",
+      t("help_center_d34c5bdb22"),
+      t("help_center_10ab3eaefd"),
     ],
   ];
 
   const supportCards = [
     {
       icon: Mail,
-      title: "Email Support",
-      desc: "Send your issue to our support team and we will respond as soon as possible.",
+      title: t("help_center_79bed99f1f"),
+      desc: t("help_center_6ea287ee60"),
       action: "support@kitchenjobs.in",
       href: "mailto:support@kitchenjobs.in",
     },
     {
       icon: MessageCircle,
-      title: "Contact Form",
-      desc: "Use our contact page for account, recruiter, billing or general platform queries.",
+      title: t("help_center_5641d7b645"),
+      desc: t("help_center_30a1c9faf8"),
       action: "Open Contact Page",
       href: "/contact",
     },
     {
       icon: BriefcaseBusiness,
-      title: "Recruiter Support",
-      desc: "Need help with hiring plans, job posting or enterprise recruitment?",
+      title: t("help_center_01c61c8006"),
+      desc: t("help_center_d244c7d019"),
       action: "Contact Sales",
       href: "/contact-sales",
     },
@@ -104,18 +106,13 @@ export default function HelpCenterPage() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 text-center lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
             <Sparkles size={16} />
-            Help Center
-          </span>
+            {t("help_center_a78cebc442")}</span>
 
           <h1 className="heading-font mx-auto mt-6 max-w-4xl text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-            How can we help you today?
-          </h1>
+            {t("help_center_597e4efe88")}</h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-sm leading-7 text-gray-600 md:text-base">
-            Find quick answers about candidate profiles, job applications,
-            recruiter hiring, payments, login issues and KitchenJobs platform
-            support.
-          </p>
+            {t("help_center_be9667edac")}</p>
 
           <div className="mx-auto mt-9 max-w-3xl rounded-[2rem] border border-orange-100 bg-white p-4 shadow-[0_25px_70px_rgba(249,115,22,0.1)]">
             <div className="flex items-center gap-3 rounded-2xl bg-[#FFFBF7] px-4 py-4 text-left">
@@ -123,13 +120,12 @@ export default function HelpCenterPage() {
 
               <input
                 type="text"
-                placeholder="Search help articles, login issues, payments, job posting..."
+                placeholder={t("help_center_c3706c23f7")}
                 className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
               />
 
               <button className="hidden rounded-full bg-[#F97316] px-5 py-2.5 text-sm font-bold text-white transition-all duration-300 hover:bg-orange-600 md:inline-flex">
-                Search
-              </button>
+                {t("help_center_49c266baaa")}</button>
             </div>
           </div>
         </div>
@@ -140,19 +136,17 @@ export default function HelpCenterPage() {
         <div className="flex flex-wrap items-end justify-between gap-5">
           <div>
             <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-              Browse Topics
-            </span>
+              {t("help_center_58b290ad1b")}</span>
 
             <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-              Choose a help category
-            </h2>
+              {t("help_center_3b7126d885")}</h2>
           </div>
 
           <Link
             href="/contact"
             className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-5 py-3 text-sm font-bold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:text-[#F97316] hover:shadow-lg"
           >
-            Need Support <ArrowRight size={16} />
+            {t("help_center_39186f2593")}<ArrowRight size={16} />
           </Link>
         </div>
 
@@ -199,12 +193,10 @@ export default function HelpCenterPage() {
         <div className="mx-auto max-w-5xl px-5 lg:px-8">
           <div className="text-center">
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
-              Popular Articles
-            </span>
+              {t("help_center_c97df80066")}</span>
 
             <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-              Frequently searched help topics
-            </h2>
+              {t("help_center_12ce56b201")}</h2>
           </div>
 
           <div className="mt-10 space-y-4">
@@ -239,20 +231,20 @@ export default function HelpCenterPage() {
           {[
             {
               icon: ClipboardCheck,
-              title: "Candidate Resources",
-              desc: "Resume tips, interview tips and career guides for hospitality candidates.",
+              title: t("help_center_6dff7450d2"),
+              desc: t("help_center_b70c63f95a"),
               href: "/career-guide",
             },
             {
               icon: Building2,
-              title: "Employer Resources",
-              desc: "Hiring solutions, employer guide and recruiter FAQs for hospitality businesses.",
+              title: t("help_center_84a0956900"),
+              desc: t("help_center_ae89943f6c"),
               href: "/employer-guide",
             },
             {
               icon: ShieldCheck,
-              title: "Policies & Safety",
-              desc: "Read privacy policy, terms, cookies and platform safety information.",
+              title: t("help_center_14250d088a"),
+              desc: t("help_center_a70dc8acb8"),
               href: "/privacy-policy",
             },
           ].map((item) => {
@@ -275,7 +267,7 @@ export default function HelpCenterPage() {
                 </p>
 
                 <span className="mt-5 inline-flex items-center gap-2 text-sm font-bold text-[#F97316]">
-                  Explore <ArrowRight size={15} />
+                  {t("help_center_3b73900b8d")}<ArrowRight size={15} />
                 </span>
               </Link>
             );
@@ -288,12 +280,10 @@ export default function HelpCenterPage() {
         <div className="mx-auto max-w-6xl px-5 lg:px-8">
           <div className="text-center">
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
-              Contact Support
-            </span>
+              {t("help_center_f8d47b82e2")}</span>
 
             <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-              Still need help?
-            </h2>
+              {t("help_center_5ff7d19e75")}</h2>
           </div>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -335,29 +325,23 @@ export default function HelpCenterPage() {
           <Headphones className="mx-auto text-white" size={40} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            KitchenJobs support is here to help.
-          </h2>
+            {t("help_center_a8bc062785")}</h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Whether you are a candidate, recruiter or employer, our help center
-            is designed to guide you through common questions and platform
-            support.
-          </p>
+            {t("help_center_e2f1d6680b")}</p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/contact"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
-              Contact Support
-            </Link>
+              {t("help_center_f8d47b82e2")}</Link>
 
             <Link
               href="/recruiter-faqs"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
-              Recruiter FAQs
-            </Link>
+              {t("help_center_381e78abb1")}</Link>
           </div>
         </div>
       </section>

@@ -3,17 +3,21 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Eye, EyeOff } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
 import OtpBoxInput from "@/components/auth/OtpBoxInput";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const passwordPattern =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s]).{8,72}$/;
 const phonePattern = /^[6-9]\d{9}$/;
 
 const ResetPasswordForm = () => {
+  const t = useTranslations("ui");
+  const { localeHref } = useLanguage();
   const router = useRouter();
   const [formData, setFormData] = useState(() => ({
     phone:
@@ -53,24 +57,24 @@ const ResetPasswordForm = () => {
     const { password, confirmPassword } = formData;
 
     if (!phonePattern.test(phone)) {
-      errors.phone = "Enter a valid 10-digit Indian mobile number.";
+      errors.phone = t("phoneInvalid");
     }
 
     if (!/^\d{6}$/.test(otp)) {
-      errors.otp = "Enter the 6-digit OTP.";
+      errors.otp = t("otpSixDigits");
     }
 
     if (!password.trim()) {
-      errors.password = "New password is required.";
+      errors.password = t("newPasswordRequired");
     } else if (!passwordPattern.test(password)) {
       errors.password =
-        "Use 8-72 chars with uppercase, lowercase, number and special character.";
+        t("passwordRules");
     }
 
     if (!confirmPassword.trim()) {
-      errors.confirmPassword = "Confirm password is required.";
+      errors.confirmPassword = t("confirmPasswordRequired");
     } else if (password !== confirmPassword) {
-      errors.confirmPassword = "Passwords do not match.";
+      errors.confirmPassword = t("passwordsDoNotMatch");
     }
 
     setFormErrors(errors);
@@ -95,14 +99,14 @@ const ResetPasswordForm = () => {
         }),
       });
 
-      await readApiJson(response, "We could not reset your password. Please try again.");
-      setStatusMessage("Password reset successfully. Redirecting to login...");
-      window.setTimeout(() => router.push("/login"), 900);
+      await readApiJson(response, t("resetPasswordFailure"));
+      setStatusMessage(t("resetPasswordSuccess"));
+      window.setTimeout(() => router.push(localeHref("/login")), 900);
     } catch (error) {
       setSubmitError(
         getFriendlyErrorMessage(
           error,
-          "We could not reset your password. Please try again."
+          t("resetPasswordFailure")
         )
       );
     } finally {
@@ -113,7 +117,7 @@ const ResetPasswordForm = () => {
   const handleResendOtp = async () => {
     const phone = formData.phone.replace(/\D/g, "").slice(-10);
     if (!phonePattern.test(phone)) {
-      setFormErrors({ phone: "Enter a valid 10-digit Indian mobile number." });
+      setFormErrors({ phone: t("phoneInvalid") });
       return;
     }
 
@@ -127,11 +131,11 @@ const ResetPasswordForm = () => {
         body: JSON.stringify({ phone }),
       });
 
-      await readApiJson(response, "We could not resend OTP. Please try again.");
-      setStatusMessage("A fresh reset OTP has been sent.");
+      await readApiJson(response, t("resendOtpFailure"));
+      setStatusMessage(t("freshOtpSent"));
     } catch (error) {
       setSubmitError(
-        getFriendlyErrorMessage(error, "We could not resend OTP. Please try again.")
+        getFriendlyErrorMessage(error, t("resendOtpFailure"))
       );
     } finally {
       setIsSubmitting(false);
@@ -171,11 +175,11 @@ const ResetPasswordForm = () => {
 
         <div className="mb-7 text-center">
           <h2 className="text-2xl font-bold tracking-tight text-[#1F2937] sm:text-3xl">
-            Reset password
+            {t("resetPassword")}
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            Enter the OTP sent to your phone and create a new password.
+            {t("resetPasswordHelp")}
           </p>
         </div>
 
@@ -185,7 +189,7 @@ const ResetPasswordForm = () => {
               htmlFor="phone"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Mobile Number
+              {t("mobileNumber")}
             </label>
             <input
               type="tel"
@@ -193,7 +197,7 @@ const ResetPasswordForm = () => {
               id="phone"
               value={formData.phone}
               onChange={handleChange}
-              placeholder="Enter registered mobile number"
+              placeholder={t("registeredMobilePlaceholder")}
               className={inputClass}
               inputMode="numeric"
               maxLength={10}
@@ -214,7 +218,7 @@ const ResetPasswordForm = () => {
                 disabled={isSubmitting}
                 className="text-xs font-semibold text-[#F97316] hover:underline"
               >
-                Resend OTP
+                {t("resendOtp")}
               </button>
             </div>
             <OtpBoxInput
@@ -225,7 +229,7 @@ const ResetPasswordForm = () => {
                 setSubmitError("");
                 setStatusMessage("");
               }}
-              ariaLabel="Password reset OTP"
+              ariaLabel={t("passwordResetOtp")}
             />
             {formErrors.otp && (
               <p className="mt-1 text-xs text-red-500">{formErrors.otp}</p>
@@ -237,7 +241,7 @@ const ResetPasswordForm = () => {
               htmlFor="password"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              New Password
+              {t("newPassword")}
             </label>
 
             <div className="relative">
@@ -247,14 +251,14 @@ const ResetPasswordForm = () => {
                 id="password"
                 value={formData.password}
                 onChange={handleChange}
-                placeholder="Enter new password"
+                placeholder={t("enterNewPassword")}
                 className={`${inputClass} pr-12`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((value) => !value)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
-                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-label={showPassword ? t("hidePassword") : t("showPassword")}
               >
                 {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
@@ -272,7 +276,7 @@ const ResetPasswordForm = () => {
               htmlFor="confirmPassword"
               className="mb-1.5 block text-sm font-medium text-gray-700"
             >
-              Confirm Password
+              {t("confirmPassword")}
             </label>
 
             <div className="relative">
@@ -282,7 +286,7 @@ const ResetPasswordForm = () => {
                 id="confirmPassword"
                 value={formData.confirmPassword}
                 onChange={handleChange}
-                placeholder="Confirm new password"
+                placeholder={t("confirmNewPassword")}
                 className={`${inputClass} pr-12`}
               />
               <button
@@ -290,7 +294,7 @@ const ResetPasswordForm = () => {
                 onClick={() => setShowConfirmPassword((value) => !value)}
                 className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-[#F97316]"
                 aria-label={
-                  showConfirmPassword ? "Hide password" : "Show password"
+                  showConfirmPassword ? t("hidePassword") : t("showPassword")
                 }
               >
                 {showConfirmPassword ? (
@@ -324,17 +328,17 @@ const ResetPasswordForm = () => {
             disabled={isSubmitting}
             className="mt-2 h-12 w-full rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition-all duration-300 hover:-translate-y-0.5 hover:bg-orange-600 hover:shadow-xl hover:shadow-orange-300 active:scale-[0.98]"
           >
-            {isSubmitting ? "Resetting..." : "Reset Password"}
+            {isSubmitting ? t("resettingPassword") : t("resetPassword")}
           </button>
         </form>
 
         <p className="mt-6 text-center text-sm text-gray-600">
-          Remember your password?
+          {t("rememberPassword")}
           <Link
-            href="/login"
+            href={localeHref("/login")}
             className="ml-1 font-semibold text-[#F97316] transition hover:text-orange-600 hover:underline"
           >
-            Login
+            {t("login")}
           </Link>
         </p>
       </div>

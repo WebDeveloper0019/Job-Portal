@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { CheckCircle2, Loader2, MailCheck } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
@@ -9,6 +10,7 @@ import { updateAuthUser } from "@/redux/slices/authSlice";
 import OtpBoxInput from "./OtpBoxInput";
 
 export default function EmailVerificationControl({ email, isVerified, onVerified }) {
+  const t = useTranslations("ui");
   const dispatch = useAppDispatch();
   const [step, setStep] = useState("idle");
   const [otp, setOtp] = useState("");
@@ -16,47 +18,47 @@ export default function EmailVerificationControl({ email, isVerified, onVerified
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  if (isVerified) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600"><CheckCircle2 size={15} /> Verified</span>;
+  if (isVerified) return <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600"><CheckCircle2 size={15} /> {t("verified")}</span>;
 
   const sendCode = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
       const response = await apiFetch("/auth/email/send-otp", { method: "POST" });
-      const result = await readApiJson(response, "Unable to send verification code.");
+      const result = await readApiJson(response, t("emailCodeSendFailure"));
       if (result.data?.alreadyVerified) { dispatch(updateAuthUser(result.data.user)); onVerified?.(result.data.user); return; }
       setStep("otp");
-      setMessage(result.data?.testOtp ? `Code sent. Test code: ${result.data.testOtp}` : "Code sent to your email.");
-    } catch (requestError) { setError(requestError.message || "Unable to send verification code."); }
+      setMessage(result.data?.testOtp ? t("testCodeSent", { code: result.data.testOtp }) : t("emailVerificationCodeSent"));
+    } catch (requestError) { setError(requestError.message || t("emailCodeSendFailure")); }
     finally { setBusy(false); }
   };
 
   const verifyCode = async () => {
-    if (!/^\d{6}$/.test(otp)) { setError("Enter the complete 6-digit code."); return; }
+    if (!/^\d{6}$/.test(otp)) { setError(t("enterSixDigitCode")); return; }
     setBusy(true); setError("");
     try {
       const response = await apiFetch("/auth/email/verify-otp", { method: "POST", body: JSON.stringify({ otp }) });
-      const result = await readApiJson(response, "Unable to verify email.");
+      const result = await readApiJson(response, t("emailVerifyFailure"));
       dispatch(updateAuthUser(result.data.user));
       onVerified?.(result.data.user);
-      setMessage("Email verified successfully.");
-    } catch (requestError) { setError(requestError.message || "Unable to verify email."); }
+      setMessage(t("emailVerifiedSuccess"));
+    } catch (requestError) { setError(requestError.message || t("emailVerifyFailure")); }
     finally { setBusy(false); }
   };
 
   return (
     <div className="mt-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs text-amber-800"><MailCheck size={16} /><span><strong>Not verified</strong>{email ? ` · ${email}` : ""}</span></div>
-        {step === "idle" ? <button type="button" onClick={sendCode} disabled={busy} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F97316] px-3 text-xs font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={13} className="animate-spin" />}Verify email</button> : null}
+        <div className="flex items-center gap-2 text-xs text-amber-800"><MailCheck size={16} /><span><strong>{t("notVerified")}</strong>{email ? ` · ${email}` : ""}</span></div>
+        {step === "idle" ? <button type="button" onClick={sendCode} disabled={busy} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F97316] px-3 text-xs font-semibold text-white disabled:opacity-60">{busy && <Loader2 size={13} className="animate-spin" />}{t("verifyEmail")}</button> : null}
       </div>
-      {step === "idle" ? <p className="mt-1.5 text-[11px] leading-4 text-amber-700">Optional — verification improves your profile score and visibility.</p> : null}
+      {step === "idle" ? <p className="mt-1.5 text-[11px] leading-4 text-amber-700">{t("emailVerificationOptional")}</p> : null}
       {step === "otp" ? (
         <div className="mt-3 border-t border-amber-200 pt-3">
-          <p className="mb-2 text-xs text-gray-600">Enter the 6-digit code sent to your email.</p>
-          <OtpBoxInput value={otp} onChange={setOtp} ariaLabel="Email verification OTP" />
+          <p className="mb-2 text-xs text-gray-600">{t("emailCodeInstruction")}</p>
+          <OtpBoxInput value={otp} onChange={setOtp} ariaLabel={t("emailVerificationOtp")} />
           <div className="mt-3 flex items-center gap-2">
-            <button type="button" onClick={verifyCode} disabled={busy || otp.length !== 6} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F97316] px-4 text-xs font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={13} className="animate-spin" />}Confirm code</button>
-            <button type="button" onClick={sendCode} disabled={busy} className="h-9 px-2 text-xs font-semibold text-orange-600 disabled:opacity-50">Resend</button>
+            <button type="button" onClick={verifyCode} disabled={busy || otp.length !== 6} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F97316] px-4 text-xs font-semibold text-white disabled:opacity-50">{busy && <Loader2 size={13} className="animate-spin" />}{t("confirmCode")}</button>
+            <button type="button" onClick={sendCode} disabled={busy} className="h-9 px-2 text-xs font-semibold text-orange-600 disabled:opacity-50">{t("resend")}</button>
           </div>
         </div>
       ) : null}

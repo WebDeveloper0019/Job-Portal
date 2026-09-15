@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -16,67 +17,68 @@ import {
   XCircle,
 } from "lucide-react";
 
-export default function EmployerGuidePage() {
+export default async function EmployerGuidePage() {
+  const t = await getTranslations("publicPages");
   const challenges = [
     {
-      title: "High Staff Turnover",
-      desc: "Hospitality businesses often face frequent staff movement and replacement hiring.",
+      title: t("employer_guide_c0e5497cec"),
+      desc: t("employer_guide_c768e626ba"),
     },
     {
-      title: "Skill Verification",
-      desc: "Finding candidates with the right kitchen and operational skills can be difficult.",
+      title: t("employer_guide_09d9ff850a"),
+      desc: t("employer_guide_8a716c7ee4"),
     },
     {
-      title: "Urgent Hiring Needs",
-      desc: "Hotels and restaurants often need staff quickly to avoid operational disruptions.",
+      title: t("employer_guide_a8c58d380a"),
+      desc: t("employer_guide_0f2f541415"),
     },
     {
-      title: "Location Constraints",
-      desc: "Many employers require candidates from specific cities or nearby locations.",
+      title: t("employer_guide_1a2fd6f64e"),
+      desc: t("employer_guide_f4c8f71532"),
     },
   ];
 
   const hiringSteps = [
     [
       "01",
-      "Create detailed job posts",
-      "Include salary, shift timing, role responsibilities and growth opportunities.",
+      t("employer_guide_a74b931ebf"),
+      t("employer_guide_8d21b60059"),
     ],
     [
       "02",
-      "Screen relevant profiles",
-      "Review experience, skills, location preference and work history.",
+      t("employer_guide_35670316cd"),
+      t("employer_guide_dfc0dc612f"),
     ],
     [
       "03",
-      "Conduct structured interviews",
-      "Ask practical questions based on real hospitality responsibilities.",
+      t("employer_guide_3655dbaa76"),
+      t("employer_guide_2450ce53f0"),
     ],
     [
       "04",
-      "Hire and onboard quickly",
-      "Reduce vacancy time and improve employee retention.",
+      t("employer_guide_bb965d47b6"),
+      t("employer_guide_3d5a407f6f"),
     ],
   ];
 
   const mistakes = [
-    "Posting incomplete job descriptions",
-    "Not mentioning salary range",
-    "Slow candidate communication",
-    "Unclear interview process",
-    "Ignoring culture fit",
-    "Hiring without skill verification",
+    t("employer_guide_71842c5ff9"),
+    t("employer_guide_b3297a8cd9"),
+    t("employer_guide_0796cddd77"),
+    t("employer_guide_3783000201"),
+    t("employer_guide_eacc3ea1c2"),
+    t("employer_guide_e9ea287c71"),
   ];
 
   const checklist = [
-    "Clear job title",
-    "Accurate salary information",
-    "Role responsibilities",
-    "Shift details",
-    "Experience requirements",
-    "Location details",
-    "Interview process defined",
-    "Fast follow-up process",
+    t("employer_guide_f08047637d"),
+    t("employer_guide_902b713fe0"),
+    t("employer_guide_6f92af2def"),
+    t("employer_guide_5ece02ee46"),
+    t("employer_guide_2448de7b22"),
+    t("employer_guide_cafc668580"),
+    t("employer_guide_1a472a33e7"),
+    t("employer_guide_84bf26a735"),
   ];
 
   return (
@@ -90,35 +92,28 @@ export default function EmployerGuidePage() {
           <div>
             <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
               <Sparkles size={16} />
-              Employer Guide
-            </span>
+              {t("employer_guide_bded1eeeb7")}</span>
 
             <h1 className="heading-font mt-6 text-4xl font-extrabold leading-tight tracking-tight md:text-5xl">
-              A complete guide to hiring
-              <span className="text-[#F97316]"> hospitality talent.</span>
+              {t("employer_guide_9d90209dfb")}<span className="text-[#F97316]"> {t("employer_guide_1771b3724a")}</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-sm leading-7 text-gray-600 md:text-base">
-              Learn how hotels, restaurants, cafes, bakeries and cloud kitchens
-              can attract, evaluate and hire better hospitality professionals
-              while reducing hiring time and improving retention.
-            </p>
+              {t("employer_guide_c9e70673c2")}</p>
 
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/recruiter"
                 className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-semibold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
               >
-                Start Hiring
-                <ArrowRight size={16} />
+                {t("employer_guide_362f9728eb")}<ArrowRight size={16} />
               </Link>
 
               <Link
                 href="/hiring-solutions"
                 className="rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-semibold text-gray-800 transition-all duration-300 hover:-translate-y-1 hover:text-[#F97316]"
               >
-                Hiring Solutions
-              </Link>
+                {t("employer_guide_ec6e2ae285")}</Link>
             </div>
           </div>
 
@@ -126,17 +121,16 @@ export default function EmployerGuidePage() {
             <Building2 className="text-[#F97316]" size={42} />
 
             <h2 className="heading-font mt-6 text-2xl font-extrabold">
-              Built for hospitality employers
-            </h2>
+              {t("employer_guide_ebe379893a")}</h2>
 
             <div className="mt-6 space-y-3">
               {[
-                "Hotels",
-                "Restaurants",
-                "Cloud Kitchens",
-                "Cafes",
-                "Bakery Chains",
-                "Hospitality Groups",
+                t("employer_guide_9fb889ca7b"),
+                t("employer_guide_0beeae358e"),
+                t("employer_guide_8965fed1f0"),
+                t("employer_guide_ac4b608c47"),
+                t("employer_guide_8898bf3ef2"),
+                t("employer_guide_06b5298070"),
               ].map((item) => (
                 <div
                   key={item}
@@ -155,12 +149,10 @@ export default function EmployerGuidePage() {
       <section className="mx-auto max-w-6xl px-5 py-16 lg:px-8">
         <div>
           <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-            Hiring Challenges
-          </span>
+            {t("employer_guide_49acb61e60")}</span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-            Common hospitality recruitment problems
-          </h2>
+            {t("employer_guide_41c5063484")}</h2>
         </div>
 
         <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -188,12 +180,10 @@ export default function EmployerGuidePage() {
         <div className="mx-auto max-w-6xl px-5 lg:px-8">
           <div className="text-center">
             <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#F97316] shadow-sm">
-              Hiring Framework
-            </span>
+              {t("employer_guide_653af0d8e4")}</span>
 
             <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-              A simple hospitality hiring process
-            </h2>
+              {t("employer_guide_7ee4f0acda")}</h2>
           </div>
 
           <div className="mt-12 grid gap-6 md:grid-cols-4">
@@ -226,8 +216,7 @@ export default function EmployerGuidePage() {
             <ClipboardCheck className="text-[#F97316]" size={34} />
 
             <h2 className="heading-font mt-5 text-2xl font-extrabold">
-              Hiring checklist
-            </h2>
+              {t("employer_guide_88cb925527")}</h2>
 
             <div className="mt-6 space-y-3">
               {checklist.map((item) => (
@@ -246,8 +235,7 @@ export default function EmployerGuidePage() {
             <XCircle className="text-[#F97316]" size={34} />
 
             <h2 className="heading-font mt-5 text-2xl font-extrabold">
-              Hiring mistakes to avoid
-            </h2>
+              {t("employer_guide_f4bb2ff6b1")}</h2>
 
             <div className="mt-6 space-y-3">
               {mistakes.map((item) => (
@@ -271,17 +259,16 @@ export default function EmployerGuidePage() {
             <ShieldCheck className="text-[#F97316]" size={38} />
 
             <h2 className="heading-font mt-6 text-3xl font-extrabold">
-              Expert hiring tips
-            </h2>
+              {t("employer_guide_28fb607832")}</h2>
 
             <div className="mt-8 grid gap-5 md:grid-cols-3">
               {[
-                "Write detailed job descriptions.",
-                "Respond to applicants quickly.",
-                "Use structured interview questions.",
-                "Verify candidate experience.",
-                "Offer clear salary information.",
-                "Build a positive employer brand.",
+                t("employer_guide_5fd3c22772"),
+                t("employer_guide_98d486ebee"),
+                t("employer_guide_8c9820799c"),
+                t("employer_guide_a954228516"),
+                t("employer_guide_6c20417803"),
+                t("employer_guide_61afca1df5"),
               ].map((tip) => (
                 <div
                   key={tip}
@@ -301,28 +288,23 @@ export default function EmployerGuidePage() {
           <Target className="mx-auto text-white" size={40} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Ready to hire hospitality professionals?
-          </h2>
+            {t("employer_guide_c97cf3ac24")}</h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Post jobs, discover qualified candidates and build stronger
-            hospitality teams with KitchenJobs.
-          </p>
+            {t("employer_guide_b97d8674a0")}</p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/recruiter"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
-              Start Hiring
-            </Link>
+              {t("employer_guide_362f9728eb")}</Link>
 
             <Link
               href="/contact-sales"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-white/10"
             >
-              Contact Sales
-            </Link>
+              {t("employer_guide_484aa05390")}</Link>
           </div>
         </div>
       </section>

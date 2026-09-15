@@ -3,14 +3,18 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const strongPassword = /^(?=.{8,72}$)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
 
 export default function CreatePasswordForm() {
+  const t = useTranslations("ui");
+  const { localeHref } = useLanguage();
   const router = useRouter();
   const [form, setForm] = useState({
     email: "",
@@ -30,11 +34,11 @@ export default function CreatePasswordForm() {
   const handleSubmit = async (event) => {
     event.preventDefault();
     if (!strongPassword.test(form.newPassword)) {
-      setError("Use 8–72 characters with uppercase, lowercase, a number and a special character.");
+      setError(t("passwordRules"));
       return;
     }
     if (form.newPassword !== form.confirmPassword) {
-      setError("New passwords do not match.");
+      setError(t("passwordsDoNotMatch"));
       return;
     }
 
@@ -49,13 +53,13 @@ export default function CreatePasswordForm() {
           newPassword: form.newPassword,
         }),
       });
-      await readApiJson(response, "We could not create your password. Please try again.");
+      await readApiJson(response, t("createPasswordFailure"));
       router.replace("/login?passwordCreated=1");
     } catch (requestError) {
       setError(
         getFriendlyErrorMessage(
           requestError,
-          "The temporary password is invalid or has expired. Use mobile OTP to reset your password."
+          t("temporaryPasswordInvalid")
         )
       );
       setSubmitting(false);
@@ -69,15 +73,15 @@ export default function CreatePasswordForm() {
       <div className="rounded-[24px] border border-orange-100 bg-white/95 p-8 shadow-[0_24px_70px_rgba(249,115,22,0.14)]">
         <div className="mb-6 flex justify-center"><AuthBrandLogo /></div>
         <div className="mb-7 text-center">
-          <h1 className="text-2xl font-bold text-[#1F2937] sm:text-3xl">Create your password</h1>
+          <h1 className="text-2xl font-bold text-[#1F2937] sm:text-3xl">{t("createYourPassword")}</h1>
           <p className="mt-2 text-sm leading-6 text-gray-500">
-            Enter the temporary password from your Google registration email, then choose your private password.
+            {t("temporaryPasswordHelp")}
           </p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block text-sm font-medium text-gray-700">
-            Google account email
+            {t("googleAccountEmail")}
             <input
               type="email"
               autoComplete="email"
@@ -85,11 +89,11 @@ export default function CreatePasswordForm() {
               value={form.email}
               onChange={(event) => updateField("email", event.target.value)}
               className={inputClass}
-              placeholder="Enter your registered email"
+              placeholder={t("registeredEmailPlaceholder")}
             />
           </label>
           <label className="block text-sm font-medium text-gray-700">
-            Temporary password
+            {t("temporaryPassword")}
             <input
               type={showPasswords ? "text" : "password"}
               autoComplete="one-time-code"
@@ -98,11 +102,11 @@ export default function CreatePasswordForm() {
               value={form.temporaryPassword}
               onChange={(event) => updateField("temporaryPassword", event.target.value)}
               className={inputClass}
-              placeholder="Paste the password from your email"
+              placeholder={t("temporaryPasswordPlaceholder")}
             />
           </label>
           <label className="block text-sm font-medium text-gray-700">
-            New password
+            {t("newPassword")}
             <input
               type={showPasswords ? "text" : "password"}
               autoComplete="new-password"
@@ -115,7 +119,7 @@ export default function CreatePasswordForm() {
             />
           </label>
           <label className="block text-sm font-medium text-gray-700">
-            Confirm new password
+            {t("confirmNewPassword")}
             <input
               type={showPasswords ? "text" : "password"}
               autoComplete="new-password"
@@ -134,11 +138,11 @@ export default function CreatePasswordForm() {
             className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600"
           >
             {showPasswords ? <EyeOff size={17} /> : <Eye size={17} />}
-            {showPasswords ? "Hide passwords" : "Show passwords"}
+            {showPasswords ? t("hidePasswords") : t("showPasswords")}
           </button>
 
           <p className="text-xs leading-5 text-gray-500">
-            Use 8–72 characters with uppercase, lowercase, a number and a special character.
+            {t("passwordRules")}
           </p>
           {error && <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-600">{error}</p>}
 
@@ -148,14 +152,14 @@ export default function CreatePasswordForm() {
             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#F97316] text-sm font-semibold text-white shadow-lg shadow-orange-200 transition hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting && <Loader2 size={17} className="animate-spin" />}
-            {submitting ? "Creating password..." : "Create password"}
+            {submitting ? t("creatingPassword") : t("createPassword")}
           </button>
         </form>
 
         <p className="mt-5 text-center text-sm text-gray-600">
-          Temporary password expired?{" "}
-          <Link href="/forgot-password" className="font-semibold text-[#F97316] hover:underline">
-            Reset with mobile OTP
+          {t("temporaryPasswordExpired")}{" "}
+          <Link href={localeHref("/forgot-password")} className="font-semibold text-[#F97316] hover:underline">
+            {t("resetWithMobileOtp")}
           </Link>
         </p>
       </div>

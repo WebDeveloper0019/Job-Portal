@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -13,48 +14,49 @@ import {
   Wallet,
 } from "lucide-react";
 
-export default function FraudAlertPage() {
+export default async function FraudAlertPage() {
+  const t = await getTranslations("publicPages");
   const fraudTypes = [
     {
       icon: Wallet,
-      title: "Fake Job Fees",
-      desc: "Scammers may ask candidates to pay registration, processing, training or placement fees in exchange for jobs.",
+      title: t("fraud_alert_8e5b40d7f3"),
+      desc: t("fraud_alert_90dc509a16"),
     },
     {
       icon: PhoneCall,
-      title: "Fake Recruiter Calls",
-      desc: "Fraudsters may pretend to represent companies and request money, documents or personal information.",
+      title: t("fraud_alert_47db2f8ffe"),
+      desc: t("fraud_alert_e1be0624ef"),
     },
     {
       icon: MessageSquareWarning,
-      title: "WhatsApp & SMS Scams",
-      desc: "Beware of unofficial messages promising guaranteed jobs or asking for payment to secure interviews.",
+      title: t("fraud_alert_d5a4b7ec25"),
+      desc: t("fraud_alert_981ab58054"),
     },
     {
       icon: Ban,
-      title: "Fake Offer Letters",
-      desc: "Some fraudsters send fake appointment letters using company names without authorization.",
+      title: t("fraud_alert_f3a1a5f466"),
+      desc: t("fraud_alert_072ffccc7e"),
     },
   ];
 
   const safetyTips = [
-    "Never pay money to get a job.",
-    "Verify recruiter and company information.",
-    "Do not share OTPs or passwords.",
-    "Avoid suspicious payment requests.",
-    "Check company contact details carefully.",
-    "Report suspicious activity immediately.",
-    "Use only official KitchenJobs communication channels.",
-    "Be cautious of guaranteed job promises.",
+    t("fraud_alert_0c5673005d"),
+    t("fraud_alert_e8f1a05c5d"),
+    t("fraud_alert_f2ae9b119b"),
+    t("fraud_alert_4de4b771e9"),
+    t("fraud_alert_99f8c5fd52"),
+    t("fraud_alert_5209cf72bf"),
+    t("fraud_alert_14ec672a01"),
+    t("fraud_alert_08797f8190"),
   ];
 
   const warningSigns = [
-    "Job offer without interview",
-    "Urgent payment requests",
-    "Personal bank account payments",
-    "Unprofessional email addresses",
-    "Guaranteed placement promises",
-    "Requests for OTP or passwords",
+    t("fraud_alert_2197bd28f1"),
+    t("fraud_alert_2bd90c4d85"),
+    t("fraud_alert_22e7686f12"),
+    t("fraud_alert_5ce3cffa9d"),
+    t("fraud_alert_2c4a7641de"),
+    t("fraud_alert_38acf4b5e9"),
   ];
 
   return (
@@ -67,18 +69,13 @@ export default function FraudAlertPage() {
         <div className="relative mx-auto max-w-6xl px-5 py-20 lg:px-8">
           <span className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-semibold text-red-600 shadow-sm">
             <ShieldAlert size={16} />
-            Fraud Alert & Safety Center
-          </span>
+            {t("fraud_alert_5d0f1528db")}</span>
 
           <h1 className="heading-font mt-6 max-w-4xl text-4xl font-extrabold tracking-tight md:text-5xl">
-            Stay safe from recruitment scams.
-          </h1>
+            {t("fraud_alert_72db67a047")}</h1>
 
           <p className="mt-5 max-w-3xl text-sm leading-7 text-gray-600 md:text-base">
-            KitchenJobs is committed to helping candidates and recruiters stay
-            protected from fraudulent job offers, fake recruiters and payment
-            scams.
-          </p>
+            {t("fraud_alert_2b3a235ecf")}</p>
         </div>
       </section>
 
@@ -93,14 +90,10 @@ export default function FraudAlertPage() {
 
             <div>
               <h2 className="heading-font text-2xl font-extrabold text-red-700">
-                KitchenJobs Never Charges Candidates For Jobs
-              </h2>
+                {t("fraud_alert_63db9009bd")}</h2>
 
               <p className="mt-3 text-sm leading-7 text-gray-700">
-                KitchenJobs does not ask candidates to pay any registration
-                fee, placement fee, interview fee, processing charge or
-                training fee in exchange for job opportunities.
-              </p>
+                {t("fraud_alert_6f3b30ad3c")}</p>
             </div>
           </div>
         </div>
@@ -110,12 +103,10 @@ export default function FraudAlertPage() {
       <section className="mx-auto max-w-6xl px-5 py-10 lg:px-8">
         <div>
           <span className="rounded-full bg-orange-50 px-4 py-2 text-sm font-semibold text-[#F97316]">
-            Common Scams
-          </span>
+            {t("fraud_alert_63766ca1bf")}</span>
 
           <h2 className="heading-font mt-5 text-3xl font-extrabold md:text-4xl">
-            Types of fraud to watch for
-          </h2>
+            {t("fraud_alert_d42410c82a")}</h2>
         </div>
 
         <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
@@ -152,8 +143,7 @@ export default function FraudAlertPage() {
               <ShieldAlert className="text-[#F97316]" size={38} />
 
               <h2 className="heading-font mt-5 text-3xl font-extrabold">
-                Red flags to identify scams
-              </h2>
+                {t("fraud_alert_810adc89e5")}</h2>
 
               <div className="mt-6 space-y-3">
                 {warningSigns.map((item) => (
@@ -175,8 +165,7 @@ export default function FraudAlertPage() {
               <ShieldCheck className="text-[#F97316]" size={38} />
 
               <h2 className="heading-font mt-5 text-3xl font-extrabold">
-                Stay protected
-              </h2>
+                {t("fraud_alert_3e37646ff7")}</h2>
 
               <div className="mt-6 space-y-3">
                 {safetyTips.map((item) => (
@@ -203,30 +192,24 @@ export default function FraudAlertPage() {
           <Mail className="text-[#F97316]" size={38} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold">
-            Report suspicious activity
-          </h2>
+            {t("fraud_alert_6f4fab0825")}</h2>
 
           <p className="mt-4 max-w-3xl text-sm leading-7 text-gray-600">
-            If you receive suspicious calls, messages, emails or job offers
-            claiming to represent KitchenJobs or employers on our platform,
-            please report them immediately.
-          </p>
+            {t("fraud_alert_beddf59b0e")}</p>
 
           <div className="mt-8 flex flex-wrap gap-4">
             <a
               href="mailto:support@kitchenjobs.in"
               className="inline-flex items-center gap-2 rounded-full bg-[#F97316] px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:-translate-y-1 hover:bg-orange-600"
             >
-              support@kitchenjobs.in
-              <ArrowRight size={15} />
+              {t("fraud_alert_4e1e1e7616")}<ArrowRight size={15} />
             </a>
 
             <Link
               href="/contact"
               className="inline-flex items-center gap-2 rounded-full border border-orange-200 bg-white px-6 py-3 text-sm font-bold text-gray-700 transition-all duration-300 hover:-translate-y-1 hover:text-[#F97316]"
             >
-              Contact Support
-            </Link>
+              {t("fraud_alert_f8d47b82e2")}</Link>
           </div>
         </div>
       </section>
@@ -237,28 +220,23 @@ export default function FraudAlertPage() {
           <Sparkles className="mx-auto" size={38} />
 
           <h2 className="heading-font mt-6 text-3xl font-extrabold md:text-4xl">
-            Safe hiring starts with awareness.
-          </h2>
+            {t("fraud_alert_6b6b5d59b6")}</h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-orange-50">
-            Stay informed, stay alert and always use official KitchenJobs
-            communication channels when searching for jobs or hiring talent.
-          </p>
+            {t("fraud_alert_4ba56bf84b")}</p>
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
               href="/help-center"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1"
             >
-              Visit Help Center
-            </Link>
+              {t("fraud_alert_4c4968ef0a")}</Link>
 
             <Link
               href="/contact"
               className="rounded-full border border-white/40 px-6 py-3 text-sm font-bold text-white transition-all duration-300 hover:bg-white/10"
             >
-              Contact Support
-            </Link>
+              {t("fraud_alert_f8d47b82e2")}</Link>
           </div>
         </div>
       </section>
