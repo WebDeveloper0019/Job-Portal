@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "npm run i18n:check && next build",
+    "build": "npm run i18n:check && next build --webpack",
     "start": "next start",
     "lint": "eslint",
     "test": "node --test src/lib/*.test.js src/constants/*.test.js",
@@ -35,8 +35,8 @@
     "framer-motion": "^12.40.0",
     "lottie-react": "^2.4.1",
     "lucide-react": "^1.17.0",
-    "next": "16.2.12",
-    "next-intl": "^4.14.1",
+    "next": "16.3.5",
+    "next-intl": "^4.14.5",
     "qrcode": "^1.5.4",
     "react": "^19.2.7",
     "react-apexcharts": "^2.1.0",
@@ -50,7 +50,7 @@
     "react-input-mask": "^2.0.4",
     "react-redux": "^9.3.0",
     "react-toastify": "^11.1.0",
-    "sharp": "^0.35.3",
+    "sharp": "^0.35.4",
     "sonner": "^2.0.7",
     "swiper": "^12.2.0",
     "tailwind-merge": "^3.6.0",
@@ -63,12 +63,12 @@
     "@types/node": "25.9.2",
     "@types/react": "19.2.17",
     "eslint": "^9",
-    "eslint-config-next": "16.2.6",
+    "eslint-config-next": "16.3.5",
     "tailwindcss": "^4",
     "typescript": "^6.0.3"
   },
   "overrides": {
-    "postcss": "8.5.20",
+    "postcss": "8.5.28",
     "nanoid": "^3.3.18",
     "sharp": "$sharp"
   }
