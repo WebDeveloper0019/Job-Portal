@@ -10,8 +10,7 @@ export default function manifest() {
     theme_color: "#f97316",
     orientation: "portrait-primary",
     icons: [
-      { src: "/images/logo/logo-icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
-      { src: "/images/favicon.ico", sizes: "48x48", type: "image/x-icon" },
+      { src: "/images/logo/logo-icon.svg?v=2", sizes: "any", type: "image/svg+xml", purpose: "any maskable" },
     ],
   };
 }

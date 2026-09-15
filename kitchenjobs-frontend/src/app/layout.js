@@ -29,12 +29,9 @@ export const metadata = {
     "google-adsense-account": "ca-pub-9012720481321002",
   },
   icons: {
-    icon: [
-      { url: "/images/logo/logo-icon.svg", type: "image/svg+xml" },
-      { url: "/images/favicon.ico", sizes: "any" },
-    ],
-    shortcut: "/images/favicon.ico",
-    apple: "/images/logo/logo-icon.svg",
+    icon: [{ url: "/images/logo/logo-icon.svg?v=2", type: "image/svg+xml" }],
+    shortcut: "/images/logo/logo-icon.svg?v=2",
+    apple: "/images/logo/logo-icon.svg?v=2",
   },
   openGraph: {
     title: "KitchenJobs.in - Kitchen Jobs & Hiring",
