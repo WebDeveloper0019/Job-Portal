@@ -29,6 +29,7 @@ import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
   ASSIGNED_ADMIN_MODULES,
+  assignmentBelongsToAdmin,
 } from "../models/AdminAssignment.js";
 import {
   RECRUITER_BILLING_PLANS,
@@ -214,7 +215,11 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
   if (!adminUser?._id || adminUser.role !== "admin") return null;
 
   const existingOwner = await AdminAssignment.findOne({ isOwner: true }).lean();
-  if (existingOwner) return existingOwner;
+  if (existingOwner) {
+    return assignmentBelongsToAdmin(existingOwner, adminUser)
+      ? existingOwner
+      : null;
+  }
 
   const configuredEmail = String(process.env.SUPREME_ADMIN_EMAIL || "").trim().toLowerCase();
   if (!configuredEmail) return null;

@@ -6,6 +6,7 @@ import {
   ADMIN_ASSIGNMENT_MODULES,
   ASSIGNED_ADMIN_MODULES,
   SUPREME_ONLY_ADMIN_MODULES,
+  assignmentBelongsToAdmin,
 } from "../models/AdminAssignment.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -66,4 +67,27 @@ test("database and migration preserve exactly one explicit Supreme Admin", async
   assert.match(migration, /withTransaction/);
   assert.match(migration, /accessLevel: "supreme_admin"/);
   assert.match(migration, /accessLevel = "assigned_admin"/);
+});
+
+test("an existing owner assignment never identifies another admin as Supreme Admin", async () => {
+  const ownerAssignment = { adminUser: "owner-user-id", isOwner: true };
+  assert.equal(
+    assignmentBelongsToAdmin(ownerAssignment, { _id: "owner-user-id" }),
+    true
+  );
+  assert.equal(
+    assignmentBelongsToAdmin(ownerAssignment, { _id: "assigned-user-id" }),
+    false
+  );
+
+  const middleware = await read("../middlewares/adminAccess.middleware.js");
+  const controller = await read("../controllers/adminController.js");
+  assert.match(
+    middleware,
+    /assignmentBelongsToAdmin\(existingOwner, adminUser\)/
+  );
+  assert.match(
+    controller,
+    /assignmentBelongsToAdmin\(existingOwner, adminUser\)/
+  );
 });

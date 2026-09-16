@@ -27,6 +27,13 @@ export const ASSIGNED_ADMIN_MODULES = ADMIN_ASSIGNMENT_MODULES.filter(
 // New assignments never receive these values.
 export const LEGACY_ADMIN_ASSIGNMENT_MODULES = ["users"];
 
+export const assignmentBelongsToAdmin = (assignment, adminUser) =>
+  Boolean(
+    assignment?.adminUser &&
+      adminUser?._id &&
+      String(assignment.adminUser) === String(adminUser._id)
+  );
+
 const adminAssignmentSchema = new mongoose.Schema(
   {
     adminUser: {
