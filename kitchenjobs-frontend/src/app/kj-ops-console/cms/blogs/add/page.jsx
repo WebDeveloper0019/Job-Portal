@@ -2,25 +2,20 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
-  Bold,
-  Heading2,
-  Image as ImageIcon,
-  Italic,
-  Link as LinkIcon,
-  List,
-  ListOrdered,
+  Eye,
   Loader2,
   Plus,
-  Quote,
   Save,
   Trash2,
   UploadCloud,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import RichBlogEditor from "@/components/admin/RichBlogEditor";
+import MarkdownArticle from "@/components/blog/MarkdownArticle";
 
 const defaultForm = {
   title: "",
@@ -40,13 +35,6 @@ const defaultForm = {
   seoTitle: "",
   seoDescription: "",
   seoKeywords: "",
-  hiTitle: "",
-  hiExcerpt: "",
-  hiSummary: "",
-  hiContent: "",
-  hiFinalThought: "",
-  hiCoverImageAlt: "",
-  hiFaqs: [],
 };
 
 const fallbackCategories = [
@@ -67,22 +55,10 @@ const createSlug = (value = "") =>
     .replace(/^-+|-+$/g, "")
     .slice(0, 120);
 
-const editorTools = [
-  { label: "H2", icon: Heading2, before: "\n## ", after: "\n" },
-  { label: "Bold", icon: Bold, before: "**", after: "**" },
-  { label: "Italic", icon: Italic, before: "*", after: "*" },
-  { label: "Bullet list", icon: List, before: "\n- ", after: "\n- " },
-  { label: "Numbered list", icon: ListOrdered, before: "\n1. ", after: "\n2. " },
-  { label: "Quote", icon: Quote, before: "\n> ", after: "\n" },
-  { label: "Link", icon: LinkIcon, before: "[", after: "](https://)" },
-  { label: "Image", icon: ImageIcon, before: "![Alt text](", after: ")" },
-];
-
 export default function AdminAddBlogPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const postId = searchParams.get("id");
-  const contentRef = useRef(null);
   const [form, setForm] = useState(defaultForm);
   const [loading, setLoading] = useState(Boolean(postId));
   const [categories, setCategories] = useState(fallbackCategories);
@@ -90,6 +66,7 @@ export default function AdminAddBlogPage() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState("");
   const [slugTouched, setSlugTouched] = useState(Boolean(postId));
+  const [showPreview, setShowPreview] = useState(false);
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -132,13 +109,6 @@ export default function AdminAddBlogPage() {
           seoTitle: post?.seo?.title || "",
           seoDescription: post?.seo?.description || "",
           seoKeywords: (post?.seo?.keywords || []).join(", "),
-          hiTitle: post?.translations?.hi?.title || "",
-          hiExcerpt: post?.translations?.hi?.excerpt || "",
-          hiSummary: post?.translations?.hi?.summary || "",
-          hiContent: post?.translations?.hi?.content || "",
-          hiFinalThought: post?.translations?.hi?.finalThought || "",
-          hiCoverImageAlt: post?.translations?.hi?.coverImageAlt || "",
-          hiFaqs: post?.translations?.hi?.faqs || [],
         });
       } catch (requestError) {
         setError(requestError.message || "Unable to load blog post.");
@@ -160,21 +130,6 @@ export default function AdminAddBlogPage() {
   const updateSlug = (value) => {
     setSlugTouched(true);
     update("slug", createSlug(value));
-  };
-
-  const insertContent = ({ before, after }) => {
-    const textarea = contentRef.current;
-    const currentContent = form.content || "";
-    const start = textarea?.selectionStart ?? currentContent.length;
-    const end = textarea?.selectionEnd ?? currentContent.length;
-    const selected = currentContent.slice(start, end);
-    const nextContent = `${currentContent.slice(0, start)}${before}${selected || ""}${after}${currentContent.slice(end)}`;
-    update("content", nextContent);
-    window.requestAnimationFrame(() => {
-      textarea?.focus();
-      const cursor = start + before.length + (selected || "").length;
-      textarea?.setSelectionRange(cursor, cursor);
-    });
   };
 
   const uploadCoverImage = async (file) => {
@@ -225,12 +180,13 @@ export default function AdminAddBlogPage() {
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <Link href="/kj-ops-console/cms/blogs" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Back to blogs</Link>
-        <p className="mt-5 text-sm font-bold uppercase tracking-[0.18em] text-orange-600">CMS</p>
-        <h1 className="mt-1 text-2xl font-black text-gray-900">{postId ? "Edit Blog Post" : "Add Blog Post"}</h1>
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">CMS</p><h1 className="mt-1 text-2xl font-black text-gray-900">{postId ? "Edit Blog Post" : "Add Blog Post"}</h1><p className="mt-2 text-sm text-gray-500">Write once in English. Every live site language is translated automatically after save.</p></div><button type="button" onClick={() => setShowPreview((current) => !current)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 text-sm font-black text-orange-700"><Eye size={17} />{showPreview ? "Hide preview" : "Preview article"}</button></div>
       </div>
 
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
       {loading ? <div className="rounded-2xl bg-white p-8 text-center"><Loader2 className="mx-auto h-7 w-7 animate-spin text-orange-600" /></div> : null}
+
+      {!loading && showPreview ? <BlogPreview form={form} /> : null}
 
       {!loading ? (
         <form onSubmit={submit} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -243,40 +199,11 @@ export default function AdminAddBlogPage() {
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Excerpt <span className="font-normal text-gray-400">— short preview used on blog cards</span><textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Article summary <span className="font-normal text-gray-400">— optional overview shown before the article</span><textarea value={form.summary} onChange={(event) => update("summary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <div className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
-              <span>Content</span>
-              <div className="overflow-hidden rounded-xl border border-gray-200 bg-white focus-within:border-orange-400 focus-within:ring-4 focus-within:ring-orange-100">
-                <div className="flex flex-wrap gap-2 border-b border-gray-100 bg-gray-50 p-2">
-                  {editorTools.map((tool) => {
-                    const Icon = tool.icon;
-                    return (
-                      <button
-                        key={tool.label}
-                        type="button"
-                        onClick={() => insertContent(tool)}
-                        className="inline-flex h-9 items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-gray-700 hover:border-orange-200 hover:text-orange-600"
-                        title={tool.label}
-                      >
-                        <Icon size={14} />
-                        <span className="hidden sm:inline">{tool.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <textarea
-                  ref={contentRef}
-                  value={form.content}
-                  onChange={(event) => update("content", event.target.value)}
-                  rows={16}
-                  placeholder="Write blog content. Use toolbar for headings, lists, links, quotes and images."
-                  className="w-full border-0 px-4 py-3 font-normal leading-7 outline-none"
-                  required
-                />
-              </div>
-              <p className="text-xs font-medium text-gray-500">Editor stores clean markdown-style content for blog rendering.</p>
+              <span>Content</span><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} />
+              <p className="text-xs font-medium text-gray-500">Formatting is applied visually. Clean portable content is stored automatically.</p>
             </div>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Final thought <span className="font-normal text-gray-400">— optional article-specific closing message</span><textarea value={form.finalThought} onChange={(event) => update("finalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <FaqEditor title="Article FAQs" description="Add only questions answered visibly on this article. Complete pairs are included in FAQ structured data." items={form.faqs} onChange={(items) => update("faqs", items)} />
-            <div className="rounded-2xl border border-gray-200 bg-gray-50 p-5 lg:col-span-2"><h2 className="text-lg font-black text-gray-900">Hindi translation</h2><p className="mt-1 text-xs font-medium text-gray-500">Leave individual fields blank to use the English value on Hindi pages.</p><div className="mt-5 grid gap-5 lg:grid-cols-2"><label className="space-y-2 text-sm font-bold text-gray-700">Hindi title<input value={form.hiTitle} onChange={(event) => update("hiTitle", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700">Hindi cover alt text<input value={form.hiCoverImageAlt} onChange={(event) => update("hiCoverImageAlt", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi excerpt<textarea value={form.hiExcerpt} onChange={(event) => update("hiExcerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi article summary<textarea value={form.hiSummary} onChange={(event) => update("hiSummary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi content <span className="font-normal text-gray-400">— Markdown supported</span><textarea value={form.hiContent} onChange={(event) => update("hiContent", event.target.value)} rows={14} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal leading-7" /></label><label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Hindi final thought<textarea value={form.hiFinalThought} onChange={(event) => update("hiFinalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal" /></label><FaqEditor title="Hindi FAQs" description="Keep these rows in the same order as the English FAQs. Blank translations fall back to English." items={form.hiFaqs} onChange={(items) => update("hiFaqs", items)} compact /></div></div>
             <label className="space-y-2 text-sm font-bold text-gray-700">Tags<input value={form.tags} onChange={(event) => update("tags", event.target.value)} placeholder="chef, interview, resume" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <div className="space-y-2 text-sm font-bold text-gray-700">
               <span>Cover image</span>
@@ -315,6 +242,47 @@ export default function AdminAddBlogPage() {
         </form>
       ) : null}
     </div>
+  );
+}
+
+function BlogPreview({ form }) {
+  const category = fallbackCategories.find((item) => item.slug === form.category)?.name
+    || form.category?.replaceAll("_", " ")
+    || "Blog";
+  const completeFaqs = (form.faqs || []).filter((faq) => faq.question?.trim() && faq.answer?.trim());
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-orange-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-100 bg-orange-50 px-6 py-4">
+        <div>
+          <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">English preview</p>
+          <p className="mt-1 text-sm font-medium text-gray-600">This is how the saved article content will appear to readers.</p>
+        </div>
+        <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-gray-600 shadow-sm">{form.status || "draft"}</span>
+      </div>
+      <article className="mx-auto max-w-4xl px-6 py-8 md:px-10 md:py-12">
+        {form.coverImageUrl ? (
+          <div className="mb-8 overflow-hidden rounded-2xl border border-gray-100">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={form.coverImageUrl} alt={form.coverImageAlt || form.title || "Blog cover"} className="max-h-[480px] w-full object-cover" />
+          </div>
+        ) : null}
+        <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{category}</p>
+        <h1 className="mt-3 text-3xl font-black leading-tight text-gray-950 md:text-5xl">{form.title || "Untitled article"}</h1>
+        {form.excerpt ? <p className="mt-5 text-lg leading-8 text-gray-600">{form.excerpt}</p> : null}
+        {form.summary ? <div className="mt-8 rounded-2xl border border-orange-100 bg-orange-50 p-5 text-sm leading-7 text-gray-700"><span className="font-black text-gray-900">Summary: </span>{form.summary}</div> : null}
+        <div className="mt-10">
+          {form.content ? <MarkdownArticle content={form.content} /> : <p className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-400">Start writing to preview the article.</p>}
+        </div>
+        {form.finalThought ? <div className="mt-10 rounded-2xl bg-gray-950 p-6 text-white"><h2 className="text-xl font-black">Final thought</h2><p className="mt-3 leading-7 text-gray-200">{form.finalThought}</p></div> : null}
+        {completeFaqs.length ? (
+          <section className="mt-10 border-t border-gray-200 pt-8">
+            <h2 className="text-2xl font-black text-gray-950">Frequently asked questions</h2>
+            <div className="mt-5 space-y-3">{completeFaqs.map((faq, index) => <details key={`${faq.question}-${index}`} className="rounded-xl border border-gray-200 p-4"><summary className="cursor-pointer font-bold text-gray-900">{faq.question}</summary><p className="mt-3 leading-7 text-gray-600">{faq.answer}</p></details>)}</div>
+          </section>
+        ) : null}
+      </article>
+    </section>
   );
 }
 

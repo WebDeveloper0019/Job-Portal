@@ -26,6 +26,7 @@ import { startPaymentReconciliation, stopPaymentReconciliation } from "./utils/p
 import { startJobExpiryOperations, stopJobExpiryOperations } from "./utils/jobExpiryOperations.js";
 import { startOpportunityTranslationWorker, stopOpportunityTranslationWorker } from "./services/opportunityTranslations/queues.js";
 import { startCompanyTranslationWorker, stopCompanyTranslationWorker } from "./services/companyTranslations/queues.js";
+import { startBlogTranslationWorker, stopBlogTranslationWorker } from "./services/blogTranslations/queues.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -44,6 +45,7 @@ if (backgroundWorkersEnabled) {
     await startJobAlertWorkers();
     await startOpportunityTranslationWorker();
     await startCompanyTranslationWorker();
+    await startBlogTranslationWorker();
   } else {
     console.warn("Valkey-backed job views and job-alert queues disabled: Valkey is unavailable or read-only.");
   }
@@ -73,6 +75,7 @@ process.on("unhandledRejection", (error) => {
     await stopJobAlertWorkers();
     await stopOpportunityTranslationWorker();
     await stopCompanyTranslationWorker();
+    await stopBlogTranslationWorker();
     stopCandidatePlanOperations();
     stopInvoiceDeliveryScheduler();
     stopPrivacyOperations();
@@ -101,6 +104,7 @@ const shutdown = (signal) => {
     await stopJobAlertWorkers();
     await stopOpportunityTranslationWorker();
     await stopCompanyTranslationWorker();
+    await stopBlogTranslationWorker();
     stopCandidatePlanOperations();
     stopInvoiceDeliveryScheduler();
     stopPrivacyOperations();

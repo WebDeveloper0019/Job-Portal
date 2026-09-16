@@ -25,6 +25,7 @@ import RefreshSession from "../models/RefreshSession.js";
 import Complaint from "../models/Complaint.js";
 import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
+import { prepareBlogTranslations } from "../services/blogTranslations/service.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
@@ -3082,20 +3083,6 @@ const pickBlogPayload = (body = {}) => ({
           .filter(Boolean)
           .slice(0, 20),
   },
-  translations: {
-    hi: {
-      title: String(body.translations?.hi?.title || body.hiTitle || "").trim(),
-      excerpt: String(body.translations?.hi?.excerpt || body.hiExcerpt || "").trim(),
-      summary: String(body.translations?.hi?.summary || body.hiSummary || "").trim(),
-      content: String(body.translations?.hi?.content || body.hiContent || "").trim(),
-      finalThought: String(body.translations?.hi?.finalThought || body.hiFinalThought || "").trim(),
-      coverImageAlt: String(body.translations?.hi?.coverImageAlt || body.hiCoverImageAlt || "").trim(),
-      faqs: (Array.isArray(body.translations?.hi?.faqs) ? body.translations.hi.faqs : Array.isArray(body.hiFaqs) ? body.hiFaqs : [])
-        .map((item) => ({ question: String(item?.question || "").trim(), answer: String(item?.answer || "").trim() }))
-        .filter((item) => item.question && item.answer)
-        .slice(0, 12),
-    },
-  },
 });
 
 export const scheduleAdminUserDeletion = asyncHandler(async (req, res) => {
@@ -3239,6 +3226,9 @@ export const createAdminBlogPost = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Blog title and content are required.");
   }
   const post = await BlogPost.create({ ...payload, author: req.user._id, ...(payload.status === "published" ? { publishedAt: new Date() } : {}) });
+  void prepareBlogTranslations(post._id).catch((error) =>
+    console.error("[blog-translation] enqueue failed:", error.message)
+  );
 
   await writeAdminAuditLog(req, {
     action: "blog_created",
@@ -3269,6 +3259,9 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
   }).populate("author", "name email role status");
 
   if (!post) throw new ApiError(404, "Blog post not found.");
+  void prepareBlogTranslations(post._id).catch((error) =>
+    console.error("[blog-translation] enqueue failed:", error.message)
+  );
 
   await writeAdminAuditLog(req, {
     action: "blog_updated",

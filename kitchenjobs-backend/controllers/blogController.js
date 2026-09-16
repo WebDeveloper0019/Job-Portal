@@ -1,7 +1,9 @@
 import BlogPost from "../models/BlogPost.js";
+import BlogTranslation from "../models/BlogTranslation.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
+import { getStoredBlogTranslations } from "../services/blogTranslations/service.js";
 
 const publishedFilter = () => ({
   status: "published",
@@ -24,8 +26,9 @@ const categoryLabel = (category = "", language = "en") => language === "hi" && h
 
 const readingMinutes = (content = "") => Math.max(1, Math.ceil(String(content).trim().split(/\s+/).filter(Boolean).length / 200));
 
-const localizePost = (post, language) => {
-  const translation = language === "hi" ? post.translations?.hi : null;
+const localizePost = (post, language, storedTranslation = null) => {
+  const translation = storedTranslation || (language === "hi" ? post.translations?.hi : null);
+  const hasTranslation = Boolean(translation?.title && translation?.content);
   const faqs = (post.faqs || []).map((faq, index) => ({
     question: translation?.faqs?.[index]?.question || faq.question,
     answer: translation?.faqs?.[index]?.answer || faq.answer,
@@ -40,21 +43,25 @@ const localizePost = (post, language) => {
     finalThought: translation?.finalThought || post.finalThought || "",
     faqs,
     category: post.category,
-    categoryLabel: categoryLabel(post.category, language),
+    categoryLabel: translation?.categoryLabel || categoryLabel(post.category, language),
     tags: post.tags || [],
     coverImage: {
       ...(post.coverImage || {}),
       alt: translation?.coverImageAlt || post.coverImage?.alt || post.title,
     },
     author: post.author?.name || "KitchenJobs Team",
-    seo: post.seo || {},
+    seo: {
+      ...(post.seo || {}),
+      title: translation?.seoTitle || post.seo?.title || "",
+      description: translation?.seoDescription || post.seo?.description || "",
+    },
     views: post.views || 0,
     isFeatured: Boolean(post.isFeatured),
     readTimeMinutes: readingMinutes(translation?.content || post.content),
     publishedAt: post.publishedAt,
     updatedAt: post.updatedAt,
-    contentLanguage: translation?.title && translation?.content ? "hi" : "en",
-    translationFallback: language === "hi" && !(translation?.title && translation?.content),
+    contentLanguage: hasTranslation ? String(language || "en").toLowerCase() : "en",
+    translationFallback: Boolean(language && language !== "en" && !hasTranslation),
   };
 };
 
@@ -69,7 +76,8 @@ export const getPublishedBlogPosts = asyncHandler(async (req, res) => {
     BlogPost.countDocuments(filter),
     BlogPost.distinct("category", publishedFilter()),
   ]);
-  res.json({ success: true, data: { posts: posts.map((post) => localizePost(post, req.query.language)), categories: categories.sort().map((slug) => ({ slug, name: categoryLabel(slug, req.query.language) })), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } } });
+  const translations = await getStoredBlogTranslations(posts, req.query.language);
+  res.json({ success: true, data: { posts: posts.map((post) => localizePost(post, req.query.language, translations.get(String(post._id)))), categories: categories.sort().map((slug) => ({ slug, name: categoryLabel(slug, req.query.language) })), pagination: { page, limit, total, totalPages: Math.ceil(total / limit) || 1 } } });
 });
 
 export const getPublishedBlogSitemap = asyncHandler(async (_req, res) => {
@@ -77,12 +85,28 @@ export const getPublishedBlogSitemap = asyncHandler(async (_req, res) => {
     .select("slug publishedAt updatedAt coverImage translations.hi.title translations.hi.content")
     .sort({ publishedAt: -1 })
     .lean();
+  const translatedRows = await BlogTranslation.find({
+    blog: { $in: posts.map((post) => post._id) },
+    status: { $in: ["generated", "reviewed"] },
+    "content.title": { $nin: [null, ""] },
+    "content.content": { $nin: [null, ""] },
+  }).select("blog locale").lean();
+  const localesByBlog = translatedRows.reduce((map, row) => {
+    const key = String(row.blog);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(row.locale);
+    return map;
+  }, new Map());
   res.json({ success: true, data: { posts: posts.map((post) => ({
     slug: post.slug,
     publishedAt: post.publishedAt,
     updatedAt: post.updatedAt,
     coverImage: post.coverImage,
-    availableLocales: post.translations?.hi?.title && post.translations?.hi?.content ? ["en", "hi"] : ["en"],
+    availableLocales: [...new Set([
+      "en",
+      ...(post.translations?.hi?.title && post.translations?.hi?.content ? ["hi"] : []),
+      ...(localesByBlog.get(String(post._id)) || []),
+    ])],
   })) } });
 });
 
@@ -95,5 +119,6 @@ export const getPublishedBlogPostBySlug = asyncHandler(async (req, res) => {
   if (!post) throw new ApiError(404, "Blog article not found.");
   const related = await BlogPost.find({ ...publishedFilter(), _id: { $ne: post._id }, category: post.category })
     .populate("author", "name").sort({ isFeatured: -1, publishedAt: -1 }).limit(3).lean();
-  res.json({ success: true, data: { post: localizePost(post, req.query.language), related: related.map((item) => localizePost(item, req.query.language)) } });
+  const translations = await getStoredBlogTranslations([post, ...related], req.query.language);
+  res.json({ success: true, data: { post: localizePost(post, req.query.language, translations.get(String(post._id))), related: related.map((item) => localizePost(item, req.query.language, translations.get(String(item._id)))) } });
 });
