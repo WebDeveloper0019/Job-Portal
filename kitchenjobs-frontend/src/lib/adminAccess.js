@@ -1,10 +1,10 @@
 export const ADMIN_MODULE_PATHS = {
   dashboard: "/kj-ops-console/dashboard",
+  reports: "/kj-ops-console/reports/revenue",
   candidates: "/kj-ops-console/users/candidates",
   recruiters: "/kj-ops-console/users/recruiters",
   jobs: "/kj-ops-console/jobs/all",
   applications: "/kj-ops-console/applications",
-  recruiters: "/kj-ops-console/users/recruiters",
   verification: "/kj-ops-console/verification/recruiters",
   billing: "/kj-ops-console/plans-payments/plans",
   notifications: "/kj-ops-console/notifications/job-alerts",

@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import {
   adminCanAccessPath,
   getAdminAccess,
+  getAdminHomePath,
   getAdminModuleForPath,
 } from "./adminAccess.js";
 
 test("Supreme Admin has unrestricted frontend access", () => {
   const admin = { access: { isOwner: true, accessLevel: "supreme_admin", modules: [] } };
   assert.equal(getAdminAccess(admin).unrestricted, true);
+  assert.equal(getAdminHomePath(admin), "/kj-ops-console/reports/revenue");
   assert.equal(adminCanAccessPath(admin, "/kj-ops-console/settings"), true);
   assert.equal(adminCanAccessPath(admin, "/kj-ops-console/users/admin-users"), true);
 });
