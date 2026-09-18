@@ -186,7 +186,7 @@ export function blogPostStructuredData({ data, slug, locale }) {
     "@type": "BlogPosting", "@id": `${url}#article`, url,
     headline: post.title, description: plainText(post.excerpt || post.summary),
     image: post.coverImage?.url || undefined, datePublished: post.publishedAt, dateModified: post.updatedAt || post.publishedAt,
-    author: { "@type": "Person", name: post.author || "KitchenJobs Team" },
+    author: { "@type": "Organization", name: post.author || "KitchenJobs Team", url: siteUrl },
     publisher: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", logo: { "@type": "ImageObject", url: `${siteUrl}/images/logo/logo-icon.svg` } },
     inLanguage: getLocaleConfig(post.contentLanguage).tag,
     mainEntityOfPage: { "@id": `${url}#webpage` },

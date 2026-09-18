@@ -4,6 +4,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { getSafePagination, getSafeSearchRegex } from "../utils/querySafety.js";
 import { getStoredBlogTranslations } from "../services/blogTranslations/service.js";
+import { getPublicBlogAuthor } from "../services/blogPublicIdentity.js";
 
 const publishedFilter = () => ({
   status: "published",
@@ -49,7 +50,9 @@ const localizePost = (post, language, storedTranslation = null) => {
       ...(post.coverImage || {}),
       alt: translation?.coverImageAlt || post.coverImage?.alt || post.title,
     },
-    author: post.author?.name || "KitchenJobs Team",
+    // The linked admin user is retained privately for ownership and audit logs.
+    // Public readers see the stable KitchenJobs editorial identity instead.
+    author: getPublicBlogAuthor(),
     seo: {
       ...(post.seo || {}),
       title: translation?.seoTitle || post.seo?.title || "",
@@ -72,7 +75,7 @@ export const getPublishedBlogPosts = asyncHandler(async (req, res) => {
   const keyword = getSafeSearchRegex(req.query.keyword, 80);
   if (keyword) filter.$or = [{ title: keyword }, { excerpt: keyword }, { tags: keyword }];
   const [posts, total, categories] = await Promise.all([
-    BlogPost.find(filter).populate("author", "name").sort({ isFeatured: -1, publishedAt: -1 }).skip(skip).limit(limit).lean(),
+    BlogPost.find(filter).sort({ isFeatured: -1, publishedAt: -1 }).skip(skip).limit(limit).lean(),
     BlogPost.countDocuments(filter),
     BlogPost.distinct("category", publishedFilter()),
   ]);
@@ -115,10 +118,10 @@ export const getPublishedBlogPostBySlug = asyncHandler(async (req, res) => {
   const postQuery = req.query.recordView === "false"
     ? BlogPost.findOne(filter)
     : BlogPost.findOneAndUpdate(filter, { $inc: { views: 1 } }, { new: true });
-  const post = await postQuery.populate("author", "name").lean();
+  const post = await postQuery.lean();
   if (!post) throw new ApiError(404, "Blog article not found.");
   const related = await BlogPost.find({ ...publishedFilter(), _id: { $ne: post._id }, category: post.category })
-    .populate("author", "name").sort({ isFeatured: -1, publishedAt: -1 }).limit(3).lean();
+    .sort({ isFeatured: -1, publishedAt: -1 }).limit(3).lean();
   const translations = await getStoredBlogTranslations([post, ...related], req.query.language);
   res.json({ success: true, data: { post: localizePost(post, req.query.language, translations.get(String(post._id))), related: related.map((item) => localizePost(item, req.query.language, translations.get(String(item._id)))) } });
 });

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
+import { formatAdminModuleName, normalizeAdminRoles } from "@/lib/adminRoles";
 
 export default function AdminRolesPage() {
   const [data, setData] = useState(null);
@@ -17,7 +18,7 @@ export default function AdminRolesPage() {
       try {
         const response = await apiFetch("/admin/settings/roles");
         const result = await readApiJson(response, "Unable to load roles.");
-        setData(result.data || null);
+        setData(normalizeAdminRoles(result.data));
       } catch (requestError) {
         setError(requestError.message || "Unable to load roles.");
       } finally {
@@ -47,10 +48,10 @@ export default function AdminRolesPage() {
             </div>
             <p className="mt-2 text-sm text-gray-500">{role.description}</p>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {role.permissions.map((permission) => (
-                <div key={permission} className="flex items-center gap-2 rounded-xl bg-gray-50 p-3 text-sm font-bold text-gray-700">
+              {role.modules.map((moduleName) => (
+                <div key={moduleName} className="flex items-center gap-2 rounded-xl bg-gray-50 p-3 text-sm font-bold text-gray-700">
                   <CheckCircle2 size={15} className="text-emerald-600" />
-                  {permission}
+                  {formatAdminModuleName(moduleName)}
                 </div>
               ))}
             </div>
