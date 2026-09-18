@@ -55,6 +55,14 @@ test("blog translations have one scalable record per blog and locale", () => {
   assert.ok(uniqueIndex);
 });
 
+test("blog posts persist technical SEO controls", async () => {
+  const { default: BlogPost } = await import("../models/BlogPost.js");
+  assert.ok(BlogPost.schema.path("seo.focusKeyword"));
+  assert.ok(BlogPost.schema.path("seo.canonicalUrl"));
+  assert.ok(BlogPost.schema.path("seo.robotsIndex"));
+  assert.ok(BlogPost.schema.path("seo.robotsFollow"));
+});
+
 test("admin saves queue translations for every non-default live locale", async () => {
   const [controller, service, server] = await Promise.all([
     source("../controllers/adminController.js"),

@@ -3082,6 +3082,19 @@ const pickBlogPayload = (body = {}) => ({
           .map((keyword) => keyword.trim())
           .filter(Boolean)
           .slice(0, 20),
+    focusKeyword: String(body.seo?.focusKeyword || body.focusKeyword || "").trim().slice(0, 120),
+    canonicalUrl: (() => {
+      const value = String(body.seo?.canonicalUrl || body.canonicalUrl || "").trim().slice(0, 600);
+      if (!value) return "";
+      try {
+        const url = new URL(value, "https://kitchenjobs.in");
+        return url.protocol === "https:" ? url.toString() : "";
+      } catch {
+        return "";
+      }
+    })(),
+    robotsIndex: body.seo?.robotsIndex ?? body.robotsIndex ?? true,
+    robotsFollow: body.seo?.robotsFollow ?? body.robotsFollow ?? true,
   },
 });
 

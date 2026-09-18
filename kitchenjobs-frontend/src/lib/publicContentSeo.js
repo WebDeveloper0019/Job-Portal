@@ -1,11 +1,11 @@
 import "server-only";
 import { cache } from "react";
-import { normalizeLocale } from "@/i18n/localeRegistry";
+import { defaultLocale, getLocaleConfig, liveLocales, normalizeLocale } from "@/i18n/localeRegistry";
 import { publicAlternates, siteUrl } from "@/lib/publicPageSeo";
 import { breadcrumbSchema } from "@/lib/breadcrumbSchema";
 
 const apiBase = String(process.env.BACKEND_API_URL || "http://127.0.0.1:5000/api/v1").replace(/\/$/, "");
-const translatedLocales = new Set(["hi"]);
+const translatedLocales = new Set(liveLocales.filter((locale) => locale !== defaultLocale));
 
 const isUntranslatedLocale = (locale, contentLanguage) => {
   const normalized = normalizeLocale(locale);
@@ -156,14 +156,23 @@ export function companyOutletStructuredData({ data, slug, locationId, locale }) 
 
 export function blogPostMetadata({ data, slug, locale }) {
   const post = data?.post;
-  const alternates = contentAlternates(`/blog/${slug}`, locale, post?.contentLanguage);
+  const generatedAlternates = contentAlternates(`/blog/${slug}`, locale, post?.contentLanguage);
+  const customCanonical = normalizeLocale(locale) === "en" ? absoluteUrl(post?.seo?.canonicalUrl) : undefined;
+  const alternates = customCanonical ? { ...generatedAlternates, canonical: customCanonical } : generatedAlternates;
   if (!post) return { title: "Article unavailable", robots: { index: false, follow: false }, alternates };
-  const title = `${plainText(post.seo?.title || post.title).slice(0, 39)} | KitchenJobs.in`;
+  const baseTitle = plainText(post.seo?.title || post.title);
+  const title = post.seo?.title ? baseTitle.slice(0, 60) : `${baseTitle.slice(0, 39)} | KitchenJobs.in`;
   const description = plainText(post.seo?.description || post.excerpt || post.summary).slice(0, 154);
+  const translationMissing = isUntranslatedLocale(locale, post.contentLanguage);
   return {
     title: { absolute: title }, description, alternates,
-    ...(isUntranslatedLocale(locale, post.contentLanguage) ? { robots: { index: false, follow: true } } : {}),
-    openGraph: { title, description, url: alternates.canonical, type: "article", siteName: "KitchenJobs.in", publishedTime: post.publishedAt, modifiedTime: post.updatedAt, images: post.coverImage?.url ? [{ url: post.coverImage.url, alt: post.coverImage.alt || post.title }] : undefined },
+    keywords: post.seo?.keywords?.length ? post.seo.keywords : post.tags,
+    authors: post.author ? [{ name: post.author }] : undefined,
+    robots: {
+      index: translationMissing ? false : post.seo?.robotsIndex !== false,
+      follow: translationMissing ? true : post.seo?.robotsFollow !== false,
+    },
+    openGraph: { title, description, url: alternates.canonical, type: "article", siteName: "KitchenJobs.in", publishedTime: post.publishedAt, modifiedTime: post.updatedAt, authors: post.author ? [post.author] : undefined, tags: post.tags, images: post.coverImage?.url ? [{ url: post.coverImage.url, alt: post.coverImage.alt || post.title }] : undefined },
     twitter: { card: post.coverImage?.url ? "summary_large_image" : "summary", title, description, images: post.coverImage?.url ? [post.coverImage.url] : undefined },
   };
 }
@@ -171,21 +180,22 @@ export function blogPostMetadata({ data, slug, locale }) {
 export function blogPostStructuredData({ data, slug, locale }) {
   const post = data?.post;
   if (!post) return null;
-  const url = publicAlternates(`/blog/${slug}`, locale).canonical;
+  const generatedUrl = publicAlternates(`/blog/${slug}`, locale).canonical;
+  const url = normalizeLocale(locale) === "en" ? absoluteUrl(post.seo?.canonicalUrl) || generatedUrl : generatedUrl;
   const article = {
     "@type": "BlogPosting", "@id": `${url}#article`, url,
     headline: post.title, description: plainText(post.excerpt || post.summary),
     image: post.coverImage?.url || undefined, datePublished: post.publishedAt, dateModified: post.updatedAt || post.publishedAt,
     author: { "@type": "Person", name: post.author || "KitchenJobs Team" },
     publisher: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", logo: { "@type": "ImageObject", url: `${siteUrl}/images/logo/logo-icon.svg` } },
-    inLanguage: post.contentLanguage === "hi" ? "hi-IN" : "en-IN",
+    inLanguage: getLocaleConfig(post.contentLanguage).tag,
     mainEntityOfPage: { "@id": `${url}#webpage` },
   };
   const graph = [article, breadcrumbSchema({ locale, items: [{ name: "Blog", url: publicAlternates("/blog", locale).canonical }, { name: post.title, url }] })];
   if (post.faqs?.length) graph.push({
     "@type": "FAQPage",
     "@id": `${url}#faq`,
-    inLanguage: post.contentLanguage === "hi" ? "hi-IN" : "en-IN",
+    inLanguage: getLocaleConfig(post.contentLanguage).tag,
     mainEntity: post.faqs.map((faq) => ({
       "@type": "Question",
       name: plainText(faq.question),

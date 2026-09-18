@@ -11,14 +11,32 @@ test("blog authoring accepts English once and removes manual Hindi fields", asyn
   assert.doesNotMatch(page, /Hindi translation|hiTitle|hiExcerpt|hiContent|hiFaqs/);
 });
 
-test("blog authoring provides a visual editor and reader preview", async () => {
-  const [page, editor] = await Promise.all([
+test("blog authoring provides a maintained rich editor and reader preview", async () => {
+  const [page, editor, renderer] = await Promise.all([
     source("../app/kj-ops-console/cms/blogs/add/page.jsx"),
     source("../components/admin/RichBlogEditor.jsx"),
+    source("../components/blog/MarkdownArticle.jsx"),
   ]);
   assert.match(page, /<RichBlogEditor/);
   assert.match(page, /<BlogPreview/);
   assert.match(page, /<MarkdownArticle content=\{form\.content\}/);
-  assert.match(editor, /contentEditable/);
-  assert.match(editor, /document\.execCommand/);
+  assert.match(editor, /useEditor/);
+  assert.match(editor, /immediatelyRender: false/);
+  assert.match(editor, /levels: \[1, 2, 3, 4, 5, 6\]/);
+  assert.match(editor, /insertTable/);
+  assert.match(editor, /toggleTaskList/);
+  assert.match(editor, /onUploadImage/);
+  assert.doesNotMatch(editor, /document\.execCommand/);
+  assert.match(renderer, /codeBlock/);
+  assert.match(renderer, /type === "table"/);
+  assert.match(renderer, /type === "tasks"/);
+});
+
+test("blog authoring includes technical SEO controls and live previews", async () => {
+  const page = await source("../app/kj-ops-console/cms/blogs/add/page.jsx");
+  assert.match(page, /SEO readiness/);
+  assert.match(page, /Focus keyword/);
+  assert.match(page, /Custom canonical URL/);
+  assert.match(page, /robotsIndex/);
+  assert.match(page, /Google preview/);
 });

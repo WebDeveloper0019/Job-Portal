@@ -5,10 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  CheckCircle2,
+  Circle,
   Eye,
   Loader2,
   Plus,
   Save,
+  Search,
+  Share2,
   Trash2,
   UploadCloud,
 } from "lucide-react";
@@ -35,6 +39,10 @@ const defaultForm = {
   seoTitle: "",
   seoDescription: "",
   seoKeywords: "",
+  focusKeyword: "",
+  canonicalUrl: "",
+  robotsIndex: true,
+  robotsFollow: true,
 };
 
 const fallbackCategories = [
@@ -109,6 +117,10 @@ export default function AdminAddBlogPage() {
           seoTitle: post?.seo?.title || "",
           seoDescription: post?.seo?.description || "",
           seoKeywords: (post?.seo?.keywords || []).join(", "),
+          focusKeyword: post?.seo?.focusKeyword || "",
+          canonicalUrl: post?.seo?.canonicalUrl || "",
+          robotsIndex: post?.seo?.robotsIndex !== false,
+          robotsFollow: post?.seo?.robotsFollow !== false,
         });
       } catch (requestError) {
         setError(requestError.message || "Unable to load blog post.");
@@ -132,19 +144,20 @@ export default function AdminAddBlogPage() {
     update("slug", createSlug(value));
   };
 
+  const uploadBlogImage = async (file) => {
+    const payload = new FormData();
+    payload.append("coverImage", file);
+    const response = await apiFetch("/admin/cms/blogs/cover-image", { method: "POST", body: payload });
+    const result = await readApiJson(response, "Unable to upload blog image.");
+    return result.data?.coverImage || {};
+  };
+
   const uploadCoverImage = async (file) => {
     if (!file) return;
     setUploadingCover(true);
     setError("");
     try {
-      const payload = new FormData();
-      payload.append("coverImage", file);
-      const response = await apiFetch("/admin/cms/blogs/cover-image", {
-        method: "POST",
-        body: payload,
-      });
-      const result = await readApiJson(response, "Unable to upload cover image.");
-      const coverImage = result.data?.coverImage || {};
+      const coverImage = await uploadBlogImage(file);
       setForm((current) => ({
         ...current,
         coverImageUrl: coverImage.url || "",
@@ -199,7 +212,7 @@ export default function AdminAddBlogPage() {
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Excerpt <span className="font-normal text-gray-400">— short preview used on blog cards</span><textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Article summary <span className="font-normal text-gray-400">— optional overview shown before the article</span><textarea value={form.summary} onChange={(event) => update("summary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <div className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
-              <span>Content</span><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} />
+              <span>Content</span><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} onUploadImage={uploadBlogImage} />
               <p className="text-xs font-medium text-gray-500">Formatting is applied visually. Clean portable content is stored automatically.</p>
             </div>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Final thought <span className="font-normal text-gray-400">— optional article-specific closing message</span><textarea value={form.finalThought} onChange={(event) => update("finalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
@@ -228,10 +241,8 @@ export default function AdminAddBlogPage() {
                 </div>
               ) : null}
             </div>
-            <label className="space-y-2 text-sm font-bold text-gray-700">SEO title<input value={form.seoTitle} onChange={(event) => update("seoTitle", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">SEO description<input value={form.seoDescription} onChange={(event) => update("seoDescription", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">SEO keywords<input value={form.seoKeywords} onChange={(event) => update("seoKeywords", event.target.value)} placeholder="hospitality jobs, chef career, resume tips" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
             <label className="space-y-2 text-sm font-bold text-gray-700">Cover image alt text<input value={form.coverImageAlt} onChange={(event) => update("coverImageAlt", event.target.value)} placeholder="Describe image for accessibility" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <SeoWorkspace form={form} update={update} />
           </div>
           <div className="mt-6 flex justify-end">
             <button disabled={saving} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-60">
@@ -243,6 +254,64 @@ export default function AdminAddBlogPage() {
       ) : null}
     </div>
   );
+}
+
+const markdownText = (value = "") => String(value)
+  .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
+  .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+  .replace(/[#*_>`~|\-]+/g, " ")
+  .replace(/\s+/g, " ")
+  .trim();
+
+function SeoWorkspace({ form, update }) {
+  const title = form.seoTitle.trim() || form.title.trim();
+  const description = form.seoDescription.trim() || form.excerpt.trim() || form.summary.trim();
+  const focusKeyword = form.focusKeyword.trim().toLowerCase();
+  const articleText = markdownText(form.content);
+  const words = articleText ? articleText.split(/\s+/).length : 0;
+  const contentHeadings = String(form.content || "").match(/^#{1,6}\s+.+$/gm) || [];
+  const extraH1Count = contentHeadings.filter((heading) => /^#\s+/.test(heading)).length;
+  const checks = [
+    { label: "SEO title is 30–60 characters", pass: title.length >= 30 && title.length <= 60 },
+    { label: "Meta description is 120–160 characters", pass: description.length >= 120 && description.length <= 160 },
+    { label: "Readable URL slug is present", pass: Boolean(form.slug) && form.slug.length <= 120 },
+    { label: "Focus keyword appears in title and description", pass: Boolean(focusKeyword) && title.toLowerCase().includes(focusKeyword) && description.toLowerCase().includes(focusKeyword) },
+    { label: "Article has at least 600 words", pass: words >= 600 },
+    { label: "Article uses H2/H3 sections without another H1", pass: contentHeadings.some((heading) => /^##\s+/.test(heading)) && extraH1Count === 0 },
+    { label: "Cover image has descriptive alt text", pass: Boolean(form.coverImageUrl && form.coverImageAlt.trim()) },
+    { label: "Article contains a useful link", pass: /\[[^\]]+\]\([^)]+\)/.test(form.content) },
+    { label: "At least one complete FAQ is included", pass: form.faqs.some((faq) => faq.question?.trim() && faq.answer?.trim()) },
+  ];
+  const passed = checks.filter((check) => check.pass).length;
+  const score = Math.round((passed / checks.length) * 100);
+  const scoreTone = score >= 80 ? "text-emerald-700 bg-emerald-50 border-emerald-200" : score >= 55 ? "text-amber-700 bg-amber-50 border-amber-200" : "text-red-700 bg-red-50 border-red-200";
+  const canonicalPreview = form.canonicalUrl.trim() || `https://kitchenjobs.in/en/blog/${form.slug || "article-slug"}`;
+
+  return <section className="rounded-2xl border border-gray-200 bg-gray-50 p-5 lg:col-span-2">
+    <div className="flex flex-wrap items-start justify-between gap-4">
+      <div><p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">Technical SEO</p><h2 className="mt-1 text-xl font-black text-gray-950">Search and social appearance</h2><p className="mt-1 text-xs font-medium text-gray-500">English SEO is entered once; translated titles and descriptions are generated for other live languages.</p></div>
+      <div className={`rounded-xl border px-4 py-3 text-center ${scoreTone}`}><p className="text-2xl font-black">{score}%</p><p className="text-[11px] font-bold uppercase tracking-wide">SEO readiness</p></div>
+    </div>
+    <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <label className="space-y-2 text-sm font-bold text-gray-700">Focus keyword<input value={form.focusKeyword} maxLength={120} onChange={(event) => update("focusKeyword", event.target.value)} placeholder="commercial kitchen career" className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+      <label className="space-y-2 text-sm font-bold text-gray-700">SEO keywords <span className="font-normal text-gray-400">— comma separated</span><input value={form.seoKeywords} onChange={(event) => update("seoKeywords", event.target.value)} placeholder="hospitality jobs, chef career, resume tips" className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+      <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between"><span>SEO title</span><span className={title.length > 60 ? "text-red-600" : "font-medium text-gray-400"}>{form.seoTitle.length}/60</span></span><input value={form.seoTitle} maxLength={60} onChange={(event) => update("seoTitle", event.target.value)} placeholder={form.title || "Search result title"} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+      <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between"><span>Meta description</span><span className={description.length > 160 ? "text-red-600" : "font-medium text-gray-400"}>{form.seoDescription.length}/160</span></span><textarea value={form.seoDescription} maxLength={160} onChange={(event) => update("seoDescription", event.target.value)} rows={3} placeholder={form.excerpt || "Describe why someone should read this article."} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+      <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Custom canonical URL <span className="font-normal text-gray-400">— advanced; leave blank for the automatic localized canonical</span><input type="url" value={form.canonicalUrl} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder={canonicalPreview} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+      <div className="flex flex-wrap gap-3 lg:col-span-2">
+        <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700"><input type="checkbox" checked={form.robotsIndex} onChange={(event) => update("robotsIndex", event.target.checked)} className="h-4 w-4 accent-orange-500" />Allow search engines to index this article</label>
+        <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700"><input type="checkbox" checked={form.robotsFollow} onChange={(event) => update("robotsFollow", event.target.checked)} className="h-4 w-4 accent-orange-500" />Allow search engines to follow its links</label>
+      </div>
+    </div>
+    <div className="mt-6 grid gap-5 xl:grid-cols-[1fr_1fr_280px]">
+      <div className="rounded-2xl border border-gray-200 bg-white p-5"><div className="flex items-center gap-2 text-sm font-black text-gray-900"><Search size={16} className="text-orange-500" />Google preview</div><p className="mt-4 truncate text-xs text-emerald-700">{canonicalPreview}</p><p className="mt-1 text-xl font-medium text-[#1a0dab]">{title || "Article title"}</p><p className="mt-1 line-clamp-2 text-sm leading-6 text-gray-600">{description || "The article description will appear here."}</p></div>
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white"><div className="flex h-32 items-center justify-center bg-gray-100">{form.coverImageUrl ? <>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={form.coverImageUrl} alt="" className="h-full w-full object-cover" />
+      </> : <Share2 className="text-gray-300" size={34} />}</div><div className="p-4"><p className="text-[11px] font-bold uppercase text-gray-400">kitchenjobs.in</p><p className="mt-1 font-black text-gray-900">{title || "Article title"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-gray-500">{description || "Social description preview"}</p></div></div>
+      <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="text-sm font-black text-gray-900">Readiness checks</p><div className="mt-3 space-y-2">{checks.map((check) => <div key={check.label} className="flex gap-2 text-xs leading-5">{check.pass ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-500" /> : <Circle size={15} className="mt-0.5 shrink-0 text-gray-300" />}<span className={check.pass ? "font-semibold text-gray-700" : "text-gray-500"}>{check.label}</span></div>)}</div></div>
+    </div>
+  </section>;
 }
 
 function BlogPreview({ form }) {
