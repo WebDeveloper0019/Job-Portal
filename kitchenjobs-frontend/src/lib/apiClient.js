@@ -3,7 +3,10 @@
 import { getCandidateLocaleFromPathname } from "@/lib/candidateLocale";
 
 const API_PROXY_BASE = "/api/proxy";
-const DEFAULT_REQUEST_TIMEOUT_MS = 10000;
+// The backend proxy has its own 10-second upstream deadline. Keep the browser
+// deadline slightly longer so it receives the proxy's structured 504 response
+// instead of racing it and reporting a generic client-side abort.
+const DEFAULT_REQUEST_TIMEOUT_MS = 12000;
 const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const invalidSessionCodes = new Set([
   "SESSION_EXPIRED",
