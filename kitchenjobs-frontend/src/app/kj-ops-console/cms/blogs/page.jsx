@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Archive, Edit, Loader2, Plus, Search } from "lucide-react";
+import { Archive, Edit, Loader2, Plus, Search, Trash2 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
@@ -17,6 +17,7 @@ export default function AdminBlogsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [deletingId, setDeletingId] = useState("");
 
   const loadPosts = useCallback(async () => {
     setLoading(true);
@@ -45,12 +46,32 @@ export default function AdminBlogsPage() {
     setError("");
     setMessage("");
     try {
-      const response = await apiFetch(`/admin/cms/blogs/${post.id}`, { method: "DELETE" });
+      const response = await apiFetch(`/admin/cms/blogs/${post.id}/archive`, { method: "PATCH" });
       const result = await readApiJson(response, "Unable to archive post.");
       setMessage(result.message || "Post archived.");
       await loadPosts();
     } catch (requestError) {
       setError(requestError.message || "Unable to archive post.");
+    }
+  };
+
+  const deletePost = async (post) => {
+    const confirmed = window.confirm(
+      `Permanently delete “${post.title}”? This also removes its translations and cannot be undone.`
+    );
+    if (!confirmed) return;
+    setDeletingId(post.id);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/cms/blogs/${post.id}`, { method: "DELETE" });
+      const result = await readApiJson(response, "Unable to delete post.");
+      setMessage(result.message || "Blog post permanently deleted.");
+      await loadPosts();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to delete post.");
+    } finally {
+      setDeletingId("");
     }
   };
 
@@ -109,7 +130,8 @@ export default function AdminBlogsPage() {
                   <td className="px-4 py-4">
                     <div className="flex gap-2">
                       <Link href={`/kj-ops-console/cms/blogs/add?id=${post.id}`} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit size={16} /></Link>
-                      <button onClick={() => archivePost(post)} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50"><Archive size={16} /></button>
+                      {post.status !== "archived" ? <button type="button" title="Archive blog" aria-label={`Archive ${post.title}`} onClick={() => archivePost(post)} className="rounded-lg border border-gray-200 p-2 text-amber-600 hover:bg-amber-50"><Archive size={16} /></button> : null}
+                      <button type="button" title="Permanently delete blog" aria-label={`Permanently delete ${post.title}`} disabled={deletingId === post.id} onClick={() => deletePost(post)} className="rounded-lg border border-red-200 p-2 text-red-600 hover:bg-red-50 disabled:opacity-50">{deletingId === post.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}</button>
                     </div>
                   </td>
                 </tr>

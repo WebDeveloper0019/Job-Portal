@@ -20,6 +20,12 @@ import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import RichBlogEditor from "@/components/admin/RichBlogEditor";
 import MarkdownArticle from "@/components/blog/MarkdownArticle";
+import {
+  BLOG_FIELD_LIMITS,
+  blogFieldLabel,
+  normalizeBlogFieldErrors,
+  validateBlogForm,
+} from "@/lib/blogFormValidation";
 
 const defaultForm = {
   title: "",
@@ -29,7 +35,7 @@ const defaultForm = {
   content: "",
   finalThought: "",
   faqs: [],
-  category: "career_guide",
+  category: "",
   tags: "",
   status: "draft",
   isFeatured: false,
@@ -44,15 +50,6 @@ const defaultForm = {
   robotsIndex: true,
   robotsFollow: true,
 };
-
-const fallbackCategories = [
-  { name: "Career guide", slug: "career_guide" },
-  { name: "Resume tips", slug: "resume_tips" },
-  { name: "Interview tips", slug: "interview_tips" },
-  { name: "Hospitality news", slug: "hospitality_news" },
-  { name: "Employer guide", slug: "employer_guide" },
-  { name: "Platform updates", slug: "platform_updates" },
-];
 
 const createSlug = (value = "") =>
   value
@@ -69,10 +66,11 @@ export default function AdminAddBlogPage() {
   const postId = searchParams.get("id");
   const [form, setForm] = useState(defaultForm);
   const [loading, setLoading] = useState(Boolean(postId));
-  const [categories, setCategories] = useState(fallbackCategories);
+  const [categories, setCategories] = useState([]);
   const [saving, setSaving] = useState(false);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [slugTouched, setSlugTouched] = useState(Boolean(postId));
   const [showPreview, setShowPreview] = useState(false);
 
@@ -82,9 +80,17 @@ export default function AdminAddBlogPage() {
         const response = await apiFetch("/admin/cms/blog-categories");
         const result = await readApiJson(response, "Unable to load blog categories.");
         const activeCategories = result.data?.categories || [];
-        if (activeCategories.length > 0) setCategories(activeCategories);
-      } catch {
-        setCategories(fallbackCategories);
+        setCategories(activeCategories);
+        if (activeCategories.length > 0) {
+          setForm((current) => current.category
+            ? current
+            : { ...current, category: activeCategories[0].slug });
+        } else {
+          setError("No active blog categories are available. Create a category before saving a blog.");
+        }
+      } catch (requestError) {
+        setCategories([]);
+        setError(requestError.message || "Unable to load blog categories.");
       }
     };
     loadCategories();
@@ -107,7 +113,7 @@ export default function AdminAddBlogPage() {
           content: post?.content || "",
           finalThought: post?.finalThought || "",
           faqs: post?.faqs || [],
-          category: post?.category || "career_guide",
+          category: post?.category || "",
           tags: (post?.tags || []).join(", "),
           status: post?.status || "draft",
           isFeatured: Boolean(post?.isFeatured),
@@ -131,13 +137,20 @@ export default function AdminAddBlogPage() {
     load();
   }, [postId]);
 
-  const update = (field, value) =>
+  const update = (field, value) => {
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
     setForm((current) => {
       if (field === "title" && !slugTouched) {
         return { ...current, title: value, slug: createSlug(value) };
       }
       return { ...current, [field]: value };
     });
+  };
 
   const updateSlug = (value) => {
     setSlugTouched(true);
@@ -173,8 +186,15 @@ export default function AdminAddBlogPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setError("");
+    const validationErrors = validateBlogForm(form);
+    setFieldErrors(validationErrors);
+    if (Object.keys(validationErrors).length) {
+      setError("The blog was not saved. Fix the exact fields listed below and try again.");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    setSaving(true);
     try {
       const response = await apiFetch(postId ? `/admin/cms/blogs/${postId}` : "/admin/cms/blogs", {
         method: postId ? "PATCH" : "POST",
@@ -184,6 +204,8 @@ export default function AdminAddBlogPage() {
       router.push("/kj-ops-console/cms/blogs");
     } catch (requestError) {
       setError(requestError.message || "Unable to save blog post.");
+      setFieldErrors(normalizeBlogFieldErrors(requestError.fieldErrors));
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSaving(false);
     }
@@ -196,23 +218,24 @@ export default function AdminAddBlogPage() {
         <div className="mt-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">CMS</p><h1 className="mt-1 text-2xl font-black text-gray-900">{postId ? "Edit Blog Post" : "Add Blog Post"}</h1><p className="mt-2 text-sm text-gray-500">Write once in English. Every live site language is translated automatically after save.</p></div><button type="button" onClick={() => setShowPreview((current) => !current)} className="inline-flex h-11 items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 text-sm font-black text-orange-700"><Eye size={17} />{showPreview ? "Hide preview" : "Preview article"}</button></div>
       </div>
 
-      {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
+      {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700"><p>{error}</p>{Object.keys(fieldErrors).length ? <ul className="mt-2 list-disc space-y-1 pl-5 font-semibold">{Object.entries(fieldErrors).map(([field, message]) => <li key={field}><span className="font-black">{blogFieldLabel(field)}:</span> {message}</li>)}</ul> : null}</div> : null}
       {loading ? <div className="rounded-2xl bg-white p-8 text-center"><Loader2 className="mx-auto h-7 w-7 animate-spin text-orange-600" /></div> : null}
 
-      {!loading && showPreview ? <BlogPreview form={form} /> : null}
+      {!loading && showPreview ? <BlogPreview form={form} categories={categories} /> : null}
 
       {!loading ? (
         <form onSubmit={submit} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-5 lg:grid-cols-2">
             <label className="space-y-2 text-sm font-bold text-gray-700">Title<input value={form.title} onChange={(event) => update("title", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" required /></label>
             <label className="space-y-2 text-sm font-bold text-gray-700">Slug<input value={form.slug} onChange={(event) => updateSlug(event.target.value)} placeholder="auto-created-from-title" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Category<select value={form.category} onChange={(event) => update("category", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100">{categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Status<select value={form.status} onChange={(event) => update("status", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700">Category<select value={form.category} onChange={(event) => update("category", event.target.value)} aria-invalid={Boolean(fieldErrors.category)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.category ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`}><option value="" disabled>Select category</option>{categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select>{fieldErrors.category ? <span className="block text-xs text-red-600">{fieldErrors.category}</span> : null}</label>
+            <label className="space-y-2 text-sm font-bold text-gray-700">Status<select value={form.status} onChange={(event) => update("status", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select><span className="block text-xs font-medium text-gray-500">Published makes the English article live after a successful save. Automatic translations continue separately.</span></label>
             <label className="flex items-center gap-3 rounded-xl border border-orange-100 bg-orange-50/50 px-4 py-3 text-sm font-bold text-gray-700 lg:col-span-2"><input type="checkbox" checked={form.isFeatured} onChange={(event) => update("isFeatured", event.target.checked)} className="h-4 w-4 accent-orange-500" />Feature this article above other published posts</label>
-            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Excerpt <span className="font-normal text-gray-400">— short preview used on blog cards</span><textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Article summary <span className="font-normal text-gray-400">— optional overview shown before the article</span><textarea value={form.summary} onChange={(event) => update("summary", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between gap-3"><span>Excerpt <span className="font-normal text-gray-400">— short preview used on blog cards</span></span><span className={form.excerpt.length > BLOG_FIELD_LIMITS.excerpt ? "text-red-600" : "font-medium text-gray-400"}>{form.excerpt.length}/{BLOG_FIELD_LIMITS.excerpt}</span></span><textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} aria-invalid={Boolean(fieldErrors.excerpt)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.excerpt ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`} />{fieldErrors.excerpt ? <span className="block text-xs text-red-600">{fieldErrors.excerpt}</span> : null}</label>
+            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between gap-3"><span>Article summary <span className="font-normal text-gray-400">— optional overview shown before the article</span></span><span className={form.summary.length > BLOG_FIELD_LIMITS.summary ? "text-red-600" : "font-medium text-gray-400"}>{form.summary.length}/{BLOG_FIELD_LIMITS.summary}</span></span><textarea value={form.summary} onChange={(event) => update("summary", event.target.value)} rows={4} aria-invalid={Boolean(fieldErrors.summary)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.summary ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`} />{fieldErrors.summary ? <span className="block text-xs text-red-600">{fieldErrors.summary}</span> : null}</label>
             <div className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
-              <span>Content</span><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} onUploadImage={uploadBlogImage} />
+              <span className="flex justify-between gap-3"><span>Content</span><span className={form.content.length > BLOG_FIELD_LIMITS.content ? "text-red-600" : "font-medium text-gray-400"}>{form.content.length}/{BLOG_FIELD_LIMITS.content}</span></span><div className={fieldErrors.content ? "rounded-xl ring-2 ring-red-300" : ""}><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} onUploadImage={uploadBlogImage} /></div>
+              {fieldErrors.content ? <p className="text-xs text-red-600">{fieldErrors.content}</p> : null}
               <p className="text-xs font-medium text-gray-500">Formatting is applied visually. Clean portable content is stored automatically.</p>
             </div>
             <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Final thought <span className="font-normal text-gray-400">— optional article-specific closing message</span><textarea value={form.finalThought} onChange={(event) => update("finalThought", event.target.value)} rows={4} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
@@ -247,7 +270,7 @@ export default function AdminAddBlogPage() {
           <div className="mt-6 flex justify-end">
             <button disabled={saving} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-60">
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-              Save blog
+              {form.status === "published" ? "Save and publish" : form.status === "archived" ? "Save as archived" : "Save draft"}
             </button>
           </div>
         </form>
@@ -290,7 +313,7 @@ function SeoWorkspace({ form, update }) {
   return <section className="rounded-2xl border border-gray-200 bg-gray-50 p-5 lg:col-span-2">
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">Technical SEO</p><h2 className="mt-1 text-xl font-black text-gray-950">Search and social appearance</h2><p className="mt-1 text-xs font-medium text-gray-500">English SEO is entered once; translated titles and descriptions are generated for other live languages.</p></div>
-      <div className={`rounded-xl border px-4 py-3 text-center ${scoreTone}`}><p className="text-2xl font-black">{score}%</p><p className="text-[11px] font-bold uppercase tracking-wide">SEO readiness</p></div>
+      <div className={`rounded-xl border px-4 py-3 text-center ${scoreTone}`}><p className="text-2xl font-black">{score}%</p><p className="text-[11px] font-bold uppercase tracking-wide">SEO readiness</p><p className="mt-1 max-w-36 text-[10px] font-semibold normal-case leading-4">Quality guidance only—not publishing progress.</p></div>
     </div>
     <div className="mt-5 grid gap-5 lg:grid-cols-2">
       <label className="space-y-2 text-sm font-bold text-gray-700">Focus keyword<input value={form.focusKeyword} maxLength={120} onChange={(event) => update("focusKeyword", event.target.value)} placeholder="commercial kitchen career" className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
@@ -314,8 +337,8 @@ function SeoWorkspace({ form, update }) {
   </section>;
 }
 
-function BlogPreview({ form }) {
-  const category = fallbackCategories.find((item) => item.slug === form.category)?.name
+function BlogPreview({ form, categories }) {
+  const category = categories.find((item) => item.slug === form.category)?.name
     || form.category?.replaceAll("_", " ")
     || "Blog";
   const completeFaqs = (form.faqs || []).filter((faq) => faq.question?.trim() && faq.answer?.trim());

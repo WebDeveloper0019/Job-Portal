@@ -74,3 +74,14 @@ test("admin saves queue translations for every non-default live locale", async (
   assert.match(service, /liveLocales\.filter\(\(locale\) => locale !== defaultLocale\)/);
   assert.match(server, /startBlogTranslationWorker\(\)/);
 });
+
+test("permanent blog deletion removes translations while archive remains separate", async () => {
+  const [controller, routes] = await Promise.all([
+    source("../controllers/adminController.js"),
+    source("../routes/adminRoutes.js"),
+  ]);
+  assert.match(controller, /BlogTranslation\.deleteMany\(\{ blog: post\._id \}\)/);
+  assert.match(controller, /action: "blog_deleted"/);
+  assert.match(routes, /blogs\/:postId\/archive", archiveAdminBlogPost/);
+  assert.match(routes, /delete\("\/cms\/blogs\/:postId", deleteAdminBlogPost/);
+});

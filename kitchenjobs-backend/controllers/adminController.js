@@ -25,7 +25,9 @@ import RefreshSession from "../models/RefreshSession.js";
 import Complaint from "../models/Complaint.js";
 import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
+import BlogTranslation from "../models/BlogTranslation.js";
 import { prepareBlogTranslations } from "../services/blogTranslations/service.js";
+import { ensureInitialBlogCategories } from "../services/blogCategories.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
@@ -2894,8 +2896,13 @@ const pickBlogCategoryPayload = (body = {}) => ({
 });
 
 export const getAdminBlogCategories = asyncHandler(async (req, res) => {
+  await ensureInitialBlogCategories();
   const filter = {};
-  if (req.query.status && req.query.status !== "all") filter.status = req.query.status;
+  if (req.query.status !== "all") {
+    filter.status = ["active", "inactive"].includes(req.query.status)
+      ? req.query.status
+      : "active";
+  }
 
   const categories = await BlogCategory.find(filter)
     .sort({ sortOrder: 1, name: 1 })
@@ -3054,7 +3061,7 @@ const pickBlogPayload = (body = {}) => ({
     .map((item) => ({ question: String(item?.question || "").trim(), answer: String(item?.answer || "").trim() }))
     .filter((item) => item.question && item.answer)
     .slice(0, 12),
-  category: body.category || "career_guide",
+  category: String(body.category || "").trim().toLowerCase(),
   tags: Array.isArray(body.tags)
     ? body.tags.map((tag) => String(tag).trim()).filter(Boolean).slice(0, 12)
     : String(body.tags || "")
@@ -3235,9 +3242,19 @@ export const uploadAdminBlogCoverImage = asyncHandler(async (req, res) => {
 
 export const createAdminBlogPost = asyncHandler(async (req, res) => {
   const payload = pickBlogPayload(req.body);
-  if (!payload.title || !payload.content) {
-    throw new ApiError(400, "Blog title and content are required.");
+  if (!payload.title || !payload.content || !payload.category) {
+    throw new ApiError(400, "Blog title, category and content are required.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors: {
+        ...(!payload.title && { title: "Enter the article title." }),
+        ...(!payload.category && { category: "Select a blog category." }),
+        ...(!payload.content && { content: "Write the article content before saving." }),
+      },
+    });
   }
+  await ensureInitialBlogCategories();
+  const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
+  if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
   const post = await BlogPost.create({ ...payload, author: req.user._id, ...(payload.status === "published" ? { publishedAt: new Date() } : {}) });
   void prepareBlogTranslations(post._id).catch((error) =>
     console.error("[blog-translation] enqueue failed:", error.message)
@@ -3259,9 +3276,20 @@ export const createAdminBlogPost = asyncHandler(async (req, res) => {
 
 export const updateAdminBlogPost = asyncHandler(async (req, res) => {
   const payload = pickBlogPayload(req.body);
-  if (!payload.title || !payload.content) {
-    throw new ApiError(400, "Blog title and content are required.");
+  if (!payload.title || !payload.content || !payload.category) {
+    throw new ApiError(400, "Blog title, category and content are required.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors: {
+        ...(!payload.title && { title: "Enter the article title." }),
+        ...(!payload.category && { category: "Select a blog category." }),
+        ...(!payload.content && { content: "Write the article content before saving." }),
+      },
+    });
   }
+
+  await ensureInitialBlogCategories();
+  const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
+  if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
 
   const existingPost = await BlogPost.findById(req.params.postId).select("status publishedAt").lean();
   if (!existingPost) throw new ApiError(404, "Blog post not found.");
@@ -3290,7 +3318,7 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
   });
 });
 
-export const deleteAdminBlogPost = asyncHandler(async (req, res) => {
+export const archiveAdminBlogPost = asyncHandler(async (req, res) => {
   const post = await BlogPost.findByIdAndUpdate(
     req.params.postId,
     { status: "archived" },
@@ -3309,6 +3337,34 @@ export const deleteAdminBlogPost = asyncHandler(async (req, res) => {
     success: true,
     message: "Blog post archived.",
     data: { post: formatBlogPost(post.toObject()) },
+  });
+});
+
+export const deleteAdminBlogPost = asyncHandler(async (req, res) => {
+  const post = await BlogPost.findById(req.params.postId).select("title coverImage").lean();
+  if (!post) throw new ApiError(404, "Blog post not found.");
+
+  await Promise.all([
+    BlogTranslation.deleteMany({ blog: post._id }),
+    BlogPost.deleteOne({ _id: post._id }),
+  ]);
+
+  if (post.coverImage?.key) {
+    await deleteFromR2(post.coverImage.key, { isPublic: true }).catch((error) => {
+      console.error("[blog-delete] cover cleanup failed:", error.message);
+    });
+  }
+
+  await writeAdminAuditLog(req, {
+    action: "blog_deleted",
+    entityType: "blog",
+    entityId: post._id,
+    message: `Blog permanently deleted: ${post.title}`,
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "Blog post permanently deleted.",
   });
 });
 

@@ -35,8 +35,21 @@ test("blog authoring provides a maintained rich editor and reader preview", asyn
 test("blog authoring includes technical SEO controls and live previews", async () => {
   const page = await source("../app/kj-ops-console/cms/blogs/add/page.jsx");
   assert.match(page, /SEO readiness/);
+  assert.match(page, /not publishing progress/);
   assert.match(page, /Focus keyword/);
   assert.match(page, /Custom canonical URL/);
   assert.match(page, /robotsIndex/);
   assert.match(page, /Google preview/);
+});
+
+test("blog authoring exposes exact validation limits and permanent deletion", async () => {
+  const [form, list, validation] = await Promise.all([
+    source("../app/kj-ops-console/cms/blogs/add/page.jsx"),
+    source("../app/kj-ops-console/cms/blogs/page.jsx"),
+    source("./blogFormValidation.js"),
+  ]);
+  assert.match(form, /fieldErrors/);
+  assert.match(validation, /excerpt: 320/);
+  assert.match(list, /Permanently delete blog/);
+  assert.match(list, /method: "DELETE"/);
 });

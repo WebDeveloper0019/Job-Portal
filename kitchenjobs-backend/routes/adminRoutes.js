@@ -8,6 +8,7 @@ import {
   replyAdminInquiry,
   approveCandidateAvatar,
   approveRecruiterVerification,
+  archiveAdminBlogPost,
   createAdminBlogPost,
   createAdminBlogCategory,
   deleteAdminAssignment,
@@ -133,6 +134,7 @@ router.post("/cms/blogs/cover-image", uploadBlogCoverImageFile, uploadAdminBlogC
 router.post("/cms/blogs", createAdminBlogPost);
 router.get("/cms/blogs/:postId", getAdminBlogPostById);
 router.patch("/cms/blogs/:postId", updateAdminBlogPost);
+router.patch("/cms/blogs/:postId/archive", archiveAdminBlogPost);
 router.delete("/cms/blogs/:postId", deleteAdminBlogPost);
 router.get("/jobs", getAdminJobs);
 router.get("/jobs/:jobId", getAdminJobById);
