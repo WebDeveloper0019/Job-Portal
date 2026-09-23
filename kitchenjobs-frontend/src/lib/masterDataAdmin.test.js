@@ -10,6 +10,7 @@ const pageSource = () =>
 
 test("Master Data explains its operational use and contains its wide records table", async () => {
   const page = await pageSource();
+  assert.match(page, /const \[type, setType\] = useState\("all"\)/);
   assert.match(page, /candidate profiles, resumes, recruiter job posts/);
   assert.match(page, /xl:grid-cols-\[minmax\(300px,390px\)_minmax\(0,1fr\)\]/);
   assert.match(page, /max-h-\[70vh\].*overflow-auto/);

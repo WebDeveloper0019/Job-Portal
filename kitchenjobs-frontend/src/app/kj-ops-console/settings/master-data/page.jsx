@@ -34,7 +34,7 @@ export default function AdminMasterDataPage() {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [page, setPage] = useState(1);
-  const [type, setType] = useState("city");
+  const [type, setType] = useState("all");
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
