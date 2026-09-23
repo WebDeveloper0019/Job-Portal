@@ -63,6 +63,10 @@ const adminAssignmentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    canDeleteUsers: {
+      type: Boolean,
+      default: false,
+    },
     modules: [
       {
         type: String,

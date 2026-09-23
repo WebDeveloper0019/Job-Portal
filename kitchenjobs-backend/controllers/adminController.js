@@ -189,6 +189,7 @@ const formatAdminAssignment = (assignment) => ({
   accessLevel: assignment.isOwner ? "supreme_admin" : "assigned_admin",
   adminRole: assignment.isOwner ? "supreme_admin" : "assigned_admin",
   isOwner: Boolean(assignment.isOwner),
+  canDeleteUsers: assignment.isOwner ? true : Boolean(assignment.canDeleteUsers),
   modules: assignment.modules || [],
   notes: assignment.notes || "",
   status: assignment.status || "active",
@@ -273,6 +274,11 @@ const assertAdminCanManageUserRole = (req, role) => {
   const requiredModule = role === "candidate" ? "candidates" : role === "recruiter" ? "recruiters" : "admin_management";
   if (modules.has(requiredModule) || (modules.has("users") && requiredModule !== "admin_management")) return;
   throw new ApiError(403, `You do not have ${requiredModule} permission.`);
+};
+
+const assertAdminCanDeleteUsers = (req) => {
+  if (req.adminAssignment?.isOwner || req.adminAssignment?.canDeleteUsers) return;
+  throw new ApiError(403, "This admin has view/edit access only. Deletion permission is not assigned.");
 };
 
 const adminHasModule = (req, moduleName) => {
@@ -1457,7 +1463,7 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
   );
 
   const accessRows = await AdminAssignment.find({ adminUser: { $in: users.map((user) => user._id) } })
-    .select("adminUser isOwner accessLevel modules status")
+    .select("adminUser isOwner accessLevel canDeleteUsers modules status")
     .lean();
   const accessByAdminId = new Map(accessRows.map((row) => [String(row.adminUser), row]));
 
@@ -1471,6 +1477,7 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
           adminRole: access?.isOwner ? "supreme_admin" : "assigned_admin",
           assignmentId: access?._id,
           modules: access?.isOwner ? ADMIN_ASSIGNMENT_MODULES : access?.modules || [],
+          canDeleteUsers: access?.isOwner ? true : Boolean(access?.canDeleteUsers),
           assignmentStatus: access?.status || "unassigned",
         };
       }),
@@ -3121,6 +3128,7 @@ export const scheduleAdminUserDeletion = asyncHandler(async (req, res) => {
   }
   if (user.role !== "admin") assertAdminCanManageUserRole(req, user.role);
   assertAdminCanManageUserRole(req, user.role);
+  assertAdminCanDeleteUsers(req);
 
   const { deletionScheduledAt } = await scheduleAccountDeletion({
     userId: user._id,
@@ -3204,6 +3212,44 @@ export const restoreAdminDeletedUser = asyncHandler(async (req, res) => {
   });
 
   res.status(200).json({ success: true, message: "User restored successfully.", data: { user: formatUserSummary(user) } });
+});
+
+export const permanentlyDeleteAdminDeletedUser = asyncHandler(async (req, res) => {
+  const user = await User.findOne({
+    _id: req.params.userId,
+    role: { $in: ["candidate", "recruiter"] },
+    status: "pending_deletion",
+  }).select("+tokenVersion +deletionFailure");
+
+  if (!user) throw new ApiError(404, "Recoverable deleted user not found.");
+
+  // The route is protected by requireSupremeAdmin; keep this explicit guard here
+  // so the controller remains safe if it is reused by another route later.
+  if (!req.adminAssignment?.isOwner) {
+    throw new ApiError(403, "Only the Supreme Admin can permanently delete users.");
+  }
+
+  const now = new Date();
+  user.deletionScheduledAt = now;
+  user.deletionCancelledAt = undefined;
+  await user.save();
+
+  const deleted = await finalizeAccountDeletion(user._id, { now });
+  if (!deleted) throw new ApiError(409, "User deletion could not be finalized.");
+
+  await writeAdminAuditLog(req, {
+    action: "user_permanently_deleted",
+    entityType: "user",
+    entityId: user._id,
+    message: `${user.role} permanently deleted by the Supreme Admin.`,
+    metadata: { role: user.role },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "User permanently deleted and personal data erased.",
+    data: { userId: user._id },
+  });
 });
 
 export const uploadAdminBlogCoverImage = asyncHandler(async (req, res) => {
@@ -3535,6 +3581,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
   const modules = Array.isArray(req.body?.modules)
     ? [...new Set(req.body.modules.map((item) => String(item || "").trim()))]
     : [];
+  const canDeleteUsers = Boolean(req.body?.canDeleteUsers);
   const invalidModules = modules.filter(
     (moduleName) => !ASSIGNED_ADMIN_MODULES.includes(moduleName)
   );
@@ -3645,6 +3692,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
         title: title || "Operations assignment",
         accessLevel,
         isOwner: false,
+        canDeleteUsers,
         modules,
         notes,
         status,
@@ -3676,7 +3724,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
       : restoredExistingAdmin
         ? `Admin assignment restored for ${adminUser.email}.`
       : `Admin assignment saved for ${adminUser.email}.`,
-    metadata: { adminUserId: adminUser._id, modules, status, accessLevel },
+    metadata: { adminUserId: adminUser._id, modules, status, accessLevel, canDeleteUsers },
   });
 
   await createNotification({

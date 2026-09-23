@@ -16,6 +16,7 @@ export default function DeletedUsersPage() {
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
   const [workingId, setWorkingId] = useState("");
+  const [isSupremeAdmin, setIsSupremeAdmin] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -40,6 +41,21 @@ export default function DeletedUsersPage() {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    let active = true;
+    apiFetch("/admin-auth/me")
+      .then((response) => response.json().catch(() => ({})))
+      .then((result) => {
+        if (!active) return;
+        const admin = result.data?.admin;
+        setIsSupremeAdmin(Boolean(admin?.isOwner || admin?.access?.isOwner));
+      })
+      .catch(() => {
+        if (active) setIsSupremeAdmin(false);
+      });
+    return () => { active = false; };
+  }, []);
+
   const restore = async (user) => {
     if (!window.confirm(`Restore ${user.email}?`)) return;
     setWorkingId(user.id);
@@ -52,6 +68,23 @@ export default function DeletedUsersPage() {
       await load();
     } catch (requestError) {
       setError(requestError.message || "Unable to restore user.");
+    } finally {
+      setWorkingId("");
+    }
+  };
+
+  const permanentlyDelete = async (user) => {
+    if (!window.confirm(`Permanently delete ${user.email}? This immediately erases personal data, cannot be undone, and bypasses the 10-day recovery period.`)) return;
+    setWorkingId(`${user.id}-permanent`);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiFetch(`/admin/users/${user.id}/permanent`, { method: "DELETE" });
+      const result = await readApiJson(response, "Unable to permanently delete user.");
+      setMessage(result.message || "User permanently deleted.");
+      await load();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to permanently delete user.");
     } finally {
       setWorkingId("");
     }
@@ -86,7 +119,7 @@ export default function DeletedUsersPage() {
                 <td className="px-4 py-4">{formatDate(user.deletionRequestedAt)}</td>
                 <td className="px-4 py-4">{formatDate(user.deletionScheduledAt)}</td>
                 <td className="px-4 py-4 font-black text-orange-700">{daysRemaining(user.deletionScheduledAt)} days</td>
-                <td className="px-4 py-4"><button type="button" disabled={workingId === user.id} onClick={() => restore(user)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 px-3 py-2 text-xs font-black text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">{workingId === user.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}Restore</button></td>
+                <td className="px-4 py-4"><div className="flex flex-wrap gap-2"><button type="button" disabled={workingId} onClick={() => restore(user)} className="inline-flex items-center gap-2 rounded-xl border border-emerald-200 px-3 py-2 text-xs font-black text-emerald-700 hover:bg-emerald-50 disabled:opacity-50">{workingId === user.id ? <Loader2 size={14} className="animate-spin" /> : <RotateCcw size={14} />}Restore</button>{isSupremeAdmin ? <button type="button" disabled={workingId} onClick={() => permanentlyDelete(user)} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-2 text-xs font-black text-red-600 hover:bg-red-50 disabled:opacity-50" title="Supreme Admin only">{workingId === `${user.id}-permanent` ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}Delete permanently</button> : null}</div></td>
               </tr>)}
             </tbody>
           </table>

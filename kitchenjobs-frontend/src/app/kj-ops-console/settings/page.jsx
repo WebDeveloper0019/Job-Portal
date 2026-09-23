@@ -23,6 +23,7 @@ const DEFAULT_FORM = {
   title: "Operations assignment",
   accessLevel: "assigned_admin",
   modules: [],
+  canDeleteUsers: false,
   notes: "",
   status: "active",
 };
@@ -132,6 +133,7 @@ export default function AdminSettingsPage() {
       title: assignment.title || "Operations assignment",
       accessLevel: "assigned_admin",
       modules: assignment.modules || [],
+      canDeleteUsers: Boolean(assignment.canDeleteUsers),
       notes: assignment.notes || "",
       status: assignment.status || "active",
     });
@@ -434,6 +436,16 @@ export default function AdminSettingsPage() {
               </div>
             </div>
 
+            <label className="flex items-start gap-3 rounded-2xl border border-red-100 bg-red-50 p-4">
+              <input
+                type="checkbox"
+                checked={Boolean(form.canDeleteUsers)}
+                onChange={(event) => setForm((current) => ({ ...current, canDeleteUsers: event.target.checked }))}
+                className="mt-1 h-4 w-4 accent-red-600"
+              />
+              <span><span className="block text-sm font-black text-red-800">Allow user deletion</span><span className="mt-1 block text-xs font-semibold leading-5 text-red-700">This lets the assigned admin move candidates or recruiters to the 10-day recovery queue. Permanent deletion remains Supreme Admin-only.</span></span>
+            </label>
+
             <label className="block">
               <span className="text-sm font-bold text-gray-700">Status</span>
               <select
@@ -568,6 +580,7 @@ export default function AdminSettingsPage() {
                   <StatPill tone={assignment.status === "active" ? "green" : "orange"}>
                     {assignment.status}
                   </StatPill>
+                  {!assignment.isOwner && assignment.canDeleteUsers ? <StatPill tone="green">User deletion enabled</StatPill> : null}
                 </div>
 
                 {assignment.notes ? (

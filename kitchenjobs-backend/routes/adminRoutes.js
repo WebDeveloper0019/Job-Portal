@@ -53,6 +53,7 @@ import {
   saveAdminAssignment,
   scheduleAdminUserDeletion,
   restoreAdminDeletedUser,
+  permanentlyDeleteAdminDeletedUser,
   updateAdminApplicationStatus,
   updateAdminBlogCategory,
   updateAdminBlogPost,
@@ -118,6 +119,7 @@ router.post("/assignments", saveAdminAssignment);
 router.delete("/assignments/:assignmentId", deleteAdminAssignment);
 router.get("/users/deleted", requireAnyAdminAccess("candidates", "recruiters"), getAdminDeletedUsers);
 router.patch("/users/:userId/restore", requireAnyAdminAccess("candidates", "recruiters"), restoreAdminDeletedUser);
+router.delete("/users/:userId/permanent", requireSupremeAdmin, permanentlyDeleteAdminDeletedUser);
 router.delete("/users/:userId", requireAnyAdminAccess("candidates", "recruiters"), scheduleAdminUserDeletion);
 router.patch("/users/:userId/status", requireAnyAdminAccess("candidates", "recruiters"), updateAdminUserStatus);
 router.get("/users/candidates", requireAdminAccess("candidates"), getAdminCandidates);
