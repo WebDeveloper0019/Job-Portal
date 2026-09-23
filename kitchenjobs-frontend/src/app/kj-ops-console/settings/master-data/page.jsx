@@ -32,7 +32,8 @@ const labelType = (type) => typeOptions.find(([value]) => value === type)?.[1] |
 
 export default function AdminMasterDataPage() {
   const [items, setItems] = useState([]);
-  const [pagination, setPagination] = useState({});
+  const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
+  const [page, setPage] = useState(1);
   const [type, setType] = useState("city");
   const [keyword, setKeyword] = useState("");
   const [loading, setLoading] = useState(true);
@@ -47,7 +48,7 @@ export default function AdminMasterDataPage() {
     setLoading(true);
     setError("");
     try {
-      const query = new URLSearchParams({ limit: "50", active: "all" });
+      const query = new URLSearchParams({ limit: "50", active: "all", page: String(page) });
       if (type !== "all") query.set("type", type);
       if (keyword.trim()) query.set("q", keyword.trim());
       const response = await apiFetch(`/master-data/admin?${query.toString()}`);
@@ -60,7 +61,7 @@ export default function AdminMasterDataPage() {
     } finally {
       setLoading(false);
     }
-  }, [keyword, type]);
+  }, [keyword, page, type]);
 
   useEffect(() => {
     const timer = window.setTimeout(loadItems, 250);
@@ -139,21 +140,21 @@ export default function AdminMasterDataPage() {
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Settings</p>
         <h1 className="mt-1 text-2xl font-black text-gray-900">Master Data</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-500">
-          Manage KitchenJobs-owned countries, cities, institutes, companies, job roles and skills used in autocomplete. Public forms read from this data through cached backend APIs.
+          Control the trusted suggestions used in candidate profiles, resumes, recruiter job posts, location filters and search. Keeping these values standardized prevents duplicate spellings and improves matching.
         </p>
       </div>
 
       <div className="grid gap-5 md:grid-cols-3">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><p className="text-sm text-gray-500">Total records</p><p className="mt-1 text-2xl font-black text-gray-900">{stats.total}</p></div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><p className="text-sm text-gray-500">Active on forms</p><p className="mt-1 text-2xl font-black text-emerald-700">{stats.active}</p></div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><p className="text-sm text-gray-500">Verified records</p><p className="mt-1 text-2xl font-black text-orange-600">{stats.verified}</p></div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><p className="text-sm text-gray-500">Active on this page</p><p className="mt-1 text-2xl font-black text-emerald-700">{stats.active}</p></div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><p className="text-sm text-gray-500">Verified on this page</p><p className="mt-1 text-2xl font-black text-orange-600">{stats.verified}</p></div>
       </div>
 
       {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
-      <div className="grid gap-6 xl:grid-cols-[390px_1fr]">
-        <form onSubmit={saveItem} className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(300px,390px)_minmax(0,1fr)]">
+        <form onSubmit={saveItem} className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="mb-5 flex items-center gap-2">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-orange-600"><Plus size={18} /></div>
             <div><h2 className="font-black text-gray-900">{editingId ? "Edit record" : "Add record"}</h2><p className="text-sm text-gray-500">Keep data clean and searchable.</p></div>
@@ -184,17 +185,17 @@ export default function AdminMasterDataPage() {
           </div>
         </form>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div><h2 className="text-lg font-black text-gray-900">Records</h2><p className="text-sm text-gray-500">Search, edit or disable autocomplete records.</p></div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <select value={type} onChange={(e) => setType(e.target.value)} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="all">All types</option>{typeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-              <label className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="Search records..." className="w-full rounded-xl border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100 sm:w-64" /></label>
+              <select value={type} onChange={(e) => { setType(e.target.value); setPage(1); }} className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-bold outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="all">All types</option>{typeOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+              <label className="relative min-w-0"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={keyword} onChange={(e) => { setKeyword(e.target.value); setPage(1); }} placeholder="Search records..." className="w-full rounded-xl border border-gray-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100 sm:w-64" /></label>
             </div>
           </div>
-          <div className="mt-5 overflow-x-auto">
+          <div className="mt-5 max-h-[70vh] w-full overflow-auto rounded-xl border border-gray-100">
             <table className="w-full min-w-[820px] text-left">
-              <thead><tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">{["Name", "Type", "Location", "Source", "Status", "Actions"].map((heading) => <th key={heading} className="px-4 py-4 font-semibold">{heading}</th>)}</tr></thead>
+              <thead className="sticky top-0 z-10"><tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">{["Name", "Type", "Location", "Source", "Status", "Actions"].map((heading) => <th key={heading} className="px-4 py-4 font-semibold">{heading}</th>)}</tr></thead>
               <tbody>
                 {loading ? <tr><td colSpan={6} className="px-4 py-8 text-center text-sm font-bold text-gray-500"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-orange-600" />Loading records...</td></tr> : null}
                 {!loading && items.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">No records found.</td></tr> : null}
@@ -210,6 +211,13 @@ export default function AdminMasterDataPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+          <div className="mt-4 flex flex-col gap-3 text-sm text-gray-500 sm:flex-row sm:items-center sm:justify-between">
+            <p>Page {pagination.page || page} of {pagination.totalPages || 1} · {pagination.total || 0} records</p>
+            <div className="flex gap-2">
+              <button type="button" disabled={loading || page <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="rounded-lg border border-gray-200 px-4 py-2 font-bold text-gray-700 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+              <button type="button" disabled={loading || page >= (pagination.totalPages || 1)} onClick={() => setPage((current) => current + 1)} className="rounded-lg border border-gray-200 px-4 py-2 font-bold text-gray-700 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+            </div>
           </div>
         </div>
       </div>

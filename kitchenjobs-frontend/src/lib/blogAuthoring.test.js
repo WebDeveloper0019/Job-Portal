@@ -32,6 +32,21 @@ test("blog authoring provides a maintained rich editor and reader preview", asyn
   assert.match(renderer, /type === "tasks"/);
 });
 
+test("blog images fit without cropping and article navigation is visually distinct", async () => {
+  const [listing, article, form, renderer] = await Promise.all([
+    source("../app/blog/page.jsx"),
+    source("../app/blog/[slug]/page.jsx"),
+    source("../app/kj-ops-console/cms/blogs/add/page.jsx"),
+    source("../components/blog/MarkdownArticle.jsx"),
+  ]);
+  for (const file of [listing, article, form, renderer]) {
+    assert.doesNotMatch(file, /object-cover/);
+    assert.match(file, /object-contain/);
+  }
+  assert.match(article, /text-slate-600 transition hover:text-orange-600/);
+  assert.match(article, /uppercase tracking-wide text-orange-700/);
+});
+
 test("blog authoring includes technical SEO controls and live previews", async () => {
   const page = await source("../app/kj-ops-console/cms/blogs/add/page.jsx");
   assert.match(page, /SEO readiness/);

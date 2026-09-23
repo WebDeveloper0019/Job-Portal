@@ -18,7 +18,7 @@ function InlineMarkdown({ text }) {
       return src ? (
         <React.Fragment key={index}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt={image[1]} loading="lazy" className="my-5 max-h-[520px] w-full rounded-2xl object-cover" />
+          <img src={src} alt={image[1]} loading="lazy" className="my-5 max-h-[520px] w-full rounded-2xl bg-orange-50 object-contain" />
         </React.Fragment>
       ) : image[1];
     }

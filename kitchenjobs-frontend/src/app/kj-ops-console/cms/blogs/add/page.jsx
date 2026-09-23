@@ -260,7 +260,7 @@ export default function AdminAddBlogPage() {
               {form.coverImageUrl ? (
                 <div className="rounded-xl border border-gray-200 p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={form.coverImageUrl} alt={form.coverImageAlt || "Blog cover"} className="h-36 w-full rounded-lg object-cover" />
+                  <img src={form.coverImageUrl} alt={form.coverImageAlt || "Blog cover"} className="h-36 w-full rounded-lg bg-orange-50 object-contain" />
                 </div>
               ) : null}
             </div>
@@ -330,7 +330,7 @@ function SeoWorkspace({ form, update }) {
       <div className="rounded-2xl border border-gray-200 bg-white p-5"><div className="flex items-center gap-2 text-sm font-black text-gray-900"><Search size={16} className="text-orange-500" />Google preview</div><p className="mt-4 truncate text-xs text-emerald-700">{canonicalPreview}</p><p className="mt-1 text-xl font-medium text-[#1a0dab]">{title || "Article title"}</p><p className="mt-1 line-clamp-2 text-sm leading-6 text-gray-600">{description || "The article description will appear here."}</p></div>
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white"><div className="flex h-32 items-center justify-center bg-gray-100">{form.coverImageUrl ? <>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={form.coverImageUrl} alt="" className="h-full w-full object-cover" />
+        <img src={form.coverImageUrl} alt="" className="h-full w-full object-contain" />
       </> : <Share2 className="text-gray-300" size={34} />}</div><div className="p-4"><p className="text-[11px] font-bold uppercase text-gray-400">kitchenjobs.in</p><p className="mt-1 font-black text-gray-900">{title || "Article title"}</p><p className="mt-1 line-clamp-2 text-xs leading-5 text-gray-500">{description || "Social description preview"}</p></div></div>
       <div className="rounded-2xl border border-gray-200 bg-white p-4"><p className="text-sm font-black text-gray-900">Readiness checks</p><div className="mt-3 space-y-2">{checks.map((check) => <div key={check.label} className="flex gap-2 text-xs leading-5">{check.pass ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-500" /> : <Circle size={15} className="mt-0.5 shrink-0 text-gray-300" />}<span className={check.pass ? "font-semibold text-gray-700" : "text-gray-500"}>{check.label}</span></div>)}</div></div>
     </div>
@@ -356,7 +356,7 @@ function BlogPreview({ form, categories }) {
         {form.coverImageUrl ? (
           <div className="mb-8 overflow-hidden rounded-2xl border border-gray-100">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={form.coverImageUrl} alt={form.coverImageAlt || form.title || "Blog cover"} className="max-h-[480px] w-full object-cover" />
+            <img src={form.coverImageUrl} alt={form.coverImageAlt || form.title || "Blog cover"} className="max-h-[480px] w-full bg-orange-50 object-contain" />
           </div>
         ) : null}
         <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{category}</p>

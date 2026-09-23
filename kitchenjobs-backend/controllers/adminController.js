@@ -27,10 +27,6 @@ import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
 import BlogTranslation from "../models/BlogTranslation.js";
 import { prepareBlogTranslations } from "../services/blogTranslations/service.js";
-import {
-  ensureInitialBlogCategories,
-  isDefaultBlogCategory,
-} from "../services/blogCategories.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
@@ -2886,7 +2882,6 @@ const formatBlogCategory = (category) => ({
   description: category.description || "",
   status: category.status || "active",
   sortOrder: category.sortOrder || 0,
-  isDefault: isDefaultBlogCategory(category.slug),
   createdAt: category.createdAt,
   updatedAt: category.updatedAt,
 });
@@ -2900,7 +2895,6 @@ const pickBlogCategoryPayload = (body = {}) => ({
 });
 
 export const getAdminBlogCategories = asyncHandler(async (req, res) => {
-  await ensureInitialBlogCategories();
   const filter = {};
   if (req.query.status !== "all") {
     filter.status = ["active", "inactive"].includes(req.query.status)
@@ -2950,13 +2944,23 @@ export const updateAdminBlogCategory = asyncHandler(async (req, res) => {
     throw new ApiError(400, "Category name is required.");
   }
 
+  const existingCategory = await BlogCategory.findById(req.params.categoryId).lean();
+  if (!existingCategory) throw new ApiError(404, "Blog category not found.");
+  if (existingCategory.slug !== payload.slug) {
+    const usedByPosts = await BlogPost.countDocuments({ category: existingCategory.slug });
+    if (usedByPosts > 0) {
+      throw new ApiError(
+        409,
+        "This category is used by blog posts. Move those posts to another category before changing its slug. You can change the category name without changing the slug."
+      );
+    }
+  }
+
   const category = await BlogCategory.findByIdAndUpdate(
     req.params.categoryId,
     { ...payload, updatedBy: req.user._id },
     { new: true, runValidators: true }
   );
-
-  if (!category) throw new ApiError(404, "Blog category not found.");
 
   await writeAdminAuditLog(req, {
     action: "blog_category_updated",
@@ -2975,9 +2979,6 @@ export const updateAdminBlogCategory = asyncHandler(async (req, res) => {
 export const deleteAdminBlogCategory = asyncHandler(async (req, res) => {
   const category = await BlogCategory.findById(req.params.categoryId);
   if (!category) throw new ApiError(404, "Blog category not found.");
-  if (isDefaultBlogCategory(category.slug)) {
-    throw new ApiError(409, "Default KitchenJobs categories cannot be deleted. You can mark this category inactive instead.");
-  }
 
   const usedByPosts = await BlogPost.countDocuments({ category: category.slug });
   if (usedByPosts > 0) {
@@ -3259,7 +3260,6 @@ export const createAdminBlogPost = asyncHandler(async (req, res) => {
       },
     });
   }
-  await ensureInitialBlogCategories();
   const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
   if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
   const post = await BlogPost.create({ ...payload, author: req.user._id, ...(payload.status === "published" ? { publishedAt: new Date() } : {}) });
@@ -3294,7 +3294,6 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
     });
   }
 
-  await ensureInitialBlogCategories();
   const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
   if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
 

@@ -174,11 +174,11 @@ export default function AdminBlogCategoriesPage() {
                 {!loading && categories.length === 0 ? <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-gray-500">No categories found.</td></tr> : null}
                 {!loading && categories.map((category) => (
                   <tr key={category.id} className="border-b border-gray-100 hover:bg-orange-50/30">
-                    <td className="px-4 py-4"><div className="flex flex-wrap items-center gap-2"><p className="font-bold text-gray-900">{category.name}</p>{category.isDefault ? <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-black uppercase text-blue-700">System</span> : null}</div><p className="text-xs text-gray-500">{category.description || "-"}</p></td>
+                    <td className="px-4 py-4"><p className="font-bold text-gray-900">{category.name}</p><p className="text-xs text-gray-500">{category.description || "-"}</p></td>
                     <td className="px-4 py-4 text-sm text-gray-700">{category.slug}</td>
                     <td className="px-4 py-4"><span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">{category.status}</span></td>
                     <td className="px-4 py-4 text-sm text-gray-700">{category.sortOrder || 0}</td>
-                    <td className="px-4 py-4"><div className="flex gap-2"><button type="button" onClick={() => editCategory(category)} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit size={16} /></button>{!category.isDefault ? <button type="button" onClick={() => deleteCategory(category)} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50"><Trash2 size={16} /></button> : null}</div></td>
+                    <td className="px-4 py-4"><div className="flex gap-2"><button type="button" onClick={() => editCategory(category)} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit size={16} /></button><button type="button" onClick={() => deleteCategory(category)} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50"><Trash2 size={16} /></button></div></td>
                   </tr>
                 ))}
               </tbody>
