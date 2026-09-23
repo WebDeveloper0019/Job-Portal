@@ -84,7 +84,7 @@ const router = express.Router();
 
 router.use(protectAdmin);
 
-router.use("/activity-logs", requireAdminAccess("audit_logs"));
+router.use("/activity-logs", requireSupremeAdmin);
 router.use("/settings", requireSupremeAdmin);
 router.use("/assignments", requireSupremeAdmin);
 router.use("/jobs", requireAdminAccess("jobs"));

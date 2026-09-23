@@ -230,7 +230,7 @@ lg:hidden
               border-b
             "
           >
-            <Link href="/" onClick={closeMenu} aria-label="KitchenJobs home">
+            <Link href={localeHref("/")} onClick={closeMenu} aria-label="KitchenJobs home">
               <Image
                 src="/images/logo/kitchenjobs.svg"
                 alt="KitchenJobs.in"
@@ -454,7 +454,7 @@ lg:hidden
                 {employerLinks.map((item, index) => (
                   <Link
                     key={index}
-                    href={item.href}
+                    href={localeHref(item.href)}
                     onClick={closeMenu}
                   >
                     {item.name}
@@ -470,14 +470,14 @@ lg:hidden
             ) : (
               <>
                 <Link
-                  href="/login"
+                  href={localeHref("/login")}
                   onClick={closeMenu}
                   className="block py-3"
                 >
                   {t("login")}
                 </Link>
                 <Link
-                  href="/register"
+                  href={localeHref("/register")}
                   onClick={closeMenu}
                   className="block py-3"
                 >

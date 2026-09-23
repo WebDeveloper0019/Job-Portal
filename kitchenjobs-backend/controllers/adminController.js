@@ -27,7 +27,10 @@ import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
 import BlogTranslation from "../models/BlogTranslation.js";
 import { prepareBlogTranslations } from "../services/blogTranslations/service.js";
-import { ensureInitialBlogCategories } from "../services/blogCategories.js";
+import {
+  ensureInitialBlogCategories,
+  isDefaultBlogCategory,
+} from "../services/blogCategories.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
@@ -2883,6 +2886,7 @@ const formatBlogCategory = (category) => ({
   description: category.description || "",
   status: category.status || "active",
   sortOrder: category.sortOrder || 0,
+  isDefault: isDefaultBlogCategory(category.slug),
   createdAt: category.createdAt,
   updatedAt: category.updatedAt,
 });
@@ -2971,6 +2975,9 @@ export const updateAdminBlogCategory = asyncHandler(async (req, res) => {
 export const deleteAdminBlogCategory = asyncHandler(async (req, res) => {
   const category = await BlogCategory.findById(req.params.categoryId);
   if (!category) throw new ApiError(404, "Blog category not found.");
+  if (isDefaultBlogCategory(category.slug)) {
+    throw new ApiError(409, "Default KitchenJobs categories cannot be deleted. You can mark this category inactive instead.");
+  }
 
   const usedByPosts = await BlogPost.countDocuments({ category: category.slug });
   if (usedByPosts > 0) {

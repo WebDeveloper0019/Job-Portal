@@ -78,3 +78,25 @@ test("shared login and footer components reference existing UI messages", () => 
     for (const key of referenced) assert.ok(Object.hasOwn(ui, key), `${component} references missing ui.${key}`);
   }
 });
+
+test("shared candidate navigation preserves the active locale", () => {
+  const files = {
+    desktop: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "DesktopNav.jsx"), "utf8"),
+    mobile: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "MobileNav.jsx"), "utf8"),
+    logo: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "Logo.jsx"), "utf8"),
+    profile: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "AuthProfileMenu.jsx"), "utf8"),
+    footer: readFileSync(join(frontendRoot, "src", "components", "common", "Footer", "Footer.jsx"), "utf8"),
+  };
+
+  assert.match(files.desktop, /href=\{localeHref\("\/login"\)\}/);
+  assert.match(files.desktop, /href=\{localeHref\("\/register"\)\}/);
+  assert.match(files.mobile, /href=\{localeHref\("\/login"\)\}/);
+  assert.match(files.mobile, /href=\{localeHref\("\/register"\)\}/);
+  assert.match(files.logo, /href=\{localeHref\("\/"\)\}/);
+  assert.match(files.profile, /href=\{localeHref\(link\.href\)\}/);
+  assert.match(files.footer, /href=\{localeHref\("\/privacy-policy"\)\}/);
+
+  for (const source of Object.values(files)) {
+    assert.doesNotMatch(source, /href="\/(?:login|register|privacy-policy|terms-conditions|cookie-policy|fraud-alert|sitemap)"/);
+  }
+});

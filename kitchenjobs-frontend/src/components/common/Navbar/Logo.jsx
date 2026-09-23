@@ -1,10 +1,12 @@
 ﻿import Image from "next/image";
 import Link from "next/link";
+import { useLanguage } from "@/i18n/useLanguage";
 
 export default function Logo() {
+  const { localeHref } = useLanguage();
   return (
     <Link
-      href="/"
+      href={localeHref("/")}
       className="group flex shrink-0 items-center rounded-2xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-100"
       aria-label="KitchenJobs home"
     >

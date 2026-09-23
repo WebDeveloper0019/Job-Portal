@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { DEFAULT_BLOG_CATEGORIES } from "../services/blogCategories.js";
+import {
+  DEFAULT_BLOG_CATEGORIES,
+  isDefaultBlogCategory,
+} from "../services/blogCategories.js";
 
 test("the real CMS category seed contains every original blog dropdown category", () => {
   assert.deepEqual(
@@ -15,6 +18,8 @@ test("the real CMS category seed contains every original blog dropdown category"
       "platform_updates",
     ]
   );
+  assert.equal(isDefaultBlogCategory("career_guide"), true);
+  assert.equal(isDefaultBlogCategory("custom_category"), false);
 });
 
 test("admin category reads initialize real records and the form has no fallback list", async () => {

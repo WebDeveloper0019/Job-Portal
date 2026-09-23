@@ -18,7 +18,11 @@ export const ADMIN_ASSIGNMENT_MODULES = [
   "settings",
 ];
 
-export const SUPREME_ONLY_ADMIN_MODULES = ["admin_management", "settings"];
+export const SUPREME_ONLY_ADMIN_MODULES = [
+  "admin_management",
+  "settings",
+  "audit_logs",
+];
 export const ASSIGNED_ADMIN_MODULES = ADMIN_ASSIGNMENT_MODULES.filter(
   (moduleName) => !SUPREME_ONLY_ADMIN_MODULES.includes(moduleName)
 );

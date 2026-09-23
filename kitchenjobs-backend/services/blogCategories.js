@@ -10,6 +10,12 @@ export const DEFAULT_BLOG_CATEGORIES = Object.freeze([
   { name: "Platform updates", slug: "platform_updates", sortOrder: 60 },
 ]);
 
+const defaultCategorySlugs = new Set(
+  DEFAULT_BLOG_CATEGORIES.map((category) => category.slug)
+);
+
+export const isDefaultBlogCategory = (slug) => defaultCategorySlugs.has(slug);
+
 const categoryName = (slug = "") =>
   String(slug)
     .replaceAll("_", " ")
@@ -22,9 +28,6 @@ export const ensureInitialBlogCategories = async () => {
   if (initializationPromise) return initializationPromise;
 
   initializationPromise = (async () => {
-    const categoryCount = await BlogCategory.countDocuments({});
-    if (categoryCount > 0) return;
-
     const usedSlugs = await BlogPost.distinct("category", {
       category: { $nin: [null, ""] },
     });

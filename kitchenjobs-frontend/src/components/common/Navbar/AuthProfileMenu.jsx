@@ -24,6 +24,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch, apiPath, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
+import { useLanguage } from "@/i18n/useLanguage";
 
 const normalizeAvatarUrl = (value = "") => {
   const avatar = String(value || "").trim();
@@ -104,6 +105,7 @@ export default function AuthProfileMenu({
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const router = useRouter();
+  const { localeHref } = useLanguage();
   const dispatch = useAppDispatch();
   const isCandidate = user?.role === "candidate";
   const links = isCandidate ? candidateLinks : recruiterLinks;
@@ -141,7 +143,7 @@ export default function AuthProfileMenu({
     clearClientSession({ code: "USER_LOGOUT" });
     dispatch(logout());
     closeMenu();
-    router.replace("/");
+    router.replace(localeHref("/"));
     router.refresh();
   };
 
@@ -249,6 +251,7 @@ function CandidateMenuContent({
   onNavigate,
   onLogout,
 }) {
+  const { localeHref } = useLanguage();
   return (
     <div className="max-h-[78vh] overflow-y-auto p-4">
       <div className="rounded-3xl border border-orange-100 bg-white p-4">
@@ -279,7 +282,7 @@ function CandidateMenuContent({
           return (
             <Link
               key={link.name}
-              href={link.href}
+              href={localeHref(link.href)}
               onClick={onNavigate}
               className="group flex items-center gap-3 rounded-2xl border border-transparent px-3 py-2.5 text-gray-700 transition hover:border-orange-100 hover:bg-orange-50 hover:text-[#F97316]"
             >

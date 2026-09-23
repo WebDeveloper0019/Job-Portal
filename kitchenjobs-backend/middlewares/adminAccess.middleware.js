@@ -1,5 +1,6 @@
 import AdminAssignment, {
   ADMIN_ASSIGNMENT_MODULES,
+  SUPREME_ONLY_ADMIN_MODULES,
   assignmentBelongsToAdmin,
 } from "../models/AdminAssignment.js";
 import User from "../models/user.model.js";
@@ -58,6 +59,9 @@ export const getAdminAccessAssignment = async (adminUser) => {
 };
 
 export const assignmentHasModule = (assignment, moduleName) => {
+  if (!assignment?.isOwner && SUPREME_ONLY_ADMIN_MODULES.includes(moduleName)) {
+    return false;
+  }
   // Old non-owner "administrative" assignments were populated with every
   // module automatically. Treat them as unassigned until the RBAC migration
   // or the Supreme Admin explicitly saves a new Assigned Admin assignment.
@@ -125,7 +129,7 @@ export const requireAdminAccess = (moduleName) => async (req, _res, next) => {
       );
     }
 
-    if (["settings", "admin_management"].includes(moduleName) && !assignment.isOwner) {
+    if (SUPREME_ONLY_ADMIN_MODULES.includes(moduleName) && !assignment.isOwner) {
       return next(
         new ApiError(
           403,

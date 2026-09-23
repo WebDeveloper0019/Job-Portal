@@ -13,13 +13,14 @@ export default function MobileBottomNav() {
   const { t, localeHref } = useLanguage();
   const isCandidate = isAuthenticated && user?.role === "candidate";
   const normalizedPath = pathname?.replace(new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})(?=/)`), "") || "/";
-  const profileHref = isAuthenticated ? (isCandidate ? localeHref("/candidate/profile") : user?.role === "recruiter" ? "/recruiter/dashboard" : "/login") : "/login";
+  const profileHref = isAuthenticated ? (isCandidate ? localeHref("/candidate/profile") : user?.role === "recruiter" ? "/recruiter/dashboard" : localeHref("/login")) : localeHref("/login");
+  const profileMatch = isCandidate ? "/candidate/profile" : user?.role === "recruiter" ? "/recruiter/dashboard" : "/login";
   const publicItems = [
     { label: t("home"), href: localeHref("/"), match: "/", icon: Home },
     { label: t("jobs"), href: localeHref("/jobs"), match: "/jobs", icon: BriefcaseBusiness },
     { label: t("internships"), href: localeHref("/internships"), match: "/internships", icon: GraduationCap },
     { label: t("support"), href: localeHref("/help-center"), match: "/help-center", icon: LifeBuoy },
-    { label: t("profile"), href: profileHref, match: profileHref.split("?")[0], icon: UserRound },
+    { label: t("profile"), href: profileHref, match: profileMatch, icon: UserRound },
   ];
   const candidateItems = [
     { label: t("home"), href: localeHref("/candidate/dashboard"), match: "/candidate/dashboard", icon: Home },

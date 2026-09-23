@@ -38,6 +38,21 @@ test("Assigned Admin with three modules receives exactly those sections", () => 
   assert.equal(adminCanAccessPath(admin, "/kj-ops-console/settings"), false);
 });
 
+test("stale Assigned Admin data cannot expose Supreme Admin-only pages", () => {
+  const admin = {
+    access: {
+      isOwner: false,
+      accessLevel: "supreme_admin",
+      modules: ["settings", "admin_management", "audit_logs", "jobs"],
+    },
+  };
+  assert.equal(getAdminAccess(admin).unrestricted, false);
+  assert.equal(adminCanAccessPath(admin, "/kj-ops-console/jobs/all"), true);
+  assert.equal(adminCanAccessPath(admin, "/kj-ops-console/settings"), false);
+  assert.equal(adminCanAccessPath(admin, "/kj-ops-console/users/admin-users"), false);
+  assert.equal(adminCanAccessPath(admin, "/kj-ops-console/activity-logs"), false);
+});
+
 test("route mapping separates sensitive and user-management modules", () => {
   assert.equal(getAdminModuleForPath("/kj-ops-console/dashboard"), "dashboard");
   assert.equal(getAdminModuleForPath("/kj-ops-console/users/admin-users"), "admin_management");

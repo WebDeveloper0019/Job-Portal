@@ -16,6 +16,12 @@ export const ADMIN_MODULE_PATHS = {
   settings: "/kj-ops-console/settings",
 };
 
+export const SUPREME_ONLY_ADMIN_MODULES = new Set([
+  "admin_management",
+  "settings",
+  "audit_logs",
+]);
+
 const ADMIN_ROUTE_MODULES = [
   ["/kj-ops-console/dashboard", "dashboard"],
   ["/kj-ops-console/reports", "reports"],
@@ -52,23 +58,29 @@ export const getAdminAccess = (admin) => {
   const assignment =
     admin?.assignment || admin?.access || admin?.adminAccess || {};
   const modules = assignment.modules ?? admin?.modules;
-  const accessLevel = assignment.accessLevel ?? admin?.accessLevel;
   const isOwner = assignment.isOwner ?? admin?.isOwner;
 
+  const unrestricted = Boolean(isOwner);
   const normalizedModules = new Set(Array.isArray(modules) ? modules : []);
   if (normalizedModules.has("users")) {
     normalizedModules.add("candidates");
     normalizedModules.add("recruiters");
   }
+  if (!unrestricted) {
+    for (const moduleName of SUPREME_ONLY_ADMIN_MODULES) {
+      normalizedModules.delete(moduleName);
+    }
+  }
 
   return {
-    unrestricted: Boolean(isOwner) || accessLevel === "supreme_admin",
+    unrestricted,
     modules: normalizedModules,
   };
 };
 
 export const adminCanAccess = (admin, moduleName) => {
   const access = getAdminAccess(admin);
+  if (SUPREME_ONLY_ADMIN_MODULES.has(moduleName)) return access.unrestricted;
   return access.unrestricted || access.modules.has(moduleName);
 };
 

@@ -14,12 +14,20 @@ const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 test("assigned admins receive only explicit modules", () => {
   const jobsOnly = { isOwner: false, accessLevel: "assigned_admin", modules: ["jobs"] };
   assert.equal(assignmentHasModule(jobsOnly, "jobs"), true);
-  for (const denied of ["candidates", "applications", "recruiters", "billing", "reports", "settings", "admin_management"]) {
+  for (const denied of ["candidates", "applications", "recruiters", "billing", "reports", "settings", "admin_management", "audit_logs"]) {
     assert.equal(assignmentHasModule(jobsOnly, denied), false, `${denied} must be denied`);
   }
   assert.ok(ADMIN_ASSIGNMENT_MODULES.includes("admin_management"));
-  assert.deepEqual(SUPREME_ONLY_ADMIN_MODULES, ["admin_management", "settings"]);
+  assert.deepEqual(SUPREME_ONLY_ADMIN_MODULES, ["admin_management", "settings", "audit_logs"]);
   assert.equal(ASSIGNED_ADMIN_MODULES.includes("settings"), false);
+  assert.equal(ASSIGNED_ADMIN_MODULES.includes("audit_logs"), false);
+  assert.equal(
+    assignmentHasModule(
+      { isOwner: false, accessLevel: "assigned_admin", modules: ["audit_logs"] },
+      "audit_logs"
+    ),
+    false
+  );
 });
 
 test("legacy administrative flag no longer grants unrestricted backend access", async () => {
@@ -30,8 +38,9 @@ test("legacy administrative flag no longer grants unrestricted backend access", 
   assert.match(middleware, /requireSupremeAdmin/);
 });
 
-test("admin management, settings and assignment APIs require Supreme Admin", async () => {
+test("admin management, settings, activity logs and assignment APIs require Supreme Admin", async () => {
   const routes = await read("../routes/adminRoutes.js");
+  assert.match(routes, /router\.use\("\/activity-logs", requireSupremeAdmin\)/);
   assert.match(routes, /router\.use\("\/settings", requireSupremeAdmin\)/);
   assert.match(routes, /router\.use\("\/assignments", requireSupremeAdmin\)/);
   assert.match(routes, /router\.get\("\/users\/admins", requireSupremeAdmin/);

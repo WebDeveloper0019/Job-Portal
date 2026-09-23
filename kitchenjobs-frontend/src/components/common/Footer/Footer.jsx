@@ -67,7 +67,7 @@ export default function Footer() {
         <div className="hidden gap-10 py-14 md:grid md:grid-cols-2 lg:grid-cols-[1.35fr_repeat(4,1fr)] lg:py-16">
           <div>
             <Link
-              href="/"
+              href={localeHref("/")}
               className="inline-flex rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
               aria-label="KitchenJobs home"
             >
@@ -91,7 +91,7 @@ export default function Footer() {
                 support@kitchenjobs.in
               </a>
               <Link
-                href="/fraud-alert"
+                href={localeHref("/fraud-alert")}
                 className="flex w-fit items-center gap-2 text-sm font-semibold text-gray-300 transition hover:text-orange-400"
               >
                 <ShieldCheck size={16} />
@@ -125,7 +125,7 @@ export default function Footer() {
         </div>
 
         <div className="py-6 md:hidden">
-          <div className="flex min-w-0 items-center justify-between gap-3 pb-5"><Link href="/" aria-label="KitchenJobs home" className="shrink-0"><Image src="/images/logo/kitchenjobs.svg" alt="KitchenJobs.in" width={52} height={52} className="h-13 w-13 rounded-xl bg-white object-contain p-1" /></Link><a href="mailto:support@kitchenjobs.in" className="min-w-0 truncate text-sm font-semibold text-slate-300">support@kitchenjobs.in</a></div>
+          <div className="flex min-w-0 items-center justify-between gap-3 pb-5"><Link href={localeHref("/")} aria-label="KitchenJobs home" className="shrink-0"><Image src="/images/logo/kitchenjobs.svg" alt="KitchenJobs.in" width={52} height={52} className="h-13 w-13 rounded-xl bg-white object-contain p-1" /></Link><a href="mailto:support@kitchenjobs.in" className="min-w-0 truncate text-sm font-semibold text-slate-300">support@kitchenjobs.in</a></div>
           <div className="divide-y divide-white/10 border-y border-white/10">{footerGroups.map((group) => <details key={group.title} className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold marker:content-none">{groupTitle(group)}<span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center text-xl text-orange-400 transition group-open:rotate-45">+</span></summary><ul className="space-y-3 pb-5">{group.links.map((link) => <li key={link.label}>{link.external ? <a href={link.href} className={linkClass}>{linkLabel(link)}</a> : <Link href={localeHref(link.href)} className={linkClass}>{linkLabel(link)}</Link>}</li>)}</ul></details>)}</div>
         </div>
 
@@ -140,22 +140,22 @@ export default function Footer() {
             aria-label={t("legalLinks")}
             className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-gray-400"
           >
-            <Link href="/privacy-policy" className="hover:text-orange-400">
+            <Link href={localeHref("/privacy-policy")} className="hover:text-orange-400">
               {t("privacyPolicy")}
             </Link>
-            <Link href="/terms-conditions" className="hover:text-orange-400">
+            <Link href={localeHref("/terms-conditions")} className="hover:text-orange-400">
               {t("termsConditions")}
             </Link>
             <Link
-              href="/cancellation-refund-policy"
+              href={localeHref("/cancellation-refund-policy")}
               className="hover:text-orange-400"
             >
               {t("cancellationRefundPolicy")}
             </Link>
-            <Link href="/cookie-policy" className="hover:text-orange-400">
+            <Link href={localeHref("/cookie-policy")} className="hover:text-orange-400">
               {t("cookiePolicy")}
             </Link>
-            <Link href="/sitemap" className="hover:text-orange-400">
+            <Link href={localeHref("/sitemap")} className="hover:text-orange-400">
               {t("sitemap")}
             </Link>
           </nav>

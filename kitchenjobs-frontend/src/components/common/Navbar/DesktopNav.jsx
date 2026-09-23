@@ -78,14 +78,14 @@ export default function DesktopNav() {
         ) : (
           <>
             <Link
-          href="/login"
+          href={localeHref("/login")}
           className="hidden items-center justify-center rounded-xl px-4 py-2.5 font-medium text-gray-700 transition-all hover:bg-orange-50 xl:flex"
         >
           {t("login")}
         </Link>
 
             <Link
-          href="/register"
+          href={localeHref("/register")}
           className="hidden items-center justify-center rounded-xl border border-orange-200 px-5 py-2.5 font-medium transition-all hover:bg-orange-50 xl:flex"
         >
           {t("register")}
