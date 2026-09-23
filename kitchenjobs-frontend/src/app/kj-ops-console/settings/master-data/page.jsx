@@ -153,7 +153,7 @@ export default function AdminMasterDataPage() {
       {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(300px,390px)_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(300px,350px)_minmax(0,1fr)]">
         <form onSubmit={saveItem} className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <div className="mb-5 flex items-center gap-2">
             <div className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-orange-600"><Plus size={18} /></div>
@@ -194,19 +194,19 @@ export default function AdminMasterDataPage() {
             </div>
           </div>
           <div className="mt-5 max-h-[70vh] w-full overflow-auto rounded-xl border border-gray-100">
-            <table className="w-full min-w-[820px] text-left">
-              <thead className="sticky top-0 z-10"><tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">{["Name", "Type", "Location", "Source", "Status", "Actions"].map((heading) => <th key={heading} className="px-4 py-4 font-semibold">{heading}</th>)}</tr></thead>
+            <table className="w-full table-fixed text-left">
+              <thead className="sticky top-0 z-10"><tr className="border-b border-gray-100 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">{[["Name", "w-[27%]"], ["Type", "w-[14%]"], ["Location", "w-[20%]"], ["Source", "w-[14%]"], ["Status", "w-[17%]"], ["Actions", "w-[8%]"]].map(([heading, width]) => <th key={heading} className={`px-3 py-4 font-semibold ${width}`}>{heading}</th>)}</tr></thead>
               <tbody>
                 {loading ? <tr><td colSpan={6} className="px-4 py-8 text-center text-sm font-bold text-gray-500"><Loader2 className="mx-auto mb-2 h-6 w-6 animate-spin text-orange-600" />Loading records...</td></tr> : null}
                 {!loading && items.length === 0 ? <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-gray-500">No records found.</td></tr> : null}
                 {!loading && items.map((item) => (
                   <tr key={item.id} className="border-b border-gray-100 hover:bg-orange-50/30">
-                    <td className="px-4 py-4"><p className="font-black text-gray-900">{item.name}</p><p className="text-xs text-gray-500">Priority {item.priority}</p></td>
-                    <td className="px-4 py-4 text-sm font-bold text-gray-700">{labelType(item.type)}</td>
-                    <td className="px-4 py-4 text-sm text-gray-600">{[item.city, item.state, item.country].filter(Boolean).join(", ") || "-"}</td>
-                    <td className="px-4 py-4 text-sm text-gray-600 capitalize">{item.source}</td>
-                    <td className="px-4 py-4"><div className="flex gap-2"><span className={`rounded-full px-3 py-1 text-xs font-black ${item.active ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>{item.active ? "Active" : "Disabled"}</span>{item.verified ? <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-black text-orange-700">Verified</span> : null}</div></td>
-                    <td className="px-4 py-4"><div className="flex gap-2"><button type="button" onClick={() => editItem(item)} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit3 size={16} /></button><button type="button" onClick={() => disableItem(item)} disabled={actionId === item.id || !item.active} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50 disabled:opacity-40">{actionId === item.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}</button></div></td>
+                    <td className="break-words px-3 py-4"><p className="font-black text-gray-900">{item.name}</p><p className="text-xs text-gray-500">Priority {item.priority}</p></td>
+                    <td className="break-words px-3 py-4 text-sm font-bold text-gray-700">{labelType(item.type)}</td>
+                    <td className="break-words px-3 py-4 text-sm text-gray-600">{[item.city, item.state, item.country].filter(Boolean).join(", ") || "-"}</td>
+                    <td className="break-words px-3 py-4 text-sm capitalize text-gray-600">{item.source}</td>
+                    <td className="px-3 py-4"><div className="flex flex-wrap gap-1"><span className={`rounded-full px-2 py-1 text-[11px] font-black ${item.active ? "bg-emerald-50 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>{item.active ? "Active" : "Disabled"}</span>{item.verified ? <span className="rounded-full bg-orange-50 px-2 py-1 text-[11px] font-black text-orange-700">Verified</span> : null}</div></td>
+                    <td className="px-3 py-4"><div className="flex flex-wrap gap-1"><button type="button" onClick={() => editItem(item)} className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:text-orange-600"><Edit3 size={16} /></button><button type="button" onClick={() => disableItem(item)} disabled={actionId === item.id || !item.active} className="rounded-lg border border-gray-200 p-2 text-red-500 hover:bg-red-50 disabled:opacity-40">{actionId === item.id ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}</button></div></td>
                   </tr>
                 ))}
               </tbody>

@@ -12,9 +12,11 @@ test("Master Data explains its operational use and contains its wide records tab
   const page = await pageSource();
   assert.match(page, /const \[type, setType\] = useState\("all"\)/);
   assert.match(page, /candidate profiles, resumes, recruiter job posts/);
-  assert.match(page, /xl:grid-cols-\[minmax\(300px,390px\)_minmax\(0,1fr\)\]/);
+  assert.match(page, /xl:grid-cols-\[minmax\(300px,350px\)_minmax\(0,1fr\)\]/);
   assert.match(page, /max-h-\[70vh\].*overflow-auto/);
   assert.match(page, /thead className="sticky top-0 z-10"/);
+  assert.match(page, /table-fixed/);
+  assert.doesNotMatch(page, /min-w-\[820px\]/);
 });
 
 test("Master Data pagination exposes every record instead of only the first fifty", async () => {
