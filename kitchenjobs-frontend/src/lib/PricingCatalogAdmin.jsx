@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Check, CircleHelp, CreditCard } from "lucide-react";
+import { Check, CircleHelp, CreditCard, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { addRecruiterCartItem } from "@/lib/recruiterCart";
 
@@ -17,8 +17,8 @@ function FeaturedHelp({ label, t }) {
   return <details className="min-w-0 flex-1"><summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium text-gray-700"><span>{label}</span><CircleHelp className="h-4 w-4 shrink-0 text-orange-500" aria-hidden="true" /><span className="sr-only">{t("pricingFeaturedLearn")}</span></summary><p className="mt-2 rounded-lg bg-orange-50 p-2.5 text-xs font-normal leading-5 text-gray-600">{t("pricingFeaturedExplanation")}</p></details>;
 }
 
-function Feature({ children, featured = false, t }) {
-  return <li className="flex gap-2 text-sm text-gray-600"><Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />{featured ? <FeaturedHelp label={children} t={t} /> : children}</li>;
+function Feature({ children, featured = false, enabled = true, t }) {
+  return <li className={`flex gap-2 text-sm ${enabled ? "text-gray-600" : "text-gray-400"}`}>{enabled ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-green-600" aria-hidden="true" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />}{featured ? <FeaturedHelp label={children} t={t} /> : <span>{children}</span>}</li>;
 }
 
 function ProductCard({ title, price, originalPrice, offerLabel, suffix, children, onAdd, action, highlighted = false }) {
@@ -44,14 +44,31 @@ export default function PricingCatalog({ authenticated = false, currentPlan = ""
   const buy = (item) => { addRecruiterCartItem({ ...item, billingCycle: "monthly" }); router.push(authenticated ? "/recruiter/checkout" : "/recruiter/register?next=%2Frecruiter%2Fcheckout"); };
   const plans = (catalog?.products?.jobPlans || []).filter((plan) => plan.enabled && plan.monthlyEnabled);
   const options = catalog?.products;
-  const features = (plan) => { const ent = plan.entitlements || {}; return [t("pricingActiveJobs", { count: allowance(ent.activeJobLimit, locale, t("unlimited")) }), t("pricingFeaturedCredits", { count: allowance(ent.featuredCredits, locale, t("unlimited")) }), t("pricingInterviewCredits", { count: allowance(ent.interviewCredits, locale, t("unlimited")) }), t("pricingCustomQuestionsCount", { count: allowance(ent.customQuestions, locale, t("unlimited")) }), t("pricingAnalytics", { level: String(ent.analyticsLevel || "basic") })]; };
+  const features = (plan) => {
+    const ent = plan.entitlements || {};
+    const value = (key) => Number(ent[key] || 0);
+    const count = (key) => allowance(ent[key], locale, t("unlimited"));
+    return [
+      ["jobCredits", t("pricingJobPostingCredits", { count: count("jobCredits") }), value("jobCredits") > 0],
+      ["activeJobLimit", t("pricingActiveJobs", { count: count("activeJobLimit") }), value("activeJobLimit") > 0],
+      ["durationDays", t("pricingJobDuration", { count: count("durationDays") }), value("durationDays") > 0],
+      ["featuredCredits", t("pricingFeaturedCredits", { count: count("featuredCredits") }), value("featuredCredits") > 0, true],
+      ["resumeSearches", t("pricingResumeSearches", { count: count("resumeSearches") }), value("resumeSearches") > 0],
+      ["candidateUnlocks", t("pricingCandidateUnlocks", { count: count("candidateUnlocks") }), value("candidateUnlocks") > 0],
+      ["interviewCredits", t("pricingInterviewCredits", { count: count("interviewCredits") }), value("interviewCredits") > 0],
+      ["aiCredits", t("pricingAiCredits", { count: count("aiCredits") }), value("aiCredits") > 0],
+      ["endorsementCredits", t("pricingEndorsementCredits", { count: count("endorsementCredits") }), value("endorsementCredits") > 0],
+      ["customQuestions", t("pricingCustomQuestionsCount", { count: count("customQuestions") }), value("customQuestions") > 0],
+      ["analyticsLevel", t("pricingAnalytics", { level: String(ent.analyticsLevel || "basic") }), Boolean(ent.analyticsLevel)]
+    ];
+  };
   const jobOffer = offer("customJob", jobPrice);
   const resumeOffer = offer("resumeDatabase", resumePrice);
   const aiOffer = offer("aiHiring", aiPrice);
 
   return <div className="space-y-12">
     <div className="mx-auto w-fit rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-700">{t("pricingMonthlyOnly")}</div>
-    <section><div className="mb-5"><p className="text-sm font-bold uppercase tracking-wide text-orange-600">{t("pricingJobPlans")}</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{t("pricingChoosePlan")}</h2></div><div className="grid gap-5 md:grid-cols-3">{plans.map((plan) => { const pp = plan.monthlyPricing; const original = pp?.originalAmount ?? plan.monthlyAmount; const isCurrent = String(currentPlan).toLowerCase() === plan.name.toLowerCase() && (!currentPlanCycle || currentPlanCycle === "monthly"); return <ProductCard key={plan.key} title={plan.name} price={money(pp?.amount ?? original, locale)} originalPrice={pp?.offerApplied ? money(original, locale) : ""} offerLabel={pp?.offerLabel} suffix={t("pricingPerMonth")} highlighted={plan.key === "growth"} action={isCurrent ? t("extendCurrentPlan") : t("buyNow")} onAdd={() => buy({ type: "job_plan", planKey: plan.key })}><ul className="space-y-3">{features(plan).map((feature, i) => <Feature key={feature} featured={i === 1} t={t}>{feature}</Feature>)}</ul></ProductCard>; })}</div></section>
+    <section><div className="mb-5"><p className="text-sm font-bold uppercase tracking-wide text-orange-600">{t("pricingJobPlans")}</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{t("pricingChoosePlan")}</h2></div><div className="grid gap-5 md:grid-cols-3">{plans.map((plan) => { const pp = plan.monthlyPricing; const original = pp?.originalAmount ?? plan.monthlyAmount; const isCurrent = String(currentPlan).toLowerCase() === plan.name.toLowerCase() && (!currentPlanCycle || currentPlanCycle === "monthly"); return <ProductCard key={plan.key} title={plan.name} price={money(pp?.amount ?? original, locale)} originalPrice={pp?.offerApplied ? money(original, locale) : ""} offerLabel={pp?.offerLabel} suffix={t("pricingPerMonth")} highlighted={plan.key === "growth"} action={isCurrent ? t("extendCurrentPlan") : t("buyNow")} onAdd={() => buy({ type: "job_plan", planKey: plan.key })}><ul className="space-y-3">{features(plan).map(([key, feature, enabled, featured]) => <Feature key={key} enabled={enabled} featured={featured} t={t}>{feature}</Feature>)}</ul></ProductCard>; })}</div></section>
     {options && pricing ? <section><div className="mb-5"><p className="text-sm font-bold uppercase tracking-wide text-orange-600">{t("pricingCustomPlan")}</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{t("pricingBuildNeeded")}</h2></div><div className="grid gap-5 lg:grid-cols-3">
       {catalog.availability?.customJobMonthly ? <ProductCard title={t("pricingCustomListings")} price={money(jobOffer.amount, locale)} originalPrice={jobOffer.applied ? money(jobOffer.original, locale) : ""} offerLabel={jobOffer.label} suffix={t("pricingPerMonth")} action={t("buyNow")} onAdd={() => buy({ type: "custom_job", ...job })}><div className="space-y-3"><label className="block text-sm font-semibold text-gray-700">{t("pricingJobCredits")}<select className={selectClass} value={job.jobCredits} onChange={(e) => setJob({ ...job, jobCredits: Number(e.target.value) })}>{options.customJob.jobCredits.map((v) => <option key={v}>{v}</option>)}</select></label><div><label className="block text-sm font-semibold text-gray-700">{t("pricingFeaturedCreditsLabel")}<select className={selectClass} value={job.featuredCredits} onChange={(e) => setJob({ ...job, featuredCredits: Number(e.target.value) })}>{options.customJob.featuredCredits.map((v) => <option key={v}>{v}</option>)}</select></label><div className="mt-2 text-sm"><FeaturedHelp label={t("pricingFeaturedMeaning")} t={t} /></div></div><label className="block text-sm font-semibold text-gray-700">{t("pricingListingDuration")}<select className={selectClass} value={job.durationDays} onChange={(e) => setJob({ ...job, durationDays: Number(e.target.value) })}>{options.customJob.durationDays.map((v) => <option key={v} value={v}>{t("daysCount", { count: v })}</option>)}</select></label><label className="block text-sm font-semibold text-gray-700">{t("pricingCustomQuestionsLabel")}<select className={selectClass} value={job.customQuestions} onChange={(e) => setJob({ ...job, customQuestions: Number(e.target.value) })}>{options.customJob.customQuestions.map((v) => <option key={v} value={v}>{v || t("defaultOnly")}</option>)}</select></label></div></ProductCard> : null}
       {TALENT_POOL_PURCHASES_ENABLED && catalog.availability?.resumeDatabaseMonthly ? <ProductCard title={t("pricingResumeAccess")} price={money(resumeOffer.amount, locale)} originalPrice={resumeOffer.applied ? money(resumeOffer.original, locale) : ""} offerLabel={resumeOffer.label} suffix={t("pricingPerMonth")} action={t("buyNow")} onAdd={() => buy({ type: "resume_addon", ...resume })}><label className="block text-sm font-semibold text-gray-700">{t("pricingContactUnlocks")}<select className={selectClass} value={resume.unlocks} onChange={(e) => setResume({ ...resume, unlocks: Number(e.target.value) })}>{options.resumeDatabase.unlocks.map((v) => <option key={v} value={v}>{number(v, locale)}</option>)}</select></label><p className="mt-3 text-xs text-gray-500">{t("pricingResumeExplanation")}</p></ProductCard> : <article className="flex h-full flex-col rounded-2xl border border-slate-200 bg-slate-50 p-5 opacity-80"><p className="text-xs font-black uppercase tracking-[0.14em] text-amber-700">{t("temporarilyUnavailable")}</p><h3 className="mt-2 text-lg font-bold text-slate-900">{t("pricingTalentPoolCredits")}</h3><p className="mt-3 flex-1 text-sm leading-6 text-slate-600">{t("pricingTalentPoolPausedText")}</p><button type="button" disabled className="mt-6 rounded-xl bg-slate-200 px-4 py-3 text-sm font-bold text-slate-500">{t("purchasesPaused")}</button></article>}
