@@ -41,7 +41,8 @@ test("blog cards fill their frames while article content stays uncropped", async
   ]);
   assert.match(listing, /object-cover/);
   assert.match(article, /object-cover/);
-  for (const file of [article, form, renderer]) {
+  assert.match(article, /aspect-video/);
+  for (const file of [form, renderer]) {
     assert.match(file, /object-contain/);
   }
   assert.match(article, /text-slate-600 transition hover:text-orange-600/);
