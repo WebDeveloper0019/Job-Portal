@@ -1333,6 +1333,7 @@
     "pricingJobPostingCredits": "{count} जॉब पोस्टिंग क्रेडिट",
     "pricingJobDuration": "{count} दिनों की जॉब लिस्टिंग",
     "pricingResumeSearches": "{count} रिज़्यूमे डेटाबेस खोज",
+    "pricingResumeDatabaseUnavailable": "रिज़्यूमे डेटाबेस एक्सेस (वर्तमान में उपलब्ध नहीं)",
     "pricingCandidateUnlocks": "{count} उम्मीदवार संपर्क अनलॉक",
     "pricingAiCredits": "{count} AI मैचिंग क्रेडिट",
     "pricingEndorsementCredits": "{count} रोजगार अनुशंसा क्रेडिट",

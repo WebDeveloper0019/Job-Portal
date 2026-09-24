@@ -1333,6 +1333,7 @@
     "pricingJobPostingCredits": "{count} job posting credits",
     "pricingJobDuration": "{count}-day job listings",
     "pricingResumeSearches": "{count} resume database searches",
+    "pricingResumeDatabaseUnavailable": "Resume database access (currently unavailable)",
     "pricingCandidateUnlocks": "{count} candidate contact unlocks",
     "pricingAiCredits": "{count} AI matching credits",
     "pricingEndorsementCredits": "{count} employment endorsement credits",

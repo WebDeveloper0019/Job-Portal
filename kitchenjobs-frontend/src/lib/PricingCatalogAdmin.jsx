@@ -53,7 +53,7 @@ export default function PricingCatalog({ authenticated = false, currentPlan = ""
       ["activeJobLimit", t("pricingActiveJobs", { count: count("activeJobLimit") }), value("activeJobLimit") > 0],
       ["durationDays", t("pricingJobDuration", { count: count("durationDays") }), value("durationDays") > 0],
       ["featuredCredits", t("pricingFeaturedCredits", { count: count("featuredCredits") }), value("featuredCredits") > 0, true],
-      ["resumeSearches", t("pricingResumeSearches", { count: count("resumeSearches") }), value("resumeSearches") > 0],
+      ["resumeSearches", t("pricingResumeDatabaseUnavailable"), false],
       ["candidateUnlocks", t("pricingCandidateUnlocks", { count: count("candidateUnlocks") }), value("candidateUnlocks") > 0],
       ["interviewCredits", t("pricingInterviewCredits", { count: count("interviewCredits") }), value("interviewCredits") > 0],
       ["aiCredits", t("pricingAiCredits", { count: count("aiCredits") }), value("aiCredits") > 0],
