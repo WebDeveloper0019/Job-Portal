@@ -22,6 +22,7 @@ const DEFAULT_FORM = {
   phone: "",
   title: "Operations assignment",
   accessLevel: "assigned_admin",
+  permissionLevel: "viewer",
   modules: [],
   canDeleteUsers: false,
   notes: "",
@@ -132,6 +133,7 @@ export default function AdminSettingsPage() {
       phone: "",
       title: assignment.title || "Operations assignment",
       accessLevel: "assigned_admin",
+      permissionLevel: assignment.permissionLevel || "editor",
       modules: assignment.modules || [],
       canDeleteUsers: Boolean(assignment.canDeleteUsers),
       notes: assignment.notes || "",
@@ -414,6 +416,19 @@ export default function AdminSettingsPage() {
             </label>
 
             <div>
+              <p className="text-sm font-bold text-gray-700">Access mode</p>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                {[
+                  ["viewer", "Viewer", "Can open and read assigned modules only."],
+                  ["editor", "Editor", "Can create, update and perform normal actions."],
+                ].map(([value, label, description]) => {
+                  const selected = form.permissionLevel === value;
+                  return <button key={value} type="button" onClick={() => setForm((current) => ({ ...current, permissionLevel: value, canDeleteUsers: value === "editor" ? current.canDeleteUsers : false }))} className={`rounded-2xl border p-4 text-left transition ${selected ? "border-orange-500 bg-orange-50 ring-2 ring-orange-100" : "border-gray-200 bg-white hover:border-orange-200"}`}><span className="block text-sm font-black text-gray-900">{label}</span><span className="mt-1 block text-xs font-semibold leading-5 text-gray-500">{description}</span></button>;
+                })}
+              </div>
+            </div>
+
+            <div>
               <p className="text-sm font-bold text-gray-700">Modules</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {modules.map((moduleName) => {
@@ -440,10 +455,11 @@ export default function AdminSettingsPage() {
               <input
                 type="checkbox"
                 checked={Boolean(form.canDeleteUsers)}
+                disabled={form.permissionLevel !== "editor"}
                 onChange={(event) => setForm((current) => ({ ...current, canDeleteUsers: event.target.checked }))}
-                className="mt-1 h-4 w-4 accent-red-600"
+                className="mt-1 h-4 w-4 accent-red-600 disabled:opacity-40"
               />
-              <span><span className="block text-sm font-black text-red-800">Allow user deletion</span><span className="mt-1 block text-xs font-semibold leading-5 text-red-700">This lets the assigned admin move candidates or recruiters to the 10-day recovery queue. Permanent deletion remains Supreme Admin-only.</span></span>
+              <span><span className="block text-sm font-black text-red-800">Allow user deletion</span><span className="mt-1 block text-xs font-semibold leading-5 text-red-700">Available to Editors only. This lets the assigned admin move candidates or recruiters to the 10-day recovery queue. Permanent deletion remains Supreme Admin-only.</span></span>
             </label>
 
             <label className="block">
@@ -581,6 +597,7 @@ export default function AdminSettingsPage() {
                     {assignment.status}
                   </StatPill>
                   {!assignment.isOwner && assignment.canDeleteUsers ? <StatPill tone="green">User deletion enabled</StatPill> : null}
+                  {!assignment.isOwner ? <StatPill tone={assignment.permissionLevel === "editor" ? "green" : "orange"}>{assignment.permissionLevel === "editor" ? "EDITOR" : "VIEWER"}</StatPill> : null}
                 </div>
 
                 {assignment.notes ? (

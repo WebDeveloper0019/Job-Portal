@@ -67,6 +67,12 @@ const adminAssignmentSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    permissionLevel: {
+      type: String,
+      enum: ["viewer", "editor"],
+      default: "editor",
+      index: true,
+    },
     modules: [
       {
         type: String,

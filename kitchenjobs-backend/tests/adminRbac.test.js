@@ -30,6 +30,20 @@ test("assigned admins receive only explicit modules", () => {
   );
 });
 
+test("assigned admins can be limited to view-only access", async () => {
+  const model = await read("../models/AdminAssignment.js");
+  const middleware = await read("../middlewares/adminAccess.middleware.js");
+  const routes = await read("../routes/adminRoutes.js");
+  const masterDataRoutes = await read("../routes/masterDataRoutes.js");
+  const controller = await read("../controllers/adminController.js");
+  assert.match(model, /enum: \["viewer", "editor"\]/);
+  assert.match(middleware, /requireAdminEditor/);
+  assert.match(middleware, /view-only\. Editor access is required/);
+  assert.match(routes, /router\.use\(requireAdminEditor\)/);
+  assert.match(masterDataRoutes, /requireAdminAccess\("master_data"\), requireAdminEditor/);
+  assert.match(controller, /permissionLevel === "editor" && canDeleteUsers/);
+});
+
 test("legacy administrative flag no longer grants unrestricted backend access", async () => {
   const middleware = await read("../middlewares/adminAccess.middleware.js");
   assert.doesNotMatch(middleware, /accessLevel\s*===\s*["']administrative["']/);

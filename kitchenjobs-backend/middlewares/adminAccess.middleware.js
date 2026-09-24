@@ -93,6 +93,26 @@ export const requireSupremeAdmin = async (req, _res, next) => {
   }
 };
 
+export const requireAdminEditor = async (req, _res, next) => {
+  try {
+    if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+    if (!req.user?._id || req.user.role !== "admin") {
+      return next(new ApiError(403, "Admin access required."));
+    }
+    const assignment = req.adminAssignment || await getAdminAccessAssignment(req.user);
+    if (!assignment || assignment.status !== "active") {
+      return next(new ApiError(403, "Your admin access is not assigned."));
+    }
+    if (assignment.isOwner || (assignment.permissionLevel || "editor") === "editor") {
+      req.adminAssignment = assignment;
+      return next();
+    }
+    return next(new ApiError(403, "This assignment is view-only. Editor access is required to make changes."));
+  } catch (error) {
+    return next(error);
+  }
+};
+
 export const requireAnyAdminAccess = (...moduleNames) => async (req, _res, next) => {
   try {
     if (!req.user?._id || req.user.role !== "admin") {

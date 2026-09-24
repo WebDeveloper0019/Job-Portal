@@ -189,6 +189,7 @@ const formatAdminAssignment = (assignment) => ({
   accessLevel: assignment.isOwner ? "supreme_admin" : "assigned_admin",
   adminRole: assignment.isOwner ? "supreme_admin" : "assigned_admin",
   isOwner: Boolean(assignment.isOwner),
+  permissionLevel: assignment.isOwner ? "editor" : assignment.permissionLevel || "editor",
   canDeleteUsers: assignment.isOwner ? true : Boolean(assignment.canDeleteUsers),
   modules: assignment.modules || [],
   notes: assignment.notes || "",
@@ -1463,7 +1464,7 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
   );
 
   const accessRows = await AdminAssignment.find({ adminUser: { $in: users.map((user) => user._id) } })
-    .select("adminUser isOwner accessLevel canDeleteUsers modules status")
+    .select("adminUser isOwner accessLevel permissionLevel canDeleteUsers modules status")
     .lean();
   const accessByAdminId = new Map(accessRows.map((row) => [String(row.adminUser), row]));
 
@@ -1477,6 +1478,7 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
           adminRole: access?.isOwner ? "supreme_admin" : "assigned_admin",
           assignmentId: access?._id,
           modules: access?.isOwner ? ADMIN_ASSIGNMENT_MODULES : access?.modules || [],
+          permissionLevel: access?.isOwner ? "editor" : access?.permissionLevel || "editor",
           canDeleteUsers: access?.isOwner ? true : Boolean(access?.canDeleteUsers),
           assignmentStatus: access?.status || "unassigned",
         };
@@ -3582,6 +3584,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
     ? [...new Set(req.body.modules.map((item) => String(item || "").trim()))]
     : [];
   const canDeleteUsers = Boolean(req.body?.canDeleteUsers);
+  const permissionLevel = String(req.body?.permissionLevel || "viewer").trim().toLowerCase();
   const invalidModules = modules.filter(
     (moduleName) => !ASSIGNED_ADMIN_MODULES.includes(moduleName)
   );
@@ -3614,6 +3617,10 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
 
   if (modules.length === 0 || invalidModules.length > 0) {
     throw new ApiError(400, "Select one or more valid work modules.");
+  }
+
+  if (!["viewer", "editor"].includes(permissionLevel)) {
+    throw new ApiError(400, "Select Viewer or Editor access.");
   }
 
   if (!["active", "paused"].includes(status)) {
@@ -3692,7 +3699,8 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
         title: title || "Operations assignment",
         accessLevel,
         isOwner: false,
-        canDeleteUsers,
+        permissionLevel,
+        canDeleteUsers: permissionLevel === "editor" && canDeleteUsers,
         modules,
         notes,
         status,
@@ -3724,7 +3732,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
       : restoredExistingAdmin
         ? `Admin assignment restored for ${adminUser.email}.`
       : `Admin assignment saved for ${adminUser.email}.`,
-    metadata: { adminUserId: adminUser._id, modules, status, accessLevel, canDeleteUsers },
+    metadata: { adminUserId: adminUser._id, modules, status, accessLevel, permissionLevel, canDeleteUsers: permissionLevel === "editor" && canDeleteUsers },
   });
 
   await createNotification({

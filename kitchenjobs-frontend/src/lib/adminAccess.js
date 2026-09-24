@@ -75,6 +75,8 @@ export const getAdminAccess = (admin) => {
   return {
     unrestricted,
     modules: normalizedModules,
+    permissionLevel: unrestricted ? "editor" : assignment.permissionLevel || admin?.permissionLevel || "viewer",
+    canDeleteUsers: unrestricted || Boolean(assignment.canDeleteUsers ?? admin?.canDeleteUsers),
   };
 };
 

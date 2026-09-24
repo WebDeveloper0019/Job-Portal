@@ -189,6 +189,8 @@ const buildAdminPayloadWithAccess = async (user) => {
         accessLevel: assignment.isOwner ? "supreme_admin" : "assigned_admin",
         adminRole: assignment.isOwner ? "supreme_admin" : "assigned_admin",
         modules: legacyImplicitFullAccess ? [] : assignment.modules || [],
+        permissionLevel: assignment.isOwner ? "editor" : assignment.permissionLevel || "editor",
+        canDeleteUsers: assignment.isOwner ? true : Boolean(assignment.canDeleteUsers),
         status: assignment.status || "active",
       }
     : {
@@ -196,6 +198,8 @@ const buildAdminPayloadWithAccess = async (user) => {
         accessLevel: "assigned_admin",
         adminRole: "assigned_admin",
         modules: [],
+        permissionLevel: "viewer",
+        canDeleteUsers: false,
         status: "unassigned",
       };
 
@@ -204,6 +208,8 @@ const buildAdminPayloadWithAccess = async (user) => {
     isOwner: access.isOwner,
     accessLevel: access.accessLevel,
     modules: access.modules,
+    permissionLevel: access.permissionLevel,
+    canDeleteUsers: access.canDeleteUsers,
     access,
   };
 };

@@ -73,6 +73,7 @@ import {
 import { protectAdmin } from "../middlewares/auth.middleware.js";
 import {
   requireAdminAccess,
+  requireAdminEditor,
   requireAnyAdminAccess,
   requireSupremeAdmin,
 } from "../middlewares/adminAccess.middleware.js";
@@ -105,6 +106,7 @@ router.use("/inquiries", requireAdminAccess("support"));
 router.use("/endorsements", requireAdminAccess("verification"));
 router.use("/company-content", requireAdminAccess("verification"));
 router.use("/cms", requireAdminAccess("cms"));
+router.use(requireAdminEditor);
 
 router.get(
   "/dashboard/overview",
