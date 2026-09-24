@@ -32,15 +32,16 @@ test("blog authoring provides a maintained rich editor and reader preview", asyn
   assert.match(renderer, /type === "tasks"/);
 });
 
-test("blog images fit without cropping and article navigation is visually distinct", async () => {
+test("blog cards fill their frames while article content stays uncropped", async () => {
   const [listing, article, form, renderer] = await Promise.all([
     source("../app/blog/page.jsx"),
     source("../app/blog/[slug]/page.jsx"),
     source("../app/kj-ops-console/cms/blogs/add/page.jsx"),
     source("../components/blog/MarkdownArticle.jsx"),
   ]);
-  for (const file of [listing, article, form, renderer]) {
-    assert.doesNotMatch(file, /object-cover/);
+  assert.match(listing, /object-cover/);
+  assert.match(article, /object-cover/);
+  for (const file of [article, form, renderer]) {
     assert.match(file, /object-contain/);
   }
   assert.match(article, /text-slate-600 transition hover:text-orange-600/);
