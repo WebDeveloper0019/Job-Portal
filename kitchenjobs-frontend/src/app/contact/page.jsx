@@ -23,6 +23,7 @@ import {
 } from "@/lib/apiErrors";
 import { containsProhibitedFormContent } from "@/lib/formSecurity";
 import { useLanguage } from "@/i18n/useLanguage";
+import PlatformSocialLinks from "@/components/common/PlatformSocialLinks";
 
 const namePattern = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{1,79}$/u;
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -298,6 +299,7 @@ export default function ContactUsPage() {
                 </div>
               </div>
             </div>
+            <PlatformSocialLinks className="mt-8" />
           </div>
         </div>
       </section>

@@ -2,11 +2,14 @@ import { getTranslations } from "next-intl/server";
 import { publicAlternates, siteUrl } from "@/lib/publicPageSeo";
 import { getLocaleConfig } from "@/i18n/localeRegistry";
 import { breadcrumbSchema } from "@/lib/breadcrumbSchema";
+import { configuredSocialUrls, getPublicSiteSettings } from "@/lib/publicSiteSettings";
 
 export default async function PublicPageStructuredData({ page, locale }) {
   const t = await getTranslations({ locale, namespace: `seo.${page}` });
+  const siteSettings = await getPublicSiteSettings();
   const url = publicAlternates(`/${page}`, locale).canonical;
-  const organization = { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", url: siteUrl, logo: `${siteUrl}/images/logo/logo-icon.svg` };
+  const socialUrls = configuredSocialUrls(siteSettings);
+  const organization = { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", url: siteUrl, logo: `${siteUrl}/images/logo/logo-icon.svg`, ...(socialUrls.length ? { sameAs: socialUrls } : {}) };
   const graph = [organization, {
     "@type": "WebPage", "@id": `${url}#webpage`, url,
     name: t("title"), description: t("description"), inLanguage: getLocaleConfig(locale).tag,

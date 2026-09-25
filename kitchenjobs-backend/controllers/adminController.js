@@ -26,6 +26,7 @@ import Complaint from "../models/Complaint.js";
 import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
 import BlogTranslation from "../models/BlogTranslation.js";
+import SiteSettings from "../models/SiteSettings.js";
 import { prepareBlogTranslations } from "../services/blogTranslations/service.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
@@ -84,6 +85,7 @@ import {
   runMongoTransaction,
 } from "../utils/mongoTransaction.js";
 import { recordAdminAuditEvent } from "../utils/adminAudit.js";
+import { sanitizeSiteSocialLinks } from "../utils/siteSocialLinks.js";
 import {
   cancelScheduledAccountDeletion,
   finalizeAccountDeletion,
@@ -3491,6 +3493,10 @@ export const getAdminDeliveryLogs = asyncHandler(async (req, res) => {
 });
 
 export const getAdminSettings = asyncHandler(async (req, res) => {
+  const siteSettings = await SiteSettings.findOne({ key: "default" })
+    .select("socialLinks")
+    .lean();
+
   res.status(200).json({
     success: true,
     data: {
@@ -3515,7 +3521,42 @@ export const getAdminSettings = asyncHandler(async (req, res) => {
         resumeBuilder: true,
         cms: true,
       },
+      socialMedia: siteSettings?.socialLinks || {},
     },
+  });
+});
+
+export const updateAdminSocialMedia = asyncHandler(async (req, res) => {
+  const { links, errors } = sanitizeSiteSocialLinks(req.body?.socialLinks);
+  if (Object.keys(errors).length) {
+    throw new ApiError(400, "Review the highlighted social-media links.", {
+      code: "SOCIAL_LINKS_INVALID",
+      fieldErrors: errors,
+    });
+  }
+
+  const settings = await SiteSettings.findOneAndUpdate(
+    { key: "default" },
+    { $set: { socialLinks: links, updatedBy: req.user?._id } },
+    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+  );
+
+  await writeAdminAuditLog(req, {
+    action: "site_social_media_updated",
+    entityType: "site_settings",
+    entityId: settings._id,
+    message: "KitchenJobs social-media links were updated.",
+    metadata: {
+      configuredNetworks: Object.entries(links)
+        .filter(([, value]) => Boolean(value))
+        .map(([network]) => network),
+    },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: "KitchenJobs social-media links saved.",
+    data: { socialLinks: links },
   });
 });
 

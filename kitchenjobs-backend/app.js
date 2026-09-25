@@ -21,6 +21,7 @@ import jobAlertRoutes from "./routes/jobAlertRoutes.js";
 import newsletterRoutes from "./routes/newsletterRoutes.js";
 import blogRoutes from "./routes/blogRoutes.js";
 import promotionRoutes from "./routes/promotionRoutes.js";
+import siteSettingsRoutes from "./routes/siteSettingsRoutes.js";
 import {
   getRecruiterBillingCatalog,
   handleRecruiterCcavenueReturn,
@@ -45,6 +46,7 @@ const publicCacheableApiPrefixes = [
   "/api/v1/blogs",
   "/api/v1/billing/recruiter-catalog",
   "/api/v1/promotions/featured",
+  "/api/v1/site-settings",
 ];
 
 const isPublicCacheableApiRequest = (req) =>
@@ -215,6 +217,7 @@ app.use("/api/v1/job-alerts", jobAlertRoutes);
 app.use("/api/v1/newsletter", newsletterRoutes);
 app.use("/api/v1/blogs", blogRoutes);
 app.use("/api/v1/promotions", promotionRoutes);
+app.use("/api/v1/site-settings", siteSettingsRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/inquiries", inquiryRoutes);

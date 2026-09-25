@@ -14,6 +14,7 @@ import { defaultLocale, getLocaleConfig, normalizeLocale } from '@/i18n/localeRe
 import { getTranslations } from 'next-intl/server';
 import React from 'react'
 import { getPublicListing } from '@/lib/publicListingData';
+import { configuredSocialUrls, getPublicSiteSettings } from '@/lib/publicSiteSettings';
 
 const siteBase = String(process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in").replace(/\/$/, "");
 
@@ -55,10 +56,12 @@ const page = async ({ params } = {}) => {
   const locale = normalizeLocale(resolvedParams?.locale || defaultLocale);
   const t = await getTranslations({ locale, namespace: "ui" });
   const faqKeys = ["apply", "fees", "verified", "post", "suspicious"];
-  const [jobData, internshipData] = await Promise.all([
+  const [jobData, internshipData, siteSettings] = await Promise.all([
     getPublicListing("jobs", new URLSearchParams({ limit: "9", sort: "latest", opportunityType: "jobs", jobType: "full_time,part_time,contract,freelance,temporary", language: locale })),
     getPublicListing("jobs", new URLSearchParams({ limit: "5", sort: "latest", opportunityType: "internships", jobType: "internship", language: locale })),
+    getPublicSiteSettings(),
   ]);
+  const socialUrls = configuredSocialUrls(siteSettings);
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -79,6 +82,7 @@ const page = async ({ params } = {}) => {
         url: siteBase,
         logo: `${siteBase}/images/logo/logo-icon.svg`,
         email: "support@kitchenjobs.in",
+        ...(socialUrls.length ? { sameAs: socialUrls } : {}),
       },
       {
         "@type": "WebSite",

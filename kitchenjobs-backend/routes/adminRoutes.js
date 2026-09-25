@@ -35,6 +35,7 @@ import {
   updateAdminPlanCatalog,
   getAdminRoles,
   getAdminSettings,
+  updateAdminSocialMedia,
   getAdminSubscriptions,
   updateAdminCandidateSubscription,
   updateAdminCandidateRefund,
@@ -115,6 +116,7 @@ router.get(
 );
 router.get("/activity-logs", getAdminActivityLogs);
 router.get("/settings", getAdminSettings);
+router.patch("/settings/social-media", updateAdminSocialMedia);
 router.get("/settings/roles", getAdminRoles);
 router.get("/assignments", getAdminAssignments);
 router.post("/assignments", saveAdminAssignment);

@@ -15,6 +15,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import Link from "next/link";
+import PlatformSocialLinks from "@/components/common/PlatformSocialLinks";
 
 export default async function AboutUsPage() {
   const t = await getTranslations("publicPages");
@@ -266,6 +267,12 @@ export default async function AboutUsPage() {
               </p>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="px-5 pb-20 lg:px-8">
+        <div className="mx-auto max-w-6xl rounded-[2rem] border border-orange-100 bg-white p-8 shadow-[0_20px_60px_rgba(249,115,22,0.08)]">
+          <PlatformSocialLinks />
         </div>
       </section>
 

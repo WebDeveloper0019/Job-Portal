@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CheckCircle2,
+  Globe2,
   Loader2,
   Save,
   Settings,
@@ -29,6 +30,22 @@ const DEFAULT_FORM = {
   status: "active",
 };
 
+const EMPTY_SOCIAL_LINKS = {
+  linkedin: "",
+  instagram: "",
+  facebook: "",
+  twitter: "",
+  youtube: "",
+};
+
+const SOCIAL_NETWORKS = [
+  ["linkedin", "LinkedIn", "https://www.linkedin.com/company/kitchenjobs"],
+  ["instagram", "Instagram", "https://www.instagram.com/kitchenjobs"],
+  ["facebook", "Facebook", "https://www.facebook.com/kitchenjobs"],
+  ["twitter", "X / Twitter", "https://x.com/kitchenjobs"],
+  ["youtube", "YouTube", "https://www.youtube.com/@kitchenjobs"],
+];
+
 const moduleLabel = (value = "") =>
   String(value)
     .replaceAll("_", " ")
@@ -53,6 +70,8 @@ export default function AdminSettingsPage() {
   const [modules, setModules] = useState([]);
   const [stats, setStats] = useState(null);
   const [form, setForm] = useState(DEFAULT_FORM);
+  const [socialLinks, setSocialLinks] = useState(EMPTY_SOCIAL_LINKS);
+  const [socialErrors, setSocialErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -96,6 +115,10 @@ export default function AdminSettingsPage() {
       );
 
       setSettings(settingsResult.data || null);
+      setSocialLinks({
+        ...EMPTY_SOCIAL_LINKS,
+        ...(settingsResult.data?.socialMedia || {}),
+      });
       setAssignments(assignmentsResult.data?.assignments || []);
       setAdmins(assignmentsResult.data?.admins || []);
       setModules(assignmentsResult.data?.modules || []);
@@ -187,6 +210,34 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const saveSocialLinks = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    setSocialErrors({});
+    try {
+      const response = await apiFetch("/admin/settings/social-media", {
+        method: "PATCH",
+        body: JSON.stringify({ socialLinks }),
+      });
+      const result = await readApiJson(
+        response,
+        "Unable to save social-media links."
+      );
+      setSocialLinks({
+        ...EMPTY_SOCIAL_LINKS,
+        ...(result.data?.socialLinks || {}),
+      });
+      setSuccess(result.message || "KitchenJobs social-media links saved.");
+    } catch (requestError) {
+      setSocialErrors(requestError.fieldErrors || {});
+      setError(requestError.message || "Unable to save social-media links.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -221,7 +272,7 @@ export default function AdminSettingsPage() {
 
       {settings ? (
         <div className="grid min-w-0 gap-6 xl:grid-cols-3">
-          {Object.entries(settings).map(([section, values]) => (
+          {Object.entries(settings).filter(([section]) => section !== "socialMedia").map(([section, values]) => (
             <div
               key={section}
               className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
@@ -266,6 +317,59 @@ export default function AdminSettingsPage() {
             </div>
           ))}
         </div>
+      ) : null}
+
+      {settings ? (
+        <form
+          onSubmit={saveSocialLinks}
+          className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+        >
+          <div className="flex items-start gap-3">
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-600">
+              <Globe2 size={20} />
+            </div>
+            <div>
+              <h2 className="text-lg font-black text-gray-900">KitchenJobs social media</h2>
+              <p className="mt-1 text-sm text-gray-500">
+                These official links appear in the public footer, About and Contact pages, and Organization structured data. Leave a field empty to hide it.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {SOCIAL_NETWORKS.map(([network, label, placeholder]) => (
+              <label key={network} className="block">
+                <span className="text-sm font-bold text-gray-700">{label}</span>
+                <input
+                  type="url"
+                  value={socialLinks[network] || ""}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setSocialLinks((current) => ({ ...current, [network]: value }));
+                    setSocialErrors((current) => ({ ...current, [network]: "" }));
+                  }}
+                  placeholder={placeholder}
+                  className={`mt-2 w-full rounded-xl border px-4 py-3 text-sm font-semibold outline-none focus:border-orange-400 ${socialErrors[network] ? "border-red-300 bg-red-50" : "border-gray-200"}`}
+                  maxLength={500}
+                />
+                {socialErrors[network] ? (
+                  <span className="mt-1 block text-xs font-bold text-red-600">{socialErrors[network]}</span>
+                ) : null}
+              </label>
+            ))}
+          </div>
+
+          <div className="mt-5 flex justify-end">
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-black text-white transition hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+              Save social links
+            </button>
+          </div>
+        </form>
       ) : null}
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[0.95fr_1.4fr]">

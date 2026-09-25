@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Mail, ShieldCheck } from "lucide-react";
 import NewsletterSignup from "./NewsletterSignup";
+import PlatformSocialLinks from "@/components/common/PlatformSocialLinks";
 import { useLanguage } from "@/i18n/useLanguage";
 
 const footerGroups = [
@@ -98,6 +99,7 @@ export default function Footer() {
                 {t("safetyWarning")}
               </Link>
             </div>
+            <PlatformSocialLinks tone="dark" className="mt-6" />
           </div>
 
           {footerGroups.map((group) => (
@@ -126,6 +128,7 @@ export default function Footer() {
 
         <div className="py-6 md:hidden">
           <div className="flex min-w-0 items-center justify-between gap-3 pb-5"><Link href={localeHref("/")} aria-label="KitchenJobs home" className="shrink-0"><Image src="/images/logo/kitchenjobs.svg" alt="KitchenJobs.in" width={52} height={52} className="h-13 w-13 rounded-xl bg-white object-contain p-1" /></Link><a href="mailto:support@kitchenjobs.in" className="min-w-0 truncate text-sm font-semibold text-slate-300">support@kitchenjobs.in</a></div>
+          <PlatformSocialLinks tone="dark" className="pb-5" />
           <div className="divide-y divide-white/10 border-y border-white/10">{footerGroups.map((group) => <details key={group.title} className="group"><summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold marker:content-none">{groupTitle(group)}<span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center text-xl text-orange-400 transition group-open:rotate-45">+</span></summary><ul className="space-y-3 pb-5">{group.links.map((link) => <li key={link.label}>{link.external ? <a href={link.href} className={linkClass}>{linkLabel(link)}</a> : <Link href={localeHref(link.href)} className={linkClass}>{linkLabel(link)}</Link>}</li>)}</ul></details>)}</div>
         </div>
 
