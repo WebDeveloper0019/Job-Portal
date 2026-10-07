@@ -144,6 +144,7 @@ const initialForm = {
   certificateProvided: false,
   letterOfRecommendation: false,
   prePlacementOffer: false,
+  socialPromotionAllowed: true,
 };
 
 const splitLines = (value) =>
@@ -604,6 +605,7 @@ export default function NewRecruiterJobPage() {
           required: Boolean(question.required),
         }))
         .filter((question) => question.question),
+      socialPromotionAllowed: Boolean(form.socialPromotionAllowed),
     };
 
     if (form.jobType === "internship") {
@@ -1124,6 +1126,18 @@ export default function NewRecruiterJobPage() {
               </div>
             </Section>
           ) : null}
+
+          <Section title="External promotion" description="Let KitchenJobs bring more relevant candidates to this listing." icon={BriefcaseBusiness}>
+            <label className="flex items-start gap-3 rounded-2xl border border-orange-100 bg-orange-50/50 px-4 py-4 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                checked={Boolean(form.socialPromotionAllowed)}
+                onChange={(event) => updateField("socialPromotionAllowed", event.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-orange-600"
+              />
+              <span><strong className="block text-slate-900">Allow KitchenJobs to promote this opportunity</strong><span className="mt-1 block leading-6">KitchenJobs may format and share this approved listing through its official social-media pages and approved distribution channels. Candidates will return to KitchenJobs to view details and apply. Private recruiter contact details are never included.</span></span>
+            </label>
+          </Section>
         </div>
 
         <aside className="xl:sticky xl:top-24 xl:self-start">

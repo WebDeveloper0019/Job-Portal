@@ -29,6 +29,8 @@ import {
   getAdminEmploymentEndorsements,
   getAdminInvoiceById,
   getAdminJobById,
+  getAdminJobSocialPromotion,
+  confirmAdminJobLinkedInShare,
   extendAdminJob,
   getAdminJobs,
   getAdminJobsReport,
@@ -147,6 +149,8 @@ router.get("/jobs", getAdminJobs);
 router.get("/jobs/:jobId", getAdminJobById);
 router.patch("/jobs/:jobId", updateAdminJob);
 router.post("/jobs/:jobId/extend", extendAdminJob);
+router.get("/jobs/:jobId/social-promotion", getAdminJobSocialPromotion);
+router.post("/jobs/:jobId/social-promotion/linkedin", confirmAdminJobLinkedInShare);
 router.get("/applications", getAdminApplications);
 router.get("/applications/:applicationId", getAdminApplicationById);
 router.patch("/applications/:applicationId/status", updateAdminApplicationStatus);

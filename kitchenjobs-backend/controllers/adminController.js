@@ -49,6 +49,12 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
+import {
+  buildJobSocialDestinationUrl,
+  buildLinkedInJobCaption,
+  jobSocialPromotionEligibility,
+  normalizeLinkedInPostUrl,
+} from "../utils/jobSocialPromotion.js";
 import { enqueueJobMatching } from "../services/jobAlerts/queues.js";
 import {
   buildR2Key,
@@ -360,6 +366,12 @@ const formatAdminJob = (job) => ({
   isFeatured: Boolean(job.isFeatured),
   isUrgent: Boolean(job.isUrgent),
   isFilled: Boolean(job.isFilled),
+  socialPromotion: {
+    allowed: job.socialPromotion?.allowed !== false,
+    consentedAt: job.socialPromotion?.consentedAt,
+    consentSource: job.socialPromotion?.consentSource || "platform_terms",
+    shares: job.socialPromotion?.shares || [],
+  },
   internshipDetails: job.internshipDetails || null,
   views: job.views || 0,
   applicationsCount: job.applicationsCount || 0,
@@ -1947,6 +1959,61 @@ export const extendAdminJob = asyncHandler(async (req, res) => {
     metadata: { days, previousExpiresAt: currentExpiry, expiresAt, extendApplicationDeadline },
   });
   res.json({ success: true, message: `Opportunity extended by ${days} days.`, data: { job: formatAdminJob(job.toObject()) } });
+});
+
+export const getAdminJobSocialPromotion = asyncHandler(async (req, res) => {
+  const job = await Job.findById(req.params.jobId)
+    .populate("socialPromotion.shares.sharedBy", "name email")
+    .lean();
+  if (!job) throw new ApiError(404, "Job not found.");
+  const eligibility = jobSocialPromotionEligibility(job);
+  const destinationUrl = buildJobSocialDestinationUrl(job);
+  const caption = buildLinkedInJobCaption(job, destinationUrl);
+  res.json({
+    success: true,
+    data: {
+      ...eligibility,
+      caption,
+      destinationUrl,
+      linkedinShareUrl: `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(destinationUrl)}`,
+      history: [...(job.socialPromotion?.shares || [])].reverse(),
+    },
+  });
+});
+
+export const confirmAdminJobLinkedInShare = asyncHandler(async (req, res) => {
+  const job = await Job.findById(req.params.jobId);
+  if (!job) throw new ApiError(404, "Job not found.");
+  const eligibility = jobSocialPromotionEligibility(job);
+  if (!eligibility.eligible) throw new ApiError(409, eligibility.reason);
+  const postUrl = normalizeLinkedInPostUrl(req.body?.postUrl);
+  if (!postUrl) throw new ApiError(400, "Paste the published HTTPS LinkedIn post URL.");
+  const destinationUrl = buildJobSocialDestinationUrl(job);
+  job.socialPromotion ||= {};
+  job.socialPromotion.shares ||= [];
+  job.socialPromotion.shares.push({
+    channel: "linkedin",
+    sharedAt: new Date(),
+    sharedBy: req.user._id,
+    postUrl,
+    destinationUrl,
+  });
+  if (job.socialPromotion.shares.length > 50) {
+    job.socialPromotion.shares = job.socialPromotion.shares.slice(-50);
+  }
+  await job.save();
+  await writeAdminAuditLog(req, {
+    action: "job_shared_on_linkedin",
+    entityType: "job",
+    entityId: job._id,
+    message: `LinkedIn promotion recorded for ${job.title}.`,
+    metadata: { postUrl, destinationUrl },
+  });
+  res.json({
+    success: true,
+    message: "LinkedIn post recorded. The tracked KitchenJobs link remains connected to this opportunity.",
+    data: { share: job.socialPromotion.shares.at(-1) },
+  });
 });
 
 export const getAdminApplications = asyncHandler(async (req, res) => {

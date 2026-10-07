@@ -2112,6 +2112,7 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
   }
   const jobData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
   const shouldPublish = req.body?.publish !== false;
+  const socialPromotionAllowed = req.body?.socialPromotionAllowed !== false;
 
   Object.assign(
     jobData,
@@ -2170,6 +2171,12 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
       postingDurationDays: shouldPublish ? entitlements.jobDurationDays : undefined,
       isFeatured: false,
       isUrgent: false,
+      socialPromotion: {
+        allowed: socialPromotionAllowed,
+        consentedAt: socialPromotionAllowed ? new Date() : undefined,
+        consentSource: "recruiter_job_form",
+        shares: [],
+      },
       publishedAt: null,
       expiresAt:
         shouldPublish
@@ -2267,6 +2274,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
   const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
   const updateData = normalizeJobData(pickAllowedFields(req.body, allowedJobFields));
+  const socialPromotionAllowedSupplied = req.body?.socialPromotionAllowed !== undefined;
   const isApprovedListing =
     job.moderationStatus === "approved" && ["active", "paused"].includes(job.status);
 
@@ -2469,6 +2477,12 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   }
 
   Object.assign(job, updateData);
+  if (socialPromotionAllowedSupplied) {
+    job.socialPromotion ||= {};
+    job.socialPromotion.allowed = req.body.socialPromotionAllowed === true;
+    job.socialPromotion.consentedAt = req.body.socialPromotionAllowed === true ? new Date() : undefined;
+    job.socialPromotion.consentSource = "recruiter_job_form";
+  }
   if (job.jobType !== "internship") {
     job.internshipDetails = undefined;
   }

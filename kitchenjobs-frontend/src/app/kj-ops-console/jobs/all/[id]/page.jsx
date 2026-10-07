@@ -8,13 +8,16 @@ import {
   BriefcaseBusiness,
   CalendarPlus,
   CheckCircle2,
+  Copy,
   Eye,
+  ExternalLink,
   Loader2,
   PauseCircle,
   Star,
   Users,
   XCircle,
 } from "lucide-react";
+import { FaLinkedinIn } from "react-icons/fa";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
@@ -59,6 +62,9 @@ export default function AdminJobDetailPage() {
   const [titleReview, setTitleReview] = useState(null);
   const [extensionDays, setExtensionDays] = useState(15);
   const [extendInternshipDeadline, setExtendInternshipDeadline] = useState(true);
+  const [socialPromotion, setSocialPromotion] = useState(null);
+  const [linkedinPostUrl, setLinkedinPostUrl] = useState("");
+  const [captionCopied, setCaptionCopied] = useState(false);
 
   const loadJob = useCallback(async () => {
     if (!jobId) return;
@@ -91,6 +97,22 @@ export default function AdminJobDetailPage() {
     const timer = window.setTimeout(loadJob, 0);
     return () => window.clearTimeout(timer);
   }, [loadJob]);
+
+  const loadSocialPromotion = useCallback(async () => {
+    if (!jobId) return;
+    try {
+      const response = await apiFetch(`/admin/jobs/${jobId}/social-promotion`);
+      const result = await readApiJson(response, "Unable to prepare LinkedIn promotion.");
+      setSocialPromotion(result.data || null);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to prepare LinkedIn promotion.");
+    }
+  }, [jobId]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(loadSocialPromotion, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadSocialPromotion]);
 
   const job = data?.job;
   const applications = data?.applications || [];
@@ -136,6 +158,37 @@ export default function AdminJobDetailPage() {
       await loadJob();
     } catch (requestError) {
       setError(requestError.message || "Unable to extend opportunity.");
+    } finally { setAction(""); }
+  };
+
+  const copyLinkedInCaption = async () => {
+    try {
+      await navigator.clipboard.writeText(socialPromotion?.caption || "");
+      setCaptionCopied(true);
+      window.setTimeout(() => setCaptionCopied(false), 2000);
+    } catch {
+      setError("Your browser could not copy the caption. Select the text and copy it manually.");
+    }
+  };
+
+  const openLinkedInShare = async () => {
+    await copyLinkedInCaption();
+    window.open(socialPromotion?.linkedinShareUrl, "_blank", "noopener,noreferrer");
+  };
+
+  const confirmLinkedInShare = async () => {
+    setAction("linkedin-share"); setError(""); setMessage("");
+    try {
+      const response = await apiFetch(`/admin/jobs/${jobId}/social-promotion/linkedin`, {
+        method: "POST",
+        body: JSON.stringify({ postUrl: linkedinPostUrl }),
+      });
+      const result = await readApiJson(response, "Unable to record the LinkedIn post.");
+      setMessage(result.message || "LinkedIn post recorded.");
+      setLinkedinPostUrl("");
+      await loadSocialPromotion();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to record the LinkedIn post.");
     } finally { setAction(""); }
   };
 
@@ -207,6 +260,18 @@ export default function AdminJobDetailPage() {
 
       {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
+
+      <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5 shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div><div className="flex items-center gap-2 text-sky-800"><FaLinkedinIn size={20} /><h2 className="font-black">LinkedIn promotion</h2></div><p className="mt-2 text-sm text-sky-900/70">KitchenJobs prepares the post and tracked application link. An admin reviews and publishes it manually from the official KitchenJobs LinkedIn Page.</p></div>
+          <span className={`w-fit rounded-full px-3 py-1 text-xs font-black ${socialPromotion?.eligible ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{socialPromotion?.eligible ? "Ready to share" : "Not eligible"}</span>
+        </div>
+        <p className="mt-3 text-sm font-semibold text-gray-700">{socialPromotion?.reason || "Preparing promotion details..."}</p>
+        {socialPromotion ? <div className="mt-4 grid gap-4 xl:grid-cols-[1.35fr_0.65fr]">
+          <div><label className="text-xs font-black uppercase tracking-wide text-gray-500">Generated LinkedIn caption</label><textarea readOnly value={socialPromotion.caption || ""} rows={10} className="mt-2 w-full resize-y rounded-xl border border-sky-200 bg-white p-4 text-sm leading-6 text-gray-800 outline-none" /><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={copyLinkedInCaption} className="inline-flex h-10 items-center gap-2 rounded-xl border border-sky-200 bg-white px-4 text-sm font-black text-sky-700"><Copy size={15} />{captionCopied ? "Copied" : "Copy caption"}</button><button type="button" onClick={openLinkedInShare} disabled={!socialPromotion.eligible} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#0a66c2] px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40"><ExternalLink size={15} />Copy and open LinkedIn</button></div></div>
+          <div className="space-y-4"><div><p className="text-xs font-black uppercase tracking-wide text-gray-500">Tracked KitchenJobs link</p><a href={socialPromotion.destinationUrl} target="_blank" rel="noreferrer" className="mt-2 block break-all rounded-xl border border-sky-200 bg-white p-3 text-xs font-bold text-sky-700">{socialPromotion.destinationUrl}</a></div><div><label className="text-xs font-black uppercase tracking-wide text-gray-500">Published LinkedIn post URL</label><input value={linkedinPostUrl} onChange={(event) => setLinkedinPostUrl(event.target.value)} placeholder="https://www.linkedin.com/posts/..." className="mt-2 h-11 w-full rounded-xl border border-sky-200 bg-white px-3 text-sm outline-none focus:border-sky-500" /><button type="button" onClick={confirmLinkedInShare} disabled={!socialPromotion.eligible || !linkedinPostUrl.trim() || action === "linkedin-share"} className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-gray-950 px-4 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-40">{action === "linkedin-share" ? <Loader2 size={15} className="animate-spin" /> : <CheckCircle2 size={15} />}Record published post</button><p className="mt-2 text-xs leading-5 text-gray-500">After publishing on LinkedIn, paste the real post URL here. This creates the audit history; opening the share screen alone is not counted as published.</p></div>{socialPromotion.history?.length ? <div><p className="text-xs font-black uppercase tracking-wide text-gray-500">Share history</p><div className="mt-2 space-y-2">{socialPromotion.history.slice(0, 5).map((share) => <a key={share._id || share.postUrl} href={share.postUrl} target="_blank" rel="noreferrer" className="block rounded-xl border border-sky-100 bg-white p-3 text-xs text-gray-600"><span className="font-black text-sky-700">View LinkedIn post</span><span className="mt-1 block">{formatDate(share.sharedAt)}{share.sharedBy?.name ? ` · ${share.sharedBy.name}` : ""}</span></a>)}</div></div> : null}</div>
+        </div> : null}
+      </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-orange-200 bg-orange-50 p-5 shadow-sm lg:flex-row lg:items-end lg:justify-between">
         <div><h2 className="font-black text-gray-900">Extend opportunity</h2><p className="mt-1 text-sm text-gray-600">Adds time after the current expiry, or from today if already expired. The recruiter is notified and the action is audited.</p>{job.jobType === "internship" ? <label className="mt-3 flex items-center gap-2 text-sm font-bold text-gray-700"><input type="checkbox" checked={extendInternshipDeadline} onChange={(event) => setExtendInternshipDeadline(event.target.checked)} className="h-4 w-4 accent-orange-600" />Move the internship application deadline to the new expiry</label> : null}</div>

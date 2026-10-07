@@ -94,6 +94,17 @@ const screeningQuestionSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const socialPromotionShareSchema = new mongoose.Schema(
+  {
+    channel: { type: String, enum: ["linkedin"], required: true },
+    sharedAt: { type: Date, required: true },
+    sharedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    postUrl: { type: String, trim: true, maxlength: 1000 },
+    destinationUrl: { type: String, trim: true, maxlength: 1000 },
+  },
+  { _id: true }
+);
+
 const jobSchema = new mongoose.Schema(
   {
     title: {
@@ -245,6 +256,16 @@ const jobSchema = new mongoose.Schema(
     seedSource: { type: String, trim: true, index: true },
     isFeatured: { type: Boolean, default: false, index: true },
     isUrgent: { type: Boolean, default: false },
+    socialPromotion: {
+      allowed: { type: Boolean, default: true },
+      consentedAt: { type: Date, default: Date.now },
+      consentSource: {
+        type: String,
+        enum: ["recruiter_job_form", "platform_terms"],
+        default: "platform_terms",
+      },
+      shares: { type: [socialPromotionShareSchema], default: [] },
+    },
     views: { type: Number, min: 0, default: 0 },
     applicationsCount: { type: Number, min: 0, default: 0 },
     expiresAt: Date,

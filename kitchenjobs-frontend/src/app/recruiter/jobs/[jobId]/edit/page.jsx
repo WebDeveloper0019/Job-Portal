@@ -72,6 +72,7 @@ const emptyForm = {
   certificateProvided: false,
   letterOfRecommendation: false,
   prePlacementOffer: false,
+  socialPromotionAllowed: true,
 };
 
 const joinLines = (items) => (Array.isArray(items) ? items.join("\n") : "");
@@ -137,6 +138,7 @@ function mapJobToForm(job) {
     certificateProvided: Boolean(job?.internshipDetails?.certificateProvided),
     letterOfRecommendation: Boolean(job?.internshipDetails?.letterOfRecommendation),
     prePlacementOffer: Boolean(job?.internshipDetails?.prePlacementOffer),
+    socialPromotionAllowed: job?.socialPromotion?.allowed !== false,
   };
 }
 
@@ -182,6 +184,7 @@ function buildPayload(form) {
         required: Boolean(question.required),
       }))
       .filter((question) => question.question),
+    socialPromotionAllowed: Boolean(form.socialPromotionAllowed),
   };
 
   if (form.jobType === "internship") {
@@ -769,6 +772,13 @@ export default function EditRecruiterJobPage() {
             </div>
           </Card>
         ) : null}
+
+        <Card title="External promotion" description="Control whether KitchenJobs may promote this opportunity." icon={BriefcaseBusiness}>
+          <label className="flex items-start gap-3 rounded-2xl border border-orange-100 bg-orange-50/50 px-4 py-4 text-sm text-slate-700">
+            <input type="checkbox" checked={Boolean(form.socialPromotionAllowed)} onChange={(event) => updateField("socialPromotionAllowed", event.target.checked)} className="mt-0.5 h-4 w-4 accent-orange-600" />
+            <span><strong className="block text-slate-900">Allow KitchenJobs social promotion</strong><span className="mt-1 block leading-6">Approved listings may be shared from official KitchenJobs social pages with a link back to this listing. Private recruiter contact information is not shared.</span></span>
+          </label>
+        </Card>
 
         <div className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-2xl border border-orange-100 bg-white/95 p-4 shadow-xl shadow-orange-100 backdrop-blur sm:flex-row sm:items-center sm:justify-end">
           <Link href={`/recruiter/dashboard/${jobId}`} className="inline-flex h-11 items-center justify-center rounded-xl border border-gray-200 px-5 text-sm font-bold text-slate-600 hover:bg-gray-50">
