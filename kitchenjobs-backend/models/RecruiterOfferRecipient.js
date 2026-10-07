@@ -2,7 +2,9 @@ import mongoose from "mongoose";
 
 const recruiterOfferRecipientSchema = new mongoose.Schema({
   coupon: { type: mongoose.Schema.Types.ObjectId, ref: "PromotionCoupon", required: true, index: true },
-  recruiter: { type: mongoose.Schema.Types.ObjectId, ref: "Recruiter", required: true, index: true },
+  accountType: { type: String, enum: ["candidate", "recruiter"], default: "recruiter", required: true, index: true },
+  recruiter: { type: mongoose.Schema.Types.ObjectId, ref: "Recruiter", index: true },
+  candidate: { type: mongoose.Schema.Types.ObjectId, ref: "Candidate", index: true },
   user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
   email: { type: String, required: true, lowercase: true, trim: true, index: true },
   name: { type: String, trim: true, maxlength: 100 },

@@ -21,7 +21,10 @@ const promotionCouponSchema = new mongoose.Schema({
   emailCampaign: {
     audience: {
       type: String,
-      enum: ["selected", "all_verified", "verified_free", "verified_expiring"],
+      enum: [
+        "selected", "all_verified", "verified_free", "verified_expiring",
+        "candidate_selected", "all_candidates", "candidate_free", "candidate_expiring",
+      ],
     },
     selectedEmails: [{ type: String, lowercase: true, trim: true }],
     subject: { type: String, trim: true, maxlength: 180 },

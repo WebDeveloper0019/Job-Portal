@@ -616,7 +616,8 @@ export const candidatePlanRenewalEmail = ({ name, planName, expiresAt, plansUrl 
     action: plansUrl ? { label: "Review candidate plans", href: plansUrl } : undefined,
   });
 
-export const recruiterPromotionOfferEmail = ({
+export const promotionOfferEmail = ({
+  accountType = "recruiter",
   name,
   offerName,
   planName,
@@ -626,21 +627,31 @@ export const recruiterPromotionOfferEmail = ({
   message,
   claimUrl,
   reminder = false,
-}) => layout({
-  eyebrow: reminder ? "Offer ending soon" : "Recruiter growth offer",
-  title: reminder ? `${offerName} ends soon` : offerName,
-  content: `
-    ${greeting(name || "there")}
-    ${message ? messageBlock("A message from KitchenJobs", message) : textParagraph("Grow your hiring reach on KitchenJobs with this limited recruiter offer.")}
-    ${detailsTable([
-      ["Plan", planName],
-      ["Access", `${durationDays} days`],
-      ["Coupon", couponCode],
-      ["Claim by", formatEmailDate(endsAt)],
-    ])}
-    ${textParagraph("Open the secure KitchenJobs checkout while signed in to the recruiter account that received this email. No automatic renewal is started by this coupon.")}
-  `,
-  action: claimUrl ? { label: "Claim recruiter offer", href: claimUrl } : undefined,
+}) => {
+  const candidate = accountType === "candidate";
+  return layout({
+    eyebrow: reminder ? "Offer ending soon" : candidate ? "Candidate career plan offer" : "Recruiter growth offer",
+    title: reminder ? `${offerName} ends soon` : offerName,
+    content: `
+      ${greeting(name || "there")}
+      ${message ? messageBlock("A message from KitchenJobs", message) : textParagraph(candidate
+        ? "Unlock more candidate plan benefits on KitchenJobs with this limited offer."
+        : "Grow your hiring reach on KitchenJobs with this limited recruiter offer.")}
+      ${detailsTable([
+        ["Plan", planName],
+        ["Access", `${durationDays} days`],
+        ["Coupon", couponCode],
+        ["Claim by", formatEmailDate(endsAt)],
+      ])}
+      ${textParagraph(`Open the secure KitchenJobs checkout while signed in to the ${candidate ? "candidate" : "recruiter"} account that received this email. No automatic renewal is started by this coupon.`)}
+    `,
+    action: claimUrl ? { label: candidate ? "Claim candidate offer" : "Claim recruiter offer", href: claimUrl } : undefined,
+  });
+};
+
+export const recruiterPromotionOfferEmail = (data) => promotionOfferEmail({
+  ...data,
+  accountType: "recruiter",
 });
 
 export const adminAccessEmail = ({

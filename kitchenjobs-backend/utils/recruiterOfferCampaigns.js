@@ -2,22 +2,52 @@ import cron from "node-cron";
 import PromotionCoupon from "../models/PromotionCoupon.js";
 import RecruiterOfferRecipient from "../models/RecruiterOfferRecipient.js";
 import Recruiter from "../models/Recruiter.js";
+import Candidate from "../models/Candidate.js";
 import User from "../models/user.model.js";
 import { sendEmail } from "./sendEmail.js";
-import { recruiterPromotionOfferEmail } from "./emailTemplates.js";
+import { promotionOfferEmail } from "./emailTemplates.js";
 
 let task = null;
 let running = false;
-const batchSize = () => Math.max(1, Math.min(100, Number(process.env.RECRUITER_OFFER_EMAIL_BATCH_SIZE || 25)));
+const batchSize = () => Math.max(1, Math.min(100, Number(process.env.PROMOTION_OFFER_EMAIL_BATCH_SIZE || process.env.RECRUITER_OFFER_EMAIL_BATCH_SIZE || 25)));
 const clientUrl = () => String(process.env.CLIENT_URL || "https://kitchenjobs.in").replace(/\/+$/, "");
 const hasMarketingConsent = (user) => user?.status === "active"
   && user?.isEmailVerified === true
   && user?.consents?.jobAlertsAndNewsletter?.accepted === true;
 
-const seedRecipients = async (coupon) => {
+const candidateRecipients = async (coupon, now) => {
+  const campaign = coupon.emailCampaign || {};
+  const filter = {};
+  if (campaign.audience === "candidate_free") {
+    filter.$or = [
+      { "plan.name": "free" },
+      { "plan.expiresAt": null },
+      { "plan.expiresAt": { $lte: now } },
+    ];
+  } else if (campaign.audience === "candidate_expiring") {
+    filter["plan.expiresAt"] = { $gt: now, $lte: new Date(now.getTime() + 30 * 86400000) };
+  } else if (campaign.audience === "candidate_selected") {
+    const users = await User.find({ role: "candidate", email: { $in: campaign.selectedEmails || [] } }).select("_id").lean();
+    filter.user = { $in: users.map((user) => user._id) };
+  }
+  const candidates = await Candidate.find(filter)
+    .select("user plan")
+    .populate("user", "name email status isEmailVerified consents")
+    .limit(50000)
+    .lean();
+  return candidates.filter((candidate) => hasMarketingConsent(candidate.user)).map((candidate) => ({
+    coupon: coupon._id,
+    accountType: "candidate",
+    candidate: candidate._id,
+    user: candidate.user._id,
+    email: candidate.user.email,
+    name: candidate.user.name,
+  }));
+};
+
+const recruiterRecipients = async (coupon, now) => {
   const campaign = coupon.emailCampaign || {};
   const recruiterFilter = { "verification.status": "verified" };
-  const now = new Date();
   if (campaign.audience === "verified_free") {
     recruiterFilter.$or = [
       { "plan.name": { $regex: /^free$/i } },
@@ -39,15 +69,23 @@ const seedRecipients = async (coupon) => {
     .populate("user", "name email status isEmailVerified consents")
     .limit(50000)
     .lean();
-  const recipients = recruiters
+  return recruiters
     .filter((recruiter) => hasMarketingConsent(recruiter.user))
     .map((recruiter) => ({
       coupon: coupon._id,
+      accountType: "recruiter",
       recruiter: recruiter._id,
       user: recruiter.user._id,
       email: recruiter.user.email,
       name: recruiter.user.name,
     }));
+};
+
+const seedRecipients = async (coupon) => {
+  const now = new Date();
+  const recipients = coupon.accountType === "candidate"
+    ? await candidateRecipients(coupon, now)
+    : await recruiterRecipients(coupon, now);
   if (recipients.length) {
     await RecruiterOfferRecipient.insertMany(recipients, { ordered: false }).catch((error) => {
       if (error?.code !== 11000 && !error?.writeErrors?.every((item) => item.code === 11000)) throw error;
@@ -61,11 +99,15 @@ const seedRecipients = async (coupon) => {
 
 const emailFor = (coupon, recipient, reminder = false) => {
   const campaign = coupon.emailCampaign;
-  const claimUrl = `${clientUrl()}/recruiter/checkout?plan=${encodeURIComponent(coupon.planKey)}&cycle=${encodeURIComponent(coupon.billingCycle)}&coupon=${encodeURIComponent(coupon.code)}`;
+  const candidate = coupon.accountType === "candidate";
+  const claimPath = candidate ? "/en/candidate/checkout" : "/recruiter/checkout";
+  const claimUrl = `${clientUrl()}${claimPath}?plan=${encodeURIComponent(coupon.planKey)}&cycle=${encodeURIComponent(coupon.billingCycle)}&coupon=${encodeURIComponent(coupon.code)}`;
+  const type = candidate ? "candidate" : "recruiter";
   return {
     to: recipient.email,
     subject: reminder ? `Reminder: ${campaign.subject}` : campaign.subject,
-    html: recruiterPromotionOfferEmail({
+    html: promotionOfferEmail({
+      accountType: type,
       name: recipient.name,
       offerName: coupon.name,
       planName: coupon.planKey.replace(/^./, (value) => value.toUpperCase()),
@@ -76,8 +118,8 @@ const emailFor = (coupon, recipient, reminder = false) => {
       claimUrl,
       reminder,
     }),
-    tags: [{ name: "message_type", value: reminder ? "recruiter_offer_reminder" : "recruiter_offer" }],
-    idempotencyKey: `recruiter-offer-${coupon._id}-${recipient.user}-${reminder ? "reminder" : "initial"}`,
+    tags: [{ name: "message_type", value: reminder ? `${type}_offer_reminder` : `${type}_offer` }],
+    idempotencyKey: `${type}-offer-${coupon._id}-${recipient.user}-${reminder ? "reminder" : "initial"}`,
   };
 };
 
@@ -107,7 +149,7 @@ const deliverCampaignBatch = async (coupon) => {
 const sendDueReminders = async (now) => {
   const reminderCutoff = new Date(now.getTime() + 48 * 60 * 60 * 1000);
   const coupons = await PromotionCoupon.find({
-    accountType: "recruiter",
+    accountType: { $in: ["candidate", "recruiter"] },
     "emailCampaign.reminderEnabled": true,
     "emailCampaign.status": { $in: ["running", "completed"] },
     endsAt: { $gt: now, $lte: reminderCutoff },
@@ -125,7 +167,7 @@ const sendDueReminders = async (now) => {
         recipient.reminderSentAt = new Date();
         await recipient.save();
       } catch (error) {
-        console.error(`Recruiter offer reminder failed for ${recipient.email}:`, error.message);
+        console.error(`Promotion offer reminder failed for ${recipient.email}:`, error.message);
       }
     }
   }
@@ -136,7 +178,7 @@ export const runRecruiterOfferCampaigns = async ({ now = new Date() } = {}) => {
   running = true;
   try {
     const coupons = await PromotionCoupon.find({
-      accountType: "recruiter",
+      accountType: { $in: ["candidate", "recruiter"] },
       enabled: true,
       archivedAt: null,
       "emailCampaign.status": { $in: ["scheduled", "running"] },
@@ -155,9 +197,9 @@ export const runRecruiterOfferCampaigns = async ({ now = new Date() } = {}) => {
 };
 
 export const startRecruiterOfferCampaigns = () => {
-  if (task || process.env.RECRUITER_OFFER_EMAILS_ENABLED === "false") return task;
-  task = cron.schedule(process.env.RECRUITER_OFFER_EMAILS_CRON || "*/2 * * * *", () => {
-    runRecruiterOfferCampaigns().catch((error) => console.error("Recruiter offer campaigns failed:", error.message));
+  if (task || (process.env.PROMOTION_OFFER_EMAILS_ENABLED || process.env.RECRUITER_OFFER_EMAILS_ENABLED) === "false") return task;
+  task = cron.schedule(process.env.PROMOTION_OFFER_EMAILS_CRON || process.env.RECRUITER_OFFER_EMAILS_CRON || "*/2 * * * *", () => {
+    runRecruiterOfferCampaigns().catch((error) => console.error("Promotion offer campaigns failed:", error.message));
   });
   return task;
 };

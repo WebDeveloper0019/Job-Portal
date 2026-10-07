@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { recruiterPromotionOfferEmail } from "../utils/emailTemplates.js";
+import { promotionOfferEmail, recruiterPromotionOfferEmail } from "../utils/emailTemplates.js";
 
 const source = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -37,6 +37,45 @@ test("recruiter offer email escapes campaign content and uses a claim action", (
   assert.doesNotMatch(html, /<b>unsafe<\/b>/);
   assert.match(html, /Claim recruiter offer/);
   assert.match(html, /HIRE100/);
+});
+
+test("candidate offer campaigns use candidate audiences, checkout and claim tracking", async () => {
+  const [couponModel, recipientModel, worker, controller, billing, adminPage] = await Promise.all([
+    source("models/PromotionCoupon.js"),
+    source("models/RecruiterOfferRecipient.js"),
+    source("utils/recruiterOfferCampaigns.js"),
+    source("controllers/promotionCouponController.js"),
+    source("controllers/candidateBillingController.js"),
+    readFile(new URL("../../kitchenjobs-frontend/src/app/kj-ops-console/plans-payments/coupons/page.jsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(couponModel, /candidate_selected.*all_candidates.*candidate_free.*candidate_expiring/s);
+  assert.match(recipientModel, /accountType.*candidate.*recruiter/s);
+  assert.match(recipientModel, /candidate:.*ref: "Candidate"/);
+  assert.match(worker, /Candidate\.find/);
+  assert.match(worker, /\/en\/candidate\/checkout/);
+  assert.match(controller, /candidate_selected.*all_candidates.*candidate_free.*candidate_expiring/s);
+  assert.match(billing, /RecruiterOfferRecipient\.findOneAndUpdate/);
+  assert.match(billing, /status: "claimed", claimedAt: new Date\(\)/);
+  assert.match(adminPage, /All eligible candidates/);
+  assert.match(adminPage, /candidate_selected/);
+});
+
+test("candidate offer email escapes content and links to candidate claim", () => {
+  const html = promotionOfferEmail({
+    accountType: "candidate",
+    name: "<Candidate>",
+    offerName: "Premium <script>",
+    planName: "Premium",
+    durationDays: 30,
+    couponCode: "CAREER100",
+    message: "<b>unsafe</b>",
+    endsAt: "2026-12-01T00:00:00.000Z",
+    claimUrl: "https://kitchenjobs.in/en/candidate/checkout?coupon=CAREER100",
+  });
+  assert.doesNotMatch(html, /<script>/);
+  assert.doesNotMatch(html, /<b>unsafe<\/b>/);
+  assert.match(html, /Claim candidate offer/);
+  assert.match(html, /CAREER100/);
 });
 
 test("opportunity lifetime begins on approval and admin can extend it safely", async () => {

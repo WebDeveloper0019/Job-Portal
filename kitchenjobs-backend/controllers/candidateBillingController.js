@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import Candidate from "../models/Candidate.js";
 import CandidateTransaction from "../models/CandidateTransaction.js";
+import RecruiterOfferRecipient from "../models/RecruiterOfferRecipient.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { CANDIDATE_PLAN_CATALOG, getActiveCandidatePlan, quoteCandidatePlan } from "../utils/candidatePlans.js";
@@ -435,6 +436,12 @@ export const redeemCandidateLaunchCoupon = asyncHandler(async (req, res) => {
   };
 
   const transaction = await runMongoTransaction(createAndActivate, { fallbackWork });
+  if (transaction?.status === "paid") {
+    await RecruiterOfferRecipient.findOneAndUpdate(
+      { coupon: coupon._id, user: req.user._id },
+      { $set: { status: "claimed", claimedAt: new Date() } }
+    ).catch(() => {});
+  }
   res.json({
     success: true,
     message: `Coupon redeemed. Candidate ${CANDIDATE_PLAN_CATALOG[coupon.planKey].name} is active for ${coupon.durationDays} days.`,
