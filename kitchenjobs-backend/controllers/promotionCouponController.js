@@ -1,11 +1,15 @@
 import crypto from "crypto";
 import PromotionCoupon from "../models/PromotionCoupon.js";
+import RecruiterOfferRecipient from "../models/RecruiterOfferRecipient.js";
+import Recruiter from "../models/Recruiter.js";
+import User from "../models/user.model.js";
 import OfferCampaignReservation from "../models/OfferCampaignReservation.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { buildOfferCampaignId } from "../utils/offerReservations.js";
 import { ensureLaunchPromotionCoupon, ensureRecruiterLaunchPromotionCoupon, normalizeCouponCode } from "../utils/launchPromotion.js";
 import { recordAdminAuditEvent } from "../utils/adminAudit.js";
+import { runRecruiterOfferCampaigns } from "../utils/recruiterOfferCampaigns.js";
 
 const cleanName = (value) => String(value || "").trim().replace(/\s+/g, " ").slice(0, 100);
 const date = (value) => value ? new Date(value) : null;
@@ -39,11 +43,23 @@ const withUsage = async (coupons) => {
   const ids = coupons.map((coupon) => buildOfferCampaignId(coupon.accountType, coupon.campaignKey));
   const campaigns = await OfferCampaignReservation.find({ _id: { $in: ids } }).select("_id activeCount reservations").lean();
   const byId = new Map(campaigns.map((item) => [item._id, item]));
+  const emailStats = await RecruiterOfferRecipient.aggregate([
+    { $match: { coupon: { $in: coupons.map((coupon) => coupon._id) } } },
+    { $group: { _id: { coupon: "$coupon", status: "$status" }, count: { $sum: 1 } } },
+  ]);
+  const emailByCoupon = new Map();
+  emailStats.forEach((item) => {
+    const key = String(item._id.coupon);
+    const current = emailByCoupon.get(key) || { total: 0, pending: 0, sent: 0, failed: 0, skipped: 0, claimed: 0 };
+    current[item._id.status] = item.count;
+    current.total += item.count;
+    emailByCoupon.set(key, current);
+  });
   return coupons.map((coupon) => {
     const campaign = byId.get(buildOfferCampaignId(coupon.accountType, coupon.campaignKey));
     const redeemed = (campaign?.reservations || []).filter((item) => item.status === "redeemed").length;
     const reserved = (campaign?.reservations || []).filter((item) => item.status === "reserved").length;
-    return { ...coupon, usage: { redeemed, reserved, claimed: Number(campaign?.activeCount || 0), remaining: Math.max(0, coupon.maxRedemptions - Number(campaign?.activeCount || 0)) } };
+    return { ...coupon, usage: { redeemed, reserved, claimed: Number(campaign?.activeCount || 0), remaining: Math.max(0, coupon.maxRedemptions - Number(campaign?.activeCount || 0)) }, emailUsage: emailByCoupon.get(String(coupon._id)) || { total: 0, pending: 0, sent: 0, failed: 0, skipped: 0, claimed: 0 } };
   });
 };
 
@@ -90,4 +106,79 @@ export const archiveAdminPromotionCoupon = asyncHandler(async (req, res) => {
   if (!coupon) throw new ApiError(404, "Coupon not found.");
   await recordAdminAuditEvent({ actor: req.user._id, action: "promotion_coupon_archived", entityType: "PromotionCoupon", entityId: coupon._id, message: `Coupon ${coupon.code} was archived.`, ipAddress: req.ip, userAgent: req.get("user-agent") || "" });
   res.json({ success: true, message: "Coupon archived without deleting redemption history." });
+});
+
+const campaignAudiences = new Set(["selected", "all_verified", "verified_free", "verified_expiring"]);
+const normalizeEmails = (value) => [...new Set((Array.isArray(value) ? value : String(value || "").split(/[\s,;]+/))
+  .map((item) => item.trim().toLowerCase()).filter(Boolean))].slice(0, 500);
+
+export const searchRecruiterOfferRecipients = asyncHandler(async (req, res) => {
+  const query = String(req.query.q || "").trim().slice(0, 100);
+  const userFilter = {
+    role: "recruiter",
+    status: "active",
+    isEmailVerified: true,
+    "consents.jobAlertsAndNewsletter.accepted": true,
+    ...(query ? { $or: [
+      { name: { $regex: query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
+      { email: { $regex: query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" } },
+    ] } : {}),
+  };
+  const users = await User.find(userFilter).select("name email").limit(30).lean();
+  const recruiters = await Recruiter.find({ user: { $in: users.map((user) => user._id) }, "verification.status": "verified" })
+    .select("user companyName plan.name plan.expiresAt").lean();
+  const byUser = new Map(recruiters.map((item) => [String(item.user), item]));
+  res.json({ success: true, data: { recruiters: users.filter((user) => byUser.has(String(user._id))).map((user) => {
+    const recruiter = byUser.get(String(user._id));
+    return { id: recruiter._id, userId: user._id, name: user.name, email: user.email, companyName: recruiter.companyName, planName: recruiter.plan?.name, planExpiresAt: recruiter.plan?.expiresAt };
+  }) } });
+});
+
+export const scheduleRecruiterOfferCampaign = asyncHandler(async (req, res) => {
+  const coupon = await PromotionCoupon.findById(req.params.couponId);
+  if (!coupon || coupon.archivedAt) throw new ApiError(404, "Active coupon not found.");
+  if (!coupon.enabled) throw new ApiError(409, "Activate the coupon before scheduling its email campaign.");
+  if (coupon.accountType !== "recruiter") throw new ApiError(400, "Email campaigns can only use recruiter coupons.");
+  const audience = String(req.body?.audience || "");
+  if (!campaignAudiences.has(audience)) throw new ApiError(400, "Select a valid recruiter audience.");
+  const selectedEmails = normalizeEmails(req.body?.selectedEmails);
+  if (audience === "selected" && !selectedEmails.length) throw new ApiError(400, "Add at least one recruiter email for a selected campaign.");
+  const scheduledAt = req.body?.scheduledAt ? new Date(req.body.scheduledAt) : new Date();
+  if (!Number.isFinite(scheduledAt.getTime())) throw new ApiError(400, "Select a valid delivery date and time.");
+  if (coupon.endsAt && scheduledAt >= coupon.endsAt) throw new ApiError(400, "Delivery must be scheduled before the coupon ends.");
+  const existingSent = await RecruiterOfferRecipient.exists({ coupon: coupon._id, status: { $in: ["sent", "claimed"] } });
+  if (existingSent) throw new ApiError(409, "This campaign has already sent emails. Create a new coupon to target a different audience.");
+  await RecruiterOfferRecipient.deleteMany({ coupon: coupon._id });
+  coupon.emailCampaign = {
+    audience,
+    selectedEmails: audience === "selected" ? selectedEmails : [],
+    subject: cleanName(req.body?.subject || `${coupon.name} from KitchenJobs`).slice(0, 180),
+    message: String(req.body?.message || "").trim().slice(0, 1500),
+    scheduledAt,
+    reminderEnabled: req.body?.reminderEnabled !== false,
+    status: "scheduled",
+  };
+  coupon.updatedBy = req.user._id;
+  await coupon.save();
+  await recordAdminAuditEvent({ actor: req.user._id, action: "recruiter_offer_campaign_scheduled", entityType: "PromotionCoupon", entityId: coupon._id, message: `Recruiter offer campaign ${coupon.code} was scheduled.`, ipAddress: req.ip, userAgent: req.get("user-agent") || "", metadata: { audience, selectedCount: selectedEmails.length, scheduledAt } });
+  if (scheduledAt <= new Date()) setImmediate(() => runRecruiterOfferCampaigns().catch((error) => console.error("Immediate recruiter offer campaign failed:", error.message)));
+  res.json({ success: true, message: scheduledAt <= new Date() ? "Offer campaign queued for delivery." : "Offer campaign scheduled.", data: { coupon } });
+});
+
+export const updateRecruiterOfferCampaignStatus = asyncHandler(async (req, res) => {
+  const coupon = await PromotionCoupon.findById(req.params.couponId);
+  if (!coupon?.emailCampaign?.status) throw new ApiError(404, "Offer campaign not found.");
+  const action = String(req.body?.action || "");
+  if (!new Set(["pause", "resume", "cancel"]).has(action)) throw new ApiError(400, "Select pause, resume, or cancel.");
+  if (action === "pause") coupon.emailCampaign.status = "paused";
+  if (action === "resume") {
+    coupon.emailCampaign.status = coupon.emailCampaign.seededAt ? "running" : "scheduled";
+    coupon.emailCampaign.scheduledAt = new Date();
+  }
+  if (action === "cancel") coupon.emailCampaign.status = "cancelled";
+  coupon.updatedBy = req.user._id;
+  await coupon.save();
+  await recordAdminAuditEvent({ actor: req.user._id, action: `recruiter_offer_campaign_${action}d`, entityType: "PromotionCoupon", entityId: coupon._id, message: `Recruiter offer campaign ${coupon.code} was ${action}d.`, ipAddress: req.ip, userAgent: req.get("user-agent") || "" });
+  if (action === "resume") setImmediate(() => runRecruiterOfferCampaigns().catch((error) => console.error("Resumed recruiter offer campaign failed:", error.message)));
+  res.json({ success: true, message: `Campaign ${action}d.`, data: { coupon } });
 });

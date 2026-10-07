@@ -35,7 +35,7 @@ export default async function sitemap() {
     fetchSitemapData("/companies/public/sitemap"),
     fetchSitemapData("/blogs/sitemap"),
   ]);
-  const jobs = (jobData?.jobs || []).filter((job) => job.slug && (!job.expiresAt || Date.parse(job.expiresAt) > Date.now()))
+  const jobs = (jobData?.jobs || []).filter((job) => job.slug && (!job.effectiveExpiresAt || Date.parse(job.effectiveExpiresAt) > Date.now()))
     .flatMap((job) => localizedEntries(`/${job.jobType === "internship" ? "internships" : "jobs"}/${encodeURIComponent(job.slug)}`, job.updatedAt || job.publishedAt, job.availableLocales || ["en"]));
   const companiesById = new Map((companyData?.companies || []).map((company) => [String(company.id), company]));
   const companies = (companyData?.companies || []).flatMap((company) => [

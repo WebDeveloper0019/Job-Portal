@@ -29,6 +29,7 @@ import {
   getAdminEmploymentEndorsements,
   getAdminInvoiceById,
   getAdminJobById,
+  extendAdminJob,
   getAdminJobs,
   getAdminJobsReport,
   getAdminPlanCatalog,
@@ -81,7 +82,7 @@ import {
 import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
 import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
 import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
-import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, updateAdminPromotionCoupon } from "../controllers/promotionCouponController.js";
+import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, scheduleRecruiterOfferCampaign, searchRecruiterOfferRecipients, updateAdminPromotionCoupon, updateRecruiterOfferCampaignStatus } from "../controllers/promotionCouponController.js";
 
 const router = express.Router();
 
@@ -145,6 +146,7 @@ router.delete("/cms/blogs/:postId", deleteAdminBlogPost);
 router.get("/jobs", getAdminJobs);
 router.get("/jobs/:jobId", getAdminJobById);
 router.patch("/jobs/:jobId", updateAdminJob);
+router.post("/jobs/:jobId/extend", extendAdminJob);
 router.get("/applications", getAdminApplications);
 router.get("/applications/:applicationId", getAdminApplicationById);
 router.patch("/applications/:applicationId/status", updateAdminApplicationStatus);
@@ -161,7 +163,10 @@ router.get("/reports/revenue", getAdminRevenueReport);
 router.get("/plans", getAdminPlanCatalog);
 router.patch("/plans", updateAdminPlanCatalog);
 router.get("/coupons", getAdminPromotionCoupons);
+router.get("/coupons/recruiters/search", searchRecruiterOfferRecipients);
 router.post("/coupons", createAdminPromotionCoupon);
+router.post("/coupons/:couponId/email-campaign", scheduleRecruiterOfferCampaign);
+router.patch("/coupons/:couponId/email-campaign", updateRecruiterOfferCampaignStatus);
 router.patch("/coupons/:couponId", updateAdminPromotionCoupon);
 router.delete("/coupons/:couponId", archiveAdminPromotionCoupon);
 router.get("/subscriptions", getAdminSubscriptions);

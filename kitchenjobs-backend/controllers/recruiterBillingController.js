@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import Recruiter from "../models/Recruiter.js";
 import RecruiterTransaction from "../models/RecruiterTransaction.js";
+import RecruiterOfferRecipient from "../models/RecruiterOfferRecipient.js";
 import CompanyMembership from "../models/CompanyMembership.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
@@ -474,6 +475,12 @@ export const redeemRecruiterPromotionCoupon = asyncHandler(async (req, res) => {
     }
   };
   const transaction = await runMongoTransaction(createAndActivate, { fallbackWork });
+  if (transaction?.status === "paid") {
+    await RecruiterOfferRecipient.findOneAndUpdate(
+      { coupon: coupon._id, user: req.user._id },
+      { $set: { status: "claimed", claimedAt: new Date() } }
+    ).catch((error) => console.error("Unable to record recruiter offer claim:", error.message));
+  }
   res.json({ success: true, message: `Coupon redeemed. Recruiter ${coupon.planKey} is active for ${coupon.durationDays} days.`, data: { activated: transaction?.status === "paid", orderId: id, planKey: coupon.planKey, billingCycle: coupon.billingCycle } });
 });
 

@@ -27,6 +27,7 @@ import { startJobExpiryOperations, stopJobExpiryOperations } from "./utils/jobEx
 import { startOpportunityTranslationWorker, stopOpportunityTranslationWorker } from "./services/opportunityTranslations/queues.js";
 import { startCompanyTranslationWorker, stopCompanyTranslationWorker } from "./services/companyTranslations/queues.js";
 import { startBlogTranslationWorker, stopBlogTranslationWorker } from "./services/blogTranslations/queues.js";
+import { startRecruiterOfferCampaigns, stopRecruiterOfferCampaigns } from "./utils/recruiterOfferCampaigns.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -57,6 +58,7 @@ if (backgroundWorkersEnabled) {
   startOfferReservationCleanup();
   startPaymentReconciliation();
   startJobExpiryOperations();
+  startRecruiterOfferCampaigns();
 } else {
   console.log("Background workers disabled for this web process.");
 }
@@ -84,6 +86,7 @@ process.on("unhandledRejection", (error) => {
     stopOfferReservationCleanup();
     stopPaymentReconciliation();
     stopJobExpiryOperations();
+    stopRecruiterOfferCampaigns();
     await closeValkey();
     process.exit(1);
   });
@@ -113,6 +116,7 @@ const shutdown = (signal) => {
     stopOfferReservationCleanup();
     stopPaymentReconciliation();
     stopJobExpiryOperations();
+    stopRecruiterOfferCampaigns();
     await closeValkey();
     process.exit(0);
   });

@@ -392,6 +392,10 @@ const buildJobFilter = (query) => {
       { expiresAt: null },
       { expiresAt: { $exists: false } },
     ],
+    $nor: [{
+      jobType: "internship",
+      "internshipDetails.applicationDeadline": { $lte: new Date() },
+    }],
   };
   const andConditions = [];
 
@@ -846,10 +850,18 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
     publicId,
     status: "active",
     moderationStatus: { $in: ["approved", null] },
-    $or: [
-      { expiresAt: { $gt: new Date() } },
-      { expiresAt: null },
-      { expiresAt: { $exists: false } },
+    $and: [
+      { $or: [
+        { expiresAt: { $gt: new Date() } },
+        { expiresAt: null },
+        { expiresAt: { $exists: false } },
+      ] },
+      { $or: [
+        { jobType: { $ne: "internship" } },
+        { "internshipDetails.applicationDeadline": { $gt: new Date() } },
+        { "internshipDetails.applicationDeadline": null },
+        { "internshipDetails.applicationDeadline": { $exists: false } },
+      ] },
     ],
   }).lean();
 
@@ -870,6 +882,10 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
         expectedType === "internship"
           ? "internship"
           : { $ne: "internship" },
+      $nor: [{
+        jobType: "internship",
+        "internshipDetails.applicationDeadline": { $lte: new Date() },
+      }],
     };
     if (unavailableJob) {
       similarFilter._id = { $ne: unavailableJob._id };
@@ -960,6 +976,12 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
     }
   }
 
+  const translatedLocales = await OpportunityTranslation.distinct("locale", {
+    job: job._id,
+    $or: [{ content: { $exists: true } }, { previousContent: { $exists: true } }],
+  });
+  formattedJob.availableLocales = ["en", ...translatedLocales.filter((locale) => locale !== "en")];
+
   res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60");
   res.status(200).json({
     success: true,
@@ -973,13 +995,21 @@ export const getPublicJobSitemap = asyncHandler(async (_req, res) => {
   const jobs = await Job.find({
     status: "active",
     moderationStatus: { $in: ["approved", null] },
-    $or: [
-      { expiresAt: { $gt: new Date() } },
-      { expiresAt: null },
-      { expiresAt: { $exists: false } },
+    $and: [
+      { $or: [
+        { expiresAt: { $gt: new Date() } },
+        { expiresAt: null },
+        { expiresAt: { $exists: false } },
+      ] },
+      { $or: [
+        { jobType: { $ne: "internship" } },
+        { "internshipDetails.applicationDeadline": { $gt: new Date() } },
+        { "internshipDetails.applicationDeadline": null },
+        { "internshipDetails.applicationDeadline": { $exists: false } },
+      ] },
     ],
   })
-    .select("_id slug jobType publishedAt updatedAt expiresAt")
+    .select("_id slug jobType publishedAt updatedAt expiresAt internshipDetails.applicationDeadline")
     .sort({ updatedAt: -1 })
     .limit(50000)
     .lean();
@@ -991,5 +1021,11 @@ export const getPublicJobSitemap = asyncHandler(async (_req, res) => {
   }).select("job").lean();
   const translatedIds = new Set(hindiTranslations.map((record) => String(record.job)));
   res.setHeader("Cache-Control", "public, max-age=300, s-maxage=900");
-  res.status(200).json({ success: true, data: { jobs: jobs.map((job) => ({ ...job, availableLocales: translatedIds.has(String(job._id)) ? ["en", "hi"] : ["en"] })) } });
+  res.status(200).json({ success: true, data: { jobs: jobs.map((job) => ({
+    ...job,
+    effectiveExpiresAt: job.jobType === "internship" && job.internshipDetails?.applicationDeadline && (!job.expiresAt || job.internshipDetails.applicationDeadline < job.expiresAt)
+      ? job.internshipDetails.applicationDeadline
+      : job.expiresAt,
+    availableLocales: translatedIds.has(String(job._id)) ? ["en", "hi"] : ["en"],
+  })) } });
 });

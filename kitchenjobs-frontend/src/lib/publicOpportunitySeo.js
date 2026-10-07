@@ -1,6 +1,6 @@
 import "server-only";
 import { cache } from "react";
-import { defaultLocale, liveLocales, normalizeLocale } from "@/i18n/localeRegistry";
+import { defaultLocale, getLocaleConfig, liveLocales, normalizeLocale } from "@/i18n/localeRegistry";
 import { breadcrumbSchema } from "@/lib/breadcrumbSchema";
 
 const apiBase = String(
@@ -9,10 +9,9 @@ const apiBase = String(
 const siteBase = String(
   process.env.NEXT_PUBLIC_SITE_URL || "https://kitchenjobs.in"
 ).replace(/\/$/, "");
-const translatedLocales = new Set(["hi"]);
 const isUntranslatedLocale = (locale, job) => {
   const normalized = normalizeLocale(locale);
-  return translatedLocales.has(normalized) && (job?.translationFallback === true || job?.contentLanguage !== normalized);
+  return normalized !== defaultLocale && (job?.translationFallback === true || job?.contentLanguage !== normalized || !job?.availableLocales?.includes(normalized));
 };
 
 export const getPublicOpportunity = cache(async (slug, requestedLocale = defaultLocale) => {
@@ -49,19 +48,31 @@ const employmentType = (value = "") => {
   }[key];
 };
 
-const opportunityAlternates = (section, slug, requestedLocale) => {
+const opportunityAlternates = (section, slug, requestedLocale, availableLocales = liveLocales) => {
   const locale = normalizeLocale(requestedLocale);
-  const languages = Object.fromEntries(liveLocales.map((value) => [value, `${siteBase}/${value}/${section}/${slug}`]));
-  return { canonical: languages[locale], languages: { ...languages, "x-default": languages[defaultLocale] } };
+  const locales = liveLocales.filter((value) => availableLocales.includes(value));
+  const languages = Object.fromEntries(locales.map((value) => [value, `${siteBase}/${value}/${section}/${slug}`]));
+  const fallback = languages[defaultLocale] || `${siteBase}/${defaultLocale}/${section}/${slug}`;
+  return { canonical: languages[locale] || fallback, languages: { ...languages, "x-default": fallback } };
+};
+
+const cleanText = (value = "") => String(value).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+const isWrongSection = (job, section) => Boolean(job) && ((section === "internships") !== (job.jobType === "internship"));
+const validDate = (value) => value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
+const effectiveExpiry = (job) => {
+  const dates = [validDate(job?.expiresAt)];
+  if (job?.jobType === "internship") dates.push(validDate(job?.internshipDetails?.applicationDeadline));
+  return dates.filter(Boolean).sort((a, b) => a - b)[0] || null;
 };
 
 export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultLocale }) => {
-  const alternates = opportunityAlternates(section, slug, locale);
+  const alternates = opportunityAlternates(section, slug, locale, job?.availableLocales);
   if (isUntranslatedLocale(locale, job)) {
     alternates.languages = { en: alternates.languages.en, "x-default": alternates.languages["x-default"] };
   }
   const canonical = alternates.canonical;
-  if (!job) {
+  const unavailable = !job || isWrongSection(job, section) || (effectiveExpiry(job)?.getTime() || Infinity) <= Date.now();
+  if (unavailable) {
     return {
       title: "Opportunity unavailable",
       description: "This opportunity is no longer available on KitchenJobs.in.",
@@ -70,24 +81,29 @@ export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultL
     };
   }
 
-  const description = String(job.description || "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 160);
+  const description = cleanText(job.description).slice(0, 160);
   const opportunityLabel = job.jobType === "internship" ? "Internship" : "Job";
-  const title = `${job.title} ${opportunityLabel} in ${job.location} at ${job.company}`;
-  const seoTitle = `${title.slice(0, 40).trim()} | KitchenJobs.in`;
+  const suffix = " | KitchenJobs.in";
+  const titleCandidates = [
+    `${job.title} ${opportunityLabel} in ${job.location} at ${job.company}`,
+    `${job.title} at ${job.company}`,
+    `${job.title} ${opportunityLabel} in ${job.location}`,
+    job.title,
+  ];
+  const titleLimit = 60 - suffix.length;
+  const title = titleCandidates.find((candidate) => candidate.length <= titleLimit)
+    || `${String(job.title).slice(0, titleLimit - 1).trim()}…`;
+  const seoTitle = `${title}${suffix}`;
+  const seoDescription = description || `Apply for ${job.title} at ${job.company} in ${job.location}.`;
 
   return {
     title: { absolute: seoTitle },
-    description:
-      description || `Apply for ${job.title} at ${job.company} in ${job.location}.`,
+    description: seoDescription,
     alternates,
     ...(isUntranslatedLocale(locale, job) ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: seoTitle,
-      description,
+      description: seoDescription,
       url: canonical,
       type: "website",
       images: job.logo ? [{ url: absoluteUrl(job.logo) }] : undefined,
@@ -95,7 +111,7 @@ export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultL
     twitter: {
       card: "summary_large_image",
       title: seoTitle,
-      description,
+      description: seoDescription,
       images: job.logo ? [absoluteUrl(job.logo)] : undefined,
     },
   };
@@ -104,8 +120,8 @@ export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultL
 export const buildJobPostingJsonLd = ({ job, slug, section, locale = defaultLocale }) => {
   if (!job) return null;
   const isInternship = job.jobType === "internship";
-  if ((section === "internships") !== isInternship) return null;
-  const canonical = opportunityAlternates(section, slug, locale).canonical;
+  if ((section === "internships") !== isInternship || (effectiveExpiry(job)?.getTime() || Infinity) <= Date.now()) return null;
+  const canonical = opportunityAlternates(section, slug, locale, job.availableLocales).canonical;
   const remote = job.workMode === "remote" || /remote|work from home/i.test(`${job.location} ${job.type}`);
   const salary = job.salaryDetails || {};
   const periodUnit = {
@@ -118,9 +134,9 @@ export const buildJobPostingJsonLd = ({ job, slug, section, locale = defaultLoca
 
   const posting = {
     "@type": "JobPosting",
-    inLanguage: normalizeLocale(locale) === "hi" ? "hi-IN" : "en-IN",
+    inLanguage: getLocaleConfig(normalizeLocale(locale)).tag,
     title: job.title,
-    description: job.description,
+    description: cleanText(job.description),
     identifier: {
       "@type": "PropertyValue",
       name: "KitchenJobs.in",
@@ -128,9 +144,15 @@ export const buildJobPostingJsonLd = ({ job, slug, section, locale = defaultLoca
     },
     url: canonical,
     datePosted: job.publishedAt || job.createdAt,
-    validThrough: job.expiresAt || undefined,
+    validThrough: effectiveExpiry(job)?.toISOString(),
     employmentType: employmentType(job.type),
     directApply: true,
+    industry: job.companyIndustry || "Hospitality",
+    totalJobOpenings: Number.parseInt(job.openings, 10) || undefined,
+    skills: Array.isArray(job.skills) && job.skills.length ? job.skills.join(", ") : undefined,
+    responsibilities: Array.isArray(job.responsibilities) && job.responsibilities.length ? job.responsibilities.join("; ") : undefined,
+    qualifications: Array.isArray(job.requirements) && job.requirements.length ? job.requirements.join("; ") : undefined,
+    jobBenefits: Array.isArray(job.benefits) && job.benefits.length ? job.benefits.join("; ") : undefined,
     hiringOrganization: {
       "@type": "Organization",
       name: job.company,

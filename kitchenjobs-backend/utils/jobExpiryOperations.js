@@ -18,7 +18,13 @@ export const runJobExpiryOperations = async ({
   try {
     for (let index = 0; index < limit; index += 1) {
       const job = await Job.findOneAndUpdate(
-        { status: "active", expiresAt: { $lte: now } },
+        {
+          status: "active",
+          $or: [
+            { expiresAt: { $lte: now } },
+            { jobType: "internship", "internshipDetails.applicationDeadline": { $lte: now } },
+          ],
+        },
         { $set: { status: "expired" } },
         { new: true, sort: { expiresAt: 1 } }
       ).select("slug jobType companyId");

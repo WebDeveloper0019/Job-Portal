@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   ArrowLeft,
   BriefcaseBusiness,
+  CalendarPlus,
   CheckCircle2,
   Eye,
   Loader2,
@@ -56,6 +57,8 @@ export default function AdminJobDetailPage() {
   const [message, setMessage] = useState("");
   const [action, setAction] = useState("");
   const [titleReview, setTitleReview] = useState(null);
+  const [extensionDays, setExtensionDays] = useState(15);
+  const [extendInternshipDeadline, setExtendInternshipDeadline] = useState(true);
 
   const loadJob = useCallback(async () => {
     if (!jobId) return;
@@ -119,6 +122,21 @@ export default function AdminJobDetailPage() {
     );
     if (!moderationNote?.trim()) return;
     updateJob({ moderationAction, moderationNote: moderationNote.trim() });
+  };
+
+  const extendJob = async () => {
+    setAction("extend"); setError(""); setMessage("");
+    try {
+      const response = await apiFetch(`/admin/jobs/${jobId}/extend`, {
+        method: "POST",
+        body: JSON.stringify({ days: Number(extensionDays), extendApplicationDeadline: extendInternshipDeadline }),
+      });
+      const result = await readApiJson(response, "Unable to extend opportunity.");
+      setMessage(result.message || "Opportunity extended.");
+      await loadJob();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to extend opportunity.");
+    } finally { setAction(""); }
   };
 
   if (loading) {
@@ -189,6 +207,11 @@ export default function AdminJobDetailPage() {
 
       {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-orange-200 bg-orange-50 p-5 shadow-sm lg:flex-row lg:items-end lg:justify-between">
+        <div><h2 className="font-black text-gray-900">Extend opportunity</h2><p className="mt-1 text-sm text-gray-600">Adds time after the current expiry, or from today if already expired. The recruiter is notified and the action is audited.</p>{job.jobType === "internship" ? <label className="mt-3 flex items-center gap-2 text-sm font-bold text-gray-700"><input type="checkbox" checked={extendInternshipDeadline} onChange={(event) => setExtendInternshipDeadline(event.target.checked)} className="h-4 w-4 accent-orange-600" />Move the internship application deadline to the new expiry</label> : null}</div>
+        <div className="flex items-end gap-2"><label className="text-xs font-bold text-gray-700">Additional days<input type="number" min="1" max="365" value={extensionDays} onChange={(event) => setExtensionDays(event.target.value)} className="mt-1 h-11 w-28 rounded-xl border border-orange-200 bg-white px-3 text-sm font-bold outline-none focus:border-orange-500" /></label><button type="button" onClick={extendJob} disabled={action === "extend" || Number(extensionDays) < 1 || Number(extensionDays) > 365 || !["active", "expired"].includes(job.status) || job.isFilled} className="inline-flex h-11 items-center gap-2 rounded-xl bg-orange-600 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50">{action === "extend" ? <Loader2 size={16} className="animate-spin" /> : <CalendarPlus size={16} />}Extend</button></div>
+      </section>
 
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={Users} title="Applications" value={formatNumber(job.applicationsCount)} />

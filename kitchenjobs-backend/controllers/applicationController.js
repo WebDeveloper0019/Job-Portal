@@ -365,10 +365,18 @@ export const applyToJob = asyncHandler(async (req, res) => {
       _id: jobId,
       status: "active",
       moderationStatus: { $in: ["approved", null] },
-      $or: [
-        { expiresAt: { $gt: new Date() } },
-        { expiresAt: null },
-        { expiresAt: { $exists: false } },
+      $and: [
+        { $or: [
+          { expiresAt: { $gt: new Date() } },
+          { expiresAt: null },
+          { expiresAt: { $exists: false } },
+        ] },
+        { $or: [
+          { jobType: { $ne: "internship" } },
+          { "internshipDetails.applicationDeadline": { $gt: new Date() } },
+          { "internshipDetails.applicationDeadline": null },
+          { "internshipDetails.applicationDeadline": { $exists: false } },
+        ] },
       ],
     }).populate(
       "postedBy",

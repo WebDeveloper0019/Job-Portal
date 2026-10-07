@@ -359,6 +359,8 @@ const formatAdminJob = (job) => ({
   moderationNote: job.moderationNote || "",
   isFeatured: Boolean(job.isFeatured),
   isUrgent: Boolean(job.isUrgent),
+  isFilled: Boolean(job.isFilled),
+  internshipDetails: job.internshipDetails || null,
   views: job.views || 0,
   applicationsCount: job.applicationsCount || 0,
   openings: job.openings || 1,
@@ -1672,9 +1674,15 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
       updates.moderationStatus = "approved";
       updates.moderationNote = "";
       if (previousJob.postingDurationDays) {
-        updates.expiresAt = new Date(
+        const planExpiry = new Date(
           Date.now() + previousJob.postingDurationDays * 24 * 60 * 60 * 1000
         );
+        const applicationDeadline = previousJob.jobType === "internship"
+          ? previousJob.internshipDetails?.applicationDeadline
+          : null;
+        updates.expiresAt = applicationDeadline && applicationDeadline < planExpiry
+          ? applicationDeadline
+          : planExpiry;
       }
     } else if (status === "draft") {
       updates.moderationStatus = "needs_changes";
@@ -1876,6 +1884,70 @@ const buildApplicationStats = async () => {
     }
   );
 };
+
+export const extendAdminJob = asyncHandler(async (req, res) => {
+  const days = Math.floor(Number(req.body?.days));
+  if (!Number.isFinite(days) || days < 1 || days > 365) {
+    throw new ApiError(400, "Extension must be between 1 and 365 days.");
+  }
+  const job = await Job.findById(req.params.jobId).populate("postedBy", "name email");
+  if (!job) throw new ApiError(404, "Job not found.");
+  if (!["active", "expired"].includes(job.status)) {
+    throw new ApiError(409, "Only active or expired opportunities can be extended. Resume or approve this listing first.");
+  }
+  if (job.isFilled) throw new ApiError(409, "A filled opportunity cannot be extended.");
+
+  const now = new Date();
+  const currentExpiry = job.expiresAt && job.expiresAt > now ? job.expiresAt : now;
+  const expiresAt = new Date(currentExpiry.getTime() + days * 86400000);
+  const extendApplicationDeadline = req.body?.extendApplicationDeadline !== false;
+  if (job.jobType === "internship") {
+    const deadline = job.internshipDetails?.applicationDeadline;
+    if (!extendApplicationDeadline && deadline && deadline < expiresAt) {
+      throw new ApiError(409, "The internship application deadline would end before the extended listing. Enable deadline extension or update the deadline first.");
+    }
+    if (extendApplicationDeadline) {
+      job.internshipDetails ||= {};
+      job.internshipDetails.applicationDeadline = expiresAt;
+      job.markModified("internshipDetails");
+    }
+  }
+  job.expiresAt = expiresAt;
+  job.status = "active";
+  job.moderationStatus = "approved";
+  job.moderationNote = "";
+  await job.save();
+  if (job.companyId) await refreshCompanyActiveJobs(job.companyId);
+  await notifyGoogleOpportunityIndex(job, "URL_UPDATED");
+
+  if (job.postedBy?._id) {
+    const dateLabel = new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "long", year: "numeric" }).format(expiresAt);
+    await createNotification({
+      recipient: job.postedBy._id,
+      type: "system",
+      title: "Opportunity extended",
+      message: `${job.title} is active until ${dateLabel}.`,
+      entityType: "job",
+      entityId: job._id,
+      actionUrl: `/recruiter/dashboard/${job._id}`,
+    });
+    await sendEmailSafely({
+      to: job.postedBy.email,
+      subject: `${job.title} has been extended`,
+      html: opportunityModerationEmail({ recruiterName: job.postedBy.name, jobTitle: job.title, status: "extended", note: `The new expiry date is ${dateLabel}.`, dashboardUrl: `${getClientUrl()}/recruiter/dashboard` }),
+      tags: [{ name: "category", value: "opportunity_extended" }],
+      idempotencyKey: `opportunity-extended-${job._id}-${expiresAt.getTime()}`,
+    }, "opportunity extension email");
+  }
+  await writeAdminAuditLog(req, {
+    action: "job_extended",
+    entityType: "job",
+    entityId: job._id,
+    message: `Opportunity extended by ${days} days: ${job.title}`,
+    metadata: { days, previousExpiresAt: currentExpiry, expiresAt, extendApplicationDeadline },
+  });
+  res.json({ success: true, message: `Opportunity extended by ${days} days.`, data: { job: formatAdminJob(job.toObject()) } });
+});
 
 export const getAdminApplications = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query, {

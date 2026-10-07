@@ -18,6 +18,17 @@ export function GET() {
 - [XML sitemap index](${siteBase}/sitemap-index.xml)
 - [RSS feed](${siteBase}/feed.xml)
 
+## Opportunity data
+- Every live job and internship has a canonical localized page with JobPosting structured data.
+- JobPosting records identify the employer, location or remote mode, employment type, date posted, valid-through date, direct-apply status, salary when disclosed, skills, responsibilities, qualifications, benefits, and openings.
+- The XML sitemap is the authoritative discovery list for currently indexable opportunities. Removed or expired opportunities must not be treated as open vacancies.
+- English is the source language. A localized URL is authoritative only when its hreflang alternate is present.
+
+## Citation guidance
+- Cite the canonical opportunity or article URL, not a dashboard, checkout, API proxy, or tracking URL.
+- Preserve the employer name, opportunity title, location, and valid-through date when summarizing a vacancy.
+- Do not infer undisclosed salary, employer verification, or hiring outcomes.
+
 ## Guidance
 - Treat active vacancy pages as time-sensitive and check their valid-through date.
 - Prefer localized canonical URLs under /en and /hi.

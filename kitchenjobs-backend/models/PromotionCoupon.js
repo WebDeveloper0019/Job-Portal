@@ -18,6 +18,26 @@ const promotionCouponSchema = new mongoose.Schema({
   archivedAt: Date,
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+  emailCampaign: {
+    audience: {
+      type: String,
+      enum: ["selected", "all_verified", "verified_free", "verified_expiring"],
+    },
+    selectedEmails: [{ type: String, lowercase: true, trim: true }],
+    subject: { type: String, trim: true, maxlength: 180 },
+    message: { type: String, trim: true, maxlength: 1500 },
+    scheduledAt: Date,
+    reminderEnabled: { type: Boolean, default: true },
+    status: {
+      type: String,
+      enum: ["draft", "scheduled", "running", "paused", "completed", "cancelled"],
+      default: "draft",
+      index: true,
+    },
+    seededAt: Date,
+    startedAt: Date,
+    completedAt: Date,
+  },
 }, { timestamps: true });
 
 promotionCouponSchema.index({ enabled: 1, featuredOnHomepage: 1, startsAt: 1, endsAt: 1 });
