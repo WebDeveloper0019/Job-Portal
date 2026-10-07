@@ -126,6 +126,10 @@ export default function InternshipDetailsPage({ initialInternship = null }) {
       router.replace("/internships");
       return;
     }
+    // Localized public routes already supply an authoritative server-rendered
+    // record. Do not let a transient hydration-time proxy failure hide it from
+    // users or search-engine renderers.
+    if (initialInternship) return;
     let active = true;
     apiFetch(`/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(language)}`)
       .then(async (response) => {
@@ -162,7 +166,7 @@ export default function InternshipDetailsPage({ initialInternship = null }) {
     return () => {
       active = false;
     };
-  }, [language, requestKey, router, slug, t]);
+  }, [initialInternship, language, requestKey, router, slug, t]);
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);

@@ -5,9 +5,11 @@ import test from "node:test";
 const source = (relative) => readFile(new URL(relative, import.meta.url), "utf8");
 
 test("localized job and internship routes own metadata and JobPosting schema", async () => {
-  const [jobLayout, internshipLayout, seo] = await Promise.all([
+  const [jobLayout, internshipLayout, jobPage, internshipPage, seo] = await Promise.all([
     source("../app/[locale]/jobs/[slug]/layout.js"),
     source("../app/[locale]/internships/[slug]/layout.js"),
+    source("../app/[locale]/jobs/[slug]/page.jsx"),
+    source("../app/[locale]/internships/[slug]/page.jsx"),
     source("./publicOpportunitySeo.js"),
   ]);
   for (const layout of [jobLayout, internshipLayout]) {
@@ -20,6 +22,21 @@ test("localized job and internship routes own metadata and JobPosting schema", a
   }
   assert.match(seo, /availableLocales/);
   assert.match(seo, /robots: \{ index: false/);
+  assert.match(seo, /response\.status === 404/);
+  assert.match(seo, /Public opportunity request failed/);
+  assert.doesNotMatch(seo, /catch\s*\{\s*return null/);
+  for (const page of [jobPage, internshipPage]) {
+    assert.match(page, /notFound\(\)/);
+  }
+});
+
+test("server-rendered opportunity details are not replaced by hydration refetches", async () => {
+  const [jobDetails, internshipDetails] = await Promise.all([
+    source("../app/jobs/[slug]/page.jsx"),
+    source("../app/internships/[slug]/page.jsx"),
+  ]);
+  assert.match(jobDetails, /if \(initialJob\) return/);
+  assert.match(internshipDetails, /if \(initialInternship\) return/);
 });
 
 test("AI discovery publishes llms guidance and explicitly permits answer engines", async () => {

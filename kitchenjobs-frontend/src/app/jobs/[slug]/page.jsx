@@ -139,6 +139,10 @@ export default function JobDetailsPage({ initialJob = null }) {
       router.replace("/jobs");
       return;
     }
+    // Localized public routes already supply an authoritative server-rendered
+    // record. Re-fetching it during hydration can replace valid crawlable
+    // content with a temporary proxy error in search-engine renderers.
+    if (initialJob) return;
     let mounted = true;
     apiFetch(`/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(language)}`)
       .then(async (response) => {
@@ -177,7 +181,7 @@ export default function JobDetailsPage({ initialJob = null }) {
     return () => {
       mounted = false;
     };
-  }, [language, requestKey, router, slug, t]);
+  }, [initialJob, language, requestKey, router, slug, t]);
 
   useEffect(() => {
     const initialTick = window.setTimeout(() => setNowTick(Date.now()), 0);

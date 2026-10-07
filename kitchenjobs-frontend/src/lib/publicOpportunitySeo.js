@@ -17,17 +17,18 @@ const isUntranslatedLocale = (locale, job) => {
 export const getPublicOpportunity = cache(async (slug, requestedLocale = defaultLocale) => {
   if (!slug) return null;
   const locale = normalizeLocale(requestedLocale);
-  try {
-    const response = await fetch(`${apiBase}/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(locale)}`, {
-      next: { revalidate: 60 },
-      headers: { Accept: "application/json" },
-    });
-    if (!response.ok) return null;
-    const payload = await response.json();
-    return payload.data?.job || null;
-  } catch {
-    return null;
+  const response = await fetch(`${apiBase}/jobs/${encodeURIComponent(slug)}?language=${encodeURIComponent(locale)}`, {
+    next: { revalidate: 60 },
+    headers: { Accept: "application/json" },
+  });
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Public opportunity request failed with status ${response.status}.`);
   }
+
+  const payload = await response.json();
+  return payload.data?.job || null;
 });
 
 const absoluteUrl = (value) => {
