@@ -104,6 +104,27 @@ function CandidateCheckout() {
   const pay = async (event) => {
     event.preventDefault();
     setError("");
+    const billingFieldLabels = {
+      name: t("fullName"),
+      email: t("email"),
+      phone: t("phone"),
+      address: t("billingAddress"),
+      city: t("city"),
+      state: t("state"),
+      postalCode: t("postalCode"),
+      country: t("country"),
+    };
+    const invalidFields = Array.from(event.currentTarget.elements)
+      .filter((element) => element instanceof HTMLInputElement && element.required && !element.checkValidity());
+    if (invalidFields.length) {
+      const labels = [...new Set(invalidFields.map((field) => billingFieldLabels[field.name]).filter(Boolean))];
+      setError(t("completeBillingFields", { fields: labels.join(", ") }));
+      window.requestAnimationFrame(() => {
+        invalidFields[0].focus({ preventScroll: true });
+        invalidFields[0].scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      return;
+    }
     setSubmitting(true);
     try {
       const response = await apiFetch("/candidate/billing/checkout", { method: "POST", body: JSON.stringify({ planKey: plan.key, billingCycle: cycle, billing }) });
@@ -131,7 +152,7 @@ function CandidateCheckout() {
     <PromotionReminder accountType="candidate" language={language} hrefPrefix={localeHref("").replace(/\/$/, "")} />
     <Link href={localeHref("/candidate/plans")} className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-orange-600"><ArrowLeft size={17} />{t("backToPlans")}</Link>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-      <form onSubmit={pay} className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-8">
+      <form noValidate onSubmit={pay} className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-8">
         <div className="flex items-start gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><LockKeyhole size={22} /></div><div><p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{t("secureCheckout")}</p><h1 className="mt-1 text-2xl font-black text-slate-950 sm:text-3xl">{t("billingDetails")}</h1><p className="mt-2 text-sm leading-6 text-slate-500">{t("checkoutDescription")}</p></div></div>
         {error ? <p role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p> : null}
         <div className="mt-7 grid gap-5 sm:grid-cols-2">
