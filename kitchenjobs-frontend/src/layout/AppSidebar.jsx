@@ -107,8 +107,10 @@ const othersItems = [
     name: "Support",
     module: "support",
     subItems: [
+      { name: "Ticket Inbox", path: "/kj-ops-console/support/tickets", pro: false },
       { name: "Enquiries", path: "/kj-ops-console/support/enquiries", pro: false },
       { name: "Complaints", path: "/kj-ops-console/support/complaints", pro: false },
+      { name: "Help Articles", path: "/kj-ops-console/support/articles", pro: false },
     ],
   },
 

@@ -23,6 +23,7 @@
     "migrate:static-blogs": "node utils/migrateStaticBlogs.js",
     "i18n:generate": "node ../scripts/generateLocaleAdapters.mjs",
     "seed:admin": "node utils/seedAdmin.js",
+    "seed:help": "node utils/seedHelpArticles.js",
     "migrate:admin-rbac": "node utils/migrateAdminRbac.js"
   },
   "keywords": [],

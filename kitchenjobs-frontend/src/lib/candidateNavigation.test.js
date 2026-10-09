@@ -40,6 +40,10 @@ test("candidate header follows only destinations linked from candidate navigatio
     "/blog/example-post",
     "/contact",
     "/help-center",
+    "/support",
+    "/en/support",
+    "/hi/support/new",
+    "/en/support/requests/example-ticket",
     "/notifications",
   ]) {
     assert.equal(isCandidateLinkedPublicPath(pathname), true, pathname);
@@ -59,6 +63,8 @@ test("signed-in candidates retain required account flows but not unrelated publi
     "/reset-password",
     "/verify-email",
     "/auth/google/callback",
+    "/support/requests",
+    "/en/support/requests",
   ]) {
     assert.equal(isCandidateAllowedPath(pathname), true, pathname);
   }

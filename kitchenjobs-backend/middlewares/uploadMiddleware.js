@@ -172,3 +172,30 @@ export const uploadVerificationDocumentFile = createUpload({
   maxSizeBytes: 10 * 1024 * 1024,
   fieldName: "document",
 });
+
+const supportAttachmentUpload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 3 },
+  fileFilter: (req, file, cb) => {
+    if (!verificationDocumentMimeTypes.includes(file.mimetype)) {
+      return cb(new ApiError(400, "Support attachments must be PDF, DOCX, JPG, PNG or WEBP files."));
+    }
+    cb(null, true);
+  },
+}).array("attachments", 3);
+
+export const uploadSupportAttachmentFiles = (req, res, next) => {
+  supportAttachmentUpload(req, res, async (error) => {
+    if (error) return next(error);
+    try {
+      for (const file of req.files || []) {
+        validateFileSignature(file, verificationDocumentMimeTypes);
+        const scanResult = await scanBufferWithClamAv(file.buffer);
+        file.securityScan = scanResult.status;
+      }
+      return next();
+    } catch (validationError) {
+      return next(validationError);
+    }
+  });
+};

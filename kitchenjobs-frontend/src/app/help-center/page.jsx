@@ -13,12 +13,12 @@ import {
   Lock,
   Mail,
   MessageCircle,
-  Search,
   ShieldCheck,
   Sparkles,
   UserCircle,
   WalletCards,
 } from "lucide-react";
+import HelpArticleSearch from "@/components/support/HelpArticleSearch";
 
 export default async function HelpCenterPage() {
   const t = await getTranslations("publicPages");
@@ -115,18 +115,7 @@ export default async function HelpCenterPage() {
             {t("help_center_be9667edac")}</p>
 
           <div className="mx-auto mt-9 max-w-3xl rounded-[2rem] border border-orange-100 bg-white p-4 shadow-[0_25px_70px_rgba(249,115,22,0.1)]">
-            <div className="flex items-center gap-3 rounded-2xl bg-[#FFFBF7] px-4 py-4 text-left">
-              <Search size={22} className="text-[#F97316]" />
-
-              <input
-                type="text"
-                placeholder={t("help_center_c3706c23f7")}
-                className="w-full bg-transparent text-sm outline-none placeholder:text-gray-400"
-              />
-
-              <button className="hidden rounded-full bg-[#F97316] px-5 py-2.5 text-sm font-bold text-white transition-all duration-300 hover:bg-orange-600 md:inline-flex">
-                {t("help_center_49c266baaa")}</button>
-            </div>
+            <HelpArticleSearch placeholder={t("help_center_c3706c23f7")} />
           </div>
         </div>
       </section>
@@ -332,7 +321,7 @@ export default async function HelpCenterPage() {
 
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Link
-              href="/contact"
+              href="/support"
               className="rounded-full bg-white px-6 py-3 text-sm font-bold text-[#F97316] transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
             >
               {t("help_center_f8d47b82e2")}</Link>

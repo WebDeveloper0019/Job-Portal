@@ -8,6 +8,7 @@ const CANDIDATE_LINKED_PUBLIC_ROOTS = [
   "blog",
   "contact",
   "help-center",
+  "support",
   "notifications",
   "privacy-policy",
   "terms-conditions",
@@ -29,7 +30,7 @@ const matchesRoot = (pathname, roots) => {
 };
 
 export const isCandidateLinkedPublicPath = (pathname = "") =>
-  new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|notifications)(?:/|$)`).test(pathname) ||
+  new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/(?:jobs|internships|companies|career-guide|resume-tips|interview-tips|blog|contact|help-center|support|notifications)(?:/|$)`).test(pathname) ||
   matchesRoot(pathname, CANDIDATE_LINKED_PUBLIC_ROOTS);
 
 export const isCandidateAllowedPath = (pathname = "") =>
