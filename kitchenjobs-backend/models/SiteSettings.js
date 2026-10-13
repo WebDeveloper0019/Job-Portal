@@ -11,10 +11,18 @@ const socialLinksSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const featureSettingsSchema = new mongoose.Schema(
+  {
+    chatbotEnabled: { type: Boolean, default: true },
+  },
+  { _id: false }
+);
+
 const siteSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, unique: true, default: "default" },
     socialLinks: { type: socialLinksSchema, default: () => ({}) },
+    features: { type: featureSettingsSchema, default: () => ({}) },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }

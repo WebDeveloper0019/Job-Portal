@@ -24,6 +24,7 @@ import { toast } from "sonner";
 import { apiFetch } from "@/lib/apiClient";
 import MarkdownArticle from "@/components/blog/MarkdownArticle";
 import SupportReplyEditor from "@/components/support/SupportReplyEditor";
+import { SUPPORT_NOTIFICATIONS_READ_EVENT } from "@/components/support/SupportUnreadBadge";
 
 const formatDate = (value) => new Intl.DateTimeFormat("en-IN", {
   dateStyle: "medium",
@@ -41,6 +42,59 @@ const statusTone = {
   closed: "border-slate-200 bg-slate-100 text-slate-600",
   spam: "border-red-200 bg-red-50 text-red-700",
 };
+
+const timelineSteps = ["Submitted", "Assigned", "In progress", "Waiting for you", "Resolved"];
+
+function TicketStatusTimeline({ ticket }) {
+  let activeIndex = 0;
+  if (ticket.assignedTo) activeIndex = 1;
+  if (["in_progress", "waiting_on_support"].includes(ticket.status) || ticket.firstRespondedAt) activeIndex = 2;
+  if (ticket.status === "waiting_on_user") activeIndex = 3;
+  if (["resolved", "closed"].includes(ticket.status)) activeIndex = 4;
+
+  const currentMessage = ticket.status === "waiting_on_support"
+    ? "Your reply was sent. KitchenJobs Support will respond next."
+    : ticket.status === "waiting_on_user"
+      ? "KitchenJobs Support has replied and is waiting for you."
+      : ticket.status === "resolved"
+        ? "The support team marked this request as resolved."
+        : ticket.status === "closed"
+          ? "This support request is closed."
+          : ticket.status === "in_progress"
+            ? "The support team is working on this request."
+            : "Your request is in the support queue.";
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-7">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-extrabold text-slate-950">Request progress</h3>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{currentMessage}</p>
+        </div>
+        <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-bold capitalize ${statusTone[ticket.status] || statusTone.closed}`}>
+          {readable(ticket.status)}
+        </span>
+      </div>
+      <ol className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-5" aria-label="Support request progress">
+        {timelineSteps.map((step, index) => {
+          const complete = index < activeIndex || activeIndex === timelineSteps.length - 1;
+          const current = index === activeIndex && activeIndex < timelineSteps.length - 1;
+          return (
+            <li key={step} className="relative flex items-center gap-3 sm:block">
+              <div className="flex items-center sm:w-full">
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 text-xs font-black ${complete ? "border-emerald-500 bg-emerald-500 text-white" : current ? "border-orange-500 bg-orange-50 text-orange-700" : "border-slate-200 bg-white text-slate-400"}`}>
+                  {complete ? <CheckCircle2 size={16} /> : index + 1}
+                </span>
+                {index < timelineSteps.length - 1 ? <span className={`hidden h-0.5 flex-1 sm:block ${index < activeIndex ? "bg-emerald-400" : "bg-slate-200"}`} /> : null}
+              </div>
+              <span className={`text-xs font-bold sm:mt-2 sm:block ${complete || current ? "text-slate-800" : "text-slate-400"}`}>{step}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
 
 function TicketFact({ label, children }) {
   return (
@@ -95,6 +149,7 @@ export default function SupportTicketConversation({ ticketId, user }) {
       setTicket(result.data.ticket);
       setError("");
       setLastCheckedAt(new Date());
+      window.dispatchEvent(new Event(SUPPORT_NOTIFICATIONS_READ_EVENT));
     } catch (loadError) {
       if (!quiet) setError(loadError.message);
     } finally {
@@ -225,6 +280,8 @@ export default function SupportTicketConversation({ ticketId, user }) {
               <span className="inline-flex items-center gap-1.5"><LockKeyhole size={14} /> Private to you and KitchenJobs</span>
             </div>
           </div>
+
+          <TicketStatusTimeline ticket={ticket} />
 
           <div className="space-y-4">
             {messages.map((item) => <ConversationEntry key={item._id || `${item.createdAt}-${item.body}`} item={item} customerName={user?.name} />)}

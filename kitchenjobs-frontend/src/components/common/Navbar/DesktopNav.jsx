@@ -15,6 +15,7 @@ const resourceLinks = [
   { key: "resumeTips", href: "/resume-tips" },
   { key: "interviewTips", href: "/interview-tips" },
   { key: "blog", href: "/blog" },
+  { key: "helpCenter", href: "/help-center" },
   { key: "contactUs", href: "/contact" },
 ];
 

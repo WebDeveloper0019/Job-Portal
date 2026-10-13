@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
 import SupportTicket from "../models/SupportTicket.js";
+import Notification from "../models/Notification.js";
 import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { storeSupportAttachments, withSupportAttachmentUrls } from "../utils/supportAttachments.js";
+import { notifySupportCustomer } from "../utils/supportNotifications.js";
 
 const categories = new Set(["account", "job_search", "application", "recruiting", "billing", "technical", "safety", "other"]);
 const clean = (value, max) => String(value || "").trim().slice(0, max);
@@ -49,6 +51,7 @@ export const createSupportTicket = asyncHandler(async (req, res) => {
   const attachments = await storeSupportAttachments({ files: req.files, ticketId: ticket._id, uploaderId: req.user._id });
   ticket.messages.push({ body: description, author: req.user._id, authorRole: "customer", attachments, createdAt: now, updatedAt: now });
   await ticket.save();
+  await notifySupportCustomer({ ticket, user: req.user, kind: "created", marker: ticket._id });
   res.status(201).json({ success: true, message: `Support request ${ticket.ticketNumber} created.`, data: { ticket: await customerTicket(ticket) } });
 });
 
@@ -66,6 +69,10 @@ export const getMySupportTickets = asyncHandler(async (req, res) => {
 
 export const getMySupportTicket = asyncHandler(async (req, res) => {
   const ticket = await ownedTicket(req.params.ticketId, req.user._id);
+  await Notification.updateMany(
+    { recipient: req.user._id, type: "support_ticket", entityId: ticket._id, isRead: false },
+    { $set: { isRead: true, readAt: new Date() } }
+  );
   res.json({ success: true, data: { ticket: await customerTicket(ticket) } });
 });
 

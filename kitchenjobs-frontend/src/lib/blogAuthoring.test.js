@@ -70,3 +70,14 @@ test("blog authoring exposes exact validation limits and permanent deletion", as
   assert.match(list, /Permanently delete blog/);
   assert.match(list, /method: "DELETE"/);
 });
+
+test("blog cover uploads use the multipart timeout and reject incomplete storage responses", async () => {
+  const [form, apiClient] = await Promise.all([
+    source("../app/kj-ops-console/cms/blogs/add/page.jsx"),
+    source("./apiClient.js"),
+  ]);
+  assert.match(apiClient, /DEFAULT_UPLOAD_REQUEST_TIMEOUT_MS = 45000/);
+  assert.match(apiClient, /hasFormData \? DEFAULT_UPLOAD_REQUEST_TIMEOUT_MS/);
+  assert.match(form, /if \(!coverImage\?\.url \|\| !coverImage\?\.key\)/);
+  assert.match(form, /event\.target\.value = ""/);
+});

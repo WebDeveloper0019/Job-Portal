@@ -13,11 +13,14 @@ export const getMyNotifications = asyncHandler(async (req, res) => {
 
   if (req.query.isRead === "true") filter.isRead = true;
   if (req.query.isRead === "false") filter.isRead = false;
+  if (Notification.schema.path("type").enumValues.includes(req.query.type)) {
+    filter.type = req.query.type;
+  }
 
   const [notifications, total, unreadCount] = await Promise.all([
     Notification.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
     Notification.countDocuments(filter),
-    Notification.countDocuments({ recipient: req.user._id, isRead: false }),
+    Notification.countDocuments({ ...filter, isRead: false }),
   ]);
 
   res.status(200).json({

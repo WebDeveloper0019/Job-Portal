@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PROXY_TIMEOUT_MS = Number(process.env.PROXY_TIMEOUT_MS || 10000);
+const PROXY_AI_TIMEOUT_MS = Number(process.env.PROXY_AI_TIMEOUT_MS || 40000);
 const PROXY_UPLOAD_TIMEOUT_MS = Number(
   process.env.PROXY_UPLOAD_TIMEOUT_MS || 30000
 );
@@ -147,6 +148,7 @@ const proxyRequest = async (req, context) => {
     const isUpload = String(req.headers.get("content-type") || "")
       .toLowerCase()
       .startsWith("multipart/form-data");
+    const isAssistantRequest = backendUrl.pathname.endsWith("/help-articles/assistant");
 
     const backendResponse = await fetch(backendUrl, {
       method,
@@ -156,7 +158,7 @@ const proxyRequest = async (req, context) => {
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(
-        isUpload ? PROXY_UPLOAD_TIMEOUT_MS : PROXY_TIMEOUT_MS
+        isUpload ? PROXY_UPLOAD_TIMEOUT_MS : isAssistantRequest ? PROXY_AI_TIMEOUT_MS : PROXY_TIMEOUT_MS
       ),
     });
 

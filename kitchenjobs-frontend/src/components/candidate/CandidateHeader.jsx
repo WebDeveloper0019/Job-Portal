@@ -20,6 +20,7 @@ import {
   Bookmark,
   Bell,
   GraduationCap,
+  LifeBuoy,
   Menu,
 } from "lucide-react";
 
@@ -27,6 +28,7 @@ import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 import DashboardNotificationButton from "../common/DashboardNotificationButton";
+import SupportUnreadBadge from "@/components/support/SupportUnreadBadge";
 import { LanguageSelector, useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 import { useCandidateDashboard } from "./CandidateDashboardProvider";
@@ -56,6 +58,12 @@ const drawerLinks = [
     descriptionKey: "privacyPreferences",
     href: "/candidate/settings",
     icon: Settings,
+  },
+  {
+    key: "support",
+    descriptionKey: "helpCenter",
+    href: "/support",
+    icon: LifeBuoy,
   },
 ];
 
@@ -246,6 +254,15 @@ export default function CandidateHeader() {
                 <LanguageSelector compact />
               </div>
               <div className="flex items-center gap-1.5 sm:gap-2">
+                <Link
+                  href={localeHref("/support")}
+                  aria-label="Help and support"
+                  title="Help and support"
+                  className="relative hidden h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316] lg:inline-flex"
+                >
+                  <LifeBuoy className="h-5 w-5" />
+                  <SupportUnreadBadge />
+                </Link>
                 <Link
                   href={localeHref("/candidate/inbox")}
                   aria-label={t("openMessages")}
@@ -491,6 +508,7 @@ export default function CandidateHeader() {
                       {t(item.descriptionKey)}
                     </span>
                   </span>
+                  {item.key === "support" ? <SupportUnreadBadge className="relative right-auto top-auto shrink-0" /> : null}
                   <ChevronRight
                     size={16}
                     className="text-gray-300 transition group-hover:translate-x-0.5 group-hover:text-[#F97316]"

@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   CheckCircle2,
   Clock3,
+  LifeBuoy,
   ShieldCheck,
   UsersRound,
 } from "lucide-react";
@@ -23,6 +24,11 @@ const filterOptions = [
 ];
 
 const notificationMeta = {
+  support_ticket: {
+    icon: LifeBuoy,
+    tone: "bg-orange-50 text-orange-700",
+    labelKey: "support",
+  },
   interview_reminder: {
     icon: Clock3,
     tone: "bg-emerald-50 text-emerald-700",

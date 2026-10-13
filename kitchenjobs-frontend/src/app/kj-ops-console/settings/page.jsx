@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Globe2,
   Loader2,
+  MessageCircleQuestion,
   Save,
   Settings,
   ShieldCheck,
@@ -72,6 +73,7 @@ export default function AdminSettingsPage() {
   const [form, setForm] = useState(DEFAULT_FORM);
   const [socialLinks, setSocialLinks] = useState(EMPTY_SOCIAL_LINKS);
   const [socialErrors, setSocialErrors] = useState({});
+  const [chatbotEnabled, setChatbotEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -115,6 +117,7 @@ export default function AdminSettingsPage() {
       );
 
       setSettings(settingsResult.data || null);
+      setChatbotEnabled(settingsResult.data?.features?.chatbotEnabled !== false);
       setSocialLinks({
         ...EMPTY_SOCIAL_LINKS,
         ...(settingsResult.data?.socialMedia || {}),
@@ -238,6 +241,30 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const updateChatbotVisibility = async (enabled) => {
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      const response = await apiFetch("/admin/settings/chatbot", {
+        method: "PATCH",
+        body: JSON.stringify({ enabled }),
+      });
+      const result = await readApiJson(response, "Unable to change chatbot visibility.");
+      const nextEnabled = result.data?.chatbotEnabled !== false;
+      setChatbotEnabled(nextEnabled);
+      setSettings((current) => current ? {
+        ...current,
+        features: { ...(current.features || {}), chatbotEnabled: nextEnabled },
+      } : current);
+      setSuccess(result.message || `KitchenJobs chatbot is now ${nextEnabled ? "visible" : "hidden"}.`);
+    } catch (requestError) {
+      setError(requestError.message || "Unable to change chatbot visibility.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="min-w-0 space-y-6 overflow-x-hidden">
       <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -288,7 +315,7 @@ export default function AdminSettingsPage() {
                 </h2>
               </div>
               <div className="mt-5 space-y-3">
-                {Object.entries(values || {}).map(([key, value]) => (
+                {Object.entries(values || {}).filter(([key]) => key !== "chatbotEnabled").map(([key, value]) => (
                   <div
                     key={key}
                     className="flex min-w-0 flex-col gap-2 rounded-xl bg-gray-50 p-3 text-sm sm:flex-row sm:items-start sm:justify-between"
@@ -317,6 +344,38 @@ export default function AdminSettingsPage() {
             </div>
           ))}
         </div>
+      ) : null}
+
+      {settings ? (
+        <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${chatbotEnabled ? "bg-emerald-50 text-emerald-600" : "bg-gray-100 text-gray-500"}`}>
+                <MessageCircleQuestion size={21} />
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-black text-gray-900">KitchenJobs chatbot</h2>
+                  <StatPill tone={chatbotEnabled ? "green" : "orange"}>{chatbotEnabled ? "Visible" : "Hidden"}</StatPill>
+                </div>
+                <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">
+                  Turn off the floating chatbot across the public website and candidate or recruiter pages. Help Centre articles and support tickets remain available.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={chatbotEnabled}
+              aria-label="Show KitchenJobs chatbot"
+              disabled={saving}
+              onClick={() => updateChatbotVisibility(!chatbotEnabled)}
+              className={`relative h-8 w-14 shrink-0 rounded-full transition focus:outline-none focus:ring-4 focus:ring-orange-100 disabled:cursor-not-allowed disabled:opacity-60 ${chatbotEnabled ? "bg-emerald-500" : "bg-gray-300"}`}
+            >
+              <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow-sm transition ${chatbotEnabled ? "left-7" : "left-1"}`} />
+            </button>
+          </div>
+        </section>
       ) : null}
 
       {settings ? (

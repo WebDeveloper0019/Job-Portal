@@ -612,7 +612,7 @@ export default function RecruiterAccountSettingsPage() {
               Need help with your recruiter account or company verification?
             </p>
 
-            <Link href="/contact" className="mt-4 flex w-full items-center justify-center rounded-md border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-orange-50 hover:text-[#F97316]">
+            <Link href="/support" className="mt-4 flex w-full items-center justify-center rounded-md border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-orange-50 hover:text-[#F97316]">
               Contact support
             </Link>
           </div>

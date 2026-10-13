@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   CheckCircle2,
   Clock3,
+  LifeBuoy,
   ShieldCheck,
   UsersRound,
   X,
@@ -53,6 +54,11 @@ const notificationMeta = {
     icon: BriefcaseBusiness,
     tone: "bg-sky-50 text-sky-700",
     labelKey: "newMessage",
+  },
+  support_ticket: {
+    icon: LifeBuoy,
+    tone: "bg-orange-50 text-orange-700",
+    labelKey: "support",
   },
   system: {
     icon: BriefcaseBusiness,

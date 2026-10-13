@@ -56,7 +56,7 @@ const articles = [
     content: "## Common warning signs\n\nBe cautious when someone:\n\n- promises selection without a proper interview;\n- asks for an OTP, UPI PIN, CVV or bank password;\n- demands payment to a personal account;\n- uses pressure or threats to make you act immediately;\n- sends an offer from an unrelated or misspelled email address.\n\n## Protect yourself\n\nDo not share banking credentials or identity documents through unverified channels. Confirm the employer and job through the KitchenJobs listing and official company contact information.\n\n## Report the incident\n\nSave the job link, phone number and relevant evidence. Create a **Safety or fraud** support request so the authorized KitchenJobs team can investigate privately.",
     faqs: [
       { question: "Does KitchenJobs ask for my OTP or UPI PIN?", answer: "No. KitchenJobs support will never ask for an OTP, UPI PIN, CVV or banking password." },
-      { question: "Can I attach evidence to a report?", answer: "Attachment support is planned. Until it is available, keep the evidence safe and describe what happened without exposing passwords or banking credentials." },
+      { question: "Can I attach evidence to a report?", answer: "Yes. You can attach up to three private PDF, DOCX, JPG, PNG or WEBP files to a support request. Each file may be up to 5 MB and is checked before storage." },
     ],
     seo: { title: "Avoid Fake Job Offers and Hiring Scams | KitchenJobs", description: "Learn the warning signs of fake kitchen job offers and how to report suspicious hiring activity.", keywords: ["fake job offer", "recruitment scam India"], robotsIndex: true, robotsFollow: true },
   },

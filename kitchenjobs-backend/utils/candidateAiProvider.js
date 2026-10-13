@@ -276,7 +276,7 @@ const blockedFinishReasons = new Set([
   "RECITATION",
 ]);
 
-const parseJsonResponse = (response, responseSchema) => {
+const parseJsonResponse = (response, responseSchema, outputValidator) => {
   const blockReason = response.data?.promptFeedback?.blockReason;
   const candidate = response.data?.candidates?.[0];
   if (!candidate) {
@@ -317,7 +317,7 @@ const parseJsonResponse = (response, responseSchema) => {
 
   try {
     const parsed = JSON.parse(payload);
-    const localSchema = LOCAL_OUTPUT_SCHEMAS.get(responseSchema);
+    const localSchema = outputValidator || LOCAL_OUTPUT_SCHEMAS.get(responseSchema);
     if (!localSchema) {
       throw new Error("No local candidate AI output schema is configured.");
     }
@@ -376,8 +376,8 @@ const mapProviderError = (error) => {
   const providerError = error?.response?.data?.error;
   const providerStatus = providerError?.status;
   const providerMessage = String(providerError?.message || "");
-  if (status === 429) {
-    if (/prepayment credits are depleted|no credits|billing/i.test(providerMessage)) {
+  if (status === 402 || status === 429) {
+    if (status === 402 || /prepayment credits are depleted|no credits|billing|quota.*depleted/i.test(providerMessage)) {
       logProviderError({
         category: "billing_depleted",
         status,
@@ -421,6 +421,7 @@ const mapProviderError = (error) => {
 export const generateCandidateAiJson = async ({
   prompt,
   responseSchema,
+  localSchema,
   maxOutputTokens = 1_600,
 }) => {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -468,7 +469,7 @@ export const generateCandidateAiJson = async ({
         },
       }
     );
-    return parseJsonResponse(response, responseSchema);
+    return parseJsonResponse(response, responseSchema, localSchema);
   } catch (error) {
     throw mapProviderError(error);
   }

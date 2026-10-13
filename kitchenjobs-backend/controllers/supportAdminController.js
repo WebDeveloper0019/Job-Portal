@@ -4,6 +4,7 @@ import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { buildR2Key, uploadBufferToR2 } from "../utils/r2Storage.js";
 import { storeSupportAttachments, withSupportAttachmentUrls } from "../utils/supportAttachments.js";
+import { notifySupportCustomer } from "../utils/supportNotifications.js";
 
 const clean = (value, max) => String(value || "").trim().slice(0, max);
 const safeRegex = (value) => String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -36,6 +37,7 @@ export const getAdminSupportTicket = asyncHandler(async (req, res) => {
 export const updateAdminSupportTicket = asyncHandler(async (req, res) => {
   const ticket = await SupportTicket.findById(req.params.ticketId).select("+messages.attachments.key");
   if (!ticket) throw new ApiError(404, "Support request not found.");
+  const previousStatus = ticket.status;
   const statuses = ["new", "in_progress", "waiting_on_user", "waiting_on_support", "resolved", "closed", "spam"];
   const priorities = ["normal", "high", "urgent"];
   if (req.body.status && statuses.includes(req.body.status)) {
@@ -47,6 +49,15 @@ export const updateAdminSupportTicket = asyncHandler(async (req, res) => {
   if (req.body.assignToMe === true) ticket.assignedTo = req.user._id;
   if (req.body.assignToMe === false) ticket.assignedTo = undefined;
   await ticket.save();
+  if (ticket.status !== previousStatus && ticket.status !== "spam") {
+    await ticket.populate("user", "name email");
+    await notifySupportCustomer({
+      ticket,
+      user: ticket.user,
+      kind: "status",
+      marker: `${ticket.status}-${ticket.updatedAt.getTime()}`,
+    });
+  }
   res.json({ success: true, message: "Support request updated.", data: { ticket: await withSupportAttachmentUrls(ticket) } });
 });
 
@@ -65,6 +76,16 @@ export const addAdminSupportMessage = asyncHandler(async (req, res) => {
     ticket.lastSupportMessageAt = new Date();
   }
   await ticket.save();
+  if (!internal) {
+    await ticket.populate("user", "name email");
+    const latestMessage = ticket.messages[ticket.messages.length - 1];
+    await notifySupportCustomer({
+      ticket,
+      user: ticket.user,
+      kind: "reply",
+      marker: latestMessage?._id,
+    });
+  }
   res.status(201).json({ success: true, message: internal ? "Internal note added." : "Reply sent.", data: { ticket: await withSupportAttachmentUrls(ticket) } });
 });
 

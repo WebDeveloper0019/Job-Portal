@@ -38,6 +38,7 @@ import {
   updateAdminPlanCatalog,
   getAdminRoles,
   getAdminSettings,
+  updateAdminChatbotVisibility,
   updateAdminSocialMedia,
   getAdminSubscriptions,
   updateAdminCandidateSubscription,
@@ -119,6 +120,7 @@ router.get(
 );
 router.get("/activity-logs", getAdminActivityLogs);
 router.get("/settings", getAdminSettings);
+router.patch("/settings/chatbot", updateAdminChatbotVisibility);
 router.patch("/settings/social-media", updateAdminSocialMedia);
 router.get("/settings/roles", getAdminRoles);
 router.get("/assignments", getAdminAssignments);

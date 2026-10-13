@@ -21,6 +21,7 @@ const notificationSchema = new mongoose.Schema(
         "hiring_message",
         "candidate_assignment",
         "plan_expiry",
+        "support_ticket",
         "system",
       ],
       required: true,
@@ -43,7 +44,7 @@ const notificationSchema = new mongoose.Schema(
     },
     entityType: {
       type: String,
-      enum: ["application", "job", "recruiter", "candidate", "verification", "company_review", "system"],
+      enum: ["application", "job", "recruiter", "candidate", "verification", "company_review", "support_ticket", "system"],
       default: "system",
     },
     entityId: {

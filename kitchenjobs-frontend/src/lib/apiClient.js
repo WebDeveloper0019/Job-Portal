@@ -7,6 +7,7 @@ const API_PROXY_BASE = "/api/proxy";
 // deadline slightly longer so it receives the proxy's structured 504 response
 // instead of racing it and reporting a generic client-side abort.
 const DEFAULT_REQUEST_TIMEOUT_MS = 12000;
+const DEFAULT_UPLOAD_REQUEST_TIMEOUT_MS = 45000;
 const mutatingMethods = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const invalidSessionCodes = new Set([
   "SESSION_EXPIRED",
@@ -101,6 +102,9 @@ export const apiFetch = async (path, options = {}) => {
     headers,
     cache: options.cache || "no-store",
     credentials: "include",
+    timeoutMs:
+      options.timeoutMs ||
+      (hasFormData ? DEFAULT_UPLOAD_REQUEST_TIMEOUT_MS : DEFAULT_REQUEST_TIMEOUT_MS),
   };
 
   let response = await fetchWithTimeout(apiPath(path), requestOptions);

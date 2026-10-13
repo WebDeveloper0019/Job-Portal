@@ -162,7 +162,11 @@ export default function AdminAddBlogPage() {
     payload.append("coverImage", file);
     const response = await apiFetch("/admin/cms/blogs/cover-image", { method: "POST", body: payload });
     const result = await readApiJson(response, "Unable to upload blog image.");
-    return result.data?.coverImage || {};
+    const coverImage = result.data?.coverImage;
+    if (!coverImage?.url || !coverImage?.key) {
+      throw new Error("The image reached storage, but its public URL was not returned. Check the R2 public-domain configuration.");
+    }
+    return coverImage;
   };
 
   const uploadCoverImage = async (file) => {
@@ -254,7 +258,11 @@ export default function AdminAddBlogPage() {
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
                   disabled={uploadingCover}
-                  onChange={(event) => uploadCoverImage(event.target.files?.[0])}
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    event.target.value = "";
+                    uploadCoverImage(file);
+                  }}
                 />
               </label>
               {form.coverImageUrl ? (

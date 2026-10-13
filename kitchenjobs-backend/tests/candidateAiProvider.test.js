@@ -243,3 +243,31 @@ test("candidate AI identifies depleted provider credits without exposing billing
     }
   });
 });
+
+test("candidate AI treats provider HTTP 402 as unavailable billing", async () => {
+  await withProviderEnvironment(async () => {
+    const originalPost = axios.post;
+    const originalError = console.error;
+    console.error = () => {};
+    axios.post = async () => {
+      const error = new Error("provider details");
+      error.response = {
+        status: 402,
+        data: { error: { status: "RESOURCE_EXHAUSTED", message: "quota unavailable" } },
+      };
+      throw error;
+    };
+    try {
+      await assert.rejects(
+        generateCandidateAiJson({
+          prompt: "cover letter",
+          responseSchema: CANDIDATE_AI_SCHEMAS.coverLetter,
+        }),
+        (error) => error.statusCode === 503 && error.code === "CANDIDATE_AI_BILLING_UNAVAILABLE"
+      );
+    } finally {
+      axios.post = originalPost;
+      console.error = originalError;
+    }
+  });
+});

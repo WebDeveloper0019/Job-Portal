@@ -177,6 +177,29 @@ export const inquiryConfirmationEmail = ({ name, type }) =>
     `,
   });
 
+export const supportTicketEmail = ({
+  name,
+  ticketNumber,
+  subject,
+  heading,
+  message,
+  ticketUrl,
+}) =>
+  layout({
+    eyebrow: `Support ticket ${ticketNumber}`,
+    title: heading,
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(message)}
+      ${detailsTable([
+        ["Ticket", ticketNumber],
+        ["Subject", subject],
+      ])}
+      ${textParagraph("Open the private ticket to read the complete conversation or send a reply. Never send passwords, OTPs or payment credentials through support.")}
+    `,
+    action: ticketUrl ? { label: "View support ticket", href: ticketUrl } : undefined,
+  });
+
 
 export const accountDeletionScheduledEmail = ({ name, deletionDate, loginUrl, role }) =>
   layout({

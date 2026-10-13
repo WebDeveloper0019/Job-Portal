@@ -218,6 +218,16 @@ app.use(
   })
 );
 app.use(
+  "/api/v1/help-articles/assistant",
+  valkeyRateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 40,
+    keyPrefix: "rate-limit:support-assistant",
+    requireDistributed: true,
+    message: "Too many assistant messages. Please try again later.",
+  })
+);
+app.use(
   "/api/v1/newsletter",
   valkeyRateLimit({ windowMs: 60 * 60 * 1000, max: 10, keyPrefix: "rate-limit:newsletter", requireDistributed: true, message: "Too many newsletter requests. Please try again later." })
 );

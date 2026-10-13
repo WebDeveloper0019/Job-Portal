@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, LogOut, Menu, Settings, UserCog, X } from "lucide-react";
+import { Bell, LifeBuoy, LogOut, Menu, Settings, UserCog, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import MobileNav from "@/components/common/Navbar/MobileNav";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
+import SupportUnreadBadge from "@/components/support/SupportUnreadBadge";
 
 const primaryLinks = [
   { name: "Dashboard", href: "/recruiter/dashboard" },
@@ -19,6 +20,7 @@ const primaryLinks = [
 const accountLinks = [
   { name: "Company & Team", normalName: "Company Profile", href: "/recruiter/company", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
+  { name: "Help & Support", href: "/support", icon: LifeBuoy },
 ];
 
 export default function RecruiterMobileNav({ initialUser }) {
@@ -53,7 +55,9 @@ export default function RecruiterMobileNav({ initialUser }) {
   const visiblePrimaryLinks = primaryLinks.filter(
     (item) => !onboardingIncomplete && (item.entitlement !== "interviews" || hasPaidPlan || Number(plan?.interviewCredits || 0) > 0)
   );
-  const visibleAccountLinks = onboardingIncomplete ? [] : accountLinks;
+  const visibleAccountLinks = onboardingIncomplete
+    ? accountLinks.filter((item) => item.href === "/support")
+    : accountLinks;
 
   if (!isRecruiterLoggedIn) return <MobileNav />;
 
@@ -170,6 +174,7 @@ export default function RecruiterMobileNav({ initialUser }) {
                   >
                     <Icon size={18} />
                     {itemName}
+                    {item.href === "/support" ? <SupportUnreadBadge className="relative right-auto top-auto ml-auto" /> : null}
                   </Link>
                 );
                   })}

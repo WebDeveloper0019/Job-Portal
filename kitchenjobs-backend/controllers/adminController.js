@@ -3418,6 +3418,13 @@ export const uploadAdminBlogCoverImage = asyncHandler(async (req, res) => {
     },
   });
 
+  if (!uploadedFile.url) {
+    await deleteFromR2(uploadedFile.key, { isPublic: true }).catch(() => {});
+    throw new ApiError(503, "Blog image storage has no public URL configured. Check R2_PUBLIC_URL and try again.", {
+      code: "BLOG_IMAGE_PUBLIC_URL_MISSING",
+    });
+  }
+
   await writeAdminAuditLog(req, {
     action: "blog_cover_uploaded",
     entityType: "blog",
@@ -3633,7 +3640,7 @@ export const getAdminDeliveryLogs = asyncHandler(async (req, res) => {
 
 export const getAdminSettings = asyncHandler(async (req, res) => {
   const siteSettings = await SiteSettings.findOne({ key: "default" })
-    .select("socialLinks")
+    .select("socialLinks features")
     .lean();
 
   res.status(200).json({
@@ -3659,9 +3666,40 @@ export const getAdminSettings = asyncHandler(async (req, res) => {
         candidateApplications: true,
         resumeBuilder: true,
         cms: true,
+        chatbotEnabled: siteSettings?.features?.chatbotEnabled !== false,
       },
       socialMedia: siteSettings?.socialLinks || {},
     },
+  });
+});
+
+export const updateAdminChatbotVisibility = asyncHandler(async (req, res) => {
+  if (typeof req.body?.enabled !== "boolean") {
+    throw new ApiError(400, "Choose whether the chatbot should be shown or hidden.", {
+      code: "CHATBOT_VISIBILITY_REQUIRED",
+      fieldErrors: { enabled: "Select on or off." },
+    });
+  }
+
+  const enabled = req.body.enabled;
+  const settings = await SiteSettings.findOneAndUpdate(
+    { key: "default" },
+    { $set: { "features.chatbotEnabled": enabled, updatedBy: req.user?._id } },
+    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+  );
+
+  await writeAdminAuditLog(req, {
+    action: enabled ? "site_chatbot_enabled" : "site_chatbot_disabled",
+    entityType: "site_settings",
+    entityId: settings._id,
+    message: `KitchenJobs chatbot was turned ${enabled ? "on" : "off"}.`,
+    metadata: { chatbotEnabled: enabled },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `KitchenJobs chatbot is now ${enabled ? "visible" : "hidden"}.`,
+    data: { chatbotEnabled: enabled },
   });
 });
 

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Search } from "lucide-react";
+import { ArrowRight, MessageSquarePlus, Search } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 
 export default function HelpArticleSearch({ placeholder = "Search help articles" }) {
@@ -33,6 +33,9 @@ export default function HelpArticleSearch({ placeholder = "Search help articles"
   }, [query]);
 
   const visible = useMemo(() => articles.slice(0, query ? 8 : 5), [articles, query]);
+  const ticketHref = query.trim()
+    ? `/support/new?subject=${encodeURIComponent(query.trim().slice(0, 180))}`
+    : "/support/new";
 
   return (
     <div className="text-left">
@@ -74,6 +77,18 @@ export default function HelpArticleSearch({ placeholder = "Search help articles"
           ) : null}
         </div>
       )}
+
+      {query.trim() ? (
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-orange-200 bg-orange-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-extrabold text-slate-900">None of these answers solved it?</p>
+            <p className="mt-1 text-xs leading-5 text-slate-600">Send the issue privately to KitchenJobs Support. Your search will be carried into the request.</p>
+          </div>
+          <Link href={ticketHref} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-bold text-white hover:bg-orange-600">
+            <MessageSquarePlus size={16} /> Create ticket
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

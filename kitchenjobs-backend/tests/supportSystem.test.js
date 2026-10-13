@@ -3,6 +3,34 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import HelpArticle from "../models/HelpArticle.js";
 import SupportTicket from "../models/SupportTicket.js";
+import Notification from "../models/Notification.js";
+import { detectAssistantIntent, fallbackAssistantReply, socialAssistantReply } from "../controllers/helpArticleController.js";
+
+test("support chatbot treats greetings as conversation instead of unrelated article searches", () => {
+  const greeting = socialAssistantReply({ message: "hello buddy", language: "en", role: "candidate" });
+  const friendly = socialAssistantReply({ message: "nice to meet you", language: "en", role: "candidate" });
+  const hindi = socialAssistantReply({ message: "नमस्ते", language: "hi", role: "candidate" });
+  assert.match(greeting.answer, /Hello!/);
+  assert.match(friendly.answer, /Nice to meet you too!/);
+  assert.match(hindi.answer, /नमस्ते/);
+  assert.equal(socialAssistantReply({ message: "My payment is pending", language: "en", role: "candidate" }), null);
+});
+
+test("support chatbot fallback recognizes core intents without recommending unrelated articles", () => {
+  assert.equal(detectAssistantIntent({ message: "let me hep me to find a job", role: "candidate" }), "job_search");
+  assert.equal(detectAssistantIntent({ message: "payment deducted but plan not active", role: "candidate" }), "payment");
+  assert.equal(detectAssistantIntent({ message: "fake recruiter asks for OTP", role: "candidate" }), "safety");
+
+  const fallback = fallbackAssistantReply({
+    intent: "job_search",
+    language: "en",
+    role: "candidate",
+    articles: [{ slug: "recognize-job-payment-scams", category: "safety" }],
+  });
+  assert.equal(fallback.action, "jobs");
+  assert.deepEqual(fallback.citedSlugs, []);
+  assert.match(fallback.answer, /role and city/i);
+});
 
 test("support tickets belong to an authenticated candidate or recruiter and keep internal notes private", async () => {
   assert.deepEqual(SupportTicket.schema.path("accountType").options.enum, ["candidate", "recruiter"]);
@@ -18,8 +46,29 @@ test("public help APIs expose only published articles and admin support uses mod
   const publicController = await readFile(new URL("../controllers/helpArticleController.js", import.meta.url), "utf8");
   const adminRoutes = await readFile(new URL("../routes/supportAdminRoutes.js", import.meta.url), "utf8");
   assert.match(publicController, /status: "published"/);
+  assert.match(publicController, /normalizedSearchTerms/);
+  assert.match(publicController, /articleSearchScore/);
+  assert.match(publicController, /\{ content: pattern \}/);
   assert.match(adminRoutes, /requireAdminAccess\("support"\)/);
   assert.match(adminRoutes, /requireAdminEditor/);
+});
+
+test("support chatbot grounds contextual replies in published articles and exposes only approved actions", async () => {
+  const [controller, routes] = await Promise.all([
+    readFile(new URL("../controllers/helpArticleController.js", import.meta.url), "utf8"),
+    readFile(new URL("../routes/helpArticleRoutes.js", import.meta.url), "utf8"),
+  ]);
+  assert.match(routes, /router\.post\("\/assistant", answerSupportAssistant\)/);
+  assert.match(controller, /generateCandidateAiJson/);
+  assert.match(controller, /Verified KitchenJobs knowledge/);
+  assert.match(controller, /if the message is unclear, ask one specific clarifying question/);
+  assert.match(controller, /Never request passwords, OTPs, PINs, card or bank credentials/);
+  assert.match(controller, /const assistantAction/);
+  assert.match(controller, /allowedSlugs/);
+  assert.match(controller, /socialAssistantReply/);
+  assert.match(controller, /nice to meet you\|good to meet you\|you too/);
+  assert.match(controller, /filter\(\(\{ score \}\) => score > 0\)/);
+  assert.match(controller, /support_assistant_fallback/);
 });
 
 test("support endpoints are mounted with a dedicated distributed rate limit", async () => {
@@ -28,6 +77,22 @@ test("support endpoints are mounted with a dedicated distributed rate limit", as
   assert.match(app, /requireDistributed: true/);
   assert.match(app, /app\.use\("\/api\/v1\/support", supportTicketRoutes\)/);
   assert.match(app, /app\.use\("\/api\/v1\/admin\/support", supportAdminRoutes\)/);
+});
+
+test("Supreme Admin can hide or show the public chatbot through persisted site settings", async () => {
+  const [model, publicController, adminController, adminRoutes] = await Promise.all([
+    readFile(new URL("../models/SiteSettings.js", import.meta.url), "utf8"),
+    readFile(new URL("../controllers/siteSettingsController.js", import.meta.url), "utf8"),
+    readFile(new URL("../controllers/adminController.js", import.meta.url), "utf8"),
+    readFile(new URL("../routes/adminRoutes.js", import.meta.url), "utf8"),
+  ]);
+  assert.match(model, /chatbotEnabled:\s*\{ type: Boolean, default: true \}/);
+  assert.match(publicController, /chatbotEnabled: settings\?\.features\?\.chatbotEnabled !== false/);
+  assert.match(adminController, /export const updateAdminChatbotVisibility/);
+  assert.match(adminController, /site_chatbot_enabled/);
+  assert.match(adminController, /site_chatbot_disabled/);
+  assert.match(adminRoutes, /router\.use\("\/settings", requireSupremeAdmin\)/);
+  assert.match(adminRoutes, /router\.patch\("\/settings\/chatbot", updateAdminChatbotVisibility\)/);
 });
 
 test("ticket attachments are validated, private and exposed through short-lived authorized links", async () => {
@@ -48,4 +113,23 @@ test("ticket attachments are validated, private and exposed through short-lived 
   assert.match(adminRoutes, /uploadSupportAttachmentFiles, addAdminSupportMessage/);
   assert.match(attachmentUtility, /getR2SignedUrl\(attachment\.key, 60 \* 10/);
   assert.doesNotMatch(attachmentUtility, /isPublic:\s*true/);
+});
+
+test("support replies create customer notifications, emails and ticket-specific unread state", async () => {
+  assert.ok(Notification.schema.path("type").enumValues.includes("support_ticket"));
+  assert.ok(Notification.schema.path("entityType").enumValues.includes("support_ticket"));
+
+  const [customerController, adminController, notificationController, notifier] = await Promise.all([
+    readFile(new URL("../controllers/supportTicketController.js", import.meta.url), "utf8"),
+    readFile(new URL("../controllers/supportAdminController.js", import.meta.url), "utf8"),
+    readFile(new URL("../controllers/notificationController.js", import.meta.url), "utf8"),
+    readFile(new URL("../utils/supportNotifications.js", import.meta.url), "utf8"),
+  ]);
+
+  assert.match(adminController, /notifySupportCustomer/);
+  assert.match(notifier, /createNotification/);
+  assert.match(notifier, /sendEmailSafely/);
+  assert.match(notifier, /dedupe:\s*true/);
+  assert.match(customerController, /type:\s*"support_ticket"[\s\S]*isRead:\s*false/);
+  assert.match(notificationController, /filter\.type = req\.query\.type/);
 });

@@ -49,7 +49,7 @@ const footerGroups = [
       { label: "About Us", labelKey: "aboutUs", href: "/about" },
       { label: "Platform Guide", labelKey: "platformGuide", href: "/success-stories" },
       { label: "Contact Us", labelKey: "contactUs", href: "/contact" },
-      { label: "Support", labelKey: "support", href: "mailto:support@kitchenjobs.in", external: true },
+      { label: "Support", labelKey: "support", href: "/support" },
       { label: "Sales", labelKey: "sales", href: "mailto:sales@kitchenjobs.in", external: true },
     ],
   },

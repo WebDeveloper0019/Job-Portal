@@ -20,15 +20,48 @@ const options = {
   ],
 };
 
-export default function NewSupportTicketForm({ role }) {
+const readAssistantHandoff = (role, initialSubject) => {
+  try {
+    const rawDraft = sessionStorage.getItem("kitchenjobs_support_handoff");
+    if (!rawDraft) return null;
+    const draft = JSON.parse(rawDraft);
+    if (draft?.source !== "kitchenjobs_assistant") {
+      sessionStorage.removeItem("kitchenjobs_support_handoff");
+      return null;
+    }
+    const allowedCategories = new Set((options[role] || options.candidate).map(([value]) => value));
+    sessionStorage.removeItem("kitchenjobs_support_handoff");
+    return {
+      category: allowedCategories.has(draft.category) ? draft.category : "",
+      subject: String(draft.subject || initialSubject).slice(0, 180),
+      description: String(draft.description || "").slice(0, 5000),
+      impact: "normal",
+    };
+  } catch {
+    return null;
+  }
+};
+
+export default function NewSupportTicketForm({ role, initialSubject = "" }) {
   const router = useRouter();
-  const [form, setForm] = useState({ category: "", subject: "", description: "", impact: "normal" });
+  const [form, setForm] = useState({ category: "", subject: initialSubject, description: "", impact: "normal" });
   const [submitting, setSubmitting] = useState(false);
   const [attachments, setAttachments] = useState([]);
   const fileInputRef = useRef(null);
   const [suggestions, setSuggestions] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [assistantHandoff, setAssistantHandoff] = useState(false);
   const update = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const handoff = readAssistantHandoff(role, initialSubject);
+      if (!handoff) return;
+      setForm(handoff);
+      setAssistantHandoff(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [initialSubject, role]);
 
   useEffect(() => {
     const text = `${form.subject} ${form.description}`.trim();
@@ -88,6 +121,7 @@ export default function NewSupportTicketForm({ role }) {
 
   return (
     <form onSubmit={submit} className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      {assistantHandoff ? <div className="mb-6 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900"><strong>Conversation added from KitchenJobs Assistant.</strong><span className="mt-1 block text-xs leading-5 text-blue-700">Review the category, subject and description before sending your private request.</span></div> : null}
       <div className="grid gap-6 sm:grid-cols-2">
         <label className="text-sm font-bold text-slate-800">What do you need help with?
           <select required value={form.category} onChange={update("category")} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400">

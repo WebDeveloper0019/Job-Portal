@@ -4,7 +4,13 @@ export const errorMiddleware = (err, req, res, next) => {
   let message = err.message;
   let fieldErrors = err.fieldErrors;
 
-  if (err?.name === "ValidationError") {
+  if (err?.name === "MulterError") {
+    statusCode = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    code = err.code || "UPLOAD_FAILED";
+    message = err.code === "LIMIT_FILE_SIZE"
+      ? "This file is larger than the allowed upload limit."
+      : "The selected file could not be uploaded. Please choose it again.";
+  } else if (err?.name === "ValidationError") {
     statusCode = 400;
     code = "VALIDATION_FAILED";
     fieldErrors = Object.fromEntries(

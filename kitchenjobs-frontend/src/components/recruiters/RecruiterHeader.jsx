@@ -9,6 +9,7 @@ import {
   ChevronDown,
   CreditCard,
   LayoutDashboard,
+  LifeBuoy,
   LogOut,
   MessageSquare,
   Settings,
@@ -23,6 +24,7 @@ import { useAppDispatch, useAppSelector } from "@/redux/hooks";
 import { logout } from "@/redux/slices/authSlice";
 import { apiFetch, clearClientSession } from "@/lib/apiClient";
 import DashboardNotificationButton from "@/components/common/DashboardNotificationButton";
+import SupportUnreadBadge from "@/components/support/SupportUnreadBadge";
 
 const resourceLinks = [
   { name: "Hiring Guide", href: "/employer-guide" },
@@ -30,6 +32,7 @@ const resourceLinks = [
   { name: "Salary Guide", href: "/employer-guide" },
   { name: "How It Works", href: "/recruiter#how-it-works" },
   { name: "FAQs", href: "/recruiter-faqs" },
+  { name: "Help Centre", href: "/help-center" },
   { name: "Contact Sales", href: "/contact" },
 ];
 
@@ -42,6 +45,7 @@ const profileLinks = [
   { name: "Edit Profile", href: "/recruiter/settings", icon: UserCog },
   { name: "Account Settings", href: "/recruiter/settings", icon: Settings },
   { name: "Billing & Plans", href: "/recruiter/billing", icon: CreditCard },
+  { name: "Help & Support", href: "/support", icon: LifeBuoy },
 ];
 
 const workspaceLinks = [
@@ -68,7 +72,10 @@ export default function RecruiterHeader({ initialUser }) {
   const onboardingIncomplete = isRecruiterLoggedIn && effectiveUser?.onboarding?.completed !== true;
   const planName = String(plan?.name || "Free").trim().toLowerCase();
   const hasPaidPlan = planName !== "" && planName !== "free";
-  const visibleProfileLinks = onboardingIncomplete ? [] : profileLinks.filter((item) => {
+  const visibleProfileLinks = profileLinks.filter((item) => {
+    if (onboardingIncomplete) {
+      return item.href === "/support";
+    }
     if (item.entitlement === "database") {
       return hasPaidPlan || Number(plan?.resumeSearchCredits || 0) > 0 || Number(plan?.candidateUnlocks || 0) > 0;
     }
@@ -182,6 +189,16 @@ export default function RecruiterHeader({ initialUser }) {
           </>
         ) : null}
 
+        <Link
+          href="/support"
+          aria-label="Help and support"
+          title="Help and support"
+          className="relative inline-flex h-11 w-11 items-center justify-center rounded-xl border border-orange-100 bg-white text-slate-600 shadow-sm transition hover:border-orange-200 hover:bg-orange-50 hover:text-[#F97316]"
+        >
+          <LifeBuoy className="h-5 w-5" />
+          <SupportUnreadBadge />
+        </Link>
+
         <div ref={profileRef} className="relative">
           <button
             type="button"
@@ -221,6 +238,7 @@ export default function RecruiterHeader({ initialUser }) {
                     >
                       <Icon size={18} />
                       {itemName}
+                      {item.href === "/support" ? <SupportUnreadBadge className="relative right-auto top-auto ml-auto" /> : null}
                     </Link>
                   );
                   })}
