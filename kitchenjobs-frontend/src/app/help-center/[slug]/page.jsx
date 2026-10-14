@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Clock3, Headphones } from "lucide-react";
 import { serverApiFetch } from "@/lib/serverApi";
 import MarkdownArticle from "@/components/blog/MarkdownArticle";
+import HelpArticleFeedback from "@/components/support/HelpArticleFeedback";
 
 const loadArticle = async (slug) => {
   const response = await serverApiFetch(`/help-articles/${encodeURIComponent(slug)}`);
@@ -42,6 +43,7 @@ export default async function HelpArticlePage({ params }) {
       <div className="mt-9 border-t border-slate-100 pt-8"><MarkdownArticle content={article.content} /></div>
       {article.faqs?.length ? <section className="mt-10 border-t border-slate-100 pt-8"><h2 className="text-2xl font-extrabold">Frequently asked questions</h2><div className="mt-5 space-y-3">{article.faqs.map((faq, index) => <details key={`${faq.question}-${index}`} className="rounded-xl border border-slate-200 p-4"><summary className="cursor-pointer font-bold">{faq.question}</summary><p className="mt-3 text-sm leading-7 text-slate-600">{faq.answer}</p></details>)}</div></section> : null}
       {article.relatedArticles?.length ? <section className="mt-10 border-t border-slate-100 pt-8"><h2 className="text-xl font-extrabold">Related help</h2><div className="mt-4 grid gap-3 sm:grid-cols-2">{article.relatedArticles.map((item) => <Link key={item._id} href={`/help-center/${item.slug}`} className="flex items-center justify-between gap-3 rounded-xl border border-orange-100 p-4 font-bold hover:bg-orange-50">{item.title}<ArrowRight size={15} className="shrink-0 text-orange-500" /></Link>)}</div></section> : null}
+      <HelpArticleFeedback slug={article.slug} />
       <div className="mt-10 rounded-2xl bg-orange-50 p-6"><Headphones className="text-orange-600" /><h2 className="mt-3 font-extrabold">This article did not solve the problem?</h2><p className="mt-1 text-sm text-slate-600">Create a private request and continue directly with the KitchenJobs support team.</p><Link href={`/support/new?subject=${encodeURIComponent(`Help with: ${article.title}`.slice(0, 180))}`} className="mt-4 inline-flex rounded-xl bg-orange-500 px-5 py-3 text-sm font-bold text-white">None of these helped — create a ticket</Link></div>
     </article>
   </main>;

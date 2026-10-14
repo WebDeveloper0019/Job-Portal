@@ -27,7 +27,7 @@ test("support conversation shows progress and clears reply badges when opened", 
   assert.match(conversation, /SUPPORT_NOTIFICATIONS_READ_EVENT/);
 });
 
-test("role-aware AI assistant supports natural conversation and safe support handoff", async () => {
+test("role-aware guided assistant supports safe support handoff without AI claims", async () => {
   const [assistant, template, ticketForm, proxy, englishMessages, hindiMessages] = await Promise.all([
     read("../components/support/KitchenJobsAssistant.jsx"),
     read("../app/template.jsx"),
@@ -46,12 +46,35 @@ test("role-aware AI assistant supports natural conversation and safe support han
   assert.match(assistant, /window\.SpeechRecognition \|\| window\.webkitSpeechRecognition/);
   assert.match(assistant, /<textarea/);
   assert.match(assistant, /kitchenjobs_support_handoff/);
-  assert.match(assistant, /t\("assistantAiSubtitle"\)/);
-  assert.match(assistant, /t\("assistantAiDisclaimer"\)/);
+  assert.match(assistant, /source: "kitchenjobs_assistant"/);
+  assert.match(ticketForm, /draft\?\.source !== "kitchenjobs_assistant"/);
+  assert.match(assistant, /t\("guidedAssistantSubtitle"\)/);
+  assert.match(assistant, /t\("guidedAssistantDisclaimer"\)/);
   assert.match(proxy, /PROXY_AI_TIMEOUT_MS/);
   assert.match(proxy, /help-articles\/assistant/);
-  assert.match(englishMessages, /AI help grounded in KitchenJobs information/);
-  assert.match(hindiMessages, /KitchenJobs की जानकारी पर आधारित AI सहायता/);
+  assert.match(englishMessages, /Guided help from verified KitchenJobs information/);
+  assert.match(hindiMessages, /सत्यापित KitchenJobs जानकारी से निर्देशित सहायता/);
   assert.match(ticketForm, /Conversation added from KitchenJobs Assistant/);
   assert.match(ticketForm, /readAssistantHandoff/);
+});
+
+test("support operations expose filters, assignment, SLA and measurable feedback", async () => {
+  const [inbox, adminTicket, customerTicket, article, feedback] = await Promise.all([
+    read("../app/kj-ops-console/support/tickets/page.jsx"),
+    read("../app/kj-ops-console/support/tickets/[ticketId]/page.jsx"),
+    read("../components/support/SupportTicketConversation.jsx"),
+    read("../app/help-center/[slug]/page.jsx"),
+    read("../components/support/HelpArticleFeedback.jsx"),
+  ]);
+  assert.match(inbox, /All priorities/);
+  assert.match(inbox, /All departments/);
+  assert.match(inbox, /Assigned to me/);
+  assert.match(inbox, /Previous/);
+  assert.match(inbox, /First response/);
+  assert.match(adminTicket, /supportAgentId/);
+  assert.match(adminTicket, /Service deadlines/);
+  assert.match(customerTicket, /How was your support experience/);
+  assert.match(customerTicket, /\/rating/);
+  assert.match(article, /HelpArticleFeedback/);
+  assert.match(feedback, /\/helpful/);
 });

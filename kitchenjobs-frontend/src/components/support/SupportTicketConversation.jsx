@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Send,
+  Star,
   Tag,
   UserRound,
   XCircle,
@@ -136,6 +137,7 @@ export default function SupportTicketConversation({ ticketId, user }) {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [changingStatus, setChangingStatus] = useState(false);
+  const [rating, setRating] = useState(0);
   const [error, setError] = useState("");
   const [lastCheckedAt, setLastCheckedAt] = useState(null);
   const replyRef = useRef(null);
@@ -218,6 +220,20 @@ export default function SupportTicketConversation({ ticketId, user }) {
     }
   };
 
+  const submitRating = async (value) => {
+    setRating(value);
+    try {
+      const response = await apiFetch(`/support/tickets/${ticketId}/rating`, { method: "POST", body: JSON.stringify({ rating: value }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to save your rating.");
+      setTicket(result.data.ticket);
+      toast.success(result.message);
+    } catch (ratingError) {
+      setRating(0);
+      toast.error(ratingError.message);
+    }
+  };
+
   if (loading) return <div className="flex justify-center rounded-[2rem] bg-white p-16"><LoaderCircle className="animate-spin text-orange-500" /></div>;
   if (error) return <div className="rounded-2xl border border-red-100 bg-red-50 p-5 text-sm text-red-700">{error}</div>;
 
@@ -282,6 +298,8 @@ export default function SupportTicketConversation({ ticketId, user }) {
           </div>
 
           <TicketStatusTimeline ticket={ticket} />
+
+          {canReopen ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-5"><h3 className="font-extrabold text-slate-900">How was your support experience?</h3><p className="mt-1 text-xs text-slate-600">Your rating helps KitchenJobs improve response quality.</p><div className="mt-3 flex gap-2">{[1, 2, 3, 4, 5].map((value) => { const selected = value <= (ticket.satisfaction?.rating || rating); return <button key={value} type="button" onClick={() => submitRating(value)} aria-label={`Rate ${value} out of 5`} className={`rounded-lg border p-2 ${selected ? "border-amber-300 bg-amber-100 text-amber-600" : "border-slate-200 bg-white text-slate-400"}`}><Star size={19} fill={selected ? "currentColor" : "none"} /></button>; })}</div>{ticket.satisfaction?.rating ? <p className="mt-2 text-xs font-bold text-emerald-700">Thank you — you rated this support request {ticket.satisfaction.rating}/5.</p> : null}</div> : null}
 
           <div className="space-y-4">
             {messages.map((item) => <ConversationEntry key={item._id || `${item.createdAt}-${item.body}`} item={item} customerName={user?.name} />)}

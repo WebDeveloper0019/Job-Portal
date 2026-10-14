@@ -50,6 +50,13 @@ const supportTicketSchema = new mongoose.Schema(
       label: { type: String, trim: true, maxlength: 180 },
     },
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    responseDueAt: { type: Date, index: true },
+    resolutionDueAt: { type: Date, index: true },
+    satisfaction: {
+      rating: { type: Number, min: 1, max: 5 },
+      comment: { type: String, trim: true, maxlength: 500 },
+      submittedAt: Date,
+    },
     messages: { type: [supportMessageSchema], default: [] },
     firstRespondedAt: Date,
     resolvedAt: Date,
@@ -62,6 +69,7 @@ const supportTicketSchema = new mongoose.Schema(
 
 supportTicketSchema.index({ user: 1, updatedAt: -1 });
 supportTicketSchema.index({ status: 1, priority: -1, updatedAt: -1 });
+supportTicketSchema.index({ assignedTo: 1, status: 1, updatedAt: -1 });
 supportTicketSchema.index({ ticketNumber: "text", subject: "text", description: "text" });
 
 export default mongoose.model("SupportTicket", supportTicketSchema);

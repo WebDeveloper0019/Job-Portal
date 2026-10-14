@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import HelpArticle from "../models/HelpArticle.js";
 import SupportTicket from "../models/SupportTicket.js";
 import Notification from "../models/Notification.js";
-import { detectAssistantIntent, fallbackAssistantReply, socialAssistantReply } from "../controllers/helpArticleController.js";
+import { detectAssistantIntent, guidedAssistantReply, socialAssistantReply } from "../controllers/helpArticleController.js";
 
 test("support chatbot treats greetings as conversation instead of unrelated article searches", () => {
   const greeting = socialAssistantReply({ message: "hello buddy", language: "en", role: "candidate" });
@@ -16,12 +16,12 @@ test("support chatbot treats greetings as conversation instead of unrelated arti
   assert.equal(socialAssistantReply({ message: "My payment is pending", language: "en", role: "candidate" }), null);
 });
 
-test("support chatbot fallback recognizes core intents without recommending unrelated articles", () => {
+test("guided support recognizes core intents without recommending unrelated articles", () => {
   assert.equal(detectAssistantIntent({ message: "let me hep me to find a job", role: "candidate" }), "job_search");
   assert.equal(detectAssistantIntent({ message: "payment deducted but plan not active", role: "candidate" }), "payment");
   assert.equal(detectAssistantIntent({ message: "fake recruiter asks for OTP", role: "candidate" }), "safety");
 
-  const fallback = fallbackAssistantReply({
+  const fallback = guidedAssistantReply({
     intent: "job_search",
     language: "en",
     role: "candidate",
@@ -53,22 +53,20 @@ test("public help APIs expose only published articles and admin support uses mod
   assert.match(adminRoutes, /requireAdminEditor/);
 });
 
-test("support chatbot grounds contextual replies in published articles and exposes only approved actions", async () => {
+test("support chatbot uses local guided replies and exposes only approved actions", async () => {
   const [controller, routes] = await Promise.all([
     readFile(new URL("../controllers/helpArticleController.js", import.meta.url), "utf8"),
     readFile(new URL("../routes/helpArticleRoutes.js", import.meta.url), "utf8"),
   ]);
   assert.match(routes, /router\.post\("\/assistant", answerSupportAssistant\)/);
-  assert.match(controller, /generateCandidateAiJson/);
-  assert.match(controller, /Verified KitchenJobs knowledge/);
-  assert.match(controller, /if the message is unclear, ask one specific clarifying question/);
-  assert.match(controller, /Never request passwords, OTPs, PINs, card or bank credentials/);
+  assert.doesNotMatch(controller, /generateCandidateAiJson/);
+  assert.doesNotMatch(controller, /candidateAiProvider/);
+  assert.match(controller, /guidedAssistantReply/);
   assert.match(controller, /const assistantAction/);
   assert.match(controller, /allowedSlugs/);
   assert.match(controller, /socialAssistantReply/);
   assert.match(controller, /nice to meet you\|good to meet you\|you too/);
   assert.match(controller, /filter\(\(\{ score \}\) => score > 0\)/);
-  assert.match(controller, /support_assistant_fallback/);
 });
 
 test("support endpoints are mounted with a dedicated distributed rate limit", async () => {
@@ -132,4 +130,28 @@ test("support replies create customer notifications, emails and ticket-specific 
   assert.match(notifier, /dedupe:\s*true/);
   assert.match(customerController, /type:\s*"support_ticket"[\s\S]*isRead:\s*false/);
   assert.match(notificationController, /filter\.type = req\.query\.type/);
+});
+
+test("support operations include SLAs, deterministic priority, team alerts, assignment and customer feedback", async () => {
+  const [adminController, customerController, adminRoutes, customerRoutes, sla, teamNotifier, feedbackModel] = await Promise.all([
+    readFile(new URL("../controllers/supportAdminController.js", import.meta.url), "utf8"),
+    readFile(new URL("../controllers/supportTicketController.js", import.meta.url), "utf8"),
+    readFile(new URL("../routes/supportAdminRoutes.js", import.meta.url), "utf8"),
+    readFile(new URL("../routes/supportTicketRoutes.js", import.meta.url), "utf8"),
+    readFile(new URL("../utils/supportSla.js", import.meta.url), "utf8"),
+    readFile(new URL("../utils/supportTeamNotifications.js", import.meta.url), "utf8"),
+    readFile(new URL("../models/HelpArticleFeedback.js", import.meta.url), "utf8"),
+  ]);
+  assert.ok(SupportTicket.schema.path("responseDueAt"));
+  assert.ok(SupportTicket.schema.path("resolutionDueAt"));
+  assert.ok(SupportTicket.schema.path("satisfaction.rating"));
+  assert.match(sla, /urgent:[\s\S]*response: 1[\s\S]*resolution: 8/);
+  assert.match(adminController, /supportPriorityRankExpression/);
+  assert.match(adminController, /supportAgentId/);
+  assert.match(adminController, /recordAdminAuditEvent/);
+  assert.match(adminRoutes, /router\.get\("\/agents", getAdminSupportAgents\)/);
+  assert.match(customerController, /notifySupportTeam/);
+  assert.match(teamNotifier, /modules: "support"/);
+  assert.match(customerRoutes, /router\.post\("\/tickets\/:ticketId\/rating", rateMySupportTicket\)/);
+  assert.match(feedbackModel, /article: 1, fingerprint: 1.*unique: true/);
 });

@@ -5,6 +5,8 @@ import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { storeSupportAttachments, withSupportAttachmentUrls } from "../utils/supportAttachments.js";
 import { notifySupportCustomer } from "../utils/supportNotifications.js";
+import { notifySupportTeam } from "../utils/supportTeamNotifications.js";
+import { supportSlaFor } from "../utils/supportSla.js";
 
 const categories = new Set(["account", "job_search", "application", "recruiting", "billing", "technical", "safety", "other"]);
 const clean = (value, max) => String(value || "").trim().slice(0, max);
@@ -35,6 +37,7 @@ export const createSupportTicket = asyncHandler(async (req, res) => {
   }
   const impact = ["low", "normal", "high"].includes(req.body.impact) ? req.body.impact : "normal";
   const now = new Date();
+  const priority = impact === "high" ? "high" : "normal";
   const ticket = new SupportTicket({
     ticketNumber: makeTicketNumber(),
     user: req.user._id,
@@ -43,7 +46,8 @@ export const createSupportTicket = asyncHandler(async (req, res) => {
     subject,
     description,
     impact,
-    priority: impact === "high" ? "high" : "normal",
+    priority,
+    ...supportSlaFor(priority, now),
     relatedRecord: req.body.relatedRecord,
     lastCustomerMessageAt: now,
     messages: [],
@@ -52,6 +56,7 @@ export const createSupportTicket = asyncHandler(async (req, res) => {
   ticket.messages.push({ body: description, author: req.user._id, authorRole: "customer", attachments, createdAt: now, updatedAt: now });
   await ticket.save();
   await notifySupportCustomer({ ticket, user: req.user, kind: "created", marker: ticket._id });
+  await notifySupportTeam({ ticket, user: req.user, kind: "created" });
   res.status(201).json({ success: true, message: `Support request ${ticket.ticketNumber} created.`, data: { ticket: await customerTicket(ticket) } });
 });
 
@@ -86,6 +91,7 @@ export const replyToMySupportTicket = asyncHandler(async (req, res) => {
   ticket.status = "waiting_on_support";
   ticket.lastCustomerMessageAt = new Date();
   await ticket.save();
+  await notifySupportTeam({ ticket, user: req.user, kind: "reply" });
   res.status(201).json({ success: true, message: "Your reply was sent.", data: { ticket: await customerTicket(ticket) } });
 });
 
@@ -105,5 +111,24 @@ export const reopenMySupportTicket = asyncHandler(async (req, res) => {
   ticket.closedAt = undefined;
   ticket.lastCustomerMessageAt = new Date();
   await ticket.save();
+  await notifySupportTeam({ ticket, user: req.user, kind: "reopened" });
   res.json({ success: true, message: "Support request reopened.", data: { ticket: await customerTicket(ticket) } });
+});
+
+export const rateMySupportTicket = asyncHandler(async (req, res) => {
+  const ticket = await ownedTicket(req.params.ticketId, req.user._id);
+  if (!["resolved", "closed"].includes(ticket.status)) {
+    throw new ApiError(409, "You can rate support after the request is resolved.", { code: "SUPPORT_RATING_NOT_READY" });
+  }
+  const rating = Number(req.body.rating);
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    throw new ApiError(400, "Choose a rating from 1 to 5.", { code: "SUPPORT_RATING_INVALID" });
+  }
+  ticket.satisfaction = {
+    rating,
+    comment: clean(req.body.comment, 500),
+    submittedAt: new Date(),
+  };
+  await ticket.save();
+  res.json({ success: true, message: "Thank you for rating KitchenJobs Support.", data: { ticket: await customerTicket(ticket) } });
 });

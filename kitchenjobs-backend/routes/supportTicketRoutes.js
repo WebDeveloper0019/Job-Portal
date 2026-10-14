@@ -1,6 +1,6 @@
 import express from "express";
 import { allowRoles, protect } from "../middlewares/auth.middleware.js";
-import { closeMySupportTicket, createSupportTicket, getMySupportTicket, getMySupportTickets, reopenMySupportTicket, replyToMySupportTicket } from "../controllers/supportTicketController.js";
+import { closeMySupportTicket, createSupportTicket, getMySupportTicket, getMySupportTickets, rateMySupportTicket, reopenMySupportTicket, replyToMySupportTicket } from "../controllers/supportTicketController.js";
 import { uploadSupportAttachmentFiles } from "../middlewares/uploadMiddleware.js";
 
 const router = express.Router();
@@ -11,4 +11,5 @@ router.get("/tickets/:ticketId", getMySupportTicket);
 router.post("/tickets/:ticketId/replies", uploadSupportAttachmentFiles, replyToMySupportTicket);
 router.patch("/tickets/:ticketId/close", closeMySupportTicket);
 router.patch("/tickets/:ticketId/reopen", reopenMySupportTicket);
+router.post("/tickets/:ticketId/rating", rateMySupportTicket);
 export default router;
