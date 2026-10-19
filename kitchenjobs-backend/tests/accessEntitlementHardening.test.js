@@ -105,6 +105,11 @@ test("application quota and unlock consumption are transactionally serialized", 
 
   assert.match(applicationController, /session\.withTransaction/);
   assert.match(applicationController, /"applicationQuota\.count": \{ \$lt: applicationLimit \}/);
+  assert.match(
+    applicationController,
+    /updatePipeline: true/,
+    "Mongoose aggregation-pipeline updates must explicitly enable updatePipeline"
+  );
   assert.match(applicationController, /Application\.create\(\[applicationPayload\], \{ session \}\)/);
   assert.match(candidateModel, /applicationQuota:/);
 
