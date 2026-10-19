@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
 import AuthBrandLogo from "@/components/auth/AuthBrandLogo";
 import { useLanguage } from "@/i18n/useLanguage";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const strongPassword = /^(?=.{8,72}$)(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/;
 
@@ -24,21 +25,27 @@ export default function CreatePasswordForm() {
   });
   const [showPasswords, setShowPasswords] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef(null);
 
   const updateField = (field, value) => {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
     setError("");
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (!strongPassword.test(form.newPassword)) {
-      setError(t("passwordRules"));
-      return;
-    }
-    if (form.newPassword !== form.confirmPassword) {
-      setError(t("passwordsDoNotMatch"));
+    const validationErrors = {};
+    if (!form.email.trim()) validationErrors.email = "Enter your registered email address.";
+    if (!form.temporaryPassword) validationErrors.temporaryPassword = "Enter the temporary password you received.";
+    if (!strongPassword.test(form.newPassword)) validationErrors.newPassword = t("passwordRules");
+    if (!form.confirmPassword) validationErrors.confirmPassword = "Confirm your new password.";
+    else if (form.newPassword !== form.confirmPassword) validationErrors.confirmPassword = t("passwordsDoNotMatch");
+    if (Object.keys(validationErrors).length) {
+      setFieldErrors(validationErrors);
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
@@ -56,12 +63,15 @@ export default function CreatePasswordForm() {
       await readApiJson(response, t("createPasswordFailure"));
       router.replace("/login?passwordCreated=1");
     } catch (requestError) {
+      const serverFieldErrors = requestError.fieldErrors || {};
+      setFieldErrors(serverFieldErrors);
       setError(
         getFriendlyErrorMessage(
           requestError,
           t("temporaryPasswordInvalid")
         )
       );
+      if (Object.keys(serverFieldErrors).length) focusFirstInvalidField(formRef.current);
       setSubmitting(false);
     }
   };
@@ -79,8 +89,8 @@ export default function CreatePasswordForm() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block text-sm font-medium text-gray-700">
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-4">
+          <label data-validation-field data-validation-error={fieldErrors.email ? "true" : undefined} className="block text-sm font-medium text-gray-700">
             {t("googleAccountEmail")}
             <input
               type="email"
@@ -88,11 +98,13 @@ export default function CreatePasswordForm() {
               required
               value={form.email}
               onChange={(event) => updateField("email", event.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.email)}
+              className={`${inputClass} ${fieldErrors.email ? "border-red-400 bg-red-50/40" : ""}`}
               placeholder={t("registeredEmailPlaceholder")}
             />
+            {fieldErrors.email ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.email}</span> : null}
           </label>
-          <label className="block text-sm font-medium text-gray-700">
+          <label data-validation-field data-validation-error={fieldErrors.temporaryPassword ? "true" : undefined} className="block text-sm font-medium text-gray-700">
             {t("temporaryPassword")}
             <input
               type={showPasswords ? "text" : "password"}
@@ -101,11 +113,13 @@ export default function CreatePasswordForm() {
               maxLength={72}
               value={form.temporaryPassword}
               onChange={(event) => updateField("temporaryPassword", event.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.temporaryPassword)}
+              className={`${inputClass} ${fieldErrors.temporaryPassword ? "border-red-400 bg-red-50/40" : ""}`}
               placeholder={t("temporaryPasswordPlaceholder")}
             />
+            {fieldErrors.temporaryPassword ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.temporaryPassword}</span> : null}
           </label>
-          <label className="block text-sm font-medium text-gray-700">
+          <label data-validation-field data-validation-error={fieldErrors.newPassword ? "true" : undefined} className="block text-sm font-medium text-gray-700">
             {t("newPassword")}
             <input
               type={showPasswords ? "text" : "password"}
@@ -115,10 +129,12 @@ export default function CreatePasswordForm() {
               maxLength={72}
               value={form.newPassword}
               onChange={(event) => updateField("newPassword", event.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.newPassword)}
+              className={`${inputClass} ${fieldErrors.newPassword ? "border-red-400 bg-red-50/40" : ""}`}
             />
+            {fieldErrors.newPassword ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.newPassword}</span> : null}
           </label>
-          <label className="block text-sm font-medium text-gray-700">
+          <label data-validation-field data-validation-error={fieldErrors.confirmPassword ? "true" : undefined} className="block text-sm font-medium text-gray-700">
             {t("confirmNewPassword")}
             <input
               type={showPasswords ? "text" : "password"}
@@ -128,8 +144,10 @@ export default function CreatePasswordForm() {
               maxLength={72}
               value={form.confirmPassword}
               onChange={(event) => updateField("confirmPassword", event.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              className={`${inputClass} ${fieldErrors.confirmPassword ? "border-red-400 bg-red-50/40" : ""}`}
             />
+            {fieldErrors.confirmPassword ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.confirmPassword}</span> : null}
           </label>
 
           <button

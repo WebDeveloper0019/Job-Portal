@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, BriefcaseBusiness, CheckCircle2, Clock3, FileText, Loader2, MapPin, Plus, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
@@ -9,6 +9,7 @@ import { readApiJson } from "@/lib/apiErrors";
 import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox";
 import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
 import RecruiterDatePicker from "@/components/recruiters/RecruiterDatePicker";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const customQuestionLimits = { free: 0, starter: 3, growth: 5, professional: 8, enterprise: 15 };
 const getCustomQuestionLimit = (planName) =>
@@ -204,7 +205,7 @@ function buildPayload(form) {
 
 function Field({ label, children, error, hint }) {
   return (
-    <label className="block">
+    <label data-validation-field data-validation-error={error ? "true" : undefined} className={`block ${error ? "rounded-2xl ring-2 ring-red-300" : ""}`}>
       <span className="mb-2 block text-sm font-semibold text-slate-800">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
@@ -270,6 +271,7 @@ export default function EditRecruiterJobPage() {
   const [submitMode, setSubmitMode] = useState("save");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -389,13 +391,16 @@ export default function EditRecruiterJobPage() {
       const description = form.description.trim();
       if (description.length < 40) {
         setFieldErrors({ description: "Add a clear description of at least 40 characters." });
+        focusFirstInvalidField(formRef.current);
         return;
       }
       if (description === String(job?.description || "").trim()) {
         setFieldErrors({ description: "Change the description before saving." });
+        focusFirstInvalidField(formRef.current);
         return;
       }
     } else if (!validate({ publish: shouldPublish })) {
+      focusFirstInvalidField(formRef.current);
       return;
     }
 
@@ -412,9 +417,11 @@ export default function EditRecruiterJobPage() {
       await readApiJson(response, "Unable to update this job post.");
       router.push(`/recruiter/dashboard/${jobId}`);
     } catch (requestError) {
-      setFieldErrors(requestError.fieldErrors || {});
+      const serverFieldErrors = requestError.fieldErrors || {};
+      setFieldErrors(serverFieldErrors);
       setError(requestError.message || "Unable to update this job post.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (Object.keys(serverFieldErrors).length) focusFirstInvalidField(formRef.current);
+      else window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSaving(false);
     }
@@ -463,7 +470,7 @@ export default function EditRecruiterJobPage() {
           </div>
         ) : null}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-6">
           <Card
             title="One-time description correction"
             description={descriptionEditUsed ? "The one-time edit has already been used." : "This is the only field that can be changed after activation."}
@@ -521,7 +528,7 @@ export default function EditRecruiterJobPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-6">
         <Card title="Role basics" description="Update the main job information." icon={BriefcaseBusiness}>
           <div className="grid gap-4 md:grid-cols-2">
             <Field label="Job title" error={fieldErrors.title}>

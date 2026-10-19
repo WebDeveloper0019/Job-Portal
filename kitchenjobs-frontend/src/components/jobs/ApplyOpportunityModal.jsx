@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Upload, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { getFriendlyErrorMessage, readApiJson } from "@/lib/apiErrors";
@@ -67,6 +67,8 @@ export default function ApplyOpportunityModal({
   const [answers, setAnswers] = useState({});
   const [resumeState, setResumeState] = useState(initialResumeState);
   const [error, setError] = useState("");
+  const [questionErrors, setQuestionErrors] = useState({});
+  const questionRefs = useRef(new Map());
 
   useEffect(() => {
     if (!open) return;
@@ -76,6 +78,7 @@ export default function ApplyOpportunityModal({
     Promise.resolve().then(() => {
       if (!active) return;
       setError("");
+      setQuestionErrors({});
       setAnswers(
         Object.fromEntries(
           questions.map((question) => [question.id, getEmptyAnswer(question)])
@@ -110,6 +113,12 @@ export default function ApplyOpportunityModal({
 
   const updateAnswer = (question, value) => {
     setAnswers((current) => ({ ...current, [question.id]: value }));
+    setQuestionErrors((current) => {
+      if (!current[question.id]) return current;
+      const next = { ...current };
+      delete next[question.id];
+      return next;
+    });
   };
 
   const toggleMultiAnswer = (question, option) => {
@@ -164,31 +173,42 @@ export default function ApplyOpportunityModal({
   const submit = async () => {
     setError("");
 
-    const missingQuestion = questions.find((question) => {
-      if (!question.required) return false;
+    const nextQuestionErrors = {};
+    questions.forEach((question) => {
       const value = answers[question.id];
-      return Array.isArray(value) ? value.length === 0 : !String(value || "").trim();
+      const isEmpty = Array.isArray(value)
+        ? value.length === 0
+        : !String(value || "").trim();
+
+      if (question.required && isEmpty) {
+        nextQuestionErrors[question.id] = t("pleaseAnswerQuestion", {
+          question: translateScreeningQuestion(question, language),
+        });
+        return;
+      }
+
+      if (isExpectedSalaryQuestion(question)) {
+        const salaryError = validateExpectedSalary(value);
+        if (salaryError) nextQuestionErrors[question.id] = salaryError;
+      }
     });
 
-    if (missingQuestion) {
-      setError(
-        t("pleaseAnswerQuestion", {
-          question: translateScreeningQuestion(missingQuestion, language),
-        })
-      );
-      return;
-    }
-
-    const invalidSalaryQuestion = questions.find((question) =>
-      isExpectedSalaryQuestion(question)
-        ? validateExpectedSalary(answers[question.id])
-        : ""
+    const firstInvalidQuestion = questions.find(
+      (question) => nextQuestionErrors[question.id]
     );
-
-    if (invalidSalaryQuestion) {
-      setError(validateExpectedSalary(answers[invalidSalaryQuestion.id]));
+    if (firstInvalidQuestion) {
+      setQuestionErrors(nextQuestionErrors);
+      window.requestAnimationFrame(() => {
+        const field = questionRefs.current.get(firstInvalidQuestion.id);
+        field?.scrollIntoView({ behavior: "smooth", block: "center" });
+        field?.querySelector("input, textarea, button")?.focus({
+          preventScroll: true,
+        });
+      });
       return;
     }
+
+    setQuestionErrors({});
 
     const success = await onSubmit({
       answers: questions.map((question) => ({
@@ -277,16 +297,24 @@ export default function ApplyOpportunityModal({
             </h3>
             <div className="mt-4 space-y-4">
               {questions.map((question, index) => (
-                <QuestionField
+                <div
                   key={question.id}
-                  index={index}
-                  question={question}
-                  value={answers[question.id]}
-                  onChange={(value) => updateAnswer(question, value)}
-                  onToggle={(option) => toggleMultiAnswer(question, option)}
-                  t={t}
-                  language={language}
-                />
+                  ref={(node) => {
+                    if (node) questionRefs.current.set(question.id, node);
+                    else questionRefs.current.delete(question.id);
+                  }}
+                >
+                  <QuestionField
+                    index={index}
+                    question={question}
+                    value={answers[question.id]}
+                    error={questionErrors[question.id]}
+                    onChange={(value) => updateAnswer(question, value)}
+                    onToggle={(option) => toggleMultiAnswer(question, option)}
+                    t={t}
+                    language={language}
+                  />
+                </div>
               ))}
             </div>
           </section>
@@ -307,9 +335,15 @@ export default function ApplyOpportunityModal({
   );
 }
 
-function QuestionField({ index, question, value, onChange, onToggle, t, language }) {
+function QuestionField({ index, question, value, error, onChange, onToggle, t, language }) {
+  const errorId = `screening-question-${index}-error`;
+
   return (
-    <div className="rounded-2xl border border-gray-100 bg-white p-4">
+    <div
+      className={`rounded-2xl border bg-white p-4 ${
+        error ? "border-red-300 bg-red-50/30" : "border-gray-100"
+      }`}
+    >
       <label className="text-sm font-bold text-[#1F2937]">
         {index + 1}. {translateScreeningQuestion(question, language)}
         {question.required && <span className="text-[#F97316]"> *</span>}
@@ -320,10 +354,12 @@ function QuestionField({ index, question, value, onChange, onToggle, t, language
           value={value || ""}
           onChange={(event) => onChange(event.target.value)}
           rows={4}
-          className="mt-3 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 py-3 text-sm outline-none focus:border-[#F97316]"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
+          className={`mt-3 w-full rounded-xl border bg-[#FFFCFA] px-4 py-3 text-sm outline-none ${error ? "border-red-400 focus:border-red-500" : "border-orange-100 focus:border-[#F97316]"}`}
         />
       ) : question.type === "single_select" || question.type === "yes_no" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-describedby={error ? errorId : undefined}>
           {(question.type === "yes_no" ? ["Yes", "No"] : question.options || []).map((option, optionIndex) => (
             <button
               key={option}
@@ -344,7 +380,7 @@ function QuestionField({ index, question, value, onChange, onToggle, t, language
           ))}
         </div>
       ) : question.type === "multi_select" ? (
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-describedby={error ? errorId : undefined}>
           {(question.options || []).map((option, optionIndex) => (
             <button
               key={option}
@@ -380,6 +416,8 @@ function QuestionField({ index, question, value, onChange, onToggle, t, language
               : undefined
           }
           value={value || ""}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           onChange={(event) =>
             onChange(
               isExpectedSalaryQuestion(question)
@@ -387,11 +425,16 @@ function QuestionField({ index, question, value, onChange, onToggle, t, language
                 : event.target.value
             )
           }
-          className="mt-3 h-12 w-full rounded-xl border border-orange-100 bg-[#FFFCFA] px-4 text-sm outline-none focus:border-[#F97316]"
+          className={`mt-3 h-12 w-full rounded-xl border bg-[#FFFCFA] px-4 text-sm outline-none ${error ? "border-red-400 focus:border-red-500" : "border-orange-100 focus:border-[#F97316]"}`}
         />
       )}
       {isExpectedSalaryQuestion(question) ? (
         <p className="mt-2 text-xs font-semibold text-gray-500">{t("monthlyAmountOnly")}</p>
+      ) : null}
+      {error ? (
+        <p id={errorId} className="mt-2 text-sm font-semibold text-red-600" role="alert">
+          {error}
+        </p>
       ) : null}
     </div>
   );

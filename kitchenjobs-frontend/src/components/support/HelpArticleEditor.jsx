@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-img-element -- admin previews display validated public R2 image URLs */
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, ImagePlus, LoaderCircle, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import RichBlogEditor from "@/components/admin/RichBlogEditor";
 import MarkdownArticle from "@/components/blog/MarkdownArticle";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const categories = ["getting_started", "account", "jobs", "applications", "recruiting", "billing", "safety"];
 const emptyForm = {
@@ -31,6 +32,8 @@ export default function HelpArticleEditor({ articleId = "" }) {
   const [slugTouched, setSlugTouched] = useState(Boolean(articleId));
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -62,9 +65,12 @@ export default function HelpArticleEditor({ articleId = "" }) {
     return () => { active = false; window.clearTimeout(timer); };
   }, [articleId]);
 
-  const update = (field, value) => setForm((current) => field === "title" && !slugTouched
-    ? { ...current, title: value, slug: slugify(value) }
-    : { ...current, [field]: value });
+  const update = (field, value) => {
+    setForm((current) => field === "title" && !slugTouched
+      ? { ...current, title: value, slug: slugify(value) }
+      : { ...current, [field]: value });
+    setFieldErrors((current) => ({ ...current, [field]: undefined }));
+  };
   const updateFaq = (index, field, value) => update("faqs", form.faqs.map((item, itemIndex) => itemIndex === index ? { ...item, [field]: value } : item));
   const toggleRelated = (id) => update("relatedArticles", form.relatedArticles.includes(id) ? form.relatedArticles.filter((item) => item !== id) : [...form.relatedArticles, id]);
   const uploadImage = async (file) => {
@@ -85,28 +91,43 @@ export default function HelpArticleEditor({ articleId = "" }) {
 
   const submit = async (event) => {
     event.preventDefault(); setError("");
-    if (!payload.title || !payload.slug || !payload.summary || !payload.content) { setError("Title, slug, summary and article content are required."); return; }
+    const validationErrors = {};
+    if (!payload.title) validationErrors.title = "Enter the article title.";
+    if (!payload.slug) validationErrors.slug = "Enter a URL slug.";
+    if (!payload.summary) validationErrors.summary = "Add a short search-result summary.";
+    if (!payload.content) validationErrors.content = "Write the article content.";
+    if (Object.keys(validationErrors).length) {
+      setFieldErrors(validationErrors);
+      focusFirstInvalidField(formRef.current);
+      return;
+    }
     setSaving(true);
     try {
       const response = await apiFetch(articleId ? `/admin/support/articles/${articleId}` : "/admin/support/articles", { method: articleId ? "PATCH" : "POST", body: JSON.stringify(payload) });
       const result = await readApiJson(response, "Unable to save the help article.");
       toast.success(result.message || "Help article saved.");
       router.push("/kj-ops-console/support/articles");
-    } catch (saveError) { setError(saveError.message); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    } catch (saveError) {
+      const serverFieldErrors = saveError.fieldErrors || {};
+      setFieldErrors(serverFieldErrors);
+      setError(saveError.message);
+      if (Object.keys(serverFieldErrors).length) focusFirstInvalidField(formRef.current);
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     finally { setSaving(false); }
   };
 
   if (loading) return <div className="flex justify-center p-20"><LoaderCircle className="animate-spin text-orange-500" /></div>;
-  return <form onSubmit={submit} className="min-w-0 space-y-6">
+  return <form ref={formRef} noValidate onSubmit={submit} className="min-w-0 space-y-6">
     <header className="rounded-2xl border border-orange-100 bg-white p-6 shadow-sm"><Link href="/kj-ops-console/support/articles" className="inline-flex items-center gap-2 text-sm font-bold text-gray-500 hover:text-orange-600"><ArrowLeft size={16} /> Article library</Link><div className="mt-5 flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-black uppercase tracking-[.18em] text-orange-600">Support content</p><h1 className="mt-1 text-2xl font-black">{articleId ? "Edit help article" : "Create help article"}</h1><p className="mt-2 text-sm text-gray-500">Write a direct answer that helps users solve the problem before opening a ticket.</p></div><button type="button" onClick={() => setPreview((value) => !value)} className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm font-black text-orange-700"><Eye size={17} /> {preview ? "Hide preview" : "Preview article"}</button></div></header>
     {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
     {preview ? <ArticlePreview form={form} /> : null}
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <section className="space-y-5 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-        <label className="block text-sm font-bold">Title<input value={form.title} maxLength={180} onChange={(event) => update("title", event.target.value)} className="mt-2 w-full rounded-xl border px-4 py-3 text-lg font-black outline-none focus:border-orange-400" /></label>
-        <label className="block text-sm font-bold">URL slug<input value={form.slug} onChange={(event) => { setSlugTouched(true); update("slug", slugify(event.target.value)); }} className="mt-2 w-full rounded-xl border px-4 py-3 font-normal outline-none focus:border-orange-400" /></label>
-        <label className="block text-sm font-bold">Search-result summary <span className="float-right text-xs font-medium text-gray-400">{form.summary.length}/320</span><textarea value={form.summary} maxLength={320} rows={3} onChange={(event) => update("summary", event.target.value)} className="mt-2 w-full rounded-xl border px-4 py-3 font-normal leading-6 outline-none focus:border-orange-400" /></label>
-        <div><p className="mb-2 text-sm font-bold">Article content</p><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} onUploadImage={uploadImage} /></div>
+        <label data-validation-field data-validation-error={fieldErrors.title ? "true" : undefined} className="block text-sm font-bold">Title<input aria-invalid={Boolean(fieldErrors.title)} value={form.title} maxLength={180} onChange={(event) => update("title", event.target.value)} className={`mt-2 w-full rounded-xl border px-4 py-3 text-lg font-black outline-none focus:border-orange-400 ${fieldErrors.title ? "border-red-400 bg-red-50/40" : ""}`} />{fieldErrors.title ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.title}</span> : null}</label>
+        <label data-validation-field data-validation-error={fieldErrors.slug ? "true" : undefined} className="block text-sm font-bold">URL slug<input aria-invalid={Boolean(fieldErrors.slug)} value={form.slug} onChange={(event) => { setSlugTouched(true); update("slug", slugify(event.target.value)); }} className={`mt-2 w-full rounded-xl border px-4 py-3 font-normal outline-none focus:border-orange-400 ${fieldErrors.slug ? "border-red-400 bg-red-50/40" : ""}`} />{fieldErrors.slug ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.slug}</span> : null}</label>
+        <label data-validation-field data-validation-error={fieldErrors.summary ? "true" : undefined} className="block text-sm font-bold">Search-result summary <span className="float-right text-xs font-medium text-gray-400">{form.summary.length}/320</span><textarea aria-invalid={Boolean(fieldErrors.summary)} value={form.summary} maxLength={320} rows={3} onChange={(event) => update("summary", event.target.value)} className={`mt-2 w-full rounded-xl border px-4 py-3 font-normal leading-6 outline-none focus:border-orange-400 ${fieldErrors.summary ? "border-red-400 bg-red-50/40" : ""}`} />{fieldErrors.summary ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{fieldErrors.summary}</span> : null}</label>
+        <div data-validation-field data-validation-error={fieldErrors.content ? "true" : undefined} className={fieldErrors.content ? "rounded-xl ring-2 ring-red-300" : ""}><p className="mb-2 text-sm font-bold">Article content</p><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} onUploadImage={uploadImage} />{fieldErrors.content ? <p role="alert" className="mt-1.5 text-xs font-bold text-red-600">{fieldErrors.content}</p> : null}</div>
         <FaqFields items={form.faqs} onUpdate={updateFaq} onAdd={() => update("faqs", [...form.faqs, { question: "", answer: "" }])} onRemove={(index) => update("faqs", form.faqs.filter((_, itemIndex) => itemIndex !== index))} />
         <section className="rounded-2xl border bg-gray-50 p-5"><h2 className="font-black">Search and sharing</h2><div className="mt-4 grid gap-4"><label className="text-sm font-bold">SEO title<input value={form.seoTitle} maxLength={180} onChange={(event) => update("seoTitle", event.target.value)} placeholder={form.title} className="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal" /></label><label className="text-sm font-bold">Meta description<textarea value={form.seoDescription} maxLength={320} onChange={(event) => update("seoDescription", event.target.value)} placeholder={form.summary} rows={3} className="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal" /></label><label className="text-sm font-bold">SEO keywords<input value={form.seoKeywords} onChange={(event) => update("seoKeywords", event.target.value)} className="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal" /></label><label className="text-sm font-bold">Canonical URL<input type="url" value={form.canonicalUrl} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder={`https://kitchenjobs.in/en/help-center/${form.slug || "article"}`} className="mt-2 w-full rounded-xl border bg-white px-4 py-3 font-normal" /></label><div className="flex flex-wrap gap-4"><label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={form.robotsIndex} onChange={(event) => update("robotsIndex", event.target.checked)} /> Index article</label><label className="flex items-center gap-2 font-bold"><input type="checkbox" checked={form.robotsFollow} onChange={(event) => update("robotsFollow", event.target.checked)} /> Follow links</label></div></div></section>
       </section>

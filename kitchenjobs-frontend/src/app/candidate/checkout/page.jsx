@@ -8,9 +8,18 @@ import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
 import { useLanguage } from "@/i18n/useLanguage";
 import PromotionReminder from "@/components/billing/PromotionReminder";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const money = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(paise || 0) / 100);
 const fieldClass = "mt-1.5 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-50";
+
+function BillingField({ label, error, wide = false, children }) {
+  return <label data-validation-field data-validation-error={error ? "true" : undefined} className={`text-sm font-bold text-slate-700 ${wide ? "sm:col-span-2" : ""}`}>
+    {label}
+    {children}
+    {error ? <span role="alert" className="mt-1.5 block text-xs font-bold text-red-600">{error}</span> : null}
+  </label>;
+}
 
 const submitToGateway = (checkout) => {
   const form = document.createElement("form");
@@ -37,11 +46,13 @@ function CandidateCheckout() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [paymentFrame, setPaymentFrame] = useState(null);
   const [couponCode, setCouponCode] = useState(searchParams.get("coupon") || "");
   const [redeemingCoupon, setRedeemingCoupon] = useState(false);
   const [couponMessage, setCouponMessage] = useState("");
   const paymentFrameRef = useRef(null);
+  const checkoutFormRef = useRef(null);
 
   useEffect(() => {
     if (!paymentFrame?.origin) return undefined;
@@ -80,7 +91,11 @@ function CandidateCheckout() {
   const amount = pricing?.amount ?? (plan ? (cycle === "yearly" ? plan.yearlyAmount : plan.monthlyAmount) : 0);
   const originalAmount = pricing?.originalAmount ?? amount;
 
-  const updateField = (event) => setBilling((current) => ({ ...current, [event.target.name]: event.target.value }));
+  const updateField = (event) => {
+    const { name, value } = event.target;
+    setBilling((current) => ({ ...current, [name]: value }));
+    setFieldErrors((current) => ({ ...current, [name]: undefined }));
+  };
 
   const redeemCoupon = async () => {
     setError("");
@@ -118,10 +133,11 @@ function CandidateCheckout() {
       .filter((element) => element instanceof HTMLInputElement && element.required && !element.checkValidity());
     if (invalidFields.length) {
       const labels = [...new Set(invalidFields.map((field) => billingFieldLabels[field.name]).filter(Boolean))];
+      setFieldErrors(Object.fromEntries(invalidFields.map((field) => [field.name, field.validationMessage || `${billingFieldLabels[field.name]} is required.`])));
       setError(t("completeBillingFields", { fields: labels.join(", ") }));
       window.requestAnimationFrame(() => {
-        invalidFields[0].focus({ preventScroll: true });
         invalidFields[0].scrollIntoView({ behavior: "smooth", block: "center" });
+        invalidFields[0].focus({ preventScroll: true });
       });
       return;
     }
@@ -129,7 +145,13 @@ function CandidateCheckout() {
     try {
       const response = await apiFetch("/candidate/billing/checkout", { method: "POST", body: JSON.stringify({ planKey: plan.key, billingCycle: cycle, billing }) });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || t("startCheckoutError"));
+      if (!response.ok) {
+        if (result.fieldErrors && typeof result.fieldErrors === "object") {
+          setFieldErrors(result.fieldErrors);
+          focusFirstInvalidField(checkoutFormRef.current);
+        }
+        throw new Error(result.message || t("startCheckoutError"));
+      }
       if (result.data?.checkoutMode === "iframe" && result.data?.iframeUrl) {
         const frameUrl = new URL(result.data.iframeUrl);
         if (!["https://test.ccavenue.com", "https://secure.ccavenue.com"].includes(frameUrl.origin)) throw new Error(t("invalidPaymentGateway"));
@@ -152,18 +174,18 @@ function CandidateCheckout() {
     <PromotionReminder accountType="candidate" language={language} hrefPrefix={localeHref("").replace(/\/$/, "")} />
     <Link href={localeHref("/candidate/plans")} className="inline-flex items-center gap-2 text-sm font-bold text-slate-600 hover:text-orange-600"><ArrowLeft size={17} />{t("backToPlans")}</Link>
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-      <form noValidate onSubmit={pay} className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-8">
+      <form noValidate onSubmit={pay} ref={checkoutFormRef} className="rounded-[24px] border border-slate-200 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-8">
         <div className="flex items-start gap-4"><div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-orange-50 text-orange-600"><LockKeyhole size={22} /></div><div><p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{t("secureCheckout")}</p><h1 className="mt-1 text-2xl font-black text-slate-950 sm:text-3xl">{t("billingDetails")}</h1><p className="mt-2 text-sm leading-6 text-slate-500">{t("checkoutDescription")}</p></div></div>
         {error ? <p role="alert" className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p> : null}
         <div className="mt-7 grid gap-5 sm:grid-cols-2">
-          <label className="text-sm font-bold text-slate-700 sm:col-span-2">{t("fullName")}<input required name="name" autoComplete="name" maxLength={60} value={billing.name} onChange={updateField} className={fieldClass} /></label>
-          <label className="text-sm font-bold text-slate-700">{t("email")}<input required type="email" name="email" autoComplete="email" maxLength={70} value={billing.email} onChange={updateField} className={fieldClass} /></label>
-          <label className="text-sm font-bold text-slate-700">{t("phone")}<input required type="tel" name="phone" autoComplete="tel" inputMode="tel" maxLength={20} value={billing.phone} onChange={updateField} className={fieldClass} /></label>
-          <label className="text-sm font-bold text-slate-700 sm:col-span-2">{t("billingAddress")}<input required name="address" autoComplete="street-address" maxLength={150} value={billing.address} onChange={updateField} className={fieldClass} placeholder={t("billingAddressPlaceholder")} /></label>
-          <label className="text-sm font-bold text-slate-700">{t("city")}<input required name="city" autoComplete="address-level2" maxLength={60} value={billing.city} onChange={updateField} className={fieldClass} /></label>
-          <label className="text-sm font-bold text-slate-700">{t("state")}<input required name="state" autoComplete="address-level1" maxLength={60} value={billing.state} onChange={updateField} className={fieldClass} /></label>
-          <label className="text-sm font-bold text-slate-700">{t("postalCode")}<input required name="postalCode" autoComplete="postal-code" maxLength={20} value={billing.postalCode} onChange={updateField} className={fieldClass} /></label>
-          <label className="text-sm font-bold text-slate-700">{t("country")}<input required name="country" autoComplete="country-name" maxLength={60} value={billing.country} onChange={updateField} className={fieldClass} /></label>
+          <BillingField wide label={t("fullName")} error={fieldErrors.name}><input required aria-invalid={Boolean(fieldErrors.name)} name="name" autoComplete="name" maxLength={60} value={billing.name} onChange={updateField} className={`${fieldClass} ${fieldErrors.name ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
+          <BillingField label={t("email")} error={fieldErrors.email}><input required aria-invalid={Boolean(fieldErrors.email)} type="email" name="email" autoComplete="email" maxLength={70} value={billing.email} onChange={updateField} className={`${fieldClass} ${fieldErrors.email ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
+          <BillingField label={t("phone")} error={fieldErrors.phone}><input required aria-invalid={Boolean(fieldErrors.phone)} type="tel" name="phone" autoComplete="tel" inputMode="tel" maxLength={20} value={billing.phone} onChange={updateField} className={`${fieldClass} ${fieldErrors.phone ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
+          <BillingField wide label={t("billingAddress")} error={fieldErrors.address}><input required aria-invalid={Boolean(fieldErrors.address)} name="address" autoComplete="street-address" maxLength={150} value={billing.address} onChange={updateField} className={`${fieldClass} ${fieldErrors.address ? "border-red-400 bg-red-50/40" : ""}`} placeholder={t("billingAddressPlaceholder")} /></BillingField>
+          <BillingField label={t("city")} error={fieldErrors.city}><input required aria-invalid={Boolean(fieldErrors.city)} name="city" autoComplete="address-level2" maxLength={60} value={billing.city} onChange={updateField} className={`${fieldClass} ${fieldErrors.city ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
+          <BillingField label={t("state")} error={fieldErrors.state}><input required aria-invalid={Boolean(fieldErrors.state)} name="state" autoComplete="address-level1" maxLength={60} value={billing.state} onChange={updateField} className={`${fieldClass} ${fieldErrors.state ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
+          <BillingField label={t("postalCode")} error={fieldErrors.postalCode}><input required aria-invalid={Boolean(fieldErrors.postalCode)} name="postalCode" autoComplete="postal-code" maxLength={20} value={billing.postalCode} onChange={updateField} className={`${fieldClass} ${fieldErrors.postalCode ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
+          <BillingField label={t("country")} error={fieldErrors.country}><input required aria-invalid={Boolean(fieldErrors.country)} name="country" autoComplete="country-name" maxLength={60} value={billing.country} onChange={updateField} className={`${fieldClass} ${fieldErrors.country ? "border-red-400 bg-red-50/40" : ""}`} /></BillingField>
         </div>
         <div className="mt-6 rounded-2xl border border-orange-200 bg-orange-50 p-4">
           <label htmlFor="launch-coupon" className="text-sm font-black text-slate-800">{t("couponCode")}</label>

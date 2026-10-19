@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, FileUp, Loader2, Send, ShieldCheck } from "lucide-react";
 import ConnectedLocationFields from "@/components/location/ConnectedLocationFields";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import OnboardingStepNav from "../OnboardingStepNav";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const documentSlots = [
   {
@@ -65,7 +66,7 @@ const inputClass =
 
 function Field({ label, children, error, hint, required = true }) {
   return (
-    <label className="block">
+    <label data-validation-field data-validation-error={error ? "true" : undefined} className={`block ${error ? "rounded-xl ring-2 ring-red-300" : ""}`}>
       <span className="mb-2 block text-sm font-semibold text-slate-800">
         {label}
         {required ? <span className="text-orange-600"> *</span> : null}
@@ -107,6 +108,7 @@ export default function RecruiterOnboardingVerificationForm() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const pageRef = useRef(null);
 
   const uploadedByType = useMemo(
     () =>
@@ -282,6 +284,7 @@ export default function RecruiterOnboardingVerificationForm() {
     if (Object.keys(validationErrors).length) {
       setFieldErrors(validationErrors);
       setError("Please complete the highlighted fields.");
+      focusFirstInvalidField(pageRef.current);
       return;
     }
 
@@ -321,8 +324,10 @@ export default function RecruiterOnboardingVerificationForm() {
       router.replace("/recruiter/onboarding/submitted");
       router.refresh();
     } catch (requestError) {
-      setFieldErrors(requestError.fieldErrors || {});
+      const serverFieldErrors = requestError.fieldErrors || {};
+      setFieldErrors(serverFieldErrors);
       setError(requestError.message || "Unable to submit verification.");
+      if (Object.keys(serverFieldErrors).length) focusFirstInvalidField(pageRef.current);
     } finally {
       setSubmitting(false);
     }
@@ -340,7 +345,7 @@ export default function RecruiterOnboardingVerificationForm() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
+    <main ref={pageRef} className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
       <OnboardingStepNav currentStep={3} disabled={submitting || verifyingGstin} />
       <section className="mx-auto mt-8 max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <div className="text-center">
@@ -535,7 +540,7 @@ export default function RecruiterOnboardingVerificationForm() {
               );
             })}
             {fieldErrors.addressProof ? (
-              <p className="-mt-2 text-xs font-bold text-red-600">{fieldErrors.addressProof}</p>
+              <p data-validation-error="true" role="alert" className="-mt-2 text-xs font-bold text-red-600">{fieldErrors.addressProof}</p>
             ) : null}
           </div>
 

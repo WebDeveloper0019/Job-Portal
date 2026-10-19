@@ -21,6 +21,7 @@ import OpportunityTitleCombobox from "@/components/jobs/OpportunityTitleCombobox
 import VisualDescriptionEditor from "@/components/jobs/VisualDescriptionEditor";
 import ConnectedLocationFields from "@/components/location/ConnectedLocationFields";
 import RecruiterDatePicker from "@/components/recruiters/RecruiterDatePicker";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const customQuestionLimits = {
   free: 0,
@@ -202,7 +203,7 @@ const normalizeMessage = (error) => {
 
 function Field({ label, children, error, hint }) {
   return (
-    <label className="block">
+    <label data-validation-field data-validation-error={error ? "true" : undefined} className={`block ${error ? "rounded-2xl ring-2 ring-red-300" : ""}`}>
       <span className="mb-2 block text-sm font-semibold text-slate-800">{label}</span>
       {children}
       {hint ? <span className="mt-1 block text-xs text-slate-500">{hint}</span> : null}
@@ -422,6 +423,7 @@ export default function NewRecruiterJobPage() {
     jobType: searchParams.get("type") === "internship" ? "internship" : initialForm.jobType,
   }));
   const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
   const [submitError, setSubmitError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitMode, setSubmitMode] = useState("publish");
@@ -629,7 +631,10 @@ export default function NewRecruiterJobPage() {
     const action = event.nativeEvent?.submitter?.dataset?.mode || submitMode;
     setSubmitMode(action);
     const shouldPublish = action !== "draft";
-    if (!validate({ publish: shouldPublish })) return;
+    if (!validate({ publish: shouldPublish })) {
+      focusFirstInvalidField(formRef.current);
+      return;
+    }
     setSubmitting(true);
     try {
       const response = await apiFetch("/recruiter/jobs", {
@@ -645,9 +650,11 @@ export default function NewRecruiterJobPage() {
       const createdJob = result.data?.job || result.data;
       router.push(createdJob?._id ? `/recruiter/dashboard/${createdJob._id}` : "/recruiter/dashboard");
     } catch (error) {
-      setFieldErrors(error.fieldErrors || {});
+      const serverFieldErrors = error.fieldErrors || {};
+      setFieldErrors(serverFieldErrors);
       setSubmitError(normalizeMessage(error));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (Object.keys(serverFieldErrors).length) focusFirstInvalidField(formRef.current);
+      else window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
       setSubmitting(false);
     }
@@ -736,7 +743,7 @@ export default function NewRecruiterJobPage() {
         </div>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <form ref={formRef} noValidate onSubmit={handleSubmit} className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
           <Section
             title="Role basics"
@@ -987,7 +994,7 @@ export default function NewRecruiterJobPage() {
                 </div>
               )}
               {fieldErrors.screeningQuestions ? (
-                <p className="text-sm font-semibold text-red-600">{fieldErrors.screeningQuestions}</p>
+                <p data-validation-error="true" role="alert" className="text-sm font-semibold text-red-600">{fieldErrors.screeningQuestions}</p>
               ) : null}
               {form.screeningQuestions.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-orange-200 bg-orange-50/40 p-4 text-sm text-slate-600">

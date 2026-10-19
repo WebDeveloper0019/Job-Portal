@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Loader2, Save } from "lucide-react";
 import ConnectedLocationFields from "@/components/location/ConnectedLocationFields";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 import OnboardingStepNav from "./OnboardingStepNav";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const businessTypes = [
   ["restaurant", "Restaurant"],
@@ -35,7 +36,7 @@ const emptyForm = {
 
 function Field({ label, children, error, required = true }) {
   return (
-    <label className="block">
+    <label data-validation-field data-validation-error={error ? "true" : undefined} className={`block ${error ? "rounded-xl ring-2 ring-red-300" : ""}`}>
       <span className="mb-2 block text-sm font-semibold text-slate-800">
         {label}
         {required ? <span className="text-orange-600"> *</span> : null}
@@ -67,6 +68,7 @@ export default function RecruiterOnboardingDetailsForm() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const pageRef = useRef(null);
 
   const locationValue = useMemo(
     () => ({
@@ -139,6 +141,7 @@ export default function RecruiterOnboardingDetailsForm() {
     if (Object.keys(validationErrors).length) {
       setFieldErrors(validationErrors);
       setError("Please complete the highlighted fields.");
+      focusFirstInvalidField(pageRef.current);
       return;
     }
 
@@ -172,8 +175,10 @@ export default function RecruiterOnboardingDetailsForm() {
       router.replace("/recruiter/onboarding/verification");
       router.refresh();
     } catch (requestError) {
-      setFieldErrors(requestError.fieldErrors || {});
+      const serverFieldErrors = requestError.fieldErrors || {};
+      setFieldErrors(serverFieldErrors);
       setError(requestError.message || "Unable to save company details.");
+      if (Object.keys(serverFieldErrors).length) focusFirstInvalidField(pageRef.current);
     } finally {
       setSubmitting(false);
     }
@@ -191,7 +196,7 @@ export default function RecruiterOnboardingDetailsForm() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
+    <main ref={pageRef} className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
       <OnboardingStepNav
         currentStep={2}
         disabled={submitting}
