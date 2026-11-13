@@ -1,4 +1,4 @@
-﻿import Candidate from "../models/Candidate.js";
+import Candidate from "../models/Candidate.js";
 import Application from "../models/Application.js";
 import SavedJob from "../models/SavedJob.js";
 import User from "../models/user.model.js";
@@ -746,7 +746,7 @@ export const updateMyCandidateProfile = asyncHandler(async (req, res) => {
   let candidate = await Candidate.findOneAndUpdate(
     { user: req.user._id },
     { $set: updateData },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
   ).populate("user", "name email phone role avatar");
 
   candidate.profileCompletion = calculateProfileCompletion(candidate);
@@ -1224,13 +1224,13 @@ export const updateCandidateSettings = asyncHandler(async (req, res) => {
   const candidate = await Candidate.findOneAndUpdate(
     { user: req.user._id },
     { $set: updates },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
   const account = accountName !== null
     ? await User.findByIdAndUpdate(
         req.user._id,
         { $set: { name: accountName } },
-        { new: true, runValidators: true }
+        { returnDocument: "after", runValidators: true }
       ).select("name email phone role avatar isEmailVerified emailOtpVerified isPhoneVerified")
     : await User.findById(req.user._id).select("name email phone role avatar isEmailVerified emailOtpVerified isPhoneVerified");
 
@@ -1298,7 +1298,7 @@ export const authorizeCandidateResumePrint = asyncHandler(async (req, res) => {
     updatedCandidate = await Candidate.findOneAndUpdate(
       { _id: candidate._id, ...usageCondition },
       usageUpdate,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!updatedCandidate) candidate = await Candidate.findById(candidate._id);
   }

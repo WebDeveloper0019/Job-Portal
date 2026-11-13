@@ -1,4 +1,4 @@
-﻿import Recruiter from "../models/Recruiter.js";
+import Recruiter from "../models/Recruiter.js";
 import crypto from "crypto";
 import mongoose from "mongoose";
 import { Readable } from "stream";
@@ -14,6 +14,7 @@ import Inquiry from "../models/Inquiry.js";
 import Candidate from "../models/Candidate.js";
 import CandidateTransaction from "../models/CandidateTransaction.js";
 import { CANDIDATE_PLAN_CATALOG } from "../utils/candidatePlans.js";
+import { getBillingGstRate, loadBillingTaxSettings, SUPPORTED_GST_RATES } from "../utils/billingTax.js";
 import Notification from "../models/Notification.js";
 import SavedJob from "../models/SavedJob.js";
 import AuthOtp from "../models/authOtp.model.js";
@@ -67,6 +68,7 @@ import { sendEmail, sendEmailSafely } from "../utils/sendEmail.js";
 import {
   accountStatusChangedEmail,
   adminAccessEmail,
+  adminSecurityChangedEmail,
   opportunityModerationEmail,
   planUpdatedEmail,
   recruiterVerificationApprovedEmail,
@@ -223,6 +225,59 @@ const createRandomAdminPasswordHash = async () => {
   return hashPassword(temporaryPassword);
 };
 
+const confirmSupremeAdminPassword = async (req, currentPassword) => {
+  const password = typeof currentPassword === "string" ? currentPassword : "";
+  if (!password) {
+    throw new ApiError(400, "Enter your Supreme Admin password to confirm this change.", {
+      code: "SUPREME_PASSWORD_REQUIRED",
+      fieldErrors: { currentPassword: "Your Supreme Admin password is required." },
+    });
+  }
+
+  const actor = await User.findOne({
+    _id: req.user?._id,
+    role: "admin",
+    status: "active",
+  }).select("+password");
+  const result = actor ? await actor.comparePassword(password) : { valid: false };
+  if (!result.valid) {
+    throw new ApiError(401, "Your Supreme Admin password is incorrect.", {
+      code: "SUPREME_PASSWORD_INVALID",
+      fieldErrors: { currentPassword: "The password you entered is incorrect." },
+    });
+  }
+};
+
+const getManageableAssignedAdmin = async (req, userId) => {
+  if (!mongoose.Types.ObjectId.isValid(userId)) {
+    throw new ApiError(400, "Select a valid admin account.");
+  }
+  if (String(userId) === String(req.user?._id)) {
+    throw new ApiError(403, "Use your own profile settings to manage the Supreme Admin account.");
+  }
+
+  const user = await User.findOne({ _id: userId, role: "admin" }).select(
+    "+tokenVersion +adminTwoFactorEnabled +adminTwoFactorMethod +adminTwoFactorMethods +adminTotpSecret"
+  );
+  if (!user) throw new ApiError(404, "Assigned Admin account not found.");
+
+  const assignment = await AdminAssignment.findOne({ adminUser: user._id });
+  if (!assignment) throw new ApiError(404, "This admin does not have a managed assignment.");
+  if (assignment.isOwner) {
+    throw new ApiError(403, "The protected Supreme Admin account cannot be controlled from this screen.");
+  }
+  return { user, assignment };
+};
+
+const revokeAdminSessionsAndOtps = async (user) => {
+  user.tokenVersion = Number(user.tokenVersion || 0) + 1;
+  await user.save();
+  await Promise.all([
+    RefreshSession.deleteMany({ user: user._id }),
+    AuthOtp.deleteMany({ user: user._id }),
+  ]);
+};
+
 const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
   if (!adminUser?._id || adminUser.role !== "admin") return null;
 
@@ -261,7 +316,7 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
         assignedBy: adminUser._id,
       },
     },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, runValidators: true }
   ).lean();
 };
 
@@ -436,26 +491,21 @@ const formatAdminApplication = (application) => ({
 });
 
 const buildRecruiterManagementStats = async () => {
-  const [verificationRows, userRows, totalRecruiterProfiles] = await Promise.all([
-    Recruiter.aggregate([
-      {
-        $group: {
-          _id: "$verification.status",
-          count: { $sum: 1 },
-        },
+  const [result = {}] = await Recruiter.aggregate([
+    { $lookup: { from: User.collection.name, localField: "user", foreignField: "_id", as: "account" } },
+    { $unwind: "$account" },
+    { $match: { "account.role": "recruiter", "account.status": { $in: ["active", "blocked"] } } },
+    {
+      $facet: {
+        verificationRows: [{ $group: { _id: "$verification.status", count: { $sum: 1 } } }],
+        userRows: [{ $group: { _id: "$account.status", count: { $sum: 1 } } }],
+        totalRows: [{ $count: "count" }],
       },
-    ]),
-    User.aggregate([
-      { $match: { role: "recruiter" } },
-      {
-        $group: {
-          _id: "$status",
-          count: { $sum: 1 },
-        },
-      },
-    ]),
-    Recruiter.countDocuments({}),
+    },
   ]);
+  const verificationRows = result.verificationRows || [];
+  const userRows = result.userRows || [];
+  const totalRecruiterProfiles = result.totalRows?.[0]?.count || 0;
 
   const verification = verificationRows.reduce(
     (acc, row) => {
@@ -984,6 +1034,17 @@ const buildAdminInvoiceNumber = (transaction) => {
   return `INV-KJ-${year}-${suffix}`;
 };
 
+const formatAdminBillingUser = (user) => {
+  if (!user) return { name: "Deleted account", email: "", status: "deleted" };
+  const historical = ["deleted", "pending_deletion"].includes(user.status);
+  return {
+    ...user,
+    name: historical ? "Deleted account" : user.name,
+    email: historical || String(user.email || "").endsWith("@privacy.invalid") ? "" : user.email,
+    historical,
+  };
+};
+
 const formatAdminTransaction = (transaction) => ({
   id: transaction._id,
   orderId: transaction.providerSessionId,
@@ -994,6 +1055,7 @@ const formatAdminTransaction = (transaction) => ({
   currency: transaction.currency,
   provider: transaction.provider,
   status: transaction.status,
+  recordType: transaction.recordType || (["created", "processing", "failed", "cancelled", "expired"].includes(transaction.status) ? "checkout_session" : "financial_transaction"),
   paidAt: transaction.paidAt,
   createdAt: transaction.createdAt,
   invoice: {
@@ -1004,10 +1066,16 @@ const formatAdminTransaction = (transaction) => ({
     creditNote: transaction.invoice?.creditNote,
   },
   refund: transaction.refund || {},
+  pricing: transaction.metadata?.pricing || {},
+  refundEligible: transaction.status === "refund_requested" && transaction.provider !== "promotion" && Number(transaction.amount || 0) > 0,
   recruiter: transaction.recruiter,
-  user: transaction.user,
+  user: formatAdminBillingUser(transaction.user),
   accountType: transaction.accountType || (transaction.recruiter ? "recruiter" : "candidate"),
   candidate: transaction.candidate,
+});
+
+const legacyTaxableAmountExpression = () => ({
+  $round: [{ $divide: ["$amount", 1 + getBillingGstRate() / 100] }, 0],
 });
 
 const transactionStatsPipeline = (match = {}) => [
@@ -1017,14 +1085,61 @@ const transactionStatsPipeline = (match = {}) => [
       _id: "$status",
       count: { $sum: 1 },
       amount: { $sum: "$amount" },
+      taxableAmount: {
+        $sum: {
+          $ifNull: [
+            "$metadata.pricing.taxableAmount",
+            { $ifNull: ["$invoice.details.totals.taxableAmount", legacyTaxableAmountExpression()] },
+          ],
+        },
+      },
+      taxAmount: {
+        $sum: {
+          $ifNull: [
+            "$metadata.pricing.taxAmount",
+            {
+              $ifNull: [
+                "$invoice.details.totals.taxAmount",
+                { $subtract: ["$amount", legacyTaxableAmountExpression()] },
+              ],
+            },
+          ],
+        },
+      },
     },
   },
 ];
+
+const dashboardRevenuePipeline = (paidAt) => [
+  {
+    $match: {
+      status: { $in: ["paid", "succeeded", "completed", "refund_requested", "refund_pending", "refund_rejected"] },
+      ...(paidAt ? { paidAt } : {}),
+    },
+  },
+  {
+    $group: {
+      _id: null,
+      total: {
+        $sum: {
+          $ifNull: [
+            "$metadata.pricing.taxableAmount",
+            { $ifNull: ["$invoice.details.totals.taxableAmount", legacyTaxableAmountExpression()] },
+          ],
+        },
+      },
+    },
+  },
+];
+
+const PLATFORM_USER_ROLES = ["candidate", "recruiter"];
 
 export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
   const today = startOfDay();
   const last7Days = daysAgo(7);
   const last30Days = daysAgo(30);
+  const liveAccountFilter = { status: { $in: ["active", "blocked"] } };
+  const liveRecruiterUserIds = await User.find({ role: "recruiter", ...liveAccountFilter }).distinct("_id");
 
   const [
     totalUsers,
@@ -1047,22 +1162,24 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
     totalApplications,
     applicationsToday,
     applications7Days,
-    totalRevenueAgg,
-    revenue30DaysAgg,
+    recruiterRevenueAgg,
+    recruiterRevenue30DaysAgg,
+    candidateRevenueAgg,
+    candidateRevenue30DaysAgg,
     latestRecruiters,
     latestJobs,
     latestApplications,
   ] = await Promise.all([
-    User.countDocuments({ role: { $in: ["candidate", "recruiter", "admin"] } }),
-    User.countDocuments({ role: "candidate" }),
-    User.countDocuments({ role: "recruiter" }),
-    User.countDocuments({ status: "blocked" }),
-    User.countDocuments({ createdAt: { $gte: today } }),
-    User.countDocuments({ createdAt: { $gte: last7Days } }),
-    Recruiter.countDocuments({}),
-    Recruiter.countDocuments({ "verification.status": "pending" }),
-    Recruiter.countDocuments({ "verification.status": "verified" }),
-    Recruiter.countDocuments({ "verification.status": "rejected" }),
+    User.countDocuments({ role: { $in: PLATFORM_USER_ROLES }, ...liveAccountFilter }),
+    User.countDocuments({ role: "candidate", ...liveAccountFilter }),
+    User.countDocuments({ role: "recruiter", ...liveAccountFilter }),
+    User.countDocuments({ role: { $in: PLATFORM_USER_ROLES }, status: "blocked" }),
+    User.countDocuments({ role: { $in: PLATFORM_USER_ROLES }, ...liveAccountFilter, createdAt: { $gte: today } }),
+    User.countDocuments({ role: { $in: PLATFORM_USER_ROLES }, ...liveAccountFilter, createdAt: { $gte: last7Days } }),
+    Recruiter.countDocuments({ user: { $in: liveRecruiterUserIds } }),
+    Recruiter.countDocuments({ user: { $in: liveRecruiterUserIds }, "verification.status": "pending" }),
+    Recruiter.countDocuments({ user: { $in: liveRecruiterUserIds }, "verification.status": "verified" }),
+    Recruiter.countDocuments({ user: { $in: liveRecruiterUserIds }, "verification.status": "rejected" }),
     Job.countDocuments({ jobType: { $ne: "internship" } }),
     Job.countDocuments({ jobType: { $ne: "internship" }, status: "active" }),
     Job.countDocuments({ jobType: { $ne: "internship" }, status: "draft" }),
@@ -1073,20 +1190,11 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
     Application.countDocuments({}),
     Application.countDocuments({ appliedAt: { $gte: today } }),
     Application.countDocuments({ appliedAt: { $gte: last7Days } }),
-    RecruiterTransaction.aggregate([
-      { $match: { status: { $in: ["paid", "succeeded", "completed"] } } },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
-    RecruiterTransaction.aggregate([
-      {
-        $match: {
-          status: { $in: ["paid", "succeeded", "completed"] },
-          createdAt: { $gte: last30Days },
-        },
-      },
-      { $group: { _id: null, total: { $sum: "$amount" } } },
-    ]),
-    Recruiter.find({})
+    RecruiterTransaction.aggregate(dashboardRevenuePipeline()),
+    RecruiterTransaction.aggregate(dashboardRevenuePipeline({ $gte: last30Days })),
+    CandidateTransaction.aggregate(dashboardRevenuePipeline()),
+    CandidateTransaction.aggregate(dashboardRevenuePipeline({ $gte: last30Days })),
+    Recruiter.find({ user: { $in: liveRecruiterUserIds } })
       .populate("user", "name email phone status")
       .sort({ createdAt: -1 })
       .limit(5)
@@ -1141,8 +1249,9 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
         last7Days: applications7Days,
       } : undefined,
       revenue: canSee("billing") ? {
-        total: totalRevenueAgg[0]?.total || 0,
-        last30Days: revenue30DaysAgg[0]?.total || 0,
+        total: (recruiterRevenueAgg[0]?.total || 0) + (candidateRevenueAgg[0]?.total || 0),
+        last30Days: (recruiterRevenue30DaysAgg[0]?.total || 0) + (candidateRevenue30DaysAgg[0]?.total || 0),
+        basis: "taxable_amount_excluding_gst",
       } : undefined,
       latest: {
         recruiters: canSee("recruiters") || canSee("verification") ? latestRecruiters.map((recruiter) => ({
@@ -1178,17 +1287,28 @@ export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
 });
 
 const buildCandidateStats = async () => {
-  const [total, openToWork, resumeUploaded, highCompletion, pendingAvatarReviews, userRows] = await Promise.all([
-    Candidate.countDocuments({}),
-    Candidate.countDocuments({ openToWork: true }),
-    Candidate.countDocuments({ "resume.url": { $exists: true, $ne: "" } }),
-    Candidate.countDocuments({ profileCompletion: { $gte: 70 } }),
-    Candidate.countDocuments({ "avatarReview.status": "pending" }),
-    User.aggregate([
-      { $match: { role: "candidate" } },
-      { $group: { _id: "$status", count: { $sum: 1 } } },
-    ]),
+  const [result = {}] = await Candidate.aggregate([
+    { $lookup: { from: User.collection.name, localField: "user", foreignField: "_id", as: "account" } },
+    { $unwind: "$account" },
+    { $match: { "account.role": "candidate", "account.status": { $in: ["active", "blocked"] } } },
+    {
+      $facet: {
+        totals: [{ $count: "count" }],
+        openToWork: [{ $match: { openToWork: true } }, { $count: "count" }],
+        resumeUploaded: [{ $match: { "resume.url": { $exists: true, $ne: "" } } }, { $count: "count" }],
+        highCompletion: [{ $match: { profileCompletion: { $gte: 70 } } }, { $count: "count" }],
+        pendingAvatarReviews: [{ $match: { "avatarReview.status": "pending" } }, { $count: "count" }],
+        userRows: [{ $group: { _id: "$account.status", count: { $sum: 1 } } }],
+      },
+    },
   ]);
+  const value = (key) => result[key]?.[0]?.count || 0;
+  const total = value("totals");
+  const openToWork = value("openToWork");
+  const resumeUploaded = value("resumeUploaded");
+  const highCompletion = value("highCompletion");
+  const pendingAvatarReviews = value("pendingAvatarReviews");
+  const userRows = result.userRows || [];
 
   const users = userRows.reduce(
     (acc, row) => {
@@ -1510,6 +1630,235 @@ export const getAdminUsers = asyncHandler(async (req, res) => {
   });
 });
 
+export const updateManagedAdminCredentials = asyncHandler(async (req, res) => {
+  await confirmSupremeAdminPassword(req, req.body?.currentPassword);
+  const { user, assignment } = await getManageableAssignedAdmin(req, req.params.userId);
+  const name = sanitizeAdminMemberName(req.body?.name);
+  const email = sanitizeEmail(req.body?.email);
+  const phone = String(req.body?.phone || "").replace(/\D/g, "").slice(-10);
+
+  const fieldErrors = {};
+  if (name.length < 2) fieldErrors.name = "Enter the admin team member's name.";
+  if (!isValidEmail(email)) fieldErrors.email = "Enter a valid admin email address.";
+  if (!isValidIndianPhone(phone)) fieldErrors.phone = "Enter a valid 10-digit admin mobile number.";
+  if (Object.keys(fieldErrors).length) {
+    throw new ApiError(400, "Review the highlighted admin credentials.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors,
+    });
+  }
+
+  const duplicate = await User.findOne({
+    _id: { $ne: user._id },
+    $or: [{ email }, { phone }],
+  }).select("email phone");
+  if (duplicate) {
+    throw new ApiError(409, duplicate.email === email
+      ? "This email is already used by another account."
+      : "This mobile number is already used by another account.");
+  }
+
+  const previous = { name: user.name, email: user.email, phone: user.phone || "" };
+  const emailChanged = user.email !== email;
+  const phoneChanged = user.phone !== phone;
+  user.name = name;
+  user.email = email;
+  user.phone = phone;
+  if (emailChanged) {
+    user.isEmailVerified = false;
+    user.emailOtpVerified = false;
+  }
+  if (phoneChanged) user.isPhoneVerified = false;
+  if (emailChanged || phoneChanged) {
+    await revokeAdminSessionsAndOtps(user);
+  } else {
+    await user.save();
+  }
+  assignment.updatedBy = req.user._id;
+  await assignment.save();
+
+  await writeAdminAuditLog(req, {
+    action: "admin_credentials_updated",
+    entityType: "user",
+    entityId: user._id,
+    message: `Assigned Admin credentials updated for ${email}.`,
+    metadata: {
+      previousEmail: previous.email,
+      newEmail: email,
+      previousPhone: previous.phone,
+      newPhone: phone,
+      sessionsRevoked: emailChanged || phoneChanged,
+    },
+  });
+
+  const notificationHtml = adminSecurityChangedEmail({
+    name,
+    title: "Your KitchenJobs admin profile was updated",
+    message: "The Supreme Admin changed the contact credentials attached to your admin account.",
+    details: [["Name", name], ["Email", email], ["Mobile", phone]],
+    actionUrl: `${getClientUrl()}/kj-ops-access`,
+  });
+  await Promise.all([...new Set([previous.email, email].filter(Boolean))].map((recipient) =>
+    sendEmailSafely({
+      to: recipient,
+      subject: "Your KitchenJobs admin credentials were updated",
+      html: notificationHtml,
+      tags: [{ name: "category", value: "admin_security" }],
+    }, "admin credential-change email")
+  ));
+
+  res.status(200).json({
+    success: true,
+    message: emailChanged || phoneChanged
+      ? "Admin credentials updated and all existing sessions revoked."
+      : "Admin profile updated successfully.",
+    data: { admin: formatUserSummary(user) },
+  });
+});
+
+export const updateManagedAdminStatus = asyncHandler(async (req, res) => {
+  await confirmSupremeAdminPassword(req, req.body?.currentPassword);
+  const status = String(req.body?.status || "").trim().toLowerCase();
+  if (!["active", "blocked"].includes(status)) {
+    throw new ApiError(400, "Choose active or blocked status.", {
+      code: "VALIDATION_FAILED",
+      fieldErrors: { status: "Choose active or blocked status." },
+    });
+  }
+  const { user, assignment } = await getManageableAssignedAdmin(req, req.params.userId);
+  user.status = status;
+  assignment.status = status === "active" ? "active" : "paused";
+  assignment.updatedBy = req.user._id;
+  await assignment.save();
+  await revokeAdminSessionsAndOtps(user);
+
+  await writeAdminAuditLog(req, {
+    action: status === "blocked" ? "admin_member_blocked" : "admin_member_restored",
+    entityType: "user",
+    entityId: user._id,
+    message: `Assigned Admin ${user.email} marked ${status}.`,
+    metadata: { status, assignmentStatus: assignment.status },
+  });
+  await sendEmailSafely({
+    to: user.email,
+    subject: status === "blocked" ? "Your KitchenJobs admin access was blocked" : "Your KitchenJobs admin access was restored",
+    html: accountStatusChangedEmail({
+      name: user.name,
+      status,
+      loginUrl: `${getClientUrl()}/kj-ops-access`,
+    }),
+    tags: [{ name: "category", value: "admin_security" }],
+  }, "admin status email");
+
+  res.status(200).json({
+    success: true,
+    message: status === "blocked"
+      ? "Assigned Admin blocked and all sessions revoked."
+      : "Assigned Admin access restored. They must sign in again.",
+  });
+});
+
+export const revokeManagedAdminSessions = asyncHandler(async (req, res) => {
+  await confirmSupremeAdminPassword(req, req.body?.currentPassword);
+  const { user } = await getManageableAssignedAdmin(req, req.params.userId);
+  await revokeAdminSessionsAndOtps(user);
+
+  await writeAdminAuditLog(req, {
+    action: "admin_sessions_revoked",
+    entityType: "user",
+    entityId: user._id,
+    message: `All sessions revoked for Assigned Admin ${user.email}.`,
+  });
+  await sendEmailSafely({
+    to: user.email,
+    subject: "Your KitchenJobs admin sessions were revoked",
+    html: adminSecurityChangedEmail({
+      name: user.name,
+      title: "Your admin sessions were signed out",
+      message: "The Supreme Admin signed your KitchenJobs admin account out on every device. Your password and MFA methods were not changed.",
+      actionUrl: `${getClientUrl()}/kj-ops-access`,
+    }),
+    tags: [{ name: "category", value: "admin_security" }],
+  }, "admin session-revocation email");
+
+  res.status(200).json({ success: true, message: "All Assigned Admin sessions revoked." });
+});
+
+export const forceManagedAdminPasswordReset = asyncHandler(async (req, res) => {
+  await confirmSupremeAdminPassword(req, req.body?.currentPassword);
+  const { user } = await getManageableAssignedAdmin(req, req.params.userId);
+  user.password = await createRandomAdminPasswordHash();
+  user.passwordAlreadyHashed = true;
+  user.hasLocalPassword = true;
+  await revokeAdminSessionsAndOtps(user);
+
+  const resetUrl = `${getClientUrl()}/kj-ops-access/reset-password`;
+  await writeAdminAuditLog(req, {
+    action: "admin_password_reset_forced",
+    entityType: "user",
+    entityId: user._id,
+    message: `Password reset required for Assigned Admin ${user.email}.`,
+  });
+  const emailSent = await sendEmailSafely({
+    to: user.email,
+    subject: "Reset your KitchenJobs admin password",
+    html: adminSecurityChangedEmail({
+      name: user.name,
+      title: "A new admin password is required",
+      message: "The Supreme Admin invalidated your previous password and signed out every active session. Use your registered mobile number and OTP to create a new password.",
+      actionLabel: "Reset admin password",
+      actionUrl: resetUrl,
+    }),
+    tags: [{ name: "category", value: "admin_security" }],
+  }, "forced admin password-reset email");
+
+  res.status(200).json({
+    success: true,
+    message: emailSent
+      ? "Previous password invalidated and reset instructions sent."
+      : "Previous password invalidated, but the reset email could not be sent.",
+  });
+});
+
+export const resetManagedAdminMfa = asyncHandler(async (req, res) => {
+  await confirmSupremeAdminPassword(req, req.body?.currentPassword);
+  const { user } = await getManageableAssignedAdmin(req, req.params.userId);
+  if (!isValidIndianPhone(user.phone)) {
+    throw new ApiError(409, "Add a valid mobile number before resetting MFA to SMS.");
+  }
+
+  user.adminTwoFactorEnabled = true;
+  user.adminTwoFactorMethod = "sms";
+  user.adminTwoFactorMethods = ["sms"];
+  user.adminTotpSecret = undefined;
+  await revokeAdminSessionsAndOtps(user);
+  await Promise.all([
+    AdminPasskey.deleteMany({ user: user._id }),
+    AdminPasskeyChallenge.deleteMany({ user: user._id }),
+  ]);
+
+  await writeAdminAuditLog(req, {
+    action: "admin_mfa_reset",
+    entityType: "user",
+    entityId: user._id,
+    message: `MFA reset to registered SMS for Assigned Admin ${user.email}.`,
+    metadata: { method: "sms", passkeysRemoved: true },
+  });
+  await sendEmailSafely({
+    to: user.email,
+    subject: "Your KitchenJobs admin MFA was reset",
+    html: adminSecurityChangedEmail({
+      name: user.name,
+      title: "Your admin MFA was reset",
+      message: "Authenticator and passkey methods were removed by the Supreme Admin. SMS OTP remains required for sign-in, and you can enroll a new authenticator after signing in.",
+      actionUrl: `${getClientUrl()}/kj-ops-access`,
+    }),
+    tags: [{ name: "category", value: "admin_security" }],
+  }, "admin MFA-reset email");
+
+  res.status(200).json({ success: true, message: "Admin MFA reset to SMS and all sessions revoked." });
+});
+
 const buildJobStats = async () => {
   const [statusRows, moderationRows, featured, urgent, internshipTotal, jobTotal] = await Promise.all([
     Job.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
@@ -1738,7 +2087,7 @@ export const updateAdminJob = asyncHandler(async (req, res) => {
   }
 
   const job = await Job.findByIdAndUpdate(req.params.jobId, updates, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).populate("postedBy", "name email phone role status");
 
@@ -2290,8 +2639,14 @@ export const getAdminOtpLogs = asyncHandler(async (req, res) => {
 
 export const getAdminUsersReport = asyncHandler(async (req, res) => {
   const [roleRows, statusRows, candidateStats, recruiterStats] = await Promise.all([
-    User.aggregate([{ $group: { _id: "$role", count: { $sum: 1 } } }]),
-    User.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    User.aggregate([
+      { $match: { role: { $in: PLATFORM_USER_ROLES }, status: { $in: ["active", "blocked"] } } },
+      { $group: { _id: "$role", count: { $sum: 1 } } },
+    ]),
+    User.aggregate([
+      { $match: { role: { $in: PLATFORM_USER_ROLES }, status: { $in: ["active", "blocked"] } } },
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]),
     buildCandidateStats(),
     buildRecruiterManagementStats(),
   ]);
@@ -2625,6 +2980,9 @@ export const updateAdminCandidateRefund = asyncHandler(async (req, res) => {
 
   let transaction = await CandidateTransaction.findById(req.params.transactionId);
   if (!transaction) throw new ApiError(404, "Candidate transaction not found.");
+  if (transaction.provider === "promotion" || Number(transaction.amount || 0) <= 0) {
+    throw new ApiError(400, "Zero-value promotions are not refundable payment transactions.");
+  }
 
   if (decision === "approve") {
     if (transaction.status === "refund_pending") {
@@ -2640,7 +2998,7 @@ export const updateAdminCandidateRefund = asyncHandler(async (req, res) => {
           "refund.adminNote": adminNote,
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!transaction) throw new ApiError(409, "Candidate refund state changed. Refresh and try again.");
   } else if (decision === "reject") {
@@ -2654,7 +3012,7 @@ export const updateAdminCandidateRefund = asyncHandler(async (req, res) => {
           "refund.adminNote": adminNote,
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!transaction) throw new ApiError(409, "Candidate refund state changed. Refresh and try again.");
   } else if (transaction.status !== "refunded") {
@@ -3109,7 +3467,7 @@ export const updateAdminBlogCategory = asyncHandler(async (req, res) => {
   const category = await BlogCategory.findByIdAndUpdate(
     req.params.categoryId,
     { ...payload, updatedBy: req.user._id },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
 
   await writeAdminAuditLog(req, {
@@ -3497,7 +3855,7 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
   if (!existingPost) throw new ApiError(404, "Blog post not found.");
   if (payload.status === "published" && !existingPost.publishedAt) payload.publishedAt = new Date();
   const post = await BlogPost.findByIdAndUpdate(req.params.postId, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   }).populate("author", "name email role status");
 
@@ -3524,7 +3882,7 @@ export const archiveAdminBlogPost = asyncHandler(async (req, res) => {
   const post = await BlogPost.findByIdAndUpdate(
     req.params.postId,
     { status: "archived" },
-    { new: true, runValidators: true }
+    { returnDocument: "after", runValidators: true }
   );
   if (!post) throw new ApiError(404, "Blog post not found.");
 
@@ -3639,9 +3997,12 @@ export const getAdminDeliveryLogs = asyncHandler(async (req, res) => {
 });
 
 export const getAdminSettings = asyncHandler(async (req, res) => {
-  const siteSettings = await SiteSettings.findOne({ key: "default" })
-    .select("socialLinks features")
-    .lean();
+  const [siteSettings, billingTax] = await Promise.all([
+    SiteSettings.findOne({ key: "default" })
+      .select("socialLinks features billingTax")
+      .lean(),
+    loadBillingTaxSettings(),
+  ]);
 
   res.status(200).json({
     success: true,
@@ -3669,7 +4030,85 @@ export const getAdminSettings = asyncHandler(async (req, res) => {
         chatbotEnabled: siteSettings?.features?.chatbotEnabled !== false,
       },
       socialMedia: siteSettings?.socialLinks || {},
+      billingTax,
     },
+  });
+});
+
+export const updateAdminBillingTax = asyncHandler(async (req, res) => {
+  const gstRate = Number(req.body?.gstRate);
+  const expectedRevision = Number(req.body?.revision);
+  if (!SUPPORTED_GST_RATES.includes(gstRate)) {
+    throw new ApiError(400, "Choose a supported GST rate.", {
+      code: "GST_RATE_INVALID",
+      fieldErrors: { gstRate: "Choose 0%, 5%, 12%, 18% or 28%." },
+    });
+  }
+  if (!Number.isInteger(expectedRevision) || expectedRevision < 1) {
+    throw new ApiError(400, "Reload the tax settings before saving.", {
+      code: "GST_REVISION_REQUIRED",
+    });
+  }
+
+  const existing = await SiteSettings.findOneAndUpdate(
+    { key: "default" },
+    { $setOnInsert: { key: "default" } },
+    { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
+  ).lean();
+  const previousRate = SUPPORTED_GST_RATES.includes(Number(existing?.billingTax?.gstRate))
+    ? Number(existing.billingTax.gstRate)
+    : getBillingGstRate();
+  const currentRevision = Math.max(1, Number(existing?.billingTax?.revision || 1));
+  if (currentRevision !== expectedRevision) {
+    throw new ApiError(409, "Tax settings changed in another admin session. Reload before saving.", {
+      code: "GST_SETTINGS_CONFLICT",
+    });
+  }
+
+  if (previousRate === gstRate) {
+    return res.status(200).json({
+      success: true,
+      message: `GST remains ${gstRate}%.`,
+      data: { gstRate, taxMode: "exclusive", revision: currentRevision, changedAt: existing?.billingTax?.changedAt || null },
+    });
+  }
+
+  const changedAt = new Date();
+  const revision = currentRevision + 1;
+  const settings = await SiteSettings.findOneAndUpdate(
+    {
+      _id: existing._id,
+      $or: [
+        { "billingTax.revision": currentRevision },
+        { "billingTax.revision": { $exists: false } },
+      ],
+    },
+    {
+      $set: {
+        billingTax: { gstRate, taxMode: "exclusive", revision, changedAt },
+        updatedBy: req.user?._id,
+      },
+    },
+    { returnDocument: "after", runValidators: true }
+  );
+  if (!settings) {
+    throw new ApiError(409, "Tax settings changed in another admin session. Reload before saving.", {
+      code: "GST_SETTINGS_CONFLICT",
+    });
+  }
+
+  await writeAdminAuditLog(req, {
+    action: "billing_gst_rate_updated",
+    entityType: "site_settings",
+    entityId: settings._id,
+    message: `GST rate for future checkouts changed from ${previousRate}% to ${gstRate}%.`,
+    metadata: { previousRate, gstRate, taxMode: "exclusive", revision },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `GST updated to ${gstRate}% for future checkouts. Existing transactions and invoices were not changed.`,
+    data: { gstRate, taxMode: "exclusive", revision, changedAt },
   });
 });
 
@@ -3685,7 +4124,7 @@ export const updateAdminChatbotVisibility = asyncHandler(async (req, res) => {
   const settings = await SiteSettings.findOneAndUpdate(
     { key: "default" },
     { $set: { "features.chatbotEnabled": enabled, updatedBy: req.user?._id } },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
 
   await writeAdminAuditLog(req, {
@@ -3715,7 +4154,7 @@ export const updateAdminSocialMedia = asyncHandler(async (req, res) => {
   const settings = await SiteSettings.findOneAndUpdate(
     { key: "default" },
     { $set: { socialLinks: links, updatedBy: req.user?._id } },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
 
   await writeAdminAuditLog(req, {
@@ -3928,7 +4367,7 @@ export const saveAdminAssignment = asyncHandler(async (req, res) => {
         assignedBy: req.user._id,
       },
     },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, runValidators: true }
   )
     .populate("adminUser", "name email phone role status isEmailVerified isPhoneVerified")
     .populate("assignedBy", "name email role status")
@@ -4247,19 +4686,27 @@ export const getAdminPaymentTransactions = asyncHandler(async (req, res) => {
   const stats = statsRows.reduce(
     (acc, row) => {
       const status = row._id || "unknown";
-      const current = acc.byStatus[status] || { count: 0, amount: 0 };
+      const current = acc.byStatus[status] || { count: 0, amount: 0, taxableAmount: 0, taxAmount: 0 };
       acc.byStatus[status] = {
         count: current.count + row.count,
         amount: current.amount + row.amount,
+        taxableAmount: current.taxableAmount + Number(row.taxableAmount || 0),
+        taxAmount: current.taxAmount + Number(row.taxAmount || 0),
       };
       acc.total += row.count;
-      if (row._id === "paid") acc.successful += row.count;
+      if (["paid", "refund_requested", "refund_pending", "refund_rejected", "refunded"].includes(status)) acc.successful += row.count;
       if (row._id === "failed") acc.failed += row.count;
-      if (row._id === "paid") acc.revenue += row.amount;
+      if (["created", "processing"].includes(status)) acc.open += row.count;
+      if (["cancelled", "expired"].includes(status)) acc.incomplete += row.count;
+      if (["paid", "refund_requested", "refund_pending", "refund_rejected"].includes(status)) {
+        acc.revenue += Number(row.taxableAmount || row.amount || 0);
+        acc.taxCollected += Number(row.taxAmount || 0);
+        acc.grossCollected += Number(row.amount || 0);
+      }
       if (row._id === "refunded") acc.refunded += row.amount;
       return acc;
     },
-    { total: 0, successful: 0, failed: 0, revenue: 0, refunded: 0, byStatus: {} }
+    { total: 0, successful: 0, failed: 0, open: 0, incomplete: 0, revenue: 0, taxCollected: 0, grossCollected: 0, refunded: 0, byStatus: {} }
   );
 
   res.status(200).json({
@@ -4375,13 +4822,16 @@ export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
   if (!transaction) {
     throw new ApiError(404, "Transaction not found.");
   }
+  if (transaction.provider === "promotion" || Number(transaction.amount || 0) <= 0) {
+    throw new ApiError(400, "Zero-value promotions are not refundable payment transactions.");
+  }
 
   if (action === "approve") {
     if (transaction.status === "refund_pending") {
       return res.status(200).json({ success: true, message: "Refund is already approved and awaiting gateway settlement.", data: { transaction: formatAdminTransaction(transaction.toObject()) } });
     }
     transaction = await RecruiterTransaction.findOneAndUpdate(
-      { _id: transaction._id, status: { $in: ["paid", "refund_requested"] } },
+      { _id: transaction._id, status: "refund_requested" },
       {
         $set: {
           status: "refund_pending",
@@ -4390,7 +4840,7 @@ export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
           "refund.adminNote": adminNote,
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!transaction) throw new ApiError(409, "Refund state changed. Refresh and try again.");
   } else if (action === "reject") {
@@ -4404,7 +4854,7 @@ export const updateAdminTransactionRefund = asyncHandler(async (req, res) => {
           "refund.adminNote": adminNote,
         },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!transaction) throw new ApiError(409, "Only a requested refund can be rejected.");
   } else if (transaction.status !== "refunded") {
@@ -4641,6 +5091,32 @@ export const getAdminInquiryById = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Enquiry not found.");
   }
 
+  const providerMessageIds = (inquiry.replies || [])
+    .map((reply) => reply.providerMessageId)
+    .filter(Boolean);
+
+  if (providerMessageIds.length) {
+    const deliveryLogs = await DeliveryLog.find({
+      channel: "email",
+      providerMessageId: { $in: providerMessageIds },
+    })
+      .sort({ eventAt: -1, createdAt: -1 })
+      .select("providerMessageId status eventAt createdAt")
+      .lean();
+    const latestStatusByMessage = new Map();
+
+    deliveryLogs.forEach((log) => {
+      if (!latestStatusByMessage.has(log.providerMessageId)) {
+        latestStatusByMessage.set(log.providerMessageId, log.status);
+      }
+    });
+
+    inquiry.replies = inquiry.replies.map((reply) => ({
+      ...reply,
+      deliveryStatus: latestStatusByMessage.get(reply.providerMessageId) || reply.deliveryStatus || "sent",
+    }));
+  }
+
   res.status(200).json({
     success: true,
     data: { inquiry: formatInquiry(inquiry) },
@@ -4739,7 +5215,7 @@ export const replyAdminInquiry = asyncHandler(async (req, res) => {
     throw new ApiError(404, "Enquiry not found.");
   }
 
-  await sendEmail({
+  const emailResult = await sendEmail({
     to: inquiry.email,
     subject,
     text: message,
@@ -4757,7 +5233,16 @@ export const replyAdminInquiry = asyncHandler(async (req, res) => {
   inquiry.assignedTo = req.user._id;
   inquiry.firstRespondedAt = inquiry.firstRespondedAt || now;
   inquiry.lastAdminActionAt = now;
-  inquiry.replies.push({ message, subject, sentBy: req.user._id, sentAt: now });
+  inquiry.replies.push({
+    message,
+    subject,
+    recipient: inquiry.email,
+    provider: "resend",
+    providerMessageId: emailResult?.id || "",
+    deliveryStatus: "sent",
+    sentBy: req.user._id,
+    sentAt: now,
+  });
   inquiry.timeline.push({
     action: "reply_sent",
     label: "Reply sent to user",
@@ -4776,10 +5261,16 @@ export const replyAdminInquiry = asyncHandler(async (req, res) => {
     metadata: { subject },
   });
 
+  const updatedInquiry = await Inquiry.findById(inquiry._id)
+    .populate("assignedTo", "name email role")
+    .populate("timeline.by", "name email role")
+    .populate("replies.sentBy", "name email role")
+    .lean();
+
   res.status(200).json({
     success: true,
     message: "Reply sent successfully.",
-    data: { inquiry: formatInquiry(inquiry.toObject()) },
+    data: { inquiry: formatInquiry(updatedInquiry) },
   });
 });
 

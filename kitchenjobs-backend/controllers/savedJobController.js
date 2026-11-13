@@ -95,7 +95,7 @@ export const saveJob = asyncHandler(async (req, res) => {
   const savedJob = await SavedJob.findOneAndUpdate(
     { candidateUser: req.user._id, job: job._id },
     { $setOnInsert: { candidateUser: req.user._id, job: job._id } },
-    { new: true, upsert: true }
+    { returnDocument: "after", upsert: true }
   ).populate("job");
   await markJobEngagement({ candidateUser: req.user._id, job: job._id, type: "saved" }).catch(() => null);
 

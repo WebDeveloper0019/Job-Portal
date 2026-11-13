@@ -13,9 +13,9 @@ export const BILLING_CYCLES = ["monthly", "annual"];
 
 export const RECRUITER_PRODUCTS = Object.freeze({
   jobPlans: [
-    { key: "starter", name: "Starter", monthlyAmount: 99900 },
-    { key: "growth", name: "Growth", monthlyAmount: 299900 },
-    { key: "professional", name: "Professional", monthlyAmount: 349900, annualAmount: 2999900 },
+    { key: "starter", name: "Starter", monthlyAmount: 100000 },
+    { key: "growth", name: "Growth", monthlyAmount: 300000 },
+    { key: "professional", name: "Professional", monthlyAmount: 350000, annualAmount: 3000000 },
   ],
   customJob: {
     jobCredits: [1, 3, 5, 10, 20, 50],
@@ -32,11 +32,11 @@ export const RECRUITER_PRODUCTS = Object.freeze({
   },
 });
 
-const searchPrices = { 100: 100000, 500: 174900, 1000: 249900, 5000: 899900 };
-const unlockPrices = { 25: 150000, 100: 199900, 200: 250000, 1000: 999900 };
-const aiPrices = { 100: 150000, 1000: 299900, 5000: 999900, 20000: 2999900 };
-const durationPrices = { 15: 0, 30: 9900, 45: 19900, 60: 29900, 90: 49900 };
-const questionPrices = { 0: 0, 3: 9900, 5: 14900, 8: 24900, 15: 39900 };
+const searchPrices = { 100: 100000, 500: 175000, 1000: 250000, 5000: 900000 };
+const unlockPrices = { 25: 150000, 100: 200000, 200: 250000, 1000: 1000000 };
+const aiPrices = { 100: 150000, 1000: 300000, 5000: 1000000, 20000: 3000000 };
+const durationPrices = { 15: 0, 30: 10000, 45: 20000, 60: 30000, 90: 50000 };
+const questionPrices = { 0: 0, 3: 10000, 5: 15000, 8: 25000, 15: 40000 };
 
 const normalizeCycle = (value) => {
   const cycle = String(value || "monthly").trim().toLowerCase();
@@ -72,7 +72,7 @@ export const quoteRecruiterCart = (rawItems = []) => {
       const featuredCredits = safeInteger(rawItem.featuredCredits, "featured credit quantity", RECRUITER_PRODUCTS.customJob.featuredCredits);
       const durationDays = safeInteger(rawItem.durationDays, "listing duration", RECRUITER_PRODUCTS.customJob.durationDays);
       const customQuestions = safeInteger(rawItem.customQuestions, "custom-question allowance", RECRUITER_PRODUCTS.customJob.customQuestions);
-      const monthlyAmount = jobCredits * (49900 + durationPrices[durationDays] + questionPrices[customQuestions]) + featuredCredits * 29900;
+      const monthlyAmount = jobCredits * (50000 + durationPrices[durationDays] + questionPrices[customQuestions]) + featuredCredits * 30000;
       return { type, billingCycle: cycle, name: "Custom job listing credits", amount: withAnnualPrice(monthlyAmount, cycle), entitlements: { jobCredits: withAnnualValue(jobCredits, cycle), featuredCredits: withAnnualValue(featuredCredits, cycle), durationDays, customQuestions } };
     }
 
@@ -102,8 +102,8 @@ export const getPublicRecruiterCatalog = () => ({
   products: RECRUITER_PRODUCTS,
   annualSavingsMonths: 2,
   pricing: {
-    jobCredit: 49900,
-    featuredCredit: 29900,
+    jobCredit: 50000,
+    featuredCredit: 30000,
     duration: durationPrices,
     customQuestions: questionPrices,
     resumeSearches: searchPrices,

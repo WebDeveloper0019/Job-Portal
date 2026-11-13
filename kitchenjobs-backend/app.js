@@ -37,6 +37,10 @@ import { valkeyRateLimit } from "./middlewares/valkeyRateLimit.js";
 import { csrfMiddleware } from "./middlewares/csrfMiddleware.js";
 import { verifiedProxyIp } from "./middlewares/verifiedProxyIp.js";
 import { requestContext } from "./middlewares/requestContext.js";
+import {
+  getOverloadStats,
+  overloadProtection,
+} from "./middlewares/overloadProtection.js";
 import { isValkeyReady } from "./config/valkey.js";
 import { isMongoTransactionReady } from "./config/mongoTransactionCapability.js";
 
@@ -97,6 +101,7 @@ app.use(
     credentials: true,
   })
 );
+app.use(overloadProtection);
 
 app.get("/health/live", (_req, res) => {
   res.status(200).json({ success: true, status: "live" });
@@ -109,11 +114,22 @@ app.get("/health/ready", (_req, res) => {
   const valkeyReady = !valkeyRequired || isValkeyReady();
   const transactionsRequired = process.env.NODE_ENV === "production";
   const transactionsReady = !transactionsRequired || isMongoTransactionReady();
-  const ready = databaseReady && valkeyReady && transactionsReady;
+  const capacity = getOverloadStats();
+  const ready =
+    databaseReady && valkeyReady && transactionsReady && !capacity.overloaded;
   res.status(ready ? 200 : 503).json({
     success: ready,
     status: ready ? "ready" : "not_ready",
-    checks: { database: databaseReady, transactions: transactionsReady, valkey: valkeyReady },
+    checks: {
+      database: databaseReady,
+      transactions: transactionsReady,
+      valkey: valkeyReady,
+      capacity: !capacity.overloaded,
+    },
+    capacity: {
+      activeRequests: capacity.activeRequests,
+      maxConcurrentRequests: capacity.maxConcurrentRequests,
+    },
   });
 });
 

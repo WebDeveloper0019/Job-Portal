@@ -120,6 +120,7 @@ const othersItems = [
     modules: ["settings", "master_data", "audit_logs"],
     subItems: [
       { name: "Platform Settings", path: "/kj-ops-console/settings", module: "settings", pro: false },
+      { name: "Tax & Invoices", path: "/kj-ops-console/settings/tax", module: "settings", pro: false },
       { name: "Roles & Permissions", path: "/kj-ops-console/settings/roles", module: "settings", pro: false },
       { name: "Master Data", path: "/kj-ops-console/settings/master-data", module: "master_data", pro: false },
       { name: "Audit Logs", path: "/kj-ops-console/activity-logs", module: "audit_logs", pro: false },

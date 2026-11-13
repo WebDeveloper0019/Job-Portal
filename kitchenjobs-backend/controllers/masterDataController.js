@@ -1,4 +1,4 @@
-﻿import MasterData from "../models/MasterData.js";
+import MasterData from "../models/MasterData.js";
 import Recruiter from "../models/Recruiter.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
@@ -488,7 +488,7 @@ export const createAdminMasterData = asyncHandler(async (req, res) => {
 export const updateAdminMasterData = asyncHandler(async (req, res) => {
   const payload = buildRecord(req.body, req.user?._id);
   const item = await MasterData.findByIdAndUpdate(req.params.itemId, payload, {
-    new: true,
+    returnDocument: "after",
     runValidators: true,
   });
   if (!item) throw new ApiError(404, "Master data item not found.");
@@ -500,7 +500,7 @@ export const deleteAdminMasterData = asyncHandler(async (req, res) => {
   const item = await MasterData.findByIdAndUpdate(
     req.params.itemId,
     { active: false, updatedBy: req.user?._id },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!item) throw new ApiError(404, "Master data item not found.");
   await deleteCacheByPattern("master-data:*");

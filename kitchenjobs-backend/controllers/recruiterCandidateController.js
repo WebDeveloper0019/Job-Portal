@@ -696,7 +696,7 @@ export const saveRecruiterCandidate = asyncHandler(async (req, res) => {
         saved,
       },
     },
-    { new: true, upsert: true }
+    { returnDocument: "after", upsert: true }
   ).lean();
 
   res.status(200).json({
@@ -734,7 +734,7 @@ export const updateRecruiterCandidateMeta = asyncHandler(async (req, res) => {
         ...payload,
       },
     },
-    { new: true, upsert: true }
+    { returnDocument: "after", upsert: true }
   ).lean();
 
   res.status(200).json({
@@ -773,7 +773,7 @@ export const markRecruiterCandidateViewed = asyncHandler(async (req, res) => {
             ...(existing?.viewCountedAt ? {} : { viewCountedAt: now }),
           },
         },
-        { new: true, upsert: true, session }
+        { returnDocument: "after", upsert: true, session }
       ).lean();
       if (!existing?.viewCountedAt) {
         await Candidate.updateOne(
@@ -825,7 +825,7 @@ export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
           relation = await RecruiterCandidate.findOneAndUpdate(
             relationFilter,
             { $set: { viewedAt: now, viewCountedAt: now } },
-            { new: true, session }
+            { returnDocument: "after", session }
           ).lean();
           await Candidate.updateOne(
             { _id: candidate._id },
@@ -842,7 +842,7 @@ export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
           ...getActiveRecruiterCreditFilter("candidateUnlocks"),
         },
         { $inc: { "plan.candidateUnlocks": -1 } },
-        { new: true, session }
+        { returnDocument: "after", session }
       );
 
       if (!updatedRecruiter) {
@@ -866,7 +866,7 @@ export const unlockRecruiterCandidate = asyncHandler(async (req, res) => {
             ...(existingRelation?.viewCountedAt ? {} : { viewCountedAt: now }),
           },
         },
-        { new: true, upsert: true, session }
+        { returnDocument: "after", upsert: true, session }
       ).lean();
 
       if (!existingRelation?.viewCountedAt) {
@@ -993,7 +993,7 @@ export const saveRecruiterSearch = asyncHandler(async (req, res) => {
         sharedWithCompany: Boolean(req.body?.sharedWithCompany),
       },
     },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, runValidators: true }
   ).lean();
   res.status(200).json({
     success: true,
@@ -1096,7 +1096,7 @@ export const inviteRecruiterCandidateToJob = asyncHandler(async (req, res) => {
         lastInviteStatus: "sent",
       },
     },
-    { new: true, upsert: true }
+    { returnDocument: "after", upsert: true }
   ).lean();
 
   const section = job.jobType === "internship" ? "internships" : "jobs";

@@ -57,9 +57,27 @@ test("admin management, settings, activity logs and assignment APIs require Supr
   assert.match(routes, /router\.use\("\/activity-logs", requireSupremeAdmin\)/);
   assert.match(routes, /router\.use\("\/settings", requireSupremeAdmin\)/);
   assert.match(routes, /router\.use\("\/assignments", requireSupremeAdmin\)/);
-  assert.match(routes, /router\.get\("\/users\/admins", requireSupremeAdmin/);
+  assert.match(routes, /router\.use\("\/users\/admins", requireSupremeAdmin\)/);
   assert.match(routes, /requireAdminAccess\("candidates"\), getAdminCandidates/);
   assert.match(routes, /requireAnyAdminAccess\("recruiters", "verification"\)/);
+});
+
+test("Supreme Admin securely controls Assigned Admin credentials and sessions", async () => {
+  const routes = await read("../routes/adminRoutes.js");
+  const controller = await read("../controllers/adminController.js");
+  assert.match(routes, /\/users\/admins\/:userId\/credentials/);
+  assert.match(routes, /\/users\/admins\/:userId\/status/);
+  assert.match(routes, /\/users\/admins\/:userId\/revoke-sessions/);
+  assert.match(routes, /\/users\/admins\/:userId\/force-password-reset/);
+  assert.match(routes, /\/users\/admins\/:userId\/reset-mfa/);
+  assert.match(routes, /rate-limit:admin-credential-control/);
+  assert.match(routes, /requireDistributed: true/);
+  assert.match(controller, /confirmSupremeAdminPassword/);
+  assert.match(controller, /The protected Supreme Admin account cannot be controlled/);
+  assert.match(controller, /RefreshSession\.deleteMany\(\{ user: user\._id \}\)/);
+  assert.match(controller, /admin_password_reset_forced/);
+  assert.match(controller, /adminTwoFactorMethods = \["sms"\]/);
+  assert.match(controller, /AdminPasskey\.deleteMany\(\{ user: user\._id \}\)/);
 });
 
 test("privilege escalation payloads and second Supreme Admin are rejected", async () => {

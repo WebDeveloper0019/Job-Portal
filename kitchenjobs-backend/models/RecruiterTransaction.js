@@ -60,6 +60,12 @@ const recruiterTransactionSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    recordType: {
+      type: String,
+      enum: ["checkout_session", "financial_transaction"],
+      default: "checkout_session",
+      index: true,
+    },
     status: {
       type: String,
       enum: [
@@ -68,6 +74,7 @@ const recruiterTransactionSchema = new mongoose.Schema(
         "paid",
         "failed",
         "cancelled",
+        "expired",
         "refund_requested",
         "refund_pending",
         "refunded",
@@ -107,6 +114,7 @@ recruiterTransactionSchema.index(
   { provider: 1, providerSessionId: 1 },
   { unique: true }
 );
+recruiterTransactionSchema.index({ recordType: 1, status: 1, createdAt: -1 });
 
 const RecruiterTransaction = mongoose.model(
   "RecruiterTransaction",

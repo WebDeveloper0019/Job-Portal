@@ -15,22 +15,22 @@ const DEFAULT_CATALOG = {
   availability: { customJob: true, customJobMonthly: true, customJobAnnual: true, resumeDatabase: false, resumeDatabaseMonthly: false, resumeDatabaseAnnual: false, aiHiring: true, aiHiringMonthly: true, aiHiringAnnual: true },
   products: {
     jobPlans: [
-      { key: "starter", name: "Starter", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 99900, annualAmount: 999000, entitlements: { jobCredits: 5, activeJobLimit: 5, featuredCredits: 1, resumeSearches: 100, candidateUnlocks: 25, interviewCredits: 3, aiCredits: 0, endorsementCredits: 0, durationDays: 30, customQuestions: 3, analyticsLevel: "basic" } },
-      { key: "growth", name: "Growth", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 299900, annualAmount: 2999000, entitlements: { jobCredits: 20, activeJobLimit: 20, featuredCredits: 5, resumeSearches: 1000, candidateUnlocks: 200, interviewCredits: 10, aiCredits: 1000, endorsementCredits: 5, durationDays: 45, customQuestions: 5, analyticsLevel: "advanced" } },
-      { key: "professional", name: "Professional", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 349900, annualAmount: 2999900, entitlements: { jobCredits: 50, activeJobLimit: 50, featuredCredits: 999999, resumeSearches: 999999, candidateUnlocks: 999999, interviewCredits: 999999, aiCredits: 999999, endorsementCredits: 20, durationDays: 365, customQuestions: 8, analyticsLevel: "advanced" } },
+      { key: "starter", name: "Starter", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 100000, annualAmount: 1000000, entitlements: { jobCredits: 5, activeJobLimit: 5, featuredCredits: 1, resumeSearches: 100, candidateUnlocks: 25, interviewCredits: 3, aiCredits: 0, endorsementCredits: 0, durationDays: 30, customQuestions: 3, analyticsLevel: "basic" } },
+      { key: "growth", name: "Growth", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 300000, annualAmount: 3000000, entitlements: { jobCredits: 20, activeJobLimit: 20, featuredCredits: 5, resumeSearches: 1000, candidateUnlocks: 200, interviewCredits: 10, aiCredits: 1000, endorsementCredits: 5, durationDays: 45, customQuestions: 5, analyticsLevel: "advanced" } },
+      { key: "professional", name: "Professional", enabled: true, monthlyEnabled: true, annualEnabled: true, monthlyAmount: 350000, annualAmount: 3000000, entitlements: { jobCredits: 50, activeJobLimit: 50, featuredCredits: 999999, resumeSearches: 999999, candidateUnlocks: 999999, interviewCredits: 999999, aiCredits: 999999, endorsementCredits: 20, durationDays: 365, customQuestions: 8, analyticsLevel: "advanced" } },
     ],
     customJob: { jobCredits: [1, 3, 5, 10, 20, 50], featuredCredits: [0, 1, 3, 5, 10, 20], durationDays: [15, 30, 45, 60, 90], customQuestions: [0, 3, 5, 8, 15] },
     resumeDatabase: { searches: [100, 500, 1000, 5000], unlocks: [25, 100, 200, 1000] },
     aiHiring: { credits: [100, 1000, 5000, 20000] },
   },
   pricing: {
-    jobCredit: 49900,
-    featuredCredit: 29900,
-    duration: { 15: 0, 30: 9900, 45: 19900, 60: 29900, 90: 49900 },
-    customQuestions: { 0: 0, 3: 9900, 5: 14900, 8: 24900, 15: 39900 },
-    resumeSearches: { 100: 100000, 500: 174900, 1000: 249900, 5000: 899900 },
-    candidateUnlocks: { 25: 150000, 100: 199900, 200: 250000, 1000: 999900 },
-    aiCredits: { 100: 150000, 1000: 299900, 5000: 999900, 20000: 2999900 },
+    jobCredit: 50000,
+    featuredCredit: 30000,
+    duration: { 15: 0, 30: 10000, 45: 20000, 60: 30000, 90: 50000 },
+    customQuestions: { 0: 0, 3: 10000, 5: 15000, 8: 25000, 15: 40000 },
+    resumeSearches: { 100: 100000, 500: 175000, 1000: 250000, 5000: 900000 },
+    candidateUnlocks: { 25: 150000, 100: 200000, 200: 250000, 1000: 1000000 },
+    aiCredits: { 100: 150000, 1000: 300000, 5000: 1000000, 20000: 3000000 },
   },
 };
 
@@ -38,6 +38,11 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const money = (value, fallback) => {
   const number = Number(value);
   return Number.isInteger(number) && number >= 0 && number <= 100000000 ? number : fallback;
+};
+const assertCleanPrice = (value, label) => {
+  if (Number(value) > 0 && Number(value) % 5000 !== 0) {
+    throw new ApiError(400, `${label} must be entered in ₹50 increments so GST totals stay clear.`);
+  }
 };
 const integerList = (value, fallback, { allowZero = false, max = 1000000 } = {}) => {
   if (!Array.isArray(value)) return fallback;
@@ -202,6 +207,19 @@ export const loadRecruiterBillingCatalog = async ({ session } = {}) => {
 export const saveRecruiterBillingCatalog = async (catalog, updatedBy, { session } = {}) => {
   const normalized = normalizeRecruiterBillingCatalog(catalog);
   normalized.products.jobPlans.forEach(validateOffer);
+  normalized.products.jobPlans.forEach((plan) => {
+    assertCleanPrice(plan.monthlyAmount, `${plan.name} monthly price`);
+    assertCleanPrice(plan.annualAmount, `${plan.name} annual price`);
+    assertCleanPrice(plan.offer?.monthlyAmount, `${plan.name} monthly offer price`);
+    assertCleanPrice(plan.offer?.annualAmount, `${plan.name} annual offer price`);
+  });
+  for (const [key, value] of Object.entries(normalized.pricing)) {
+    if (value && typeof value === "object") {
+      Object.entries(value).forEach(([nestedKey, amount]) => assertCleanPrice(amount, `${key} ${nestedKey} price`));
+    } else {
+      assertCleanPrice(value, `${key} price`);
+    }
+  }
   validateAddonOffer(normalized.addonOffers.customJob, "Custom job");
   validateAddonOffer(normalized.addonOffers.resumeDatabase, "Resume database");
   validateAddonOffer(normalized.addonOffers.aiHiring, "Automated matching");
@@ -215,7 +233,7 @@ export const saveRecruiterBillingCatalog = async (catalog, updatedBy, { session 
     existing
       ? { $set: { catalog: normalized, updatedBy }, $inc: { revision: 1 } }
       : { $set: { catalog: normalized, updatedBy, revision: 1 } },
-    { upsert: true, new: true, setDefaultsOnInsert: true, ...(session ? { session } : {}) }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true, ...(session ? { session } : {}) }
   );
   return { ...normalized, revision: saved.revision };
 };

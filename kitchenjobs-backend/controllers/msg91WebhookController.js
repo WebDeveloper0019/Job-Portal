@@ -80,7 +80,7 @@ export const handleMsg91WhatsappWebhook = asyncHandler(async (req, res) => {
         : new Date();
       const update = { status, eventAt };
       if (status === "failed") update.errorMessage = String(item.error?.message || item.reason || item.description || "WhatsApp delivery failed").slice(0, 1000);
-      const delivery = await DeliveryLog.findOneAndUpdate({ provider: "msg91", channel: "whatsapp", providerMessageId }, { $set: update }, { new: true });
+      const delivery = await DeliveryLog.findOneAndUpdate({ provider: "msg91", channel: "whatsapp", providerMessageId }, { $set: update }, { returnDocument: "after" });
       if (delivery) updated += 1;
       const alertUpdate = status === "failed"
         ? { "whatsapp.status": "failed", "whatsapp.error": update.errorMessage }

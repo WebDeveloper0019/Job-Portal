@@ -44,7 +44,7 @@ const ensureOwnerAssignmentForFirstAdmin = async (adminUser) => {
         assignedBy: adminUser._id,
       },
     },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, runValidators: true }
   ).lean();
 };
 

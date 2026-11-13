@@ -78,7 +78,7 @@ const getOrCreateConversation = ({ application, recruiterUser }) =>
         candidateUser: application.candidateUser,
       },
     },
-    { new: true, upsert: true, runValidators: true }
+    { returnDocument: "after", upsert: true, runValidators: true }
   );
 
 const withAssignmentAttachmentUrls = async (assignments = []) =>

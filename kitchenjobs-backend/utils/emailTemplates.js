@@ -706,3 +706,26 @@ export const adminAccessEmail = ({
     action: loginUrl ? { label: "Open admin login", href: loginUrl } : undefined,
   });
 
+export const adminSecurityChangedEmail = ({
+  name,
+  title,
+  message,
+  details = [],
+  actionLabel,
+  actionUrl,
+}) =>
+  layout({
+    eyebrow: "Admin security",
+    title: title || "Your KitchenJobs admin account was updated",
+    content: `
+      ${greeting(name || "there")}
+      ${textParagraph(message || "A security-related change was made to your KitchenJobs admin account by the Supreme Admin.")}
+      ${details.length ? detailsTable(details) : ""}
+      ${messageBlock(
+        "Was this unexpected?",
+        "Contact the KitchenJobs platform owner immediately. Never share an OTP, password or authenticator code with anyone."
+      )}
+    `,
+    action: actionUrl ? { label: actionLabel || "Open admin login", href: actionUrl } : undefined,
+  });
+

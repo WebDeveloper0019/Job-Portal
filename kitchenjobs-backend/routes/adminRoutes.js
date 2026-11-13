@@ -39,6 +39,7 @@ import {
   getAdminRoles,
   getAdminSettings,
   updateAdminChatbotVisibility,
+  updateAdminBillingTax,
   updateAdminSocialMedia,
   getAdminSubscriptions,
   updateAdminCandidateSubscription,
@@ -68,6 +69,11 @@ import {
   updateAdminTransactionRefund,
   updateAdminUserContact,
   updateAdminUserStatus,
+  updateManagedAdminCredentials,
+  updateManagedAdminStatus,
+  revokeManagedAdminSessions,
+  forceManagedAdminPasswordReset,
+  resetManagedAdminMfa,
   updateRecruiterVerificationAccess,
   getPendingCompanyContent,
   moderateCompanyCoverImage,
@@ -83,17 +89,28 @@ import {
   requireSupremeAdmin,
 } from "../middlewares/adminAccess.middleware.js";
 import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
+import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
 import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
 import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, scheduleRecruiterOfferCampaign, searchRecruiterOfferRecipients, updateAdminPromotionCoupon, updateRecruiterOfferCampaignStatus } from "../controllers/promotionCouponController.js";
 
 const router = express.Router();
 
+const adminCredentialControlRateLimit = valkeyRateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  keyPrefix: "rate-limit:admin-credential-control",
+  requireDistributed: true,
+  message: "Too many admin security changes. Please wait and try again.",
+});
+
 router.use(protectAdmin);
 
 router.use("/activity-logs", requireSupremeAdmin);
 router.use("/settings", requireSupremeAdmin);
 router.use("/assignments", requireSupremeAdmin);
+router.use("/users/admins", requireSupremeAdmin);
+router.use("/users/admins/:userId", adminCredentialControlRateLimit);
 router.use("/jobs", requireAdminAccess("jobs"));
 router.use("/applications", requireAdminAccess("applications"));
 router.use("/notifications", requireAdminAccess("notifications"));
@@ -121,6 +138,7 @@ router.get(
 router.get("/activity-logs", getAdminActivityLogs);
 router.get("/settings", getAdminSettings);
 router.patch("/settings/chatbot", updateAdminChatbotVisibility);
+router.patch("/settings/billing-tax", updateAdminBillingTax);
 router.patch("/settings/social-media", updateAdminSocialMedia);
 router.get("/settings/roles", getAdminRoles);
 router.get("/assignments", getAdminAssignments);
@@ -135,7 +153,12 @@ router.get("/users/candidates", requireAdminAccess("candidates"), getAdminCandid
 router.get("/users/candidates/:candidateId", requireAdminAccess("candidates"), getAdminCandidateById);
 router.patch("/users/candidates/:candidateId/avatar/approve", requireAdminAccess("candidates"), approveCandidateAvatar);
 router.patch("/users/candidates/:candidateId/avatar/reject", requireAdminAccess("candidates"), rejectCandidateAvatar);
-router.get("/users/admins", requireSupremeAdmin, getAdminUsers);
+router.get("/users/admins", getAdminUsers);
+router.patch("/users/admins/:userId/credentials", updateManagedAdminCredentials);
+router.patch("/users/admins/:userId/status", updateManagedAdminStatus);
+router.post("/users/admins/:userId/revoke-sessions", revokeManagedAdminSessions);
+router.post("/users/admins/:userId/force-password-reset", forceManagedAdminPasswordReset);
+router.post("/users/admins/:userId/reset-mfa", resetManagedAdminMfa);
 router.get("/cms/blog-categories", getAdminBlogCategories);
 router.post("/cms/blog-categories", createAdminBlogCategory);
 router.patch("/cms/blog-categories/:categoryId", updateAdminBlogCategory);

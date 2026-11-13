@@ -38,7 +38,7 @@ const deliverAuditEvent = async (outboxId) => {
       $set: { status: "processing", lockedAt: new Date() },
       $inc: { attempts: 1 },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!item) return false;
 

@@ -7,7 +7,7 @@ import ApiError from "../utils/ApiError.js";
 import { CANDIDATE_PLAN_CATALOG, getActiveCandidatePlan, quoteCandidatePlan } from "../utils/candidatePlans.js";
 import { applyCandidateOffer, loadCandidateBillingCatalog } from "../utils/candidateBillingCatalog.js";
 import User from "../models/user.model.js";
-import { buildTaxInvoice, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
+import { buildTaxInvoice, getIndianStateCode, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
 import { queueInvoiceDelivery } from "../utils/invoiceDelivery.js";
 import { evaluateOfferEligibility } from "../utils/offerEligibility.js";
 import { calculateExtendedExpiry, isPaidPlanDowngrade } from "../utils/billingLifecycle.js";
@@ -22,6 +22,7 @@ import { decryptCcavenueResponse, encryptCcavenueRequest, getCcavenueConfig, get
 import {
   getRedeemableCandidateCoupon,
 } from "../utils/launchPromotion.js";
+import { addExclusiveGstToQuote, calculateExclusiveGst, loadBillingTaxSettings } from "../utils/billingTax.js";
 
 const clientUrl = () => String(process.env.CLIENT_URL || "http://localhost:3000").replace(/\/+$/, "");
 const serverOrigin = () => {
@@ -43,15 +44,18 @@ const invoiceNumber = (transaction) => `INV-KJC-${new Date(transaction.paidAt ||
 const refundOpen = (transaction) => Boolean(transaction?.paidAt && Date.now() - new Date(transaction.paidAt).getTime() <= 7 * 86400000);
 
 const publicCatalog = async (userId) => {
-  const catalog = await loadCandidateBillingCatalog();
+  const [catalog, taxSettings] = await Promise.all([
+    loadCandidateBillingCatalog(),
+    loadBillingTaxSettings(),
+  ]);
   return Promise.all(catalog.plans.map(async (plan) => {
     const eligible = plan.key === "free" ? false : await evaluateOfferEligibility({
       offer: plan.offer, userId, accountType: "candidate", planKey: plan.key, baseAmount: Math.min(plan.monthlyAmount, plan.yearlyAmount),
     });
     return {
       ...plan,
-      monthlyPricing: applyCandidateOffer(plan, "monthly", new Date(), eligible),
-      yearlyPricing: applyCandidateOffer(plan, "yearly", new Date(), eligible),
+      monthlyPricing: addExclusiveGstToQuote({ ...applyCandidateOffer(plan, "monthly", new Date(), eligible), gstRate: taxSettings.gstRate }),
+      yearlyPricing: addExclusiveGstToQuote({ ...applyCandidateOffer(plan, "yearly", new Date(), eligible), gstRate: taxSettings.gstRate }),
     };
   }));
 };
@@ -63,11 +67,14 @@ export const getCandidatePlans = asyncHandler(async (req, res) => {
 
 export const getCandidateBillingTransactions = asyncHandler(async (req, res) => {
   const transactions = await CandidateTransaction.find({ user: req.user._id }).sort({ createdAt: -1 }).limit(50).lean();
-  res.json({ success: true, data: { transactions: transactions.map((item) => ({ id: item._id, planKey: item.planKey, planName: item.planName, billingCycle: item.billingCycle, amount: item.amount, currency: item.currency, status: item.status, orderId: item.providerSessionId, paidAt: item.paidAt, createdAt: item.createdAt, invoiceNumber: item.invoice?.number, refund: item.refund, refundEligible: item.status === "paid" && item.amount > 0 && refundOpen(item) })) } });
+  res.json({ success: true, data: { transactions: transactions.map((item) => ({ id: item._id, planKey: item.planKey, planName: item.planName, billingCycle: item.billingCycle, amount: item.amount, currency: item.currency, status: item.status, provider: item.provider, orderId: item.providerSessionId, paidAt: item.paidAt, createdAt: item.createdAt, invoiceNumber: item.invoice?.number, pricing: item.metadata?.pricing || {}, refund: item.refund, refundEligible: item.status === "paid" && item.provider !== "promotion" && item.amount > 0 && refundOpen(item) })) } });
 });
 
 export const createCandidateCheckout = asyncHandler(async (req, res) => {
-  const catalog = await loadCandidateBillingCatalog();
+  const [catalog, taxSettings] = await Promise.all([
+    loadCandidateBillingCatalog(),
+    loadBillingTaxSettings(),
+  ]);
   const configuredPlan = catalog.plans.find((plan) => plan.key === String(req.body?.planKey || "").toLowerCase());
   const baseQuote = quoteCandidatePlan(req.body?.planKey, req.body?.billingCycle);
   const offerEligible = configuredPlan ? await evaluateOfferEligibility({
@@ -80,6 +87,11 @@ export const createCandidateCheckout = asyncHandler(async (req, res) => {
   const quote = configuredPlan
     ? quoteCandidatePlan(req.body?.planKey, req.body?.billingCycle, applyCandidateOffer(configuredPlan, req.body?.billingCycle, new Date(), offerEligible))
     : baseQuote;
+  const taxPricing = calculateExclusiveGst({
+    originalBaseAmount: quote.originalAmount ?? quote.amount,
+    discountedBaseAmount: quote.amount,
+    gstRate: taxSettings.gstRate,
+  });
   const candidate = await Candidate.findOne({ user: req.user._id });
   if (!candidate) throw new ApiError(400, "Complete your candidate profile before buying a plan.");
   const activePlan = getActiveCandidatePlan(candidate.plan);
@@ -106,9 +118,12 @@ export const createCandidateCheckout = asyncHandler(async (req, res) => {
   if (!billing.email || !billing.phone || !billing.address || !billing.city || !billing.state || !billing.postalCode || !billing.country) {
     throw new ApiError(400, "Complete all billing details before continuing to payment.");
   }
+  if (!["india", "in"].includes(billing.country.toLowerCase()) || !getIndianStateCode(billing.state)) {
+    throw new ApiError(400, "Choose a valid Indian billing state and country before continuing to payment.");
+  }
   const payload = validateCcavenueCheckoutPayload({
     tid: tid(), merchant_id: gateway.merchantId, order_id: id, currency: "INR",
-    amount: (quote.amount / 100).toFixed(2), redirect_url: callbackUrl, cancel_url: callbackUrl, language: "EN",
+    amount: (taxPricing.grandTotal / 100).toFixed(2), redirect_url: callbackUrl, cancel_url: callbackUrl, language: "EN",
     billing_name: billing.name, billing_email: billing.email, billing_tel: billing.phone,
     billing_address: billing.address, billing_city: billing.city, billing_state: billing.state,
     billing_zip: billing.postalCode, billing_country: billing.country,
@@ -144,13 +159,13 @@ export const createCandidateCheckout = asyncHandler(async (req, res) => {
       planKey: quote.key,
       planName: quote.name,
       billingCycle: quote.billingCycle,
-      amount: quote.amount,
+      amount: taxPricing.grandTotal,
       currency: quote.currency,
       providerSessionId: id,
       metadata: {
         pricing: {
-          originalAmount: quote.originalAmount ?? quote.amount,
-          discountAmount: Math.max(0, Number(quote.originalAmount ?? quote.amount) - quote.amount),
+          ...taxPricing,
+          originalAmount: taxPricing.originalBaseAmount,
           offerApplied: Boolean(quote.offerApplied),
           offerLabel: quote.offerLabel || "",
           offerKey: quote.offerKey || "",
@@ -161,7 +176,9 @@ export const createCandidateCheckout = asyncHandler(async (req, res) => {
           orderId: id,
           planKey: quote.key,
           billingCycle: quote.billingCycle,
-          amount: quote.amount,
+          amount: taxPricing.grandTotal,
+          baseAmount: taxPricing.taxableAmount,
+          taxAmount: taxPricing.taxAmount,
           billing,
           checkoutMode,
         },
@@ -186,7 +203,7 @@ const activateCandidatePayment = async (transactionId, response = {}, session) =
   const locked = await CandidateTransaction.findOneAndUpdate(
     { _id: transactionId, $or: [{ status: { $in: ["created", "failed"] } }, { status: "processing", processingAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] },
     { $set: { status: "processing", processingAt } },
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (!locked) {
     return applySession(CandidateTransaction.findById(transactionId), session);
@@ -225,7 +242,7 @@ const activateCandidatePayment = async (transactionId, response = {}, session) =
         "metadata.activation.paidAt": capturedPaidAt,
       },
     },
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (!activation) {
     activation = await applySession(
@@ -314,11 +331,17 @@ const activateCandidatePayment = async (transactionId, response = {}, session) =
     {
       $set: {
         status: "paid",
+        recordType: "financial_transaction",
         processingAt: null,
         paidAt,
         providerPaymentIntentId: paymentReference,
         "metadata.purchase.previousPlan": previousPlan,
         "metadata.purchase.grantedPlan": grantedPlan,
+        "metadata.retention": {
+          category: "statutory_financial_record",
+          policyVersion: 1,
+          retainedAt: paidAt,
+        },
         "metadata.response": {
           orderStatus: clean(response.order_status, 40),
           trackingId: clean(response.tracking_id, 120),
@@ -327,7 +350,7 @@ const activateCandidatePayment = async (transactionId, response = {}, session) =
         invoice: { number, generatedAt: paidAt, details: invoice },
       },
     },
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (updated) return updated;
 
@@ -475,7 +498,7 @@ export const getCandidateInvoice = asyncHandler(async (req, res) => {
 export const requestCandidateRefund = asyncHandler(async (req, res) => {
   const transaction = await CandidateTransaction.findOne({ _id: req.params.transactionId, user: req.user._id });
   if (!transaction) throw new ApiError(404, "Payment transaction not found.");
-  if (transaction.status !== "paid" || !refundOpen(transaction)) throw new ApiError(400, "Refund requests are available for paid transactions within 7 days of payment.");
+  if (transaction.status !== "paid" || transaction.provider === "promotion" || transaction.amount <= 0 || !refundOpen(transaction)) throw new ApiError(400, "Refund requests are available for paid gateway transactions within 7 days of payment.");
   transaction.status = "refund_requested";
   transaction.refund = { requestedAt: new Date(), requestedBy: req.user._id, reason: clean(req.body?.reason || "Refund requested by candidate.", 500) };
   await transaction.save();

@@ -19,6 +19,18 @@ const inquiryReplySchema = new mongoose.Schema(
   {
     message: { type: String, required: true, trim: true, maxlength: 4000 },
     subject: { type: String, trim: true, maxlength: 180 },
+    recipient: { type: String, trim: true, lowercase: true, maxlength: 160 },
+    provider: {
+      type: String,
+      enum: ["resend", "system", "other"],
+      default: "resend",
+    },
+    providerMessageId: { type: String, trim: true, maxlength: 180 },
+    deliveryStatus: {
+      type: String,
+      enum: ["queued", "sent", "delivered", "opened", "clicked", "failed", "bounced", "complained"],
+      default: "sent",
+    },
     sentBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
     sentAt: { type: Date, default: Date.now },
   },

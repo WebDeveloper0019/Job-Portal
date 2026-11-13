@@ -48,14 +48,14 @@ export const reserveDailyQuota = async ({ candidateUser, channel, timezone, limi
   const dateKey = localDateKey(new Date(), timezone);
   const field = channel === "whatsapp" ? "whatsappCount" : "emailCount";
   const filter = { candidateUser, dateKey, [field]: { $lt: limit } };
-  let quota = await JobAlertQuota.findOneAndUpdate(filter, { $inc: { [field]: 1 } }, { new: true });
+  let quota = await JobAlertQuota.findOneAndUpdate(filter, { $inc: { [field]: 1 } }, { returnDocument: "after" });
   if (quota) return true;
   try {
     await JobAlertQuota.create({ candidateUser, dateKey, [field]: 1, expiresAt: new Date(Date.now() + 8 * 86400000) });
     return true;
   } catch (error) {
     if (error?.code !== 11000) throw error;
-    quota = await JobAlertQuota.findOneAndUpdate(filter, { $inc: { [field]: 1 } }, { new: true });
+    quota = await JobAlertQuota.findOneAndUpdate(filter, { $inc: { [field]: 1 } }, { returnDocument: "after" });
     return Boolean(quota);
   }
 };

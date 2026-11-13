@@ -17,7 +17,7 @@ const deliverOne = async (id) => {
       nextAttemptAt: { $lte: new Date() },
     },
     { $set: { status: "processing", lockedAt: new Date() }, $inc: { attempts: 1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!delivery) return false;
   try {
@@ -66,7 +66,7 @@ export const queueInvoiceDelivery = async ({ accountType, transactionId, recipie
         nextAttemptAt: new Date(),
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: "after" }
   );
 
   const action = getInvoiceEnqueueAction(delivery.status);
@@ -75,7 +75,7 @@ export const queueInvoiceDelivery = async ({ accountType, transactionId, recipie
     return InvoiceDelivery.findOneAndUpdate(
       { _id: delivery._id, status: "processing" },
       { $set: { recipient, invoice } },
-      { new: true }
+      { returnDocument: "after" }
     );
   }
 
@@ -90,7 +90,7 @@ export const queueInvoiceDelivery = async ({ accountType, transactionId, recipie
         lastError: undefined,
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!delivery) return InvoiceDelivery.findOne({ accountType, transactionId });
   setImmediate(() => deliverOne(delivery._id).catch((error) =>

@@ -55,7 +55,7 @@ export const consumeRecruiterCredit = async ({
           ...getActiveRecruiterCreditFilter(field),
         },
         { $inc: { [`plan.${field}`]: -1 } },
-        { new: true, session }
+        { returnDocument: "after", session }
       );
       if (!updatedRecruiter) throw new ApiError(402, emptyMessage);
 

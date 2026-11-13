@@ -83,7 +83,7 @@ export const consumeResumeUsage = async (candidate, type, now = new Date()) => {
     candidate.resumeDailyUsage?.dayKey === usage.dayKey
       ? { $inc: { [`resumeDailyUsage.${field}`]: 1 } }
       : { $set: { resumeDailyUsage: { dayKey: usage.dayKey, pdfDownloads: type === "pdf" ? 1 : 0, aiGenerations: type === "ai" ? 1 : 0 } } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) {
     throw new ApiError(429, type === "pdf" ? "Daily resume download limit reached." : "Daily AI resume generation limit reached.");

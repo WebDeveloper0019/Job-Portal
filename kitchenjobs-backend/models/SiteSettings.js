@@ -18,11 +18,22 @@ const featureSettingsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const billingTaxSettingsSchema = new mongoose.Schema(
+  {
+    gstRate: { type: Number, enum: [0, 5, 12, 18, 28], default: 18 },
+    taxMode: { type: String, enum: ["exclusive"], default: "exclusive" },
+    revision: { type: Number, min: 1, default: 1 },
+    changedAt: { type: Date },
+  },
+  { _id: false }
+);
+
 const siteSettingsSchema = new mongoose.Schema(
   {
     key: { type: String, unique: true, default: "default" },
     socialLinks: { type: socialLinksSchema, default: () => ({}) },
     features: { type: featureSettingsSchema, default: () => ({}) },
+    billingTax: { type: billingTaxSettingsSchema, default: () => ({}) },
     updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }

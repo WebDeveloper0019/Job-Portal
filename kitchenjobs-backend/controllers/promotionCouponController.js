@@ -102,7 +102,7 @@ export const updateAdminPromotionCoupon = asyncHandler(async (req, res) => {
 });
 
 export const archiveAdminPromotionCoupon = asyncHandler(async (req, res) => {
-  const coupon = await PromotionCoupon.findByIdAndUpdate(req.params.couponId, { $set: { enabled: false, featuredOnHomepage: false, archivedAt: new Date(), updatedBy: req.user._id } }, { new: true });
+  const coupon = await PromotionCoupon.findByIdAndUpdate(req.params.couponId, { $set: { enabled: false, featuredOnHomepage: false, archivedAt: new Date(), updatedBy: req.user._id } }, { returnDocument: "after" });
   if (!coupon) throw new ApiError(404, "Coupon not found.");
   await recordAdminAuditEvent({ actor: req.user._id, action: "promotion_coupon_archived", entityType: "PromotionCoupon", entityId: coupon._id, message: `Coupon ${coupon.code} was archived.`, ipAddress: req.ip, userAgent: req.get("user-agent") || "" });
   res.json({ success: true, message: "Coupon archived without deleting redemption history." });

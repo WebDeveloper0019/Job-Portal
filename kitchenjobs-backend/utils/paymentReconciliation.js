@@ -11,6 +11,7 @@ let running = false;
 
 const staleProcessingMs = 5 * 60_000;
 const staleLeaseMs = 10 * 60_000;
+const checkoutExpiryMs = 24 * 60 * 60_000;
 
 export const buildPaymentReconciliationFilter = (now = new Date()) => ({
   createdAt: { $lte: new Date(now.getTime() - 15 * 60_000) },
@@ -71,7 +72,7 @@ const upsertAlert = async ({ accountType, transaction, attempts, message, severi
       $setOnInsert: { firstSeenAt: new Date() },
       $unset: { resolvedAt: "" },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: "after" }
   );
 
 const resolveAlert = (accountType, transactionId) =>
@@ -107,7 +108,7 @@ const reconcileModel = async ({
         },
         $inc: { "metadata.reconciliation.attempts": 1 },
       },
-      { new: true }
+      { returnDocument: "after" }
     );
     if (!claimed) continue;
     checked += 1;
@@ -136,6 +137,26 @@ const reconcileModel = async ({
 
       if (!gatewaySuccessful) {
         const message = `CCAvenue order status is ${String(gateway?.order_status || "unknown").slice(0, 80)}.`;
+        const checkoutExpired =
+          new Date(claimed.createdAt).getTime() <= now.getTime() - checkoutExpiryMs;
+        if (checkoutExpired) {
+          await Model.updateOne(
+            { _id: claimed._id, status: { $ne: "paid" } },
+            {
+              $set: {
+                status: "expired",
+                "metadata.reconciliation.expiredAt": now,
+                "metadata.reconciliation.lastGatewayStatus": String(gateway?.order_status || "unknown").slice(0, 80),
+              },
+              $unset: {
+                "metadata.reconciliation.lockedAt": "",
+                "metadata.reconciliation.nextAttemptAt": "",
+              },
+            }
+          );
+          await resolveAlert(accountType, claimed._id);
+          continue;
+        }
         if (attempts >= 12) {
           await upsertAlert({ accountType, transaction: claimed, attempts, message, severity: "warning" });
           alerted += 1;

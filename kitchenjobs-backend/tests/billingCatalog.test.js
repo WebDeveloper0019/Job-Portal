@@ -7,7 +7,7 @@ test("recruiter cart pricing is calculated on the server", () => {
     { type: "job_plan", planKey: "starter", billingCycle: "annual" },
     { type: "resume_addon", searches: 100, unlocks: 25, billingCycle: "monthly" },
   ]);
-  assert.equal(quote.amount, 1249000);
+  assert.equal(quote.amount, 1250000);
   assert.equal(quote.items[1].entitlements.searches, 100);
 });
 

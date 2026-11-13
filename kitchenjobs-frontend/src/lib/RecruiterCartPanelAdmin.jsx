@@ -4,7 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { apiFetch } from "@/lib/apiClient";
 import { readRecruiterCart, saveRecruiterCart } from "@/lib/recruiterCart";
 
-const money = (paise) => `₹${Math.round(Number(paise || 0) / 100).toLocaleString("en-IN")}`;
+const money = (paise) => {
+  const amount = Number(paise || 0);
+  const digits = Math.abs(amount) % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount / 100);
+};
 const labels = { job_plan: "Job listing plan", custom_job: "Custom job listing credits", resume_addon: "Resume Database Access", ai_addon: "Automated Matching Add-on" };
 
 const itemAmount = (item, catalog) => {
@@ -42,7 +46,10 @@ export default function RecruiterCartPanel({ removable = false, onChange }) {
   }, [items]);
 
   const pricedItems = useMemo(() => items.map((item) => ({ ...item, amount: itemAmount(item, catalog) })), [items, catalog]);
-  const total = pricedItems.reduce((sum, item) => sum + item.amount, 0);
+  const baseTotal = pricedItems.reduce((sum, item) => sum + item.amount, 0);
+  const gstRate = Number(catalog?.tax?.gstRate || 18);
+  const taxAmount = Math.round(baseTotal * gstRate / 100);
+  const total = baseTotal + taxAmount;
 
   useEffect(() => { onChange?.({ items, total, ready: Boolean(catalog) }); }, [items, total, catalog, onChange]);
 
@@ -58,7 +65,7 @@ export default function RecruiterCartPanel({ removable = false, onChange }) {
       <div><p className="font-bold text-gray-900">{labels[item.type]}</p><p className="mt-1 text-sm capitalize text-gray-500">{itemDescription(item)}</p></div>
       <div className="flex items-center gap-4"><p className="font-black text-gray-900">{catalog ? money(item.amount) : "…"}</p>{removable ? <button type="button" onClick={() => remove(item.type)} className="text-sm font-bold text-red-600">Remove</button> : null}</div>
     </div>)}
-    <div className="flex items-center justify-between rounded-2xl bg-gray-900 p-5 text-white"><span className="font-semibold">Total</span><span className="text-2xl font-black">{catalog ? money(total) : "…"}</span></div>
+    <div className="rounded-2xl bg-gray-900 p-5 text-white"><div className="flex items-center justify-between text-sm text-white/75"><span>Base price</span><span>{catalog ? money(baseTotal) : "…"}</span></div><div className="mt-2 flex items-center justify-between text-sm text-white/75"><span>GST ({gstRate}%)</span><span>{catalog ? money(taxAmount) : "…"}</span></div><div className="mt-4 flex items-center justify-between border-t border-white/15 pt-4"><span className="font-semibold">Total payable</span><span className="text-2xl font-black">{catalog ? money(total) : "…"}</span></div></div>
     <p className="text-xs text-gray-500">Final pricing and entitlements are recalculated securely by KitchenJobs before payment.</p>
   </div>;
 }

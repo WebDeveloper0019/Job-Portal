@@ -124,7 +124,7 @@ export const reserveOfferRedemption = async ({
   const reserved = await OfferCampaignReservation.findOneAndUpdate(
     filter,
     update,
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (!reserved) {
     const current = await findCampaign(id, session).lean();

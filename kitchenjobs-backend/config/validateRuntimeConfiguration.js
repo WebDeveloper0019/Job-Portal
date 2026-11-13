@@ -5,6 +5,7 @@ import {
 
 const MIN_SECRET_LENGTH = 32;
 const GEMINI_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{1,80}$/;
+const GSTIN_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const assertSecret = (name, value) => {
   if (!value || String(value).length < MIN_SECRET_LENGTH) {
@@ -92,6 +93,15 @@ export const validateCandidateAiRuntimeConfiguration = () => {
 export const validateRuntimeConfiguration = () => {
   if (process.env.NODE_ENV !== "production") return;
 
+  const apiBindHost = String(
+    process.env.API_BIND_HOST || "127.0.0.1"
+  ).trim().toLowerCase();
+  if (!["127.0.0.1", "::1", "localhost"].includes(apiBindHost)) {
+    throw new Error(
+      "API_BIND_HOST must use a loopback address in production; expose the API through Nginx only."
+    );
+  }
+
   assertDistinctSecrets([
     ["JWT_ACCESS_SECRET", process.env.JWT_ACCESS_SECRET],
     ["JWT_ADMIN_ACCESS_SECRET", process.env.JWT_ADMIN_ACCESS_SECRET],
@@ -150,6 +160,12 @@ export const validateRuntimeConfiguration = () => {
     "GOOGLE_CLIENT_ID",
     "GOOGLE_CLIENT_SECRET",
     "GSTVERIFY_API_KEY",
+    "INVOICE_SUPPLIER_NAME",
+    "INVOICE_SUPPLIER_ADDRESS",
+    "INVOICE_SUPPLIER_STATE",
+    "INVOICE_SUPPLIER_GSTIN",
+    "INVOICE_SUPPLIER_EMAIL",
+    "INVOICE_SAC_CODE",
   ]) {
     assertConfigured(name, process.env[name]);
   }
@@ -160,6 +176,13 @@ export const validateRuntimeConfiguration = () => {
   }
   if (!String(process.env.EMAIL_FROM).includes("@")) {
     throw new Error("EMAIL_FROM must contain a valid sender address in production.");
+  }
+  if (!GSTIN_PATTERN.test(String(process.env.INVOICE_SUPPLIER_GSTIN).trim().toUpperCase())) {
+    throw new Error("INVOICE_SUPPLIER_GSTIN must be a valid 15-character GSTIN in production.");
+  }
+  const invoiceGstRate = Number(process.env.INVOICE_GST_RATE);
+  if (![0, 5, 12, 18, 28].includes(invoiceGstRate)) {
+    throw new Error("INVOICE_GST_RATE must be one of the supported GST slabs: 0, 5, 12, 18 or 28.");
   }
   if (String(process.env.MALWARE_SCAN_REQUIRED || "").toLowerCase() !== "true") {
     throw new Error("MALWARE_SCAN_REQUIRED must be true in production.");

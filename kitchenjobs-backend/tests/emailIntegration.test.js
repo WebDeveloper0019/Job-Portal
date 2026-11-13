@@ -167,6 +167,24 @@ test("forms use the protected inquiry API and backend uses Resend", async () => 
   assert.match(app, /"\/api\/v1\/inquiries"/);
 });
 
+test("admin enquiry replies retain an immutable communication history", async () => {
+  const [model, controller, detailPage] = await Promise.all([
+    read("../models/Inquiry.js"),
+    read("../controllers/adminController.js"),
+    read("../../kitchenjobs-frontend/src/app/kj-ops-console/support/enquiries/[id]/page.jsx"),
+  ]);
+
+  assert.match(model, /providerMessageId/);
+  assert.match(model, /deliveryStatus/);
+  assert.match(controller, /recipient: inquiry\.email/);
+  assert.match(controller, /providerMessageId: emailResult\?\.id/);
+  assert.match(controller, /populate\("replies\.sentBy"/);
+  assert.match(detailPage, /Communication History/);
+  assert.match(detailPage, /Email sent to \{item\.recipient \|\| enquiry\.email\}/);
+  assert.match(detailPage, /\{item\.message\}/);
+  assert.match(detailPage, /Accepted by email provider/);
+});
+
 test("inquiry validation rejects links, HTML and header injection", () => {
   const base = {
     type: "contact",

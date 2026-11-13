@@ -50,7 +50,7 @@ export const markNotificationAsRead = asyncHandler(async (req, res) => {
         readAt: new Date(),
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!notification) {

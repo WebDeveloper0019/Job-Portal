@@ -11,7 +11,8 @@ const candidateTransactionSchema = new mongoose.Schema({
   provider: { type: String, enum: ["ccavenue", "promotion"], default: "ccavenue" },
   providerSessionId: { type: String, required: true, trim: true },
   providerPaymentIntentId: { type: String, trim: true },
-  status: { type: String, enum: ["created", "processing", "paid", "failed", "cancelled", "refund_requested", "refund_pending", "refunded", "refund_rejected"], default: "created", index: true },
+  recordType: { type: String, enum: ["checkout_session", "financial_transaction"], default: "checkout_session", index: true },
+  status: { type: String, enum: ["created", "processing", "paid", "failed", "cancelled", "expired", "refund_requested", "refund_pending", "refunded", "refund_rejected"], default: "created", index: true },
   paidAt: Date,
   processingAt: Date,
   invoice: { number: { type: String, trim: true, index: true }, generatedAt: Date, sentAt: Date, details: mongoose.Schema.Types.Mixed, creditNote: mongoose.Schema.Types.Mixed },
@@ -20,5 +21,6 @@ const candidateTransactionSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 candidateTransactionSchema.index({ provider: 1, providerSessionId: 1 }, { unique: true });
+candidateTransactionSchema.index({ recordType: 1, status: 1, createdAt: -1 });
 
 export default mongoose.model("CandidateTransaction", candidateTransactionSchema);

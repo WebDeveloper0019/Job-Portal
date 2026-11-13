@@ -83,7 +83,7 @@ export const rotateRefreshSession = async ({ currentSession, user, req }) => {
         lastUsedAt: now,
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   ).select("+rotationId +rotationStartedAt");
 
   if (!claimed) return null;

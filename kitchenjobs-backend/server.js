@@ -32,6 +32,17 @@ import { startRecruiterOfferCampaigns, stopRecruiterOfferCampaigns } from "./uti
 dns.setDefaultResultOrder("ipv4first");
 
 const PORT = process.env.PORT || 5000;
+const API_BIND_HOST =
+  process.env.API_BIND_HOST ||
+  (process.env.NODE_ENV === "production" ? "127.0.0.1" : "0.0.0.0");
+const positiveInteger = (value, fallback) => {
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+};
+const SHUTDOWN_TIMEOUT_MS = positiveInteger(
+  process.env.SHUTDOWN_TIMEOUT_MS,
+  25_000
+);
 
 validateRuntimeConfiguration();
 
@@ -64,63 +75,85 @@ if (backgroundWorkersEnabled) {
 }
 
 const httpServer = createServer(app);
+httpServer.requestTimeout = positiveInteger(
+  process.env.HTTP_REQUEST_TIMEOUT_MS,
+  30_000
+);
+httpServer.headersTimeout = positiveInteger(
+  process.env.HTTP_HEADERS_TIMEOUT_MS,
+  15_000
+);
+httpServer.keepAliveTimeout = positiveInteger(
+  process.env.HTTP_KEEP_ALIVE_TIMEOUT_MS,
+  5_000
+);
+httpServer.maxRequestsPerSocket = positiveInteger(
+  process.env.HTTP_MAX_REQUESTS_PER_SOCKET,
+  1_000
+);
 
-httpServer.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
+httpServer.listen(PORT, API_BIND_HOST, () => {
+  console.log(`Server running on http://${API_BIND_HOST}:${PORT}`);
 });
+
+const stopSafely = async (label, stop) => {
+  try {
+    await stop();
+  } catch (error) {
+    console.error(`${label} shutdown failed:`, error?.message || error);
+  }
+};
+
+const stopRuntime = async () => {
+  await Promise.all([
+    stopSafely("Job view flusher", () => stopJobViewFlusher()),
+    stopSafely("Interview reminders", () => stopInterviewReminderScheduler()),
+    stopSafely("Job alert workers", () => stopJobAlertWorkers()),
+    stopSafely("Opportunity translations", () => stopOpportunityTranslationWorker()),
+    stopSafely("Company translations", () => stopCompanyTranslationWorker()),
+    stopSafely("Blog translations", () => stopBlogTranslationWorker()),
+    stopSafely("Candidate plan operations", () => stopCandidatePlanOperations()),
+    stopSafely("Invoice delivery", () => stopInvoiceDeliveryScheduler()),
+    stopSafely("Privacy operations", () => stopPrivacyOperations()),
+    stopSafely("Candidate AI operations", () => stopCandidateAiOperations()),
+    stopSafely("Admin audit outbox", () => stopAdminAuditOutbox()),
+    stopSafely("Offer reservation cleanup", () => stopOfferReservationCleanup()),
+    stopSafely("Payment reconciliation", () => stopPaymentReconciliation()),
+    stopSafely("Job expiry operations", () => stopJobExpiryOperations()),
+    stopSafely("Recruiter offer campaigns", () => stopRecruiterOfferCampaigns()),
+    stopSafely("Valkey", () => closeValkey()),
+  ]);
+};
+
+let shutdownStarted = false;
+const shutdown = (signal, exitCode = 0) => {
+  if (shutdownStarted) return;
+  shutdownStarted = true;
+  console.log(`${signal} received. Shutting down gracefully.`);
+
+  const forcedExit = setTimeout(() => {
+    console.error(`Graceful shutdown exceeded ${SHUTDOWN_TIMEOUT_MS}ms; forcing exit.`);
+    process.exit(exitCode || 1);
+  }, SHUTDOWN_TIMEOUT_MS);
+  forcedExit.unref();
+
+  httpServer.close(async () => {
+    await stopRuntime();
+    clearTimeout(forcedExit);
+    process.exit(exitCode);
+  });
+  httpServer.closeIdleConnections?.();
+};
 
 process.on("unhandledRejection", (error) => {
   console.error("Unhandled rejection:", error);
-  httpServer.close(async () => {
-    await stopJobViewFlusher().catch(() => {});
-    stopInterviewReminderScheduler();
-    await stopJobAlertWorkers();
-    await stopOpportunityTranslationWorker();
-    await stopCompanyTranslationWorker();
-    await stopBlogTranslationWorker();
-    stopCandidatePlanOperations();
-    stopInvoiceDeliveryScheduler();
-    stopPrivacyOperations();
-    stopCandidateAiOperations();
-    stopAdminAuditOutbox();
-    stopOfferReservationCleanup();
-    stopPaymentReconciliation();
-    stopJobExpiryOperations();
-    stopRecruiterOfferCampaigns();
-    await closeValkey();
-    process.exit(1);
-  });
+  shutdown("unhandledRejection", 1);
 });
 
 process.on("uncaughtException", (error) => {
   console.error("Uncaught exception:", error);
   process.exit(1);
 });
-
-const shutdown = (signal) => {
-  console.log(`${signal} received. Shutting down gracefully.`);
-  httpServer.close(async () => {
-    await stopJobViewFlusher().catch((error) => {
-      console.error("Final job view flush failed:", error.message);
-    });
-    stopInterviewReminderScheduler();
-    await stopJobAlertWorkers();
-    await stopOpportunityTranslationWorker();
-    await stopCompanyTranslationWorker();
-    await stopBlogTranslationWorker();
-    stopCandidatePlanOperations();
-    stopInvoiceDeliveryScheduler();
-    stopPrivacyOperations();
-    stopCandidateAiOperations();
-    stopAdminAuditOutbox();
-    stopOfferReservationCleanup();
-    stopPaymentReconciliation();
-    stopJobExpiryOperations();
-    stopRecruiterOfferCampaigns();
-    await closeValkey();
-    process.exit(0);
-  });
-};
 
 process.on("SIGTERM", () => shutdown("SIGTERM"));
 process.on("SIGINT", () => shutdown("SIGINT"));

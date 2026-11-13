@@ -37,6 +37,28 @@ const statusLabel = {
   spam: "Spam",
 };
 
+const deliveryStatusLabel = {
+  queued: "Queued",
+  sent: "Accepted by email provider",
+  delivered: "Delivered",
+  opened: "Opened",
+  clicked: "Link clicked",
+  failed: "Failed",
+  bounced: "Bounced",
+  complained: "Marked as spam",
+};
+
+const deliveryStatusClass = {
+  queued: "bg-amber-50 text-amber-700",
+  sent: "bg-blue-50 text-blue-700",
+  delivered: "bg-emerald-50 text-emerald-700",
+  opened: "bg-emerald-50 text-emerald-700",
+  clicked: "bg-emerald-50 text-emerald-700",
+  failed: "bg-red-50 text-red-700",
+  bounced: "bg-red-50 text-red-700",
+  complained: "bg-red-50 text-red-700",
+};
+
 const formatDate = (value) =>
   value
     ? new Intl.DateTimeFormat("en-IN", {
@@ -279,6 +301,36 @@ export default function ViewEnquiryPage() {
           </div>
         </SectionCard>
       </div>
+
+      <SectionCard title="Communication History" description="Exact outbound emails sent to this user. Sent records are read-only and cannot be edited.">
+        {(enquiry.replies || []).length ? (
+          <div className="space-y-4">
+            {[...(enquiry.replies || [])].reverse().map((item, index) => {
+              const deliveryStatus = item.deliveryStatus || "sent";
+              const senderName = item.sentBy?.name || "KitchenJobs administrator";
+              const senderEmail = item.sentBy?.email || "";
+
+              return (
+                <article key={`${item.sentAt || "reply"}-${index}`} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50 px-4 py-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-black uppercase tracking-[0.14em] text-orange-600">Email sent to {item.recipient || enquiry.email}</p>
+                      <h3 className="mt-1 break-words text-sm font-black text-slate-900">{item.subject || `Re: ${enquiry.subject}`}</h3>
+                      <p className="mt-1 text-xs text-slate-500">Sent by {senderName}{senderEmail ? ` (${senderEmail})` : ""} · {formatDate(item.sentAt)}</p>
+                    </div>
+                    <span className={`w-fit shrink-0 rounded-full px-3 py-1 text-[11px] font-black ${deliveryStatusClass[deliveryStatus] || deliveryStatusClass.sent}`}>
+                      {deliveryStatusLabel[deliveryStatus] || "Accepted by email provider"}
+                    </span>
+                  </div>
+                  <div className="whitespace-pre-wrap break-words px-4 py-4 text-sm leading-6 text-slate-700">{item.message}</div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-sm font-semibold text-slate-500">No replies have been sent yet.</div>
+        )}
+      </SectionCard>
 
       <SectionCard title="Timeline" description="Support activity history.">
         <div className="space-y-3">

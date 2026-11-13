@@ -44,7 +44,7 @@ export const ensureLaunchPromotionCoupon = async () => {
     featuredOnHomepage: true,
     campaignKey: LAUNCH_PROMOTION_CAMPAIGN,
   } },
-  { upsert: true, new: true, setDefaultsOnInsert: true }
+  { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 };
 
@@ -68,7 +68,7 @@ export const ensureRecruiterLaunchPromotionCoupon = async () => {
     featuredOnHomepage: true,
     campaignKey: "kitchenjobs-launch-recruiter-100",
   } },
-  { upsert: true, new: true, setDefaultsOnInsert: true }
+  { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 };
 

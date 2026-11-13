@@ -22,7 +22,7 @@ import {
   getRecruiterBillingPlan,
   normalizeRecruiterPlanKey,
 } from "../utils/recruiterPlans.js";
-import { buildTaxInvoice, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
+import { buildTaxInvoice, getIndianStateCode, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
 import { queueInvoiceDelivery } from "../utils/invoiceDelivery.js";
 import { generateInvoicePdf } from "../utils/invoicePdf.js";
 import { evaluateOfferEligibility } from "../utils/offerEligibility.js";
@@ -36,6 +36,7 @@ import {
 } from "../utils/offerReservations.js";
 import { membershipCan } from "../utils/companyWorkspace.js";
 import { getRedeemableRecruiterCoupon } from "../utils/launchPromotion.js";
+import { calculateExclusiveGst, loadBillingTaxSettings } from "../utils/billingTax.js";
 
 const requireBillingPermission = async (recruiter, userId, permission) => {
   if (!recruiter?.company) return;
@@ -185,11 +186,22 @@ const formatBillingTransaction = (transaction) => ({
     sentAt: transaction.invoice?.sentAt,
   },
   refund: transaction.refund || {},
-  refundEligible: transaction.status === "paid" && transaction.amount > 0 && isRefundWindowOpen(transaction),
+  pricing: transaction.metadata?.pricing || {},
+  refundEligible: transaction.status === "paid" && transaction.provider !== "promotion" && transaction.amount > 0 && isRefundWindowOpen(transaction),
 });
 
 export const getRecruiterBillingCatalog = asyncHandler(async (_req, res) => {
-  res.status(200).json({ success: true, data: getRecruiterCatalogForDisplay(await loadRecruiterBillingCatalog()) });
+  const [catalog, taxSettings] = await Promise.all([
+    loadRecruiterBillingCatalog(),
+    loadBillingTaxSettings(),
+  ]);
+  res.status(200).json({
+    success: true,
+    data: {
+      ...getRecruiterCatalogForDisplay(catalog),
+      tax: { mode: "exclusive", gstRate: taxSettings.gstRate },
+    },
+  });
 });
 
 const activateRecruiterPayment = async (transactionId, metadata = {}, session) => {
@@ -197,7 +209,7 @@ const activateRecruiterPayment = async (transactionId, metadata = {}, session) =
   const locked = await RecruiterTransaction.findOneAndUpdate(
     { _id: transactionId, $or: [{ status: { $in: ["created", "failed"] } }, { status: "processing", processingAt: { $lt: new Date(Date.now() - 5 * 60_000) } }] },
     { $set: { status: "processing", processingAt } },
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (!locked) {
     return applySession(RecruiterTransaction.findById(transactionId), session);
@@ -239,7 +251,7 @@ const activateRecruiterPayment = async (transactionId, metadata = {}, session) =
         "metadata.activation.paidAt": capturedPaidAt,
       },
     },
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (!activation) {
     activation = await applySession(
@@ -408,15 +420,21 @@ const activateRecruiterPayment = async (transactionId, metadata = {}, session) =
       $set: {
         providerPaymentIntentId: paymentReference,
         status: "paid",
+        recordType: "financial_transaction",
         processingAt: null,
         paidAt,
         "metadata.purchase.previousPlan": previousPlan,
         "metadata.purchase.grantedItems": items,
+        "metadata.retention": {
+          category: "statutory_financial_record",
+          policyVersion: 1,
+          retainedAt: paidAt,
+        },
         "metadata.ccavenueResponse": getSafeCcavenueMetadata(metadata),
         invoice: { number, generatedAt: paidAt, details: invoice },
       },
     },
-    sessionOptions(session, { new: true })
+    sessionOptions(session, { returnDocument: "after" })
   );
   if (updatedTransaction) return updatedTransaction;
 
@@ -488,7 +506,10 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
   const requestedItems = Array.isArray(req.body?.items)
     ? req.body.items
     : [{ type: "job_plan", planKey: req.body?.planKey, billingCycle: req.body?.billingCycle || "monthly" }];
-  const billingCatalog = await loadRecruiterBillingCatalog();
+  const [billingCatalog, taxSettings] = await Promise.all([
+    loadRecruiterBillingCatalog(),
+    loadBillingTaxSettings(),
+  ]);
   let quote = quoteRecruiterCart(requestedItems, billingCatalog);
   const primaryPlan = quote.items.find((item) => item.type === "job_plan");
   const planKey = primaryPlan?.planKey || `cart_${quote.items.map((item) => item.type).join("_")}`;
@@ -502,6 +523,10 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
     );
   }
   await requireBillingPermission(recruiter, req.user._id, "billing:manage");
+  const billingCountry = String(recruiter.address?.country || "India").trim().toLowerCase();
+  if (!["india", "in"].includes(billingCountry) || !getIndianStateCode(recruiter.address?.state)) {
+    throw new ApiError(400, "Add a valid Indian state and country to the company billing address before continuing to payment.");
+  }
   if (primaryPlan) {
     const configuredPlan = billingCatalog.products.jobPlans.find(
       (plan) => plan.key === primaryPlan.planKey
@@ -517,6 +542,15 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
       offerEligibilityByPlan: { [primaryPlan.planKey]: eligible },
     });
   }
+  const originalBaseAmount = quote.items.reduce(
+    (sum, item) => sum + Number(item.originalAmount ?? item.amount),
+    0
+  );
+  const taxPricing = calculateExclusiveGst({
+    originalBaseAmount,
+    discountedBaseAmount: quote.amount,
+    gstRate: taxSettings.gstRate,
+  });
   const currentPlanKey = normalizeRecruiterPlanKey(recruiter.plan?.name);
   const requestedPlanKey = primaryPlan?.planKey;
   const rank = { free: 0, starter: 1, growth: 2, professional: 3, enterprise: 4 };
@@ -533,7 +567,7 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
     merchant_id: ccavenue.merchantId,
     order_id: orderId,
     currency: "INR",
-    amount: formatAmountInRupees(quote.amount),
+    amount: formatAmountInRupees(taxPricing.grandTotal),
     redirect_url: redirectUrl,
     cancel_url: cancelUrl,
     language: "EN",
@@ -589,7 +623,7 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
         planName,
         purchaseType: "cart",
         items: quote.items,
-        amount: quote.amount,
+        amount: taxPricing.grandTotal,
         currency: quote.currency,
         provider: "ccavenue",
         providerSessionId: orderId,
@@ -607,8 +641,8 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
             gstin: recruiter.verification?.gstLookup?.gstin || "",
           },
           pricing: {
-            originalAmount: quote.items.reduce((sum, item) => sum + Number(item.originalAmount ?? item.amount), 0),
-            discountAmount: quote.items.reduce((sum, item) => sum + Math.max(0, Number(item.originalAmount ?? item.amount) - Number(item.amount)), 0),
+            ...taxPricing,
+            originalAmount: taxPricing.originalBaseAmount,
             offerApplied: quote.items.some((item) => item.offerApplied),
             offerLabel: quote.items.find((item) => item.offerApplied)?.offerLabel || "",
             offerKey: appliedPlanOffer?.offerKey || quote.items.find((item) => item.offerApplied)?.offerKey || "",
@@ -618,6 +652,8 @@ export const createRecruiterCheckoutSession = asyncHandler(async (req, res) => {
           request: {
             orderId,
             amount: requestPayload.amount,
+            baseAmount: taxPricing.taxableAmount,
+            taxAmount: taxPricing.taxAmount,
             currency: requestPayload.currency,
             planKey,
             items: quote.items,
@@ -807,8 +843,8 @@ export const requestRecruiterTransactionRefund = asyncHandler(async (req, res) =
     throw new ApiError(404, "Payment transaction not found.");
   }
 
-  if (transaction.status !== "paid") {
-    throw new ApiError(400, "Only paid transactions can be submitted for refund review.");
+  if (transaction.status !== "paid" || transaction.provider === "promotion" || transaction.amount <= 0) {
+    throw new ApiError(400, "Only paid gateway transactions can be submitted for refund review.");
   }
 
   if (!isRefundWindowOpen(transaction)) {

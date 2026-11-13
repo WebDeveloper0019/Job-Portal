@@ -315,7 +315,7 @@ export const followCompany = asyncHandler(async (req, res) => {
   const follow = await CompanyFollow.findOneAndUpdate(
     { company: company._id, user: req.user._id },
     { candidate: candidate._id, alerts: { newJobs: alerts.newJobs !== false, internships: alerts.internships !== false, preferredLocationsOnly: Boolean(alerts.preferredLocationsOnly), categories: Array.isArray(alerts.categories) ? alerts.categories.slice(0, 10) : [] } },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true }
   );
   if (!existed) await Company.updateOne({ _id: company._id }, { $inc: { "metrics.followersCount": 1 } });
   res.status(201).json({ success: true, message: "Company followed. Job alerts are active.", data: { follow } });
@@ -364,7 +364,7 @@ export const createCompanyReview = asyncHandler(async (req, res) => {
     },
       $unset: { moderationNote: "", reviewedBy: "", reviewedAt: "" },
     },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true }
   );
   res.status(201).json({ success: true, message: "Your verified review was submitted for moderation.", data: { review } });
 });
@@ -443,7 +443,7 @@ export const inviteCompanyMember = asyncHandler(async (req, res) => {
   const membership = await CompanyMembership.findOneAndUpdate(
     { company: req.params.companyId, user: user._id },
     { role, status: "invited", invitedBy: req.user._id, $unset: { joinedAt: "" } },
-    { upsert: true, new: true, runValidators: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", runValidators: true, setDefaultsOnInsert: true }
   );
   res.status(201).json({ success: true, message: "Company invitation created.", data: { membership } });
 });
@@ -614,7 +614,7 @@ export const updateCompanyLocation = asyncHandler(async (req, res) => {
   const allowed = ["name", "code", "type", "address", "contact", "cuisines", "facilities", "status"];
   const update = {};
   for (const key of allowed) if (req.body[key] !== undefined) update[key] = req.body[key];
-  const location = await CompanyLocation.findOneAndUpdate({ _id: req.params.locationId, company: req.params.companyId }, { $set: update }, { new: true, runValidators: true });
+  const location = await CompanyLocation.findOneAndUpdate({ _id: req.params.locationId, company: req.params.companyId }, { $set: update }, { returnDocument: "after", runValidators: true });
   if (!location) throw new ApiError(404, "Company outlet not found.");
   res.json({ success: true, message: "Company outlet updated.", data: { location } });
 });

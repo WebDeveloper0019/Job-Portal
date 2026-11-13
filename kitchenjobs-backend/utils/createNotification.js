@@ -41,7 +41,7 @@ export const createNotification = async ({
           entityId,
         },
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
     );
   }
 

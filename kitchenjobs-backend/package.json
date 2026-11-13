@@ -8,6 +8,7 @@
     "test:integration": "node --test tests/databaseIntegration.test.js",
     "test:coverage": "node --test --experimental-test-coverage",
     "test:cursor": "node --test tests/jobCursor.test.js",
+    "load:smoke": "node scripts/loadSmoke.js",
     "db:indexes": "node utils/createIndexes.js",
     "start": "node server.js",
     "dev": "nodemon server.js",
@@ -24,7 +25,8 @@
     "i18n:generate": "node ../scripts/generateLocaleAdapters.mjs",
     "seed:admin": "node utils/seedAdmin.js",
     "seed:help": "node utils/seedHelpArticles.js",
-    "migrate:admin-rbac": "node utils/migrateAdminRbac.js"
+    "migrate:admin-rbac": "node utils/migrateAdminRbac.js",
+    "migrate:clean-billing-prices": "node utils/migrateCleanBillingPrices.js"
   },
   "keywords": [],
   "author": "",

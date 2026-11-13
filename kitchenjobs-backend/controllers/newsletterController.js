@@ -34,7 +34,7 @@ export const subscribeNewsletter = asyncHandler(async (req, res) => {
   const subscription = await NewsletterSubscription.findOneAndUpdate(
     { email },
     { $set: { user: user?._id, status: "subscribed", consent: { accepted: true, acceptedAt: now, policyVersion: process.env.NEWSLETTER_CONSENT_VERSION || "2026-07-15", source: "footer", ipAddress: getVerifiedRequestIp(req), userAgent: String(req.get("user-agent") || "").slice(0, 500) } }, $unset: { unsubscribedAt: 1 } },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
   );
   res.status(201).json({ success: true, message: "You are subscribed to the KitchenJobs newsletter.", data: { subscription: { email: subscription.email, status: subscription.status } } });
 });
@@ -42,7 +42,7 @@ export const subscribeNewsletter = asyncHandler(async (req, res) => {
 export const unsubscribeNewsletter = asyncHandler(async (req, res) => {
   const id = verifyToken(req.params.token);
   if (!id) throw new ApiError(400, "This unsubscribe link is invalid.");
-  const subscription = await NewsletterSubscription.findByIdAndUpdate(id, { $set: { status: "unsubscribed", unsubscribedAt: new Date() } }, { new: true });
+  const subscription = await NewsletterSubscription.findByIdAndUpdate(id, { $set: { status: "unsubscribed", unsubscribedAt: new Date() } }, { returnDocument: "after" });
   if (!subscription) throw new ApiError(404, "Newsletter subscription not found.");
   res.type("html").send("<main style='font-family:Arial,sans-serif;max-width:560px;margin:80px auto;padding:24px'><h1>Newsletter unsubscribed</h1><p>You will no longer receive the KitchenJobs newsletter.</p></main>");
 });

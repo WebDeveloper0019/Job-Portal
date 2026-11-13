@@ -146,7 +146,7 @@ export const claimCandidateAiUsage = async (candidate, tool) => {
         },
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   ).select("aiUsage");
 
   if (!updated) {

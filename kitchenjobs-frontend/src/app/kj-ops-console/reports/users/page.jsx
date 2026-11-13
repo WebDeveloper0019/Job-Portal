@@ -58,7 +58,7 @@ export default function UserReportsPage() {
       {!loading && data ? (
         <>
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard title="Total users" value={formatNumber((roles.candidate || 0) + (roles.recruiter || 0) + (roles.admin || 0))} icon={Users} />
+            <StatCard title="Total users" value={formatNumber((roles.candidate || 0) + (roles.recruiter || 0))} icon={Users} />
             <StatCard title="Candidates" value={formatNumber(roles.candidate)} icon={UserCheck} />
             <StatCard title="Recruiters" value={formatNumber(roles.recruiter)} icon={Building2} />
             <StatCard title="Active accounts" value={formatNumber(statuses.active)} icon={ShieldCheck} />

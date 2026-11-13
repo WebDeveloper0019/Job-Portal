@@ -533,7 +533,7 @@ export const applyToJob = asyncHandler(async (req, res) => {
               },
             },
           ],
-          { new: true, session, updatePipeline: true }
+          { returnDocument: "after", session, updatePipeline: true }
         );
         if (!reservedCandidate) {
           throw new ApiError(

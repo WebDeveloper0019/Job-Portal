@@ -6,6 +6,7 @@ import { applyRecruiterAddonOffer, applyRecruiterOffer } from "../utils/billingC
 import { calculateExtendedExpiry, isPaidPlanDowngrade } from "../utils/billingLifecycle.js";
 import { buildTaxInvoice, isInvoiceEligibleStatus } from "../utils/taxInvoice.js";
 import { generateInvoicePdf } from "../utils/invoicePdf.js";
+import { calculateExclusiveGst, SUPPORTED_GST_RATES } from "../utils/billingTax.js";
 
 test("renewals extend from the remaining expiry instead of discarding paid time", () => {
   const now = new Date("2026-07-17T00:00:00.000Z");
@@ -67,6 +68,68 @@ test("tax invoices contain immutable GST lines and only paid lifecycle states ar
   assert.equal(pdf.subarray(0, 4).toString(), "%PDF");
 });
 
+test("new checkout pricing adds 18% GST after discounts using integer paise", () => {
+  const regular = calculateExclusiveGst({ originalBaseAmount: 20000 });
+  assert.deepEqual(regular, {
+    schemaVersion: 2,
+    taxMode: "exclusive",
+    gstRate: 18,
+    originalBaseAmount: 20000,
+    discountAmount: 0,
+    taxableAmount: 20000,
+    taxAmount: 3600,
+    grandTotal: 23600,
+  });
+
+  const discounted = calculateExclusiveGst({
+    originalBaseAmount: 50000,
+    discountedBaseAmount: 40000,
+  });
+  assert.equal(discounted.discountAmount, 10000);
+  assert.equal(discounted.taxAmount, 7200);
+  assert.equal(discounted.grandTotal, 47200);
+});
+
+test("Supreme Admin tax settings support standard GST slabs without changing calculation precision", () => {
+  assert.deepEqual(SUPPORTED_GST_RATES, [0, 5, 12, 18, 28]);
+  const fivePercent = calculateExclusiveGst({ originalBaseAmount: 100000, gstRate: 5 });
+  assert.equal(fivePercent.taxAmount, 5000);
+  assert.equal(fivePercent.grandTotal, 105000);
+  assert.equal(fivePercent.gstRate, 5);
+});
+
+test("new exclusive-GST invoice uses the immutable checkout pricing snapshot", () => {
+  const previousGstin = process.env.INVOICE_SUPPLIER_GSTIN;
+  const previousState = process.env.INVOICE_SUPPLIER_STATE;
+  process.env.INVOICE_SUPPLIER_GSTIN = "07AKJPG8100A3ZQ";
+  process.env.INVOICE_SUPPLIER_STATE = "Delhi";
+  try {
+    const invoice = buildTaxInvoice({
+      invoiceNumber: "INV-TEST-2",
+      transaction: {
+        amount: 23600,
+        currency: "inr",
+        status: "paid",
+        paidAt: new Date("2026-10-21"),
+        providerSessionId: "KJTEST2",
+        metadata: { pricing: calculateExclusiveGst({ originalBaseAmount: 20000 }) },
+      },
+      accountType: "candidate",
+      billingSnapshot: { name: "Test Candidate", state: "Delhi", address: "Delhi" },
+    });
+    assert.equal(invoice.totals.taxableAmount, 20000);
+    assert.equal(invoice.totals.taxAmount, 3600);
+    assert.equal(invoice.totals.grandTotal, 23600);
+    assert.equal(invoice.totals.cgst, 1800);
+    assert.equal(invoice.totals.sgst, 1800);
+  } finally {
+    if (previousGstin === undefined) delete process.env.INVOICE_SUPPLIER_GSTIN;
+    else process.env.INVOICE_SUPPLIER_GSTIN = previousGstin;
+    if (previousState === undefined) delete process.env.INVOICE_SUPPLIER_STATE;
+    else process.env.INVOICE_SUPPLIER_STATE = previousState;
+  }
+});
+
 test("billing controllers enforce settlement references, concurrency locks, queue delivery and unified candidate accounting", async () => {
   const [admin, candidate, recruiter, checkout] = await Promise.all([
     readFile(new URL("../controllers/adminController.js", import.meta.url), "utf8"),
@@ -82,4 +145,17 @@ test("billing controllers enforce settlement references, concurrency locks, queu
   assert.match(recruiter, /queueInvoiceDelivery/);
   assert.match(checkout, /yearlyPricing/);
   assert.match(checkout, /monthlyPricing/);
+});
+
+test("GST administration is Supreme-Admin-only, revision-safe and audited", async () => {
+  const [routes, admin, taxPage] = await Promise.all([
+    readFile(new URL("../routes/adminRoutes.js", import.meta.url), "utf8"),
+    readFile(new URL("../controllers/adminController.js", import.meta.url), "utf8"),
+    readFile(new URL("../../kitchenjobs-frontend/src/app/kj-ops-console/settings/tax/page.jsx", import.meta.url), "utf8"),
+  ]);
+  assert.match(routes, /router\.use\("\/settings", requireSupremeAdmin\)/);
+  assert.match(routes, /router\.patch\("\/settings\/billing-tax", updateAdminBillingTax\)/);
+  assert.match(admin, /billing_gst_rate_updated/);
+  assert.match(admin, /GST_SETTINGS_CONFLICT/);
+  assert.match(taxPage, /Existing invoices will remain unchanged/);
 });

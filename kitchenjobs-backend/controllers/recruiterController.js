@@ -1,4 +1,4 @@
-﻿import slugify from "slugify";
+import slugify from "slugify";
 import Candidate from "../models/Candidate.js";
 import mongoose from "mongoose";
 import EmploymentEndorsement from "../models/EmploymentEndorsement.js";
@@ -847,7 +847,7 @@ const debitRecruiterPlanCredit = async ({
       ...getActiveRecruiterCreditFilter(field),
     },
     { $inc: { [`plan.${field}`]: -1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!updatedRecruiter) {
@@ -983,7 +983,7 @@ const debitInterviewCreditIfNeeded = async ({ application, recruiterUser }) => {
       ...getActiveRecruiterCreditFilter("interviewCredits"),
     },
     { $inc: { "plan.interviewCredits": -1 } },
-    { new: true }
+    { returnDocument: "after" }
   );
 
   if (!creditUpdate) {
@@ -1055,7 +1055,7 @@ export const updateMyRecruiterProfile = asyncHandler(async (req, res) => {
   let recruiter = await Recruiter.findOneAndUpdate(
     { user: req.user._id },
     { $set: updateData },
-    { new: true, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+    { returnDocument: "after", upsert: true, runValidators: true, setDefaultsOnInsert: true }
   ).populate("user", "name email phone role avatar");
 
   recruiter.profileCompletion = calculateRecruiterCompletion(recruiter);
@@ -2211,7 +2211,7 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
             ...getActiveRecruiterCreditFilter("availableJobCredits"),
           },
           { $inc: { "plan.availableJobCredits": -1 } },
-          { new: true, session }
+          { returnDocument: "after", session }
         );
 
         if (!creditUpdate) {
@@ -2464,7 +2464,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
           ...getActiveRecruiterCreditFilter("availableJobCredits"),
         },
         { $inc: { "plan.availableJobCredits": -1 } },
-        { new: true }
+        { returnDocument: "after" }
       );
 
       if (!creditUpdate) {
@@ -2556,7 +2556,7 @@ export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) =>
     job = await Job.findOneAndUpdate(
       { _id: job._id, status: "active" },
       { $set: { isFeatured: false } },
-      { new: true }
+      { returnDocument: "after" }
     );
     await bumpCacheVersion("jobs");
 
@@ -2575,7 +2575,7 @@ export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) =>
       const claimedJob = await Job.findOneAndUpdate(
         { _id: job._id, status: "active", isFeatured: { $ne: true } },
         { $set: { isFeatured: true } },
-        { new: true, session }
+        { returnDocument: "after", session }
       );
       if (!claimedJob) {
         alreadyFeatured = true;
@@ -2589,7 +2589,7 @@ export const updateRecruiterJobFeaturedStatus = asyncHandler(async (req, res) =>
           ...getActiveRecruiterCreditFilter("featuredJobCredits"),
         },
         { $inc: { "plan.featuredJobCredits": -1 } },
-        { new: true, session }
+        { returnDocument: "after", session }
       );
       if (!updatedRecruiter) {
         throw new ApiError(
@@ -3212,7 +3212,7 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
           ...getActiveRecruiterCreditFilter("interviewCredits"),
         },
         { $inc: { "plan.interviewCredits": -1 } },
-        { new: true }
+        { returnDocument: "after" }
       );
 
       if (!creditUpdate) {

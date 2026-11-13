@@ -26,7 +26,7 @@ export const runJobExpiryOperations = async ({
           ],
         },
         { $set: { status: "expired" } },
-        { new: true, sort: { expiresAt: 1 } }
+        { returnDocument: "after", sort: { expiresAt: 1 } }
       ).select("slug jobType companyId");
       if (!job) break;
       expiredJobs.push(job);

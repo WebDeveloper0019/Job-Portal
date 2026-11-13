@@ -12,11 +12,11 @@ export const CANDIDATE_PLAN_CATALOG = Object.freeze({
     entitlements: { applicationsPerDay: 25, resumeUpload: true, resumeTemplateIds: ["classic", "compact"], resumePdfPrintsPerMonth: 0, aiRequestsPerMonth: 0, aiResumeBuilder: false, atsResumeScore: false, resumeRewrite: false, coverLetterGenerator: false, interviewPrepAi: false, careerGuidanceAi: false, priorityApplications: false, premiumProfileBadge: false },
   },
   pro: {
-    key: "pro", name: "Pro", monthlyAmount: 19900, yearlyAmount: 149900,
+    key: "pro", name: "Pro", monthlyAmount: 20000, yearlyAmount: 150000,
     entitlements: { applicationsPerDay: 100, resumeUpload: true, resumeTemplateIds: ["classic", "compact", "modern"], resumePdfPrintsPerMonth: 5, aiRequestsPerMonth: 20, aiResumeBuilder: true, atsResumeScore: true, resumeRewrite: true, coverLetterGenerator: false, interviewPrepAi: false, careerGuidanceAi: false, priorityApplications: true, premiumProfileBadge: false },
   },
   premium: {
-    key: "premium", name: "Premium", monthlyAmount: 49900, yearlyAmount: 499900,
+    key: "premium", name: "Premium", monthlyAmount: 50000, yearlyAmount: 500000,
     entitlements: { applicationsPerDay: null, resumeUpload: true, resumeTemplateIds: ["classic", "compact", "modern", "minimal"], resumePdfPrintsPerMonth: 20, aiRequestsPerMonth: 100, aiResumeBuilder: true, atsResumeScore: true, resumeRewrite: true, coverLetterGenerator: true, interviewPrepAi: true, careerGuidanceAi: true, priorityApplications: true, premiumProfileBadge: true },
   },
 });

@@ -126,6 +126,7 @@ export default function AdminRecruitersPage() {
     const users = syncedCounts?.users || {};
     return {
       total: syncedCounts?.total ?? pagination.total ?? recruiters.length,
+      notStarted: verification.not_started || 0,
       pending: verification.pending || 0,
       verified: verification.verified || 0,
       rejected: verification.rejected || 0,
@@ -245,8 +246,9 @@ export default function AdminRecruitersPage() {
         </div>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-5">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-6">
         <StatCard label="Total recruiters" value={stats.total} icon={Building2} />
+        <StatCard label="Not started" value={stats.notStarted || 0} icon={FileText} />
         <StatCard label="Pending" value={stats.pending || 0} icon={AlertTriangle} tone="amber" />
         <StatCard label="Verified" value={stats.verified || 0} icon={ShieldCheck} tone="green" />
         <StatCard label="Rejected" value={stats.rejected || 0} icon={XCircle} tone="red" />

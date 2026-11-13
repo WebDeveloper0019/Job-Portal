@@ -12,6 +12,7 @@ test("Supreme Admin has unrestricted frontend access", () => {
   assert.equal(getAdminAccess(admin).unrestricted, true);
   assert.equal(getAdminHomePath(admin), "/kj-ops-console/reports/revenue");
   assert.equal(adminCanAccessPath(admin, "/kj-ops-console/settings"), true);
+  assert.equal(adminCanAccessPath(admin, "/kj-ops-console/settings/tax"), true);
   assert.equal(adminCanAccessPath(admin, "/kj-ops-console/users/admin-users"), true);
 });
 
@@ -25,6 +26,7 @@ test("jobs-only Assigned Admin cannot manually open other module URLs", () => {
     "/kj-ops-console/plans-payments/plans",
     "/kj-ops-console/reports/users",
     "/kj-ops-console/settings",
+    "/kj-ops-console/settings/tax",
     "/kj-ops-console/users/admin-users",
   ]) assert.equal(adminCanAccessPath(admin, denied), false, `${denied} must be denied`);
 });

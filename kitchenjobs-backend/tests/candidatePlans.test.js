@@ -4,10 +4,10 @@ import { CANDIDATE_PLAN_CATALOG, getActiveCandidatePlan, getCandidateApplication
 
 test("candidate catalog exposes the configured monthly and yearly prices", () => {
   assert.equal(CANDIDATE_PLAN_CATALOG.free.monthlyAmount, 0);
-  assert.equal(CANDIDATE_PLAN_CATALOG.pro.monthlyAmount, 19900);
-  assert.equal(CANDIDATE_PLAN_CATALOG.pro.yearlyAmount, 149900);
-  assert.equal(CANDIDATE_PLAN_CATALOG.premium.monthlyAmount, 49900);
-  assert.equal(CANDIDATE_PLAN_CATALOG.premium.yearlyAmount, 499900);
+  assert.equal(CANDIDATE_PLAN_CATALOG.pro.monthlyAmount, 20000);
+  assert.equal(CANDIDATE_PLAN_CATALOG.pro.yearlyAmount, 150000);
+  assert.equal(CANDIDATE_PLAN_CATALOG.premium.monthlyAmount, 50000);
+  assert.equal(CANDIDATE_PLAN_CATALOG.premium.yearlyAmount, 500000);
 });
 
 test("candidate plan entitlements enforce application and AI tiers", () => {
@@ -25,8 +25,8 @@ test("candidate plan entitlements enforce application and AI tiers", () => {
 });
 
 test("candidate checkout quotes are calculated on the server", () => {
-  assert.equal(quoteCandidatePlan("pro", "monthly").amount, 19900);
-  assert.equal(quoteCandidatePlan("premium", "yearly").amount, 499900);
+  assert.equal(quoteCandidatePlan("pro", "monthly").amount, 20000);
+  assert.equal(quoteCandidatePlan("premium", "yearly").amount, 500000);
   assert.throws(() => quoteCandidatePlan("free", "monthly"));
   assert.throws(() => quoteCandidatePlan("pro", "weekly"));
 });

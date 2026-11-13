@@ -6,6 +6,11 @@ const money = (value, fallback) => {
   const number = Number(value);
   return Number.isInteger(number) && number >= 0 && number <= 100000000 ? number : fallback;
 };
+const assertCleanPrice = (value, label) => {
+  if (Number(value) > 0 && Number(value) % 5000 !== 0) {
+    throw new ApiError(400, `${label} must be entered in ₹50 increments so GST totals stay clear.`);
+  }
+};
 
 const dateValue = (value) => {
   if (!value) return null;
@@ -70,6 +75,12 @@ export const loadCandidateBillingCatalog = async ({ session } = {}) => {
 
 export const saveCandidateBillingCatalog = async (catalog, updatedBy, { session } = {}) => {
   const normalized = normalizeCandidateBillingCatalog(catalog);
+  normalized.plans.forEach((plan) => {
+    assertCleanPrice(plan.monthlyAmount, `${plan.name} monthly price`);
+    assertCleanPrice(plan.yearlyAmount, `${plan.name} yearly price`);
+    assertCleanPrice(plan.offer?.monthlyAmount, `${plan.name} monthly offer price`);
+    assertCleanPrice(plan.offer?.yearlyAmount, `${plan.name} yearly offer price`);
+  });
   normalized.plans.filter((plan) => plan.key !== "free" && plan.offer?.enabled).forEach((plan) => {
     const starts = plan.offer.startsAt ? new Date(plan.offer.startsAt) : null;
     const ends = plan.offer.endsAt ? new Date(plan.offer.endsAt) : null;
@@ -88,7 +99,7 @@ export const saveCandidateBillingCatalog = async (catalog, updatedBy, { session 
     existing
       ? { $set: { catalog: normalized, updatedBy }, $inc: { revision: 1 } }
       : { $set: { catalog: normalized, updatedBy, revision: 1 } },
-    { upsert: true, new: true, setDefaultsOnInsert: true, ...(session ? { session } : {}) }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true, ...(session ? { session } : {}) }
   );
   return { ...normalized, revision: saved.revision };
 };

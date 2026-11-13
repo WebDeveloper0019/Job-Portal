@@ -12,7 +12,7 @@ import { createTrackingToken } from "./trackingToken.js";
 import { enqueueAlertEmail, enqueueWhatsappReminder } from "./queues.js";
 import { hasApplied, isJobNotifiable, isTopRankedForToday, nextAllowedDeliveryAt, releaseDailyQuota, reserveDailyQuota } from "./deliveryPolicy.js";
 
-export const getJobAlertConfig = async () => JobAlertConfig.findOneAndUpdate({ key: "default" }, { $setOnInsert: { key: "default" } }, { new: true, upsert: true });
+export const getJobAlertConfig = async () => JobAlertConfig.findOneAndUpdate({ key: "default" }, { $setOnInsert: { key: "default" } }, { returnDocument: "after", upsert: true });
 const publicApiBase = () => String(process.env.API_PUBLIC_URL || `${process.env.SERVER_URL || `http://localhost:${process.env.PORT || 5000}`}/api/v1`).replace(/\/$/, "");
 export const trackingUrlFor = (alertId) => `${publicApiBase()}/job-alerts/track/${createTrackingToken(alertId)}`;
 export const unsubscribeUrlFor = (alertId) => `${publicApiBase()}/job-alerts/unsubscribe/${createTrackingToken(alertId)}`;
@@ -33,7 +33,7 @@ const roleTokens = (job) => [...new Set(String(`${job.canonicalRoleName || ""} $
 const claimChannel = (alertId, channel) => JobAlert.findOneAndUpdate(
   { _id: alertId, $or: [{ [`${channel}.status`]: { $in: ["queued", "failed", "not_queued"] } }, { [`${channel}.status`]: "processing", [`${channel}.processingAt`]: { $lte: new Date(Date.now() - 15 * 60000) } }] },
   { $set: { [`${channel}.status`]: "processing", [`${channel}.processingAt`]: new Date() } },
-  { new: true }
+  { returnDocument: "after" }
 );
 
 const loadAlert = (alertId) => JobAlert.findById(alertId)
@@ -180,5 +180,5 @@ export const processWhatsappReminder = async (alertId) => {
 export const markJobEngagement = async ({ candidateUser, job, type }) => {
   const field = type === "applied" ? "applied" : type === "saved" ? "saved" : "viewed";
   const now = new Date();
-  return JobAlert.findOneAndUpdate({ candidateUser, job }, { $set: { [`engagement.${field}`]: true, [`engagement.${field}At`]: now, status: "engaged", nextReminderAt: null } }, { new: true });
+  return JobAlert.findOneAndUpdate({ candidateUser, job }, { $set: { [`engagement.${field}`]: true, [`engagement.${field}At`]: now, status: "engaged", nextReminderAt: null } }, { returnDocument: "after" });
 };

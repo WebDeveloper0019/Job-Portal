@@ -73,7 +73,7 @@ export const updateCandidateJobAlertPreferences = asyncHandler(async (req, res) 
     if (jobTypes.some((type) => !permitted.has(type))) throw new ApiError(400, "One or more employment types are invalid.");
     updates["jobPreferences.jobTypes"] = jobTypes;
   }
-  const candidate = await Candidate.findOneAndUpdate({ user: req.user._id }, { $set: updates }, { new: true, runValidators: true }).select("settings");
+  const candidate = await Candidate.findOneAndUpdate({ user: req.user._id }, { $set: updates }, { returnDocument: "after", runValidators: true }).select("settings");
   if (!candidate) throw new ApiError(404, "Candidate profile not found.");
   res.json({ success: true, message: "Job alert preferences updated.", data: { settings: candidate.settings } });
 });
@@ -93,6 +93,6 @@ export const updateAdminJobAlertConfig = asyncHandler(async (req, res) => {
   const updates = {};
   for (const key of allowed) if (req.body[key] !== undefined) updates[key] = req.body[key];
   updates.updatedBy = req.user._id;
-  const config = await JobAlertConfig.findOneAndUpdate({ key: "default" }, { $set: updates }, { new: true, upsert: true, runValidators: true });
+  const config = await JobAlertConfig.findOneAndUpdate({ key: "default" }, { $set: updates }, { returnDocument: "after", upsert: true, runValidators: true });
   res.json({ success: true, message: "Job alert configuration updated.", data: { config } });
 });

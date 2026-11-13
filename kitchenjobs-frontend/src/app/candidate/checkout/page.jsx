@@ -10,7 +10,11 @@ import { useLanguage } from "@/i18n/useLanguage";
 import PromotionReminder from "@/components/billing/PromotionReminder";
 import { focusFirstInvalidField } from "@/lib/formValidation";
 
-const money = (paise) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(paise || 0) / 100);
+const money = (paise) => {
+  const amount = Number(paise || 0);
+  const digits = Math.abs(amount) % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount / 100);
+};
 const fieldClass = "mt-1.5 h-12 w-full rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-50";
 
 function BillingField({ label, error, wide = false, children }) {
@@ -90,6 +94,8 @@ function CandidateCheckout() {
   const pricing = plan ? (cycle === "yearly" ? plan.yearlyPricing : plan.monthlyPricing) : null;
   const amount = pricing?.amount ?? (plan ? (cycle === "yearly" ? plan.yearlyAmount : plan.monthlyAmount) : 0);
   const originalAmount = pricing?.originalAmount ?? amount;
+  const taxAmount = pricing?.taxAmount || 0;
+  const totalAmount = pricing?.totalAmount ?? amount;
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -196,12 +202,12 @@ function CandidateCheckout() {
           </div>
           {couponMessage ? <p role="status" className="mt-3 text-sm font-bold text-emerald-700">{couponMessage}</p> : null}
         </div>
-        <button disabled={submitting} className="mt-7 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-70">{submitting ? <Loader2 size={18} className="animate-spin" /> : <ExternalLink size={18} />}{submitting ? t("openingPayment") : t("paySecurely", { amount: money(amount) })}</button>
+        <button disabled={submitting} className="mt-7 inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-5 text-sm font-black text-white shadow-lg shadow-orange-100 transition hover:bg-orange-600 disabled:cursor-wait disabled:opacity-70">{submitting ? <Loader2 size={18} className="animate-spin" /> : <ExternalLink size={18} />}{submitting ? t("openingPayment") : t("paySecurely", { amount: money(totalAmount) })}</button>
         <p className="mt-3 text-center text-xs leading-5 text-slate-500">{t("paymentSecurityText")}</p>
       </form>
       <aside className="rounded-[24px] border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[30px] sm:p-6 lg:sticky lg:top-28">
         <p className="text-xs font-black uppercase tracking-[0.18em] text-orange-600">{t("orderSummary")}</p><h2 className="mt-3 text-2xl font-black text-slate-950">{plan.name}</h2><p className="mt-1 text-sm font-semibold capitalize text-slate-500">{t("membership", { cycle })}</p>
-        <div className="my-6 border-y border-slate-100 py-5">{pricing?.offerApplied ? <div className="mb-2 flex items-center justify-between text-sm"><span className="font-bold text-emerald-700">{pricing.offerLabel}</span><span className="text-slate-400 line-through">{money(originalAmount)}</span></div> : null}<div className="flex items-center justify-between"><span className="text-sm text-slate-600">{t("planTotal")}</span><strong className="text-2xl text-slate-950">{money(amount)}</strong></div><p className="mt-2 text-xs text-slate-500">{t("billedOnce", { period: t(cycle === "yearly" ? "year" : "month") })}</p></div>
+        <div className="my-6 space-y-3 border-y border-slate-100 py-5">{pricing?.offerApplied ? <div className="flex items-center justify-between text-sm"><span className="font-bold text-emerald-700">{pricing.offerLabel}</span><span className="text-slate-400 line-through">{money(originalAmount)}</span></div> : null}<div className="flex items-center justify-between text-sm"><span className="text-slate-600">{t("basePrice")}</span><strong className="text-slate-950">{money(amount)}</strong></div><div className="flex items-center justify-between text-sm"><span className="text-slate-600">{t("gstExtra", { rate: pricing?.gstRate || 18 })}</span><strong className="text-slate-950">{money(taxAmount)}</strong></div><div className="flex items-center justify-between border-t border-slate-100 pt-3"><span className="text-sm font-bold text-slate-700">{t("totalPayable")}</span><strong className="text-2xl text-slate-950">{money(totalAmount)}</strong></div><p className="text-xs text-slate-500">{t("billedOnce", { period: t(cycle === "yearly" ? "year" : "month") })}</p></div>
         <ul className="space-y-3 text-sm text-slate-600"><li className="flex gap-2"><CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />{t("priceServerCalculated")}</li><li className="flex gap-2"><ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />{t("paymentDetailsProtected")}</li></ul>
       </aside>
     </div>

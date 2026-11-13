@@ -98,7 +98,7 @@ export const syncCompanyFromRecruiter = async (recruiter, user) => {
   await CompanyMembership.findOneAndUpdate(
     { company: company._id, user: userId },
     { $setOnInsert: { role: "owner", status: "active", joinedAt: new Date() } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
 
   if (company.headquarters?.city) {

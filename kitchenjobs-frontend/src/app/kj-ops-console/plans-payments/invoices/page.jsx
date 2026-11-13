@@ -41,8 +41,11 @@ const formatDate = (value) => {
   }).format(new Date(value));
 };
 
-const formatRupees = (amount) =>
-  `₹${Math.round(Number(amount || 0) / 100).toLocaleString("en-IN")}`;
+const formatRupees = (amount) => {
+  const paise = Number(amount || 0);
+  const digits = Math.abs(paise) % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(paise / 100);
+};
 
 const formatStatus = (value = "") =>
   String(value || "").replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());

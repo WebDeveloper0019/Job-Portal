@@ -160,6 +160,13 @@ const productionEnvironment = () => {
     GOOGLE_CLIENT_SECRET: "google-client-secret",
     GSTVERIFY_API_KEY: "gst-key",
     GSTVERIFY_API_URL: "https://gstverify.example/api/v1",
+    INVOICE_SUPPLIER_NAME: "KitchenJobs Test",
+    INVOICE_SUPPLIER_ADDRESS: "Test address, Delhi, India",
+    INVOICE_SUPPLIER_STATE: "Delhi",
+    INVOICE_SUPPLIER_GSTIN: "07AKJPG8100A3ZQ",
+    INVOICE_SUPPLIER_EMAIL: "billing@kitchenjobs.example",
+    INVOICE_GST_RATE: "18",
+    INVOICE_SAC_CODE: "998313",
     COOKIE_SECURE: "true",
     COOKIE_SAME_SITE: "lax",
     TRUST_PROXY_HOPS: "1",
@@ -197,6 +204,11 @@ test("production runtime validation requires dedicated secrets and live payment 
   const testResult = runRuntimeValidator(testGateway);
   assert.notEqual(testResult.status, 0);
   assert.match(testResult.stderr, /CCAVENUE_MODE must be live/);
+
+  const publicBind = { ...valid, API_BIND_HOST: "0.0.0.0" };
+  const publicBindResult = runRuntimeValidator(publicBind);
+  assert.notEqual(publicBindResult.status, 0);
+  assert.match(publicBindResult.stderr, /loopback address/);
 });
 
 test("refunds use pending gateway semantics and resource credits use conditional claims", async () => {

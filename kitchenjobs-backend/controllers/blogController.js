@@ -117,7 +117,7 @@ export const getPublishedBlogPostBySlug = asyncHandler(async (req, res) => {
   const filter = { slug: req.params.slug, ...publishedFilter() };
   const postQuery = req.query.recordView === "false"
     ? BlogPost.findOne(filter)
-    : BlogPost.findOneAndUpdate(filter, { $inc: { views: 1 } }, { new: true });
+    : BlogPost.findOneAndUpdate(filter, { $inc: { views: 1 } }, { returnDocument: "after" });
   const post = await postQuery.lean();
   if (!post) throw new ApiError(404, "Blog article not found.");
   const related = await BlogPost.find({ ...publishedFilter(), _id: { $ne: post._id }, category: post.category })

@@ -13,12 +13,14 @@ const STATE_CODES = {
 };
 
 const text = (value, max = 250) => String(value || "").trim().slice(0, max);
+import { getBillingGstRate } from "./billingTax.js";
+
 const paise = (value) => Math.max(0, Math.round(Number(value || 0)));
 const gstin = (value) => {
   const normalized = text(value, 15).toUpperCase();
   return GSTIN_PATTERN.test(normalized) ? normalized : "";
 };
-const stateCode = (state, gstNumber = "") =>
+export const getIndianStateCode = (state, gstNumber = "") =>
   gstin(gstNumber).slice(0, 2) || STATE_CODES[text(state).toLowerCase()] || "";
 
 export const addressText = (address) => {
@@ -43,18 +45,36 @@ export const buildTaxInvoice = ({
   description,
 }) => {
   const amount = paise(transaction.amount);
-  const originalAmount = Math.max(amount, paise(transaction.metadata?.pricing?.originalAmount || amount));
-  const discount = Math.max(0, originalAmount - amount);
-  const rate = Math.max(0, Math.min(50, Number(process.env.INVOICE_GST_RATE || 18)));
-  const taxableAmount = rate > 0 ? Math.round((amount * 100) / (100 + rate)) : amount;
-  const taxAmount = amount - taxableAmount;
-  const supplierGstin = gstin(process.env.INVOICE_SUPPLIER_GSTIN || "07AKJPG8100A3ZQ");
-  const supplierStateCode = stateCode(process.env.INVOICE_SUPPLIER_STATE || "Delhi", supplierGstin);
+  const storedPricing = transaction.metadata?.pricing || {};
+  const rate = Math.max(0, Math.min(50, Number(storedPricing.gstRate ?? getBillingGstRate())));
+  const exclusiveTax = storedPricing.taxMode === "exclusive";
+  // New transactions persist their exact checkout calculation. Legacy records
+  // remain GST-inclusive so historic invoices never change after deployment.
+  const originalAmount = exclusiveTax
+    ? paise(storedPricing.originalBaseAmount ?? storedPricing.originalAmount ?? amount)
+    : Math.max(amount, paise(storedPricing.originalAmount || amount));
+  const taxableAmount = exclusiveTax
+    ? paise(storedPricing.taxableAmount ?? amount)
+    : rate > 0
+      ? Math.round((amount * 100) / (100 + rate))
+      : amount;
+  const discount = exclusiveTax
+    ? paise(storedPricing.discountAmount)
+    : Math.max(0, originalAmount - amount);
+  const taxAmount = exclusiveTax
+    ? paise(storedPricing.taxAmount)
+    : amount - taxableAmount;
+  const grandTotal = exclusiveTax
+    ? paise(storedPricing.grandTotal || taxableAmount + taxAmount)
+    : amount;
+  const supplierGstin = gstin(process.env.INVOICE_SUPPLIER_GSTIN);
+  const supplierState = text(process.env.INVOICE_SUPPLIER_STATE);
+  const supplierStateCode = getIndianStateCode(supplierState, supplierGstin);
   const customerGstin = accountType === "recruiter"
     ? gstin(billTo?.gstin || billTo?.gst || "")
     : "";
   const customerState = text(billingSnapshot?.state || billTo?.state || billTo?.address?.state);
-  const customerStateCode = stateCode(customerState, customerGstin);
+  const customerStateCode = getIndianStateCode(customerState, customerGstin);
   const interstate = Boolean(customerStateCode && supplierStateCode && customerStateCode !== supplierStateCode);
   const igst = interstate ? taxAmount : 0;
   const cgst = interstate ? 0 : Math.floor(taxAmount / 2);
@@ -62,7 +82,8 @@ export const buildTaxInvoice = ({
   const issuedAt = transaction.paidAt || new Date();
 
   return {
-    schemaVersion: 1,
+    schemaVersion: exclusiveTax ? 2 : 1,
+    taxMode: exclusiveTax ? "exclusive" : "legacy_inclusive",
     invoiceNumber,
     invoiceType: customerGstin ? "B2B tax invoice" : "B2C tax invoice",
     issueDate: issuedAt,
@@ -73,9 +94,9 @@ export const buildTaxInvoice = ({
     currency: transaction.currency || "inr",
     accountType,
     supplier: {
-      name: text(process.env.INVOICE_SUPPLIER_NAME || "BRAND COEUS c/o Rajeev Goyal"),
-      address: text(process.env.INVOICE_SUPPLIER_ADDRESS || "199-A East Azad Nagar, Street No-10, Delhi 110051, India", 500),
-      state: text(process.env.INVOICE_SUPPLIER_STATE || "Delhi"),
+      name: text(process.env.INVOICE_SUPPLIER_NAME || "KitchenJobs"),
+      address: text(process.env.INVOICE_SUPPLIER_ADDRESS, 500),
+      state: supplierState,
       stateCode: supplierStateCode,
       gstin: supplierGstin,
       email: text(process.env.INVOICE_SUPPLIER_EMAIL || "support@kitchenjobs.in"),
@@ -99,7 +120,11 @@ export const buildTaxInvoice = ({
     },
     lineItems: [{
       description: text(description || transaction.planName || "KitchenJobs membership", 180),
-      sac: text(process.env.INVOICE_SAC_CODE || "998313", 12),
+      sac: text(
+        (accountType === "candidate" ? process.env.INVOICE_SAC_CANDIDATE : process.env.INVOICE_SAC_RECRUITER) ||
+          process.env.INVOICE_SAC_CODE,
+        12
+      ),
       quantity: 1,
       originalAmount,
       discount,
@@ -108,7 +133,7 @@ export const buildTaxInvoice = ({
       cgst,
       sgst,
       igst,
-      total: amount,
+      total: grandTotal,
     }],
     totals: {
       originalAmount,
@@ -118,9 +143,11 @@ export const buildTaxInvoice = ({
       sgst,
       igst,
       taxAmount,
-      grandTotal: amount,
+      grandTotal,
     },
-    notes: "System-generated tax invoice. Amounts are stored in paise and include applicable GST.",
+    notes: exclusiveTax
+      ? "System-generated tax invoice. GST is charged in addition to the discounted base price. Amounts are stored in paise."
+      : "System-generated tax invoice. Amounts are stored in paise and include applicable GST.",
   };
 };
 

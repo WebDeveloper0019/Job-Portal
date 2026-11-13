@@ -19,6 +19,7 @@ const statusOptions = [
   ["paid", "Paid"],
   ["failed", "Failed"],
   ["cancelled", "Cancelled"],
+  ["expired", "Expired"],
   ["refund_requested", "Refund Requested"],
   ["refund_pending", "Refund Pending Settlement"],
   ["refunded", "Refunded"],
@@ -30,6 +31,7 @@ const statusStyles = {
   created: "bg-blue-50 text-blue-700",
   failed: "bg-red-50 text-red-700",
   cancelled: "bg-gray-100 text-gray-700",
+  expired: "bg-gray-100 text-gray-700",
   refund_requested: "bg-yellow-50 text-yellow-700",
   refund_pending: "bg-orange-50 text-orange-700",
   refunded: "bg-purple-50 text-purple-700",
@@ -48,8 +50,16 @@ const formatDate = (value) => {
 const formatStatus = (value = "") =>
   String(value || "").replaceAll("_", " ").replace(/\b\w/g, (char) => char.toUpperCase());
 
-const formatRupees = (amount) =>
-  `₹${Math.round(Number(amount || 0) / 100).toLocaleString("en-IN")}`;
+const formatRupees = (amount) => {
+  const paise = Number(amount || 0);
+  const digits = Math.abs(paise) % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(paise / 100);
+};
 
 function StatCard({ title, value, icon: Icon, tone = "orange" }) {
   const toneClass =
@@ -109,30 +119,39 @@ export default function AdminTransactionsPage() {
 
   const statCards = useMemo(
     () => [
-      { title: "Total Transactions", value: stats.total || 0, icon: CreditCard },
+      { title: "Payment Attempts", value: stats.total || 0, icon: CreditCard },
       { title: "Successful Payments", value: stats.successful || 0, icon: CheckCircle2, tone: "green" },
       { title: "Failed Payments", value: stats.failed || 0, icon: XCircle, tone: "red" },
-      { title: "Revenue Tracked", value: formatRupees(stats.revenue), icon: IndianRupee },
+      { title: "Net Revenue (excl. GST)", value: formatRupees(stats.revenue), icon: IndianRupee },
     ],
     [stats]
   );
 
   const reviewRefund = async (transaction, action) => {
-    const adminNote = window.prompt(action === "approve" ? "Admin note for this settled refund:" : "Reason for rejecting this refund?");
+    const adminNote = window.prompt(
+      action === "approve"
+        ? "Approval note for this refund:"
+        : action === "settle"
+          ? "Settlement note:"
+          : "Reason for rejecting this refund?"
+    );
     if (adminNote === null) return;
-    const gatewayReference = action === "approve" ? window.prompt("Enter the confirmed CCAvenue refund reference:", "") : "";
-    if (action === "approve" && !gatewayReference) return;
+    const gatewayReference = action === "settle" ? window.prompt("Enter the confirmed CCAvenue refund reference:", "") : "";
+    if (action === "settle" && !gatewayReference) return;
 
     setActionId(`${action}-${transaction.id}`);
     setError("");
     setMessage("");
     try {
+      const candidateRefund = transaction.accountType === "candidate";
       const response = await apiFetch(
-        `/admin/payments/transactions/${transaction.id}/refund`,
+        candidateRefund
+          ? `/admin/payments/candidate-transactions/${transaction.id}/refund`
+          : `/admin/payments/transactions/${transaction.id}/refund`,
         {
           method: "PATCH",
           body: JSON.stringify({
-            action,
+            ...(candidateRefund ? { decision: action } : { action }),
             adminNote,
             gatewayReference,
           }),
@@ -262,7 +281,7 @@ export default function AdminTransactionsPage() {
                     </td>
                     <td className="px-3 py-3">
                       <p className="text-xs font-semibold text-gray-900">
-                        {item.recruiter?.companyName || item.user?.name || "Recruiter"}
+                      {item.user?.historical ? "Deleted account — historical billing record" : item.recruiter?.companyName || item.user?.name || (item.accountType === "candidate" ? "Candidate" : "Recruiter")}
                       </p>
                       <p className="text-[11px] text-gray-500">{item.user?.email || "-"}</p>
                     </td>
@@ -286,7 +305,7 @@ export default function AdminTransactionsPage() {
                       </span>
                     </td>
                     <td className="px-3 py-3">
-                      {["paid", "refund_requested"].includes(item.status) ? (
+                      {item.status === "refund_requested" && item.provider !== "promotion" && Number(item.amount || 0) > 0 ? (
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
@@ -305,6 +324,15 @@ export default function AdminTransactionsPage() {
                             Reject
                           </button>
                         </div>
+                      ) : item.status === "refund_pending" && item.provider !== "promotion" && Number(item.amount || 0) > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => reviewRefund(item, "settle")}
+                          disabled={actionId === `settle-${item.id}`}
+                          className="rounded-lg bg-orange-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-60"
+                        >
+                          Mark gateway refund settled
+                        </button>
                       ) : (
                         <span className="text-[11px] text-gray-400">No action</span>
                       )}

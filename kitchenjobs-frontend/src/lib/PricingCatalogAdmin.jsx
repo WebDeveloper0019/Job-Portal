@@ -7,7 +7,11 @@ import { Check, CircleHelp, CreditCard, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { addRecruiterCartItem } from "@/lib/recruiterCart";
 
-const money = (paise, locale) => new Intl.NumberFormat(locale, { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Math.round(Number(paise || 0) / 100));
+const money = (paise, locale) => {
+  const amount = Number(paise || 0);
+  const digits = Math.abs(amount) % 100 === 0 ? 0 : 2;
+  return new Intl.NumberFormat(locale, { style: "currency", currency: "INR", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(amount / 100);
+};
 const number = (value, locale) => Number(value || 0).toLocaleString(locale);
 const allowance = (value, locale, unlimited) => Number(value) >= 999999 ? unlimited : number(value, locale);
 const TALENT_POOL_PURCHASES_ENABLED = false;
@@ -67,6 +71,7 @@ export default function PricingCatalog({ authenticated = false, currentPlan = ""
   const aiOffer = offer("aiHiring", aiPrice);
 
   return <div className="space-y-12">
+    <p className="rounded-xl border border-orange-100 bg-orange-50 px-4 py-3 text-sm font-bold text-orange-800">Displayed prices exclude GST. The final tax and payable total are shown at checkout.</p>
     <div className="mx-auto w-fit rounded-xl border border-gray-200 bg-white px-4 py-2 text-sm font-bold text-gray-700">{t("pricingMonthlyOnly")}</div>
     <section><div className="mb-5"><p className="text-sm font-bold uppercase tracking-wide text-orange-600">{t("pricingJobPlans")}</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{t("pricingChoosePlan")}</h2></div><div className="grid gap-5 md:grid-cols-3">{plans.map((plan) => { const pp = plan.monthlyPricing; const original = pp?.originalAmount ?? plan.monthlyAmount; const isCurrent = String(currentPlan).toLowerCase() === plan.name.toLowerCase() && (!currentPlanCycle || currentPlanCycle === "monthly"); return <ProductCard key={plan.key} title={plan.name} price={money(pp?.amount ?? original, locale)} originalPrice={pp?.offerApplied ? money(original, locale) : ""} offerLabel={pp?.offerLabel} suffix={t("pricingPerMonth")} highlighted={plan.key === "growth"} action={isCurrent ? t("extendCurrentPlan") : t("buyNow")} onAdd={() => buy({ type: "job_plan", planKey: plan.key })}><ul className="space-y-3">{features(plan).map(([key, feature, enabled, featured]) => <Feature key={key} enabled={enabled} featured={featured} t={t}>{feature}</Feature>)}</ul></ProductCard>; })}</div></section>
     {options && pricing ? <section><div className="mb-5"><p className="text-sm font-bold uppercase tracking-wide text-orange-600">{t("pricingCustomPlan")}</p><h2 className="mt-1 text-2xl font-bold text-gray-900">{t("pricingBuildNeeded")}</h2></div><div className="grid gap-5 lg:grid-cols-3">

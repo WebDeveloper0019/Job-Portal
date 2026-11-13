@@ -551,7 +551,7 @@ export const claimExpiredAccountDeletion = async ({ now = new Date() } = {}) =>
       $set: { deletionProcessingAt: now },
       $unset: { deletionFailure: 1 },
     },
-    { new: true, sort: { deletionScheduledAt: 1 } }
+    { returnDocument: "after", sort: { deletionScheduledAt: 1 } }
   ).select("+avatarKey +deletionFailure");
 
 export const resolveDeletionOnAuthentication = async (user) => {
