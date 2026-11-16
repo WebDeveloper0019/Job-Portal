@@ -53,6 +53,14 @@ const localizePost = (post, language, storedTranslation = null) => {
     // The linked admin user is retained privately for ownership and audit logs.
     // Public readers see the stable KitchenJobs editorial identity instead.
     author: getPublicBlogAuthor(),
+    editorial: {
+      authorName: post.editorial?.authorName || getPublicBlogAuthor(),
+      authorBio: post.editorial?.authorBio || "",
+      reviewerName: post.editorial?.reviewerName || "",
+      reviewedAt: post.editorial?.reviewedAt || null,
+      sources: post.editorial?.sources || [],
+      correctionNote: post.editorial?.correctionNote || "",
+    },
     seo: {
       ...(post.seo || {}),
       title: translation?.seoTitle || post.seo?.title || "",

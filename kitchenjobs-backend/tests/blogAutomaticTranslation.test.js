@@ -63,6 +63,21 @@ test("blog posts persist technical SEO controls", async () => {
   assert.ok(BlogPost.schema.path("seo.robotsFollow"));
 });
 
+test("published blogs persist and enforce editorial provenance", async () => {
+  const [{ default: BlogPost }, controller] = await Promise.all([
+    import("../models/BlogPost.js"),
+    source("../controllers/adminController.js"),
+  ]);
+  assert.ok(BlogPost.schema.path("editorial.authorName"));
+  assert.ok(BlogPost.schema.path("editorial.reviewerName"));
+  assert.ok(BlogPost.schema.path("editorial.reviewedAt"));
+  assert.ok(BlogPost.schema.path("editorial.sources"));
+  assert.ok(BlogPost.schema.path("editorial.originalWorkConfirmed"));
+  assert.match(controller, /validateBlogPublishingQuality/);
+  assert.match(controller, /BLOG_EDITORIAL_REVIEW_REQUIRED/);
+  assert.match(controller, /This exact article content is already published/);
+});
+
 test("admin saves queue translations for every non-default live locale", async () => {
   const [controller, service, server] = await Promise.all([
     source("../controllers/adminController.js"),

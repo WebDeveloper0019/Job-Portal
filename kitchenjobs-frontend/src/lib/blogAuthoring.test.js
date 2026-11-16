@@ -71,6 +71,24 @@ test("blog authoring exposes exact validation limits and permanent deletion", as
   assert.match(list, /method: "DELETE"/);
 });
 
+test("published articles require and display accountable editorial review", async () => {
+  const [form, article, seo] = await Promise.all([
+    source("../app/kj-ops-console/cms/blogs/add/page.jsx"),
+    source("../app/blog/[slug]/page.jsx"),
+    source("./publicContentSeo.js"),
+  ]);
+  assert.match(form, /Editorial responsibility/);
+  assert.match(form, /editorialReviewerName/);
+  assert.match(form, /originalWorkConfirmed/);
+  assert.match(form, /title \| https:\/\/source/);
+  assert.match(article, /editorial\.authorName/);
+  assert.match(article, /editorial\.reviewerName/);
+  assert.match(article, /editorial\.sources/);
+  assert.match(article, /noopener noreferrer/);
+  assert.match(seo, /reviewedBy/);
+  assert.match(seo, /citation/);
+});
+
 test("blog cover uploads use the multipart timeout and reject incomplete storage responses", async () => {
   const [form, apiClient] = await Promise.all([
     source("../app/kj-ops-console/cms/blogs/add/page.jsx"),

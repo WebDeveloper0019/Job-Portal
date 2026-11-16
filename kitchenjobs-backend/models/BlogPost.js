@@ -6,6 +6,11 @@ const blogFaqSchema = new mongoose.Schema({
   answer: { type: String, required: true, trim: true, maxlength: 2000 },
 }, { _id: false });
 
+const blogSourceSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true, maxlength: 180 },
+  url: { type: String, required: true, trim: true, maxlength: 600 },
+}, { _id: false });
+
 const localizedBlogContentSchema = new mongoose.Schema({
   title: { type: String, trim: true, maxlength: 180 },
   excerpt: { type: String, trim: true, maxlength: 320 },
@@ -59,6 +64,15 @@ const blogPostSchema = new mongoose.Schema(
       index: true,
     },
     author: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    editorial: {
+      authorName: { type: String, trim: true, maxlength: 120 },
+      authorBio: { type: String, trim: true, maxlength: 500 },
+      reviewerName: { type: String, trim: true, maxlength: 120 },
+      reviewedAt: Date,
+      sources: { type: [blogSourceSchema], default: [] },
+      originalWorkConfirmed: { type: Boolean, default: false },
+      correctionNote: { type: String, trim: true, maxlength: 1000 },
+    },
     seo: {
       title: { type: String, trim: true, maxlength: 180 },
       description: { type: String, trim: true, maxlength: 320 },

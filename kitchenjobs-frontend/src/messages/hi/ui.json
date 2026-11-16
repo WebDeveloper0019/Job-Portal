@@ -1222,6 +1222,11 @@
     "finalThought": "अंतिम बात",
     "blogFinalThought": "सही कौशल, नियमित सीखने और बेहतर अवसरों से हॉस्पिटैलिटी करियर आगे बढ़ता है। प्रोफ़ाइल अपडेट रखें और सही भूमिकाओं में आवेदन करें।",
     "articleSummary": "लेख का सारांश",
+    "editorialResponsibility": "संपादकीय जिम्मेदारी",
+    "writtenBy": "लेखक",
+    "reviewedBy": "समीक्षक",
+    "sourcesReferences": "स्रोत और संदर्भ",
+    "correctionNote": "सुधार संबंधी टिप्पणी",
     "inThisArticle": "इस लेख में",
     "loadingArticles": "लेख लोड हो रहे हैं...",
     "noArticlesPublished": "अभी कोई लेख प्रकाशित नहीं हुआ है।",
@@ -1573,6 +1578,11 @@
     "assistantStarterJobApproval": "मेरी जॉब अभी तक मंजूर क्यों नहीं हुई?",
     "assistantStarterCandidates": "उम्मीदवार सँभालने में मदद करें",
     "assistantStarterCredits": "मेरा प्लान और जॉब क्रेडिट समझाएँ",
-    "assistantActionSearchJobs": "जॉब खोजें"
+    "assistantActionSearchJobs": "जॉब खोजें",
+    "noJobsAvailableTitle": "अभी कोई जॉब उपलब्ध नहीं है",
+    "noJobsAvailableDescription": "नई सत्यापित किचन जॉब नियमित रूप से जोड़ी जाती हैं। सभी जॉब देखें या आवेदन के लिए तैयार रहने हेतु अपनी प्रोफाइल बनाएँ।",
+    "noInternshipsAvailableTitle": "अभी कोई इंटर्नशिप उपलब्ध नहीं है",
+    "noInternshipsAvailableDescription": "नियोक्ता समीक्षा के बाद नई किचन और हॉस्पिटैलिटी ट्रेनिंग यहाँ दिखाई देगी। अपनी प्रोफाइल बनाएँ और अपडेट के लिए इंटर्नशिप पेज देखें।",
+    "browseInternships": "इंटर्नशिप देखें"
   }
 }

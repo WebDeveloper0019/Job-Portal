@@ -1222,6 +1222,11 @@
     "finalThought": "Final thought",
     "blogFinalThought": "A strong hospitality career grows through the right skills, regular learning and better opportunities. Keep your profile updated and apply to suitable roles.",
     "articleSummary": "Article summary",
+    "editorialResponsibility": "Editorial responsibility",
+    "writtenBy": "Written by",
+    "reviewedBy": "Reviewed by",
+    "sourcesReferences": "Sources and references",
+    "correctionNote": "Correction note",
     "inThisArticle": "In this article",
     "loadingArticles": "Loading articles...",
     "noArticlesPublished": "No articles have been published yet.",
@@ -1573,6 +1578,11 @@
     "assistantStarterJobApproval": "Why is my job not approved yet?",
     "assistantStarterCandidates": "Help me manage candidates",
     "assistantStarterCredits": "Explain my plan and job credits",
-    "assistantActionSearchJobs": "Search jobs"
+    "assistantActionSearchJobs": "Search jobs",
+    "noJobsAvailableTitle": "No current jobs are available",
+    "noJobsAvailableDescription": "New verified kitchen opportunities are added regularly. Browse the full jobs page or create your profile so you are ready to apply.",
+    "noInternshipsAvailableTitle": "No current internships are available",
+    "noInternshipsAvailableDescription": "New kitchen and hospitality training opportunities will appear here after employer review. Create your profile and check the internships page for updates.",
+    "browseInternships": "Browse internships"
   }
 }

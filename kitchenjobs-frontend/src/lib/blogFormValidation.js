@@ -27,6 +27,12 @@ export const BLOG_FIELD_LABELS = Object.freeze({
   canonicalUrl: "Canonical URL",
   tags: "Tags",
   faqs: "FAQs",
+  editorialAuthorName: "Responsible author",
+  editorialAuthorBio: "Author responsibility",
+  editorialReviewerName: "Editorial reviewer",
+  editorialReviewedAt: "Review date",
+  editorialSources: "Sources",
+  originalWorkConfirmed: "Original-work confirmation",
 });
 
 const backendFieldAliases = {

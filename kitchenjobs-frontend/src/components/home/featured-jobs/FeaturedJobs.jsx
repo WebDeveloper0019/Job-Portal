@@ -101,8 +101,10 @@ export default function FeaturedJobs({ initialJobs }) {
             </div>
           ))}
           {!loading && jobs.length === 0 ? (
-            <div className="w-full rounded-2xl border border-dashed border-orange-200 bg-white p-8 text-center text-sm font-semibold text-gray-500">
-              {t("newKitchenJobsHere")}
+            <div className="w-full rounded-2xl border border-dashed border-orange-200 bg-white p-8 text-center">
+              <p className="text-base font-black text-slate-800">{t("noJobsAvailableTitle")}</p>
+              <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-500">{t("noJobsAvailableDescription")}</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-3"><Link href={localeHref("/jobs")} className="kj-button-primary px-5">{t("viewAllJobs")}</Link><Link href={localeHref("/register")} className="kj-button-secondary px-5">{t("createFreeProfile")}</Link></div>
             </div>
           ) : null}
           {loading ? (

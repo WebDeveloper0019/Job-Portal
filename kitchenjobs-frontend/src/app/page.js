@@ -12,6 +12,7 @@ import HomeHowItWorks from '@/components/home/HomeHowItWorks';
 import HomeTrustAndFaq from '@/components/home/HomeTrustAndFaq';
 import { defaultLocale, getLocaleConfig, normalizeLocale } from '@/i18n/localeRegistry';
 import { getTranslations } from 'next-intl/server';
+import { headers } from 'next/headers';
 import React from 'react'
 import { getPublicListing } from '@/lib/publicListingData';
 import { configuredSocialUrls, getPublicSiteSettings } from '@/lib/publicSiteSettings';
@@ -62,6 +63,9 @@ const page = async ({ params } = {}) => {
     getPublicSiteSettings(),
   ]);
   const socialUrls = configuredSocialUrls(siteSettings);
+  const requestHeaders = await headers();
+  const userAgent = requestHeaders.get("user-agent") || "";
+  const mobileRequest = /android|iphone|ipad|ipod|mobile|opera mini|iemobile/i.test(userAgent);
   const structuredData = {
     "@context": "https://schema.org",
     "@graph": [
@@ -133,13 +137,15 @@ const page = async ({ params } = {}) => {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
       <LaunchOfferPopup />
-      <MobileHome
-        initialJobs={jobData?.jobs}
-        initialInternships={internshipData?.jobs}
-        howItWorks={<HomeHowItWorks compact />}
-        trustAndFaq={<HomeTrustAndFaq compact />}
-      />
-      <div className="hidden md:block">
+      {mobileRequest ? (
+        <MobileHome
+          initialJobs={jobData?.jobs}
+          initialInternships={internshipData?.jobs}
+          howItWorks={<HomeHowItWorks compact />}
+          trustAndFaq={<HomeTrustAndFaq compact />}
+        />
+      ) : (
+      <div>
         <HeroSection />
         <PopularCategories />
         <FeaturedJobs initialJobs={jobData?.jobs} />
@@ -150,6 +156,7 @@ const page = async ({ params } = {}) => {
         <HomeTrustAndFaq />
         <CTASection />
       </div>
+      )}
     </main>
   )
 }

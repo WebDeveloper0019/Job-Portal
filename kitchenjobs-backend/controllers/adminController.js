@@ -3365,6 +3365,7 @@ const formatBlogPost = (post) => ({
   coverImage: post.coverImage || {},
   status: post.status,
   author: formatUserSummary(post.author),
+  editorial: post.editorial || {},
   seo: post.seo || {},
   views: post.views || 0,
   isFeatured: Boolean(post.isFeatured),
@@ -3566,7 +3567,12 @@ export const getAdminBlogPostById = asyncHandler(async (req, res) => {
   res.status(200).json({ success: true, data: { post: formatBlogPost(post) } });
 });
 
-const pickBlogPayload = (body = {}) => ({
+const pickBlogPayload = (body = {}) => {
+  const reviewedAtValue = body.editorial?.reviewedAt || body.editorialReviewedAt;
+  const reviewedAt = reviewedAtValue && Number.isFinite(Date.parse(reviewedAtValue))
+    ? new Date(reviewedAtValue)
+    : undefined;
+  return ({
   title: String(body.title || "").trim(),
   slug: String(body.slug || "").trim().toLowerCase(),
   excerpt: String(body.excerpt || "").trim(),
@@ -3591,6 +3597,21 @@ const pickBlogPayload = (body = {}) => ({
     url: String(body.coverImage?.url || body.coverImageUrl || "").trim(),
     key: String(body.coverImage?.key || body.coverImageKey || "").trim(),
     alt: String(body.coverImage?.alt || body.coverImageAlt || "").trim(),
+  },
+  editorial: {
+    authorName: String(body.editorial?.authorName || body.editorialAuthorName || "").trim().slice(0, 120),
+    authorBio: String(body.editorial?.authorBio || body.editorialAuthorBio || "").trim().slice(0, 500),
+    reviewerName: String(body.editorial?.reviewerName || body.editorialReviewerName || "").trim().slice(0, 120),
+    reviewedAt,
+    sources: (Array.isArray(body.editorial?.sources) ? body.editorial.sources : [])
+      .map((source) => ({
+        title: String(source?.title || "").trim().slice(0, 180),
+        url: String(source?.url || "").trim().slice(0, 600),
+      }))
+      .filter((source) => source.title && /^https:\/\//i.test(source.url))
+      .slice(0, 20),
+    originalWorkConfirmed: body.editorial?.originalWorkConfirmed === true || body.originalWorkConfirmed === true,
+    correctionNote: String(body.editorial?.correctionNote || body.editorialCorrectionNote || "").trim().slice(0, 1000),
   },
   seo: {
     title: String(body.seo?.title || body.seoTitle || "").trim(),
@@ -3619,7 +3640,36 @@ const pickBlogPayload = (body = {}) => ({
     robotsIndex: body.seo?.robotsIndex ?? body.robotsIndex ?? true,
     robotsFollow: body.seo?.robotsFollow ?? body.robotsFollow ?? true,
   },
-});
+  });
+};
+
+const validateBlogPublishingQuality = async (payload, excludedPostId = null) => {
+  if (payload.status !== "published") return;
+  const fieldErrors = {};
+  const readableContent = payload.content.replace(/<[^>]+>/g, " ").replace(/[#*_`>\[\]()~-]/g, " ").replace(/\s+/g, " ").trim();
+  if (payload.excerpt.length < 80) fieldErrors.excerpt = "Write a specific article preview of at least 80 characters.";
+  if (payload.summary.length < 120) fieldErrors.summary = "Add an original summary of at least 120 characters.";
+  if (readableContent.length < 1200) fieldErrors.content = "A published guide must contain at least 1,200 characters of useful reader content.";
+  if (!payload.coverImage.url || !payload.coverImage.alt) fieldErrors.coverImageAlt = "Upload a cover image and describe it accurately.";
+  if (!payload.editorial.authorName) fieldErrors.editorialAuthorName = "Identify the responsible author or editorial team.";
+  if (!payload.editorial.authorBio) fieldErrors.editorialAuthorBio = "Explain the author or editorial team's relevant responsibility.";
+  if (!payload.editorial.reviewerName) fieldErrors.editorialReviewerName = "Identify the person responsible for editorial review.";
+  if (!payload.editorial.reviewedAt || !Number.isFinite(Date.parse(payload.editorial.reviewedAt))) fieldErrors.editorialReviewedAt = "Enter the date this article was reviewed.";
+  if (!payload.editorial.sources.length) fieldErrors.editorialSources = "Add at least one trustworthy HTTPS source.";
+  if (!payload.editorial.originalWorkConfirmed) fieldErrors.originalWorkConfirmed = "Confirm that the article is original and has been manually reviewed.";
+  const duplicate = await BlogPost.exists({
+    ...(excludedPostId ? { _id: { $ne: excludedPostId } } : {}),
+    status: "published",
+    content: payload.content,
+  });
+  if (duplicate) fieldErrors.content = "This exact article content is already published.";
+  if (Object.keys(fieldErrors).length) {
+    throw new ApiError(400, "Complete the editorial quality review before publishing.", {
+      code: "BLOG_EDITORIAL_REVIEW_REQUIRED",
+      fieldErrors,
+    });
+  }
+};
 
 export const scheduleAdminUserDeletion = asyncHandler(async (req, res) => {
   const user = await User.findById(req.params.userId).select("role status name email");
@@ -3816,6 +3866,7 @@ export const createAdminBlogPost = asyncHandler(async (req, res) => {
   }
   const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
   if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
+  await validateBlogPublishingQuality(payload);
   const post = await BlogPost.create({ ...payload, author: req.user._id, ...(payload.status === "published" ? { publishedAt: new Date() } : {}) });
   void prepareBlogTranslations(post._id).catch((error) =>
     console.error("[blog-translation] enqueue failed:", error.message)
@@ -3853,6 +3904,7 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
 
   const existingPost = await BlogPost.findById(req.params.postId).select("status publishedAt").lean();
   if (!existingPost) throw new ApiError(404, "Blog post not found.");
+  await validateBlogPublishingQuality(payload, existingPost._id);
   if (payload.status === "published" && !existingPost.publishedAt) payload.publishedAt = new Date();
   const post = await BlogPost.findByIdAndUpdate(req.params.postId, payload, {
     returnDocument: "after",

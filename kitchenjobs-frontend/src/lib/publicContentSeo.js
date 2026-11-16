@@ -167,7 +167,7 @@ export function blogPostMetadata({ data, slug, locale }) {
   return {
     title: { absolute: title }, description, alternates,
     keywords: post.seo?.keywords?.length ? post.seo.keywords : post.tags,
-    authors: post.author ? [{ name: post.author }] : undefined,
+    authors: post.editorial?.authorName || post.author ? [{ name: post.editorial?.authorName || post.author }] : undefined,
     robots: {
       index: translationMissing ? false : post.seo?.robotsIndex !== false,
       follow: translationMissing ? true : post.seo?.robotsFollow !== false,
@@ -186,7 +186,9 @@ export function blogPostStructuredData({ data, slug, locale }) {
     "@type": "BlogPosting", "@id": `${url}#article`, url,
     headline: post.title, description: plainText(post.excerpt || post.summary),
     image: post.coverImage?.url || undefined, datePublished: post.publishedAt, dateModified: post.updatedAt || post.publishedAt,
-    author: { "@type": "Organization", name: post.author || "KitchenJobs Team", url: siteUrl },
+    author: { "@type": "Organization", name: post.editorial?.authorName || post.author || "KitchenJobs Editorial Team", url: siteUrl },
+    reviewedBy: post.editorial?.reviewerName ? { "@type": "Person", name: post.editorial.reviewerName } : undefined,
+    citation: post.editorial?.sources?.map((source) => source.url).filter(Boolean) || undefined,
     publisher: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", logo: { "@type": "ImageObject", url: `${siteUrl}/images/logo/logo-icon.svg` } },
     inLanguage: getLocaleConfig(post.contentLanguage).tag,
     mainEntityOfPage: { "@id": `${url}#webpage` },

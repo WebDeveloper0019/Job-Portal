@@ -176,13 +176,14 @@ function MobileSection({ title, action, href, icon: Icon, children }) {
 }
 
 function OpportunityRow({ items, loading, type }) {
-  const { t } = useLanguage();
+  const { t, localeHref } = useLanguage();
   if (loading) {
     return <div className="kj-mobile-rail flex gap-3 overflow-hidden">{[1, 2].map((item) => <div key={item} className="h-[184px] w-[min(82vw,320px)] shrink-0 animate-pulse rounded-2xl bg-slate-200" />)}</div>;
   }
 
   if (!items.length) {
-    return <div className="grid min-h-32 place-items-center rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-6 text-center"><div><BriefcaseBusiness aria-hidden="true" size={23} className="mx-auto text-slate-400" /><p className="mt-2 text-sm font-semibold text-slate-500">{t(type === "internship" ? "newInternshipsHere" : "newJobsHere")}</p></div></div>;
+    const isInternship = type === "internship";
+    return <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-6 text-center"><div><BriefcaseBusiness aria-hidden="true" size={23} className="mx-auto text-slate-400" /><p className="mt-2 text-sm font-black text-slate-700">{t(isInternship ? "noInternshipsAvailableTitle" : "noJobsAvailableTitle")}</p><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">{t(isInternship ? "noInternshipsAvailableDescription" : "noJobsAvailableDescription")}</p><div className="mt-4 flex flex-wrap justify-center gap-2"><Link href={localeHref(isInternship ? "/internships" : "/jobs")} className="rounded-xl bg-orange-500 px-3 py-2 text-xs font-black text-white">{t(isInternship ? "browseInternships" : "viewAllJobs")}</Link><Link href={localeHref("/register")} className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs font-black text-orange-700">{t("createFreeProfile")}</Link></div></div></div>;
   }
 
   return <div className="kj-mobile-rail flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1.5 scrollbar-hide">{items.map((item) => <CompactOpportunity key={item.id || item._id} item={item} type={type} />)}</div>;
