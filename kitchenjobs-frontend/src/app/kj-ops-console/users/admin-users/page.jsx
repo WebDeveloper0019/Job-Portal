@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Ban, KeyRound, Loader2, LogOut, RotateCcw, Save, Search, ShieldCheck, Smartphone, Trash2, UserCog, Users, X } from "lucide-react";
+import { Ban, KeyRound, Loader2, LockKeyhole, LogOut, RotateCcw, Save, Search, ShieldCheck, Smartphone, Trash2, UserCog, Users, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 

@@ -1455,6 +1455,9 @@ function EasyProfileSetup({
     voiceError: translateMessage(language, "profileEditor.we_could_not_understand_that_b6f546"),
     micDenied: translateMessage(language, "profileEditor.microphone_permission_is_blocked_allow_921b40"),
     micError: translateMessage(language, "profileEditor.the_microphone_could_not_start_8c779b"),
+    resume: translateMessage(language, "ui.resume"),
+    uploadResume: translateMessage(language, "ui.uploadResume"),
+    saveWithoutResume: translateMessage(language, "ui.saveWithoutResume"),
   };
 
   const stepCopy = [
@@ -1799,8 +1802,8 @@ function EasyProfileSetup({
                 ))}
                 {voiceDraft.resumeIntent ? (
                   <div className="rounded-xl bg-white px-3 py-2">
-                    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{t("resume")}</dt>
-                    <dd className="text-sm font-black text-slate-900">{voiceDraft.resumeIntent === "upload" ? t("uploadResume") : t("saveWithoutResume")}</dd>
+                    <dt className="text-[11px] font-bold uppercase tracking-wide text-slate-500">{copy.resume}</dt>
+                    <dd className="text-sm font-black text-slate-900">{voiceDraft.resumeIntent === "upload" ? copy.uploadResume : copy.saveWithoutResume}</dd>
                   </div>
                 ) : null}
               </dl>

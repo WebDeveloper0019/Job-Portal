@@ -3,6 +3,14 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 
 const eslintConfig = defineConfig([
   ...nextVitals,
+  {
+    files: ["src/**/*.{js,jsx}"],
+    rules: {
+      // Next.js production builds no longer run ESLint automatically. Keep this
+      // explicit so missing component imports cannot become runtime error pages.
+      "no-undef": "error",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

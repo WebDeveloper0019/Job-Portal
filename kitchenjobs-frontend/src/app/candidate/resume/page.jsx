@@ -836,6 +836,7 @@ function ResumeEducation({ draft }) {
 }
 
 function ResumeAdditionalSections({ draft }) {
+  const { t } = useLanguage();
   const internships = draft.internships.filter((item) => item.title || item.company || item.description);
   const projects = draft.projects.filter((item) => item.name || item.description);
   return (

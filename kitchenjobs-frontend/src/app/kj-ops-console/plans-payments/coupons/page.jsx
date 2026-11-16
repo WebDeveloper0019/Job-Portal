@@ -116,7 +116,10 @@ export default function AdminCouponsPage() {
 
   useEffect(() => {
     if (!campaignCoupon) return undefined;
-    const timer = window.setTimeout(() => previewCampaign(campaignCoupon, campaignDraft), 450);
+    const timer = window.setTimeout(() => previewCampaign(campaignCoupon, {
+      audience: campaignDraft.audience,
+      selectedEmails: campaignDraft.selectedEmails,
+    }), 450);
     return () => window.clearTimeout(timer);
   }, [campaignCoupon, campaignDraft.audience, campaignDraft.selectedEmails, previewCampaign]);
   const scheduleCampaign = async (event) => {
