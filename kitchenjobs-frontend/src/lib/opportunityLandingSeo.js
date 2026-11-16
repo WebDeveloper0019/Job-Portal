@@ -32,17 +32,20 @@ export function getIndexableJobLanding(prettyPath = "") {
   const department = optionLabel(CATEGORY_OPTIONS, single(filters.departments));
   const jobTypeValue = single(filters.jobType);
   const jobType = optionLabel(JOB_TYPE_OPTIONS, jobTypeValue);
+  const workModeValue = single(filters.workMode);
+  const workMode = workModeValue ? titleCase(workModeValue === "remote" ? "Work From Home" : workModeValue) : "";
   const legacyCategory = single(filters.category) ? titleCase(single(filters.category)) : "";
-  const dimensions = [keyword || department || legacyCategory, jobType, location].filter(Boolean);
+  const dimensions = [keyword || department || legacyCategory, jobType || workMode, location].filter(Boolean);
   if (!dimensions.length || dimensions.length > 2) return null;
 
   const role = keyword || department || legacyCategory || "Kitchen & Hospitality";
-  const heading = `${jobType ? `${jobType} ` : ""}${role} Jobs${location ? ` in ${location}` : ""}`;
+  const heading = `${jobType ? `${jobType} ` : ""}${role} Jobs${location ? ` in ${location}` : ""}${workMode ? ` — ${workMode}` : ""}`;
   const apiParams = new URLSearchParams({ limit: "20", sort: "latest", opportunityType: "jobs" });
   apiParams.set("jobType", jobTypeValue || "full_time,part_time,contract,freelance,temporary");
   if (keyword) apiParams.set("keyword", keyword);
   if (single(filters.departments)) apiParams.set("departments", single(filters.departments));
   if (single(filters.category)) apiParams.set("category", single(filters.category));
+  if (workModeValue) apiParams.set("workMode", workModeValue);
   if (location) apiParams.set("location", location);
   return {
     path: prettyPath,

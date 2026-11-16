@@ -54,7 +54,9 @@ test("real city landing pages are indexable while arbitrary filters remain noind
   assert.equal(getIndexableJobLanding("/jobs/all-jobs/in-delhi")?.heading, "Kitchen & Hospitality Jobs in Delhi");
   assert.equal(getIndexableJobLanding("/jobs/sous-chef-jobs/in-delhi")?.heading, "Sous Chef Jobs in Delhi");
   assert.equal(getIndexableJobLanding("/jobs/all-jobs/departments-kitchen-operations")?.heading, "Kitchen Operations Jobs");
+  assert.equal(getIndexableJobLanding("/jobs/all-jobs/work-from-home")?.heading, "Kitchen & Hospitality Jobs — Work From Home");
   assert.equal(getIndexableInternshipLanding("/internships/cook-trainee-internships/in-delhi")?.heading, "Cook Trainee Internships in Delhi");
+  assert.equal(getIndexableInternshipLanding("/internships/all-internships/duration-2-3")?.heading, "2-3 Months Kitchen & Hospitality Internships");
   assert.equal(getIndexableJobLanding("/jobs/made-up-role-jobs"), null);
   assert.equal(getIndexableJobLanding("/jobs/all-jobs/in-delhi/salary-10000"), null);
   assert.equal(getIndexableInternshipLanding("/internships/all-internships/in-delhi,mumbai"), null);

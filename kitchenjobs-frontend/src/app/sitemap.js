@@ -53,18 +53,24 @@ export default async function sitemap() {
     const city = job.location?.city;
     const role = roleName(job);
     if (job.jobType === "internship") {
+      const months = Number(job.internshipDetails?.durationMonths || 0);
+      const durationBand = months === 1 ? "1" : months <= 3 ? "2-3" : months <= 6 ? "4-6" : months > 6 ? "6-plus" : "";
       if (city) addLanding(buildInternshipFilterPath({ location: city }), updatedAt, "internship");
       if (role) addLanding(buildInternshipFilterPath({ keyword: role }), updatedAt, "internship");
       if (role && city) addLanding(buildInternshipFilterPath({ keyword: role, location: city }), updatedAt, "internship");
+      if (durationBand) addLanding(buildInternshipFilterPath({ durationBands: durationBand }), updatedAt, "internship");
+      if (durationBand && city) addLanding(buildInternshipFilterPath({ durationBands: durationBand, location: city }), updatedAt, "internship");
       return;
     }
     if (city) addLanding(buildJobFilterPath({ location: city }), updatedAt, "job");
     if (job.category) addLanding(buildJobFilterPath({ category: job.category }), updatedAt, "job");
     if (job.jobType) addLanding(buildJobFilterPath({ jobType: job.jobType }), updatedAt, "job");
+    if (job.workMode) addLanding(buildJobFilterPath({ workMode: job.workMode }), updatedAt, "job");
     if (role) addLanding(buildJobFilterPath({ keyword: role }), updatedAt, "job");
     if (role && city) addLanding(buildJobFilterPath({ keyword: role, location: city }), updatedAt, "job");
     if (job.category && city) addLanding(buildJobFilterPath({ category: job.category, location: city }), updatedAt, "job");
     if (job.jobType && city) addLanding(buildJobFilterPath({ jobType: job.jobType, location: city }), updatedAt, "job");
+    if (job.workMode && city) addLanding(buildJobFilterPath({ workMode: job.workMode, location: city }), updatedAt, "job");
   });
   const opportunityLandings = [...landingPages.entries()].flatMap(([path, updatedAt]) => localizedEntries(path, updatedAt, ["en"]));
   const companiesById = new Map((companyData?.companies || []).map((company) => [String(company.id), company]));

@@ -1009,7 +1009,7 @@ export const getPublicJobSitemap = asyncHandler(async (_req, res) => {
       ] },
     ],
   })
-    .select("_id slug title canonicalRoleKey category jobType location.city publishedAt updatedAt expiresAt internshipDetails.applicationDeadline internshipDetails.durationMonths")
+    .select("_id slug title canonicalRoleKey category jobType workMode location.city publishedAt updatedAt expiresAt internshipDetails.applicationDeadline internshipDetails.durationMonths")
     .sort({ updatedAt: -1 })
     .limit(50000)
     .lean();
