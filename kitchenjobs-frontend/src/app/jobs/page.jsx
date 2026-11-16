@@ -421,6 +421,19 @@ export default function JobsPage({ initialData = null, landingTitle = "", landin
     );
   }, [filters]);
 
+  const discoveryLinks = [
+    ["Jobs in Delhi", buildJobFilterPath({ location: "Delhi" })],
+    ["Jobs in Mumbai", buildJobFilterPath({ location: "Mumbai" })],
+    ["Jobs in Bengaluru", buildJobFilterPath({ location: "Bengaluru" })],
+    ["Sous Chef Jobs", buildJobFilterPath({ keyword: "Sous Chef" })],
+    ["Commis Chef Jobs", buildJobFilterPath({ keyword: "Commis Chef" })],
+    ["Kitchen Helper Jobs", buildJobFilterPath({ keyword: "Kitchen Helper" })],
+    ["Full Time Jobs", buildJobFilterPath({ jobType: "full_time" })],
+    ["Part Time Jobs", buildJobFilterPath({ jobType: "part_time" })],
+    ["Work From Home Jobs", buildJobFilterPath({ workMode: "remote" })],
+    ["Kitchen Operations Jobs", buildJobFilterPath({ departments: "kitchen_operations" })],
+  ];
+
   return (
     <main className="min-h-screen overflow-x-clip bg-[#F6FBFF] pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
       <section className="border-b border-orange-100 bg-white">
@@ -690,6 +703,7 @@ export default function JobsPage({ initialData = null, landingTitle = "", landin
           setMobileFiltersOpen(false);
         }}
       />
+      <nav aria-label="Popular job searches" className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8"><h2 className="text-sm font-black text-slate-800">Popular job searches</h2><div className="mt-3 flex flex-wrap gap-2">{discoveryLinks.map(([label, href]) => <Link key={href} href={localeHref(href)} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-orange-300 hover:text-orange-700">{label}</Link>)}</div></nav>
     </main>
   );
 }

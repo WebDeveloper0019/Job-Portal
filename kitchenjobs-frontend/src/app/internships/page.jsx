@@ -385,6 +385,17 @@ export default function InternshipsPage({ initialData = null, landingTitle = "",
     [filters]
   );
 
+  const discoveryLinks = [
+    ["Internships in Delhi", buildInternshipFilterPath({ location: "Delhi" })],
+    ["Internships in Mumbai", buildInternshipFilterPath({ location: "Mumbai" })],
+    ["Internships in Bengaluru", buildInternshipFilterPath({ location: "Bengaluru" })],
+    ["Cook Trainee Internships", buildInternshipFilterPath({ keyword: "Cook Trainee" })],
+    ["Kitchen Operations Internships", buildInternshipFilterPath({ keyword: "Kitchen Operations Intern" })],
+    ["Bakery Internships", buildInternshipFilterPath({ keyword: "Bakery & Pastry Intern" })],
+    ["1 Month Internships", buildInternshipFilterPath({ durationBands: "1" })],
+    ["2-3 Month Internships", buildInternshipFilterPath({ durationBands: "2-3" })],
+  ];
+
   return (
     <main className="min-h-screen overflow-x-clip bg-[#F6FBFF] pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
       <section className="border-b border-orange-100 bg-white">
@@ -656,6 +667,7 @@ export default function InternshipsPage({ initialData = null, landingTitle = "",
           setMobileOpen(false);
         }}
       />
+      <nav aria-label="Popular internship searches" className="mx-auto max-w-7xl px-4 pb-10 sm:px-6 lg:px-8"><h2 className="text-sm font-black text-slate-800">Popular internship searches</h2><div className="mt-3 flex flex-wrap gap-2">{discoveryLinks.map(([label, href]) => <Link key={href} href={localeHref(href)} className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-orange-300 hover:text-orange-700">{label}</Link>)}</div></nav>
     </main>
   );
 }
