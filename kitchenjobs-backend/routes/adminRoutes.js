@@ -92,7 +92,7 @@ import { uploadBlogCoverImageFile } from "../middlewares/uploadMiddleware.js";
 import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
 import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
-import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, scheduleRecruiterOfferCampaign, searchRecruiterOfferRecipients, updateAdminPromotionCoupon, updateRecruiterOfferCampaignStatus } from "../controllers/promotionCouponController.js";
+import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, previewPromotionOfferCampaign, scheduleRecruiterOfferCampaign, searchRecruiterOfferRecipients, updateAdminPromotionCoupon, updateRecruiterOfferCampaignStatus } from "../controllers/promotionCouponController.js";
 
 const router = express.Router();
 
@@ -194,6 +194,7 @@ router.patch("/plans", updateAdminPlanCatalog);
 router.get("/coupons", getAdminPromotionCoupons);
 router.get("/coupons/recruiters/search", searchRecruiterOfferRecipients);
 router.post("/coupons", createAdminPromotionCoupon);
+router.post("/coupons/:couponId/email-campaign/preview", previewPromotionOfferCampaign);
 router.post("/coupons/:couponId/email-campaign", scheduleRecruiterOfferCampaign);
 router.patch("/coupons/:couponId/email-campaign", updateRecruiterOfferCampaignStatus);
 router.patch("/coupons/:couponId", updateAdminPromotionCoupon);

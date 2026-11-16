@@ -33,13 +33,27 @@ const promotionCouponSchema = new mongoose.Schema({
     reminderEnabled: { type: Boolean, default: true },
     status: {
       type: String,
-      enum: ["draft", "scheduled", "running", "paused", "completed", "cancelled"],
+      enum: ["draft", "scheduled", "running", "paused", "completed", "no_recipients", "cancelled"],
       default: "draft",
       index: true,
     },
     seededAt: Date,
     startedAt: Date,
     completedAt: Date,
+    eligibilitySnapshot: {
+      eligible: { type: Number, min: 0, default: 0 },
+      evaluated: { type: Number, min: 0, default: 0 },
+      exclusions: {
+        accountInactive: { type: Number, min: 0, default: 0 },
+        emailUnverified: { type: Number, min: 0, default: 0 },
+        marketingConsentMissing: { type: Number, min: 0, default: 0 },
+        profileMissing: { type: Number, min: 0, default: 0 },
+        recruiterUnverified: { type: Number, min: 0, default: 0 },
+        audienceRuleMismatch: { type: Number, min: 0, default: 0 },
+        selectedEmailNotFound: { type: Number, min: 0, default: 0 },
+      },
+      checkedAt: Date,
+    },
   },
 }, { timestamps: true });
 

@@ -15,77 +15,104 @@ const hasMarketingConsent = (user) => user?.status === "active"
   && user?.isEmailVerified === true
   && user?.consents?.jobAlertsAndNewsletter?.accepted === true;
 
-const candidateRecipients = async (coupon, now) => {
-  const campaign = coupon.emailCampaign || {};
-  const filter = {};
-  if (campaign.audience === "candidate_free") {
-    filter.$or = [
-      { "plan.name": "free" },
-      { "plan.expiresAt": null },
-      { "plan.expiresAt": { $lte: now } },
-    ];
-  } else if (campaign.audience === "candidate_expiring") {
-    filter["plan.expiresAt"] = { $gt: now, $lte: new Date(now.getTime() + 30 * 86400000) };
-  } else if (campaign.audience === "candidate_selected") {
-    const users = await User.find({ role: "candidate", email: { $in: campaign.selectedEmails || [] } }).select("_id").lean();
-    filter.user = { $in: users.map((user) => user._id) };
+const selectedAudience = (audience) => audience === "selected" || audience === "candidate_selected";
+const freeOrExpired = (plan, now) => String(plan?.name || "free").toLowerCase() === "free"
+  || !plan?.expiresAt
+  || new Date(plan.expiresAt) <= now;
+const expiringSoon = (plan, now) => {
+  if (!plan?.expiresAt) return false;
+  const expiresAt = new Date(plan.expiresAt);
+  return expiresAt > now && expiresAt <= new Date(now.getTime() + 30 * 86400000);
+};
+const matchesAudience = (accountType, audience, profile, now) => {
+  if (selectedAudience(audience)) return true;
+  if (accountType === "candidate") {
+    if (audience === "candidate_free") return freeOrExpired(profile?.plan, now);
+    if (audience === "candidate_expiring") return expiringSoon(profile?.plan, now);
+    return audience === "all_candidates";
   }
-  const candidates = await Candidate.find(filter)
-    .select("user plan")
-    .populate("user", "name email status isEmailVerified consents")
-    .limit(50000)
-    .lean();
-  return candidates.filter((candidate) => hasMarketingConsent(candidate.user)).map((candidate) => ({
-    coupon: coupon._id,
-    accountType: "candidate",
-    candidate: candidate._id,
-    user: candidate.user._id,
-    email: candidate.user.email,
-    name: candidate.user.name,
-  }));
+  if (audience === "verified_free") return freeOrExpired(profile?.plan, now);
+  if (audience === "verified_expiring") return expiringSoon(profile?.plan, now);
+  return audience === "all_verified";
 };
 
-const recruiterRecipients = async (coupon, now) => {
-  const campaign = coupon.emailCampaign || {};
-  const recruiterFilter = { "verification.status": "verified" };
-  if (campaign.audience === "verified_free") {
-    recruiterFilter.$or = [
-      { "plan.name": { $regex: /^free$/i } },
-      { "plan.expiresAt": null },
-      { "plan.expiresAt": { $lte: now } },
-    ];
-  } else if (campaign.audience === "verified_expiring") {
-    recruiterFilter["plan.expiresAt"] = { $gt: now, $lte: new Date(now.getTime() + 30 * 86400000) };
-  } else if (campaign.audience === "selected") {
-    const users = await User.find({
-      role: "recruiter",
-      email: { $in: campaign.selectedEmails || [] },
-    }).select("_id").lean();
-    recruiterFilter.user = { $in: users.map((user) => user._id) };
-  }
-
-  const recruiters = await Recruiter.find(recruiterFilter)
-    .select("user companyName verification.status plan")
-    .populate("user", "name email status isEmailVerified consents")
+export const getPromotionAudiencePreview = async ({ coupon, audience, selectedEmails = [], now = new Date() }) => {
+  const accountType = coupon.accountType;
+  const requestedEmails = [...new Set(selectedEmails.map((email) => String(email).trim().toLowerCase()).filter(Boolean))];
+  const userFilter = {
+    role: accountType,
+    ...(selectedAudience(audience) ? { email: { $in: requestedEmails } } : {}),
+  };
+  const users = await User.find(userFilter)
+    .select("name email status isEmailVerified consents")
     .limit(50000)
     .lean();
-  return recruiters
-    .filter((recruiter) => hasMarketingConsent(recruiter.user))
-    .map((recruiter) => ({
+  const Profile = accountType === "candidate" ? Candidate : Recruiter;
+  const profiles = await Profile.find({ user: { $in: users.map((user) => user._id) } })
+    .select(accountType === "candidate" ? "user plan" : "user companyName verification.status plan")
+    .limit(50000)
+    .lean();
+  const profilesByUser = new Map(profiles.map((profile) => [String(profile.user), profile]));
+  const exclusions = {
+    accountInactive: 0,
+    emailUnverified: 0,
+    marketingConsentMissing: 0,
+    profileMissing: 0,
+    recruiterUnverified: 0,
+    audienceRuleMismatch: 0,
+    selectedEmailNotFound: selectedAudience(audience) ? Math.max(0, requestedEmails.length - users.length) : 0,
+  };
+  const recipients = [];
+
+  for (const user of users) {
+    const profile = profilesByUser.get(String(user._id));
+    if (!profile) { exclusions.profileMissing += 1; continue; }
+    if (user.status !== "active") { exclusions.accountInactive += 1; continue; }
+    if (user.isEmailVerified !== true) { exclusions.emailUnverified += 1; continue; }
+    if (user.consents?.jobAlertsAndNewsletter?.accepted !== true) { exclusions.marketingConsentMissing += 1; continue; }
+    if (accountType === "recruiter" && profile.verification?.status !== "verified") {
+      exclusions.recruiterUnverified += 1;
+      continue;
+    }
+    if (!matchesAudience(accountType, audience, profile, now)) {
+      exclusions.audienceRuleMismatch += 1;
+      continue;
+    }
+    if (!hasMarketingConsent(user)) continue;
+    recipients.push({
       coupon: coupon._id,
-      accountType: "recruiter",
-      recruiter: recruiter._id,
-      user: recruiter.user._id,
-      email: recruiter.user.email,
-      name: recruiter.user.name,
-    }));
+      accountType,
+      ...(accountType === "candidate" ? { candidate: profile._id } : { recruiter: profile._id }),
+      user: user._id,
+      email: user.email,
+      name: user.name,
+    });
+  }
+
+  return {
+    eligible: recipients.length,
+    evaluated: users.length + exclusions.selectedEmailNotFound,
+    requested: selectedAudience(audience) ? requestedEmails.length : null,
+    exclusions,
+    recipients,
+  };
 };
 
 const seedRecipients = async (coupon) => {
   const now = new Date();
-  const recipients = coupon.accountType === "candidate"
-    ? await candidateRecipients(coupon, now)
-    : await recruiterRecipients(coupon, now);
+  const preview = await getPromotionAudiencePreview({
+    coupon,
+    audience: coupon.emailCampaign?.audience,
+    selectedEmails: coupon.emailCampaign?.selectedEmails || [],
+    now,
+  });
+  const { recipients } = preview;
+  coupon.emailCampaign.eligibilitySnapshot = {
+    eligible: preview.eligible,
+    evaluated: preview.evaluated,
+    exclusions: preview.exclusions,
+    checkedAt: now,
+  };
   if (recipients.length) {
     await RecruiterOfferRecipient.insertMany(recipients, { ordered: false }).catch((error) => {
       if (error?.code !== 11000 && !error?.writeErrors?.every((item) => item.code === 11000)) throw error;
@@ -93,8 +120,10 @@ const seedRecipients = async (coupon) => {
   }
   coupon.emailCampaign.seededAt = new Date();
   coupon.emailCampaign.startedAt ||= new Date();
-  coupon.emailCampaign.status = "running";
+  coupon.emailCampaign.status = recipients.length ? "running" : "no_recipients";
+  if (!recipients.length) coupon.emailCampaign.completedAt = new Date();
   await coupon.save();
+  return recipients.length;
 };
 
 const emailFor = (coupon, recipient, reminder = false) => {
@@ -186,8 +215,8 @@ export const runRecruiterOfferCampaigns = async ({ now = new Date() } = {}) => {
       $or: [{ endsAt: null }, { endsAt: { $gt: now } }],
     }).sort({ "emailCampaign.scheduledAt": 1 }).limit(10);
     for (const coupon of coupons) {
-      if (!coupon.emailCampaign.seededAt) await seedRecipients(coupon);
-      await deliverCampaignBatch(coupon);
+      const seeded = coupon.emailCampaign.seededAt ? true : await seedRecipients(coupon);
+      if (seeded && coupon.emailCampaign.status === "running") await deliverCampaignBatch(coupon);
     }
     await sendDueReminders(now);
     return { skipped: false, campaigns: coupons.length };

@@ -138,6 +138,7 @@ export const readApiJson = async (
     const error = new Error(getFriendlyErrorMessage(payload, fallback));
     error.code = payload.code;
     error.fieldErrors = getFieldErrors(payload);
+    error.details = payload.details;
     error.status = response.status;
     throw error;
   }

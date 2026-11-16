@@ -18,11 +18,16 @@ test("recruiter offer campaigns are consent-aware, scheduled and claim-tracked",
   assert.match(couponModel, /emailCampaign/);
   assert.match(recipientModel, /coupon: 1, user: 1.*unique: true/s);
   assert.match(worker, /jobAlertsAndNewsletter\?\.accepted === true/);
+  assert.match(worker, /getPromotionAudiencePreview/);
+  assert.match(worker, /status = recipients\.length \? "running" : "no_recipients"/);
   assert.match(worker, /reminderSentAt/);
   assert.match(controller, /scheduleRecruiterOfferCampaign/);
+  assert.match(controller, /NO_ELIGIBLE_PROMOTION_RECIPIENTS/);
+  assert.match(controller, /previewPromotionOfferCampaign/);
   assert.match(controller, /selected.*all_verified.*verified_free.*verified_expiring/s);
   assert.match(billing, /status: "claimed", claimedAt: new Date\(\)/);
   assert.match(routes, /coupons\/:couponId\/email-campaign/);
+  assert.match(routes, /coupons\/:couponId\/email-campaign\/preview/);
   assert.match(server, /startRecruiterOfferCampaigns\(\)/);
   assert.match(server, /stopRecruiterOfferCampaigns\(\)/);
 });
@@ -51,7 +56,7 @@ test("candidate offer campaigns use candidate audiences, checkout and claim trac
   assert.match(couponModel, /candidate_selected.*all_candidates.*candidate_free.*candidate_expiring/s);
   assert.match(recipientModel, /accountType.*candidate.*recruiter/s);
   assert.match(recipientModel, /candidate:.*ref: "Candidate"/);
-  assert.match(worker, /Candidate\.find/);
+  assert.match(worker, /accountType === "candidate" \? Candidate : Recruiter/);
   assert.match(worker, /\/en\/candidate\/checkout/);
   assert.match(controller, /candidate_selected.*all_candidates.*candidate_free.*candidate_expiring/s);
   assert.match(billing, /RecruiterOfferRecipient\.findOneAndUpdate/);

@@ -9,7 +9,7 @@ import ApiError from "../utils/ApiError.js";
 import { buildOfferCampaignId } from "../utils/offerReservations.js";
 import { ensureLaunchPromotionCoupon, ensureRecruiterLaunchPromotionCoupon, normalizeCouponCode } from "../utils/launchPromotion.js";
 import { recordAdminAuditEvent } from "../utils/adminAudit.js";
-import { runRecruiterOfferCampaigns } from "../utils/recruiterOfferCampaigns.js";
+import { getPromotionAudiencePreview, runRecruiterOfferCampaigns } from "../utils/recruiterOfferCampaigns.js";
 
 const cleanName = (value) => String(value || "").trim().replace(/\s+/g, " ").slice(0, 100);
 const date = (value) => value ? new Date(value) : null;
@@ -59,7 +59,11 @@ const withUsage = async (coupons) => {
     const campaign = byId.get(buildOfferCampaignId(coupon.accountType, coupon.campaignKey));
     const redeemed = (campaign?.reservations || []).filter((item) => item.status === "redeemed").length;
     const reserved = (campaign?.reservations || []).filter((item) => item.status === "reserved").length;
-    return { ...coupon, usage: { redeemed, reserved, claimed: Number(campaign?.activeCount || 0), remaining: Math.max(0, coupon.maxRedemptions - Number(campaign?.activeCount || 0)) }, emailUsage: emailByCoupon.get(String(coupon._id)) || { total: 0, pending: 0, sent: 0, failed: 0, skipped: 0, claimed: 0 } };
+    const emailUsage = emailByCoupon.get(String(coupon._id)) || { total: 0, pending: 0, sent: 0, failed: 0, skipped: 0, claimed: 0 };
+    const normalizedEmailCampaign = coupon.emailCampaign?.status === "completed" && emailUsage.total === 0
+      ? { ...coupon.emailCampaign, status: "no_recipients" }
+      : coupon.emailCampaign;
+    return { ...coupon, emailCampaign: normalizedEmailCampaign, usage: { redeemed, reserved, claimed: Number(campaign?.activeCount || 0), remaining: Math.max(0, coupon.maxRedemptions - Number(campaign?.activeCount || 0)) }, emailUsage };
   });
 };
 
@@ -115,6 +119,31 @@ const campaignAudiences = {
 const normalizeEmails = (value) => [...new Set((Array.isArray(value) ? value : String(value || "").split(/[\s,;]+/))
   .map((item) => item.trim().toLowerCase()).filter(Boolean))].slice(0, 500);
 
+const audienceInput = (coupon, body = {}) => {
+  const audience = String(body.audience || "");
+  if (!campaignAudiences[coupon.accountType]?.has(audience)) throw new ApiError(400, `Select a valid ${coupon.accountType} audience.`);
+  const selectedEmails = normalizeEmails(body.selectedEmails);
+  const isSelected = audience === "selected" || audience === "candidate_selected";
+  if (isSelected && !selectedEmails.length) throw new ApiError(400, `Add at least one ${coupon.accountType} email for a selected campaign.`);
+  return { audience, selectedEmails: isSelected ? selectedEmails : [], isSelected };
+};
+
+const publicAudiencePreview = (preview) => ({
+  eligible: preview.eligible,
+  evaluated: preview.evaluated,
+  requested: preview.requested,
+  exclusions: preview.exclusions,
+  checkedAt: new Date(),
+});
+
+export const previewPromotionOfferCampaign = asyncHandler(async (req, res) => {
+  const coupon = await PromotionCoupon.findById(req.params.couponId);
+  if (!coupon || coupon.archivedAt) throw new ApiError(404, "Active coupon not found.");
+  const { audience, selectedEmails } = audienceInput(coupon, req.body);
+  const preview = await getPromotionAudiencePreview({ coupon, audience, selectedEmails });
+  res.json({ success: true, data: { preview: publicAudiencePreview(preview) } });
+});
+
 export const searchRecruiterOfferRecipients = asyncHandler(async (req, res) => {
   const query = String(req.query.q || "").trim().slice(0, 100);
   const userFilter = {
@@ -141,16 +170,20 @@ export const scheduleRecruiterOfferCampaign = asyncHandler(async (req, res) => {
   const coupon = await PromotionCoupon.findById(req.params.couponId);
   if (!coupon || coupon.archivedAt) throw new ApiError(404, "Active coupon not found.");
   if (!coupon.enabled) throw new ApiError(409, "Activate the coupon before scheduling its email campaign.");
-  const audience = String(req.body?.audience || "");
-  if (!campaignAudiences[coupon.accountType]?.has(audience)) throw new ApiError(400, `Select a valid ${coupon.accountType} audience.`);
-  const selectedEmails = normalizeEmails(req.body?.selectedEmails);
-  const selectedAudience = audience === "selected" || audience === "candidate_selected";
-  if (selectedAudience && !selectedEmails.length) throw new ApiError(400, `Add at least one ${coupon.accountType} email for a selected campaign.`);
+  const { audience, selectedEmails, isSelected: selectedAudience } = audienceInput(coupon, req.body);
   const scheduledAt = req.body?.scheduledAt ? new Date(req.body.scheduledAt) : new Date();
   if (!Number.isFinite(scheduledAt.getTime())) throw new ApiError(400, "Select a valid delivery date and time.");
   if (coupon.endsAt && scheduledAt >= coupon.endsAt) throw new ApiError(400, "Delivery must be scheduled before the coupon ends.");
   const existingSent = await RecruiterOfferRecipient.exists({ coupon: coupon._id, status: { $in: ["sent", "claimed"] } });
   if (existingSent) throw new ApiError(409, "This campaign has already sent emails. Create a new coupon to target a different audience.");
+  const preview = await getPromotionAudiencePreview({ coupon, audience, selectedEmails });
+  const previewData = publicAudiencePreview(preview);
+  if (!preview.eligible) {
+    throw new ApiError(409, "No eligible recipients match this audience. Review the eligibility breakdown before scheduling.", {
+      code: "NO_ELIGIBLE_PROMOTION_RECIPIENTS",
+      details: { preview: previewData },
+    });
+  }
   await RecruiterOfferRecipient.deleteMany({ coupon: coupon._id });
   coupon.emailCampaign = {
     audience,
@@ -160,6 +193,7 @@ export const scheduleRecruiterOfferCampaign = asyncHandler(async (req, res) => {
     scheduledAt,
     reminderEnabled: req.body?.reminderEnabled !== false,
     status: "scheduled",
+    eligibilitySnapshot: previewData,
   };
   coupon.updatedBy = req.user._id;
   await coupon.save();
