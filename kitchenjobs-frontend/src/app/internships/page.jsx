@@ -221,7 +221,7 @@ function InternshipCardActions({ internship }) {
   );
 }
 
-export default function InternshipsPage({ initialData = null }) {
+export default function InternshipsPage({ initialData = null, landingTitle = "", landingDescription = "" }) {
   const { t, language, localeHref } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
@@ -391,10 +391,10 @@ export default function InternshipsPage({ initialData = null }) {
         <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
           <div>
               <h1 className="heading-font text-xl font-bold tracking-tight text-[#1F2937] sm:text-2xl">
-                {t("findRightInternship")}
+                {landingTitle || t("findRightInternship")}
               </h1>
               <p className="mt-1 text-xs leading-5 text-gray-500 sm:text-sm">
-                {t("internshipsHeroDescription")}
+                {landingDescription || t("internshipsHeroDescription")}
               </p>
               <div className="mt-3">
                 <div className="grid grid-cols-2 gap-2 lg:grid-cols-[1fr_220px_180px_130px]">

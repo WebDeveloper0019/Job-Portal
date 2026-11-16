@@ -248,7 +248,7 @@ function HeroAutocomplete({
   );
 }
 
-export default function JobsPage({ initialData = null }) {
+export default function JobsPage({ initialData = null, landingTitle = "", landingDescription = "" }) {
   const { t, language, localeHref } = useLanguage();
   const router = useRouter();
   const pathname = usePathname();
@@ -427,10 +427,10 @@ export default function JobsPage({ initialData = null }) {
         <div className="mx-auto max-w-7xl px-4 py-4 sm:px-6 sm:py-5 lg:px-8">
           <div>
               <h1 className="heading-font text-xl font-bold tracking-tight text-[#1F2937] sm:text-2xl">
-                {t("findRightKitchenJob")}
+                {landingTitle || t("findRightKitchenJob")}
               </h1>
               <p className="mt-1 text-xs leading-5 text-gray-500 sm:text-sm">
-                {t("jobsHeroDescription")}
+                {landingDescription || t("jobsHeroDescription")}
               </p>
 
               <div className="mt-3">

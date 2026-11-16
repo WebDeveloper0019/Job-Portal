@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { getIndexableInternshipLanding, getIndexableJobLanding } from "./opportunityLandingSeo.js";
 
 const source = (relative) => readFile(new URL(relative, import.meta.url), "utf8");
 
@@ -37,6 +38,26 @@ test("server-rendered opportunity details are not replaced by hydration refetche
   ]);
   assert.match(jobDetails, /if \(initialJob\) return/);
   assert.match(internshipDetails, /if \(initialInternship\) return/);
+});
+
+test("real city landing pages are indexable while arbitrary filters remain noindex", async () => {
+  const [jobs, internships] = await Promise.all([
+    source("../app/[locale]/jobs/page.jsx"),
+    source("../app/[locale]/internships/page.jsx"),
+  ]);
+  for (const page of [jobs, internships]) {
+    assert.match(page, /listing\?\.jobs\?\.length/);
+    assert.match(page, /robots: \{ index: true, follow: true \}/);
+    assert.match(page, /robots: \{ index: false, follow: true \}/);
+    assert.match(page, /publicAlternates/);
+  }
+  assert.equal(getIndexableJobLanding("/jobs/all-jobs/in-delhi")?.heading, "Kitchen & Hospitality Jobs in Delhi");
+  assert.equal(getIndexableJobLanding("/jobs/sous-chef-jobs/in-delhi")?.heading, "Sous Chef Jobs in Delhi");
+  assert.equal(getIndexableJobLanding("/jobs/all-jobs/departments-kitchen-operations")?.heading, "Kitchen Operations Jobs");
+  assert.equal(getIndexableInternshipLanding("/internships/cook-trainee-internships/in-delhi")?.heading, "Cook Trainee Internships in Delhi");
+  assert.equal(getIndexableJobLanding("/jobs/made-up-role-jobs"), null);
+  assert.equal(getIndexableJobLanding("/jobs/all-jobs/in-delhi/salary-10000"), null);
+  assert.equal(getIndexableInternshipLanding("/internships/all-internships/in-delhi,mumbai"), null);
 });
 
 test("AI discovery publishes llms guidance and explicitly permits answer engines", async () => {
