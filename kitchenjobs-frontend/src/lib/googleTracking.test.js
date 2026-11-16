@@ -21,3 +21,8 @@ test("content security policy permits Google tracking delivery", () => {
   assert.match(policy, /https:\/\/\*\.google-analytics\.com/);
   assert.match(policy, /https:\/\/\*\.analytics\.google\.com/);
 });
+
+test("content security policy permits the Cloudflare Web Analytics beacon", () => {
+  assert.match(policy, /https:\/\/static\.cloudflareinsights\.com/);
+  assert.match(policy, /https:\/\/cloudflareinsights\.com/);
+});
