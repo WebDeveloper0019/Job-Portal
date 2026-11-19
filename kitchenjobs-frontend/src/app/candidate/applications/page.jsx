@@ -7,7 +7,6 @@ import { useEffect, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
-  CheckCircle2,
   Clock3,
   Eye,
   Hourglass,
@@ -15,7 +14,6 @@ import {
   Search,
   Star,
   Video,
-  AlertTriangle,
 } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { StateMessage } from "@/components/ui/kitchen";
@@ -25,6 +23,7 @@ import {
   translateCandidateSystemText,
   translateOpportunityText,
 } from "@/lib/opportunityTranslation";
+import ApplicationTimeline from "@/components/candidate/ApplicationTimeline";
 
 const statusTabs = [
   { labelKey: "all", value: "all" },
@@ -33,13 +32,6 @@ const statusTabs = [
   { labelKey: "interview", value: "interview_scheduled" },
   { labelKey: "hired", value: "hired" },
   { labelKey: "rejected", value: "rejected" },
-];
-
-const steps = [
-  { value: "Applied", labelKey: "applied" },
-  { value: "Viewed", labelKey: "viewed" },
-  { value: "Interview", labelKey: "interview" },
-  { value: "Hired", labelKey: "hired" },
 ];
 
 const modeLabels = {
@@ -496,42 +488,7 @@ export default function CandidateApplicationsPage() {
                 </div>
               ) : null}
 
-              {/* Progress */}
-              <div className="mt-4 hidden border-t border-orange-100 pt-4 sm:block sm:mt-6 sm:pt-5">
-                {["rejected", "withdrawn"].includes(item.rawStatus) ? (
-                  <div className={`flex items-start gap-3 rounded-2xl p-4 ${item.rawStatus === "rejected" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>
-                    <AlertTriangle size={19} className="mt-0.5 shrink-0" />
-                        <div><p className="text-sm font-bold">{t("application")} {t(statusLabelKeys[item.status] || item.status)}</p><p className="mt-1 text-xs opacity-80">{t("applicationClosed")}</p></div>
-                  </div>
-                ) : (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {steps.map((step, index) => {
-                    const active = index < item.progress;
-
-                    return (
-                      <div key={step.value} className="flex items-center gap-2">
-                        <div
-                          className={`flex h-8 w-8 items-center justify-center rounded-full ${
-                            active
-                              ? "bg-[#F97316] text-white"
-                              : "bg-orange-50 text-gray-400"
-                          }`}
-                        >
-                          <CheckCircle2 size={16} />
-                        </div>
-
-                        <span
-                          className={`text-xs font-semibold ${
-                            active ? "text-[#F97316]" : "text-gray-400"
-                          }`}
-                        >
-                          {t(step.labelKey)}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                )}
-              </div>
+              <ApplicationTimeline application={item} t={t} language={language} />
             </div>
           ))}
         </div>

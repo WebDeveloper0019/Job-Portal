@@ -95,6 +95,7 @@ import { getAdminNewsletterSubscriptions } from "../controllers/newsletterContro
 import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, previewPromotionOfferCampaign, scheduleRecruiterOfferCampaign, searchRecruiterOfferRecipients, updateAdminPromotionCoupon, updateRecruiterOfferCampaignStatus } from "../controllers/promotionCouponController.js";
 import { getOperationalHealth } from "../controllers/operationalHealthController.js";
 import { getOperationalIncidents, updateOperationalIncident } from "../controllers/operationalIncidentController.js";
+import { getActivationFunnel } from "../controllers/activationFunnelController.js";
 
 const router = express.Router();
 
@@ -192,6 +193,7 @@ router.get("/newsletter", getAdminNewsletterSubscriptions);
 router.get("/delivery-logs", getAdminDeliveryLogs);
 router.get("/otp-logs", getAdminOtpLogs);
 router.get("/reports/users", getAdminUsersReport);
+router.get("/reports/activation", getActivationFunnel);
 router.get("/reports/jobs", getAdminJobsReport);
 router.get("/reports/revenue", getAdminRevenueReport);
 router.get("/plans", getAdminPlanCatalog);

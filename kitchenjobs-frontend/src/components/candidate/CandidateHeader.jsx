@@ -18,7 +18,9 @@ import {
   MessageSquare,
   FileText,
   Bookmark,
+  ListFilter,
   Bell,
+  BellRing,
   GraduationCap,
   LifeBuoy,
   Menu,
@@ -45,7 +47,9 @@ const primaryLinks = [
 ];
 
 const drawerLinks = [
+  { key: "savedSearches", descriptionKey: "savedSearchesNavHelp", href: "/candidate/saved-searches", icon: ListFilter },
   { key: "savedJobs", descriptionKey: "jobsToReviewLater", href: "/candidate/saved-jobs", icon: Bookmark },
+  { key: "jobAlerts", descriptionKey: "jobAlertsText", href: "/candidate/job-alerts", icon: BellRing },
   { key: "notifications", descriptionKey: "notificationSettingsText", href: "/candidate/notifications", icon: Bell },
   {
     key: "plans",

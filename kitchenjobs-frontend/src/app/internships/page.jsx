@@ -34,6 +34,7 @@ import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 import { useLanguage } from "@/i18n/useLanguage";
 import { stripExperienceLocale } from "@/lib/candidateLocale";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
+import SaveSearchButton from "@/components/candidate/SaveSearchButton";
 
 const cloneDefaults = () => ({
   ...DEFAULT_INTERNSHIP_FILTERS,
@@ -500,7 +501,11 @@ export default function InternshipsPage({ initialData = null, landingTitle = "",
                     : t("internshipsLoaded", { count: `${internships.length}${hasMore ? "+" : ""}` })}
                 </h2>
               </div>
-              <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:gap-3">
+              <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:justify-end sm:gap-3">
+                <SaveSearchButton
+                  name={landingTitle || (keyword.trim() ? `${keyword.trim()} ${t("internships")}` : t("latestInternshipsSearch"))}
+                  className="col-span-2 sm:col-span-1"
+                />
                 <button
                   type="button"
                   onClick={() => setMobileOpen(true)}

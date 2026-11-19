@@ -43,6 +43,7 @@ import {
   uploadBufferToR2,
 } from "../utils/r2Storage.js";
 import { isLiveLocale, liveLocales, normalizeLocale } from "../config/localeRegistry.js";
+import { buildCandidateActivationChecklist } from "../utils/candidateActivation.js";
 
 const allowedProfileFields = [
   "headline",
@@ -841,6 +842,7 @@ export const getCandidateDashboard = asyncHandler(async (req, res) => {
         jobTypes: candidate.jobPreferences?.jobTypes || [],
         careerStage: resolveCandidateCareerStage(candidate),
       },
+      activation: buildCandidateActivationChecklist(candidate.toObject()),
       stats: {
         totalApplications: Object.values(statsMap).reduce(
           (sum, count) => sum + count,

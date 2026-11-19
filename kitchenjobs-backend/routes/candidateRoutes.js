@@ -40,6 +40,11 @@ import {
   sendCandidateHiringMessage,
   submitCandidateAssignment,
 } from "../controllers/hiringWorkflowController.js";
+import {
+  deleteCandidateSavedSearch,
+  getCandidateSavedSearches,
+  saveCandidateSearch,
+} from "../controllers/candidateSavedSearchController.js";
 
 const router = express.Router();
 
@@ -115,6 +120,9 @@ router.get("/saved-jobs", getMySavedJobs);
 router.get("/saved-jobs/:jobId/status", getSavedJobStatus);
 router.post("/saved-jobs/:jobId", saveJob);
 router.delete("/saved-jobs/:jobId", removeSavedJob);
+router.get("/saved-searches", getCandidateSavedSearches);
+router.post("/saved-searches", saveCandidateSearch);
+router.delete("/saved-searches/:searchId", deleteCandidateSavedSearch);
 
 export default router;
 
