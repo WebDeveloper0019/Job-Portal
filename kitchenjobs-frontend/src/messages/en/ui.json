@@ -821,6 +821,7 @@
     "applicationTimelineTitle": "Application progress",
     "applicationWhatNext": "What happens next?",
     "applicationNextWaitingView": "The recruiter has received your application. You do not need to apply again.",
+    "applicationNextWaitingLong": "This recruiter has not updated your application yet. You do not need to apply again. Keep exploring other suitable jobs while you wait.",
     "applicationNextWaitingDecision": "The recruiter is reviewing applications. You will be notified when the status changes.",
     "applicationNextInterview": "You are shortlisted. Keep your phone available and check for an interview update.",
     "applicationNextPrepareInterview": "Your interview is scheduled. Review the time, location and recruiter note above.",

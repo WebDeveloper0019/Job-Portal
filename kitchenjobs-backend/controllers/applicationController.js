@@ -339,6 +339,10 @@ const formatApplicationCard = (application) => ({
   logo: normalizeCompanyLogo(application.jobSnapshot.companyLogo),
   location: application.jobSnapshot.location,
   appliedDate: formatDate(application.appliedAt),
+  appliedAt: application.appliedAt,
+  waitingHours: application.status === "applied" && application.appliedAt
+    ? Math.max(0, Math.floor((Date.now() - new Date(application.appliedAt).getTime()) / 3_600_000))
+    : 0,
   status: statusLabels[application.status] || application.status,
   rawStatus: application.status,
   type: application.jobSnapshot.jobType,

@@ -28,6 +28,7 @@ import { startOpportunityTranslationWorker, stopOpportunityTranslationWorker } f
 import { startCompanyTranslationWorker, stopCompanyTranslationWorker } from "./services/companyTranslations/queues.js";
 import { startBlogTranslationWorker, stopBlogTranslationWorker } from "./services/blogTranslations/queues.js";
 import { startRecruiterOfferCampaigns, stopRecruiterOfferCampaigns } from "./utils/recruiterOfferCampaigns.js";
+import { startRecruiterResponseReminders, stopRecruiterResponseReminders } from "./utils/recruiterResponseReminders.js";
 
 dns.setDefaultResultOrder("ipv4first");
 
@@ -70,6 +71,7 @@ if (backgroundWorkersEnabled) {
   startPaymentReconciliation();
   startJobExpiryOperations();
   startRecruiterOfferCampaigns();
+  startRecruiterResponseReminders();
 } else {
   console.log("Background workers disabled for this web process.");
 }
@@ -121,6 +123,7 @@ const stopRuntime = async () => {
     stopSafely("Payment reconciliation", () => stopPaymentReconciliation()),
     stopSafely("Job expiry operations", () => stopJobExpiryOperations()),
     stopSafely("Recruiter offer campaigns", () => stopRecruiterOfferCampaigns()),
+    stopSafely("Recruiter response reminders", () => stopRecruiterResponseReminders()),
     stopSafely("Valkey", () => closeValkey()),
   ]);
 };

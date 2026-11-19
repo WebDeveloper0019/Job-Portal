@@ -161,6 +161,13 @@ const applicationSchema = new mongoose.Schema(
       lastActionAt: Date,
       lastActionLabel: String,
     },
+    responseTracking: {
+      firstViewedAt: Date,
+      firstRespondedAt: Date,
+      closedAt: Date,
+      reminder24SentAt: Date,
+      reminder48SentAt: Date,
+    },
     interview: interviewSchema,
     timeline: [applicationTimelineSchema],
     appliedAt: {
@@ -181,6 +188,7 @@ applicationSchema.index({ candidateUser: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ candidateUser: 1, "jobSnapshot.jobType": 1, appliedAt: -1 });
 applicationSchema.index({ job: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: -1 });
+applicationSchema.index({ recruiter: 1, status: 1, appliedAt: 1, "responseTracking.firstRespondedAt": 1 });
 
 const Application = mongoose.model("Application", applicationSchema);
 

@@ -68,6 +68,10 @@ import {
   syncRecruiterOnboardingStatus,
 } from "../utils/recruiterOnboarding.js";
 import { prepareOpportunityTranslations } from "../services/opportunityTranslations/service.js";
+import {
+  buildResponsivenessSummary,
+  getApplicationResponsiveness,
+} from "../utils/applicationResponsiveness.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -1619,7 +1623,9 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
   const accessibleJobIds = await Job.find(jobFilter).distinct("_id");
   const applicationFilter = { job: { $in: accessibleJobIds } };
 
-  const [jobStats, applicationStats, recentJobs, recentApplications] =
+  const now = new Date();
+  const expiringBefore = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const [jobStats, applicationStats, recentJobs, recentApplications, responsivenessApplications, expiringJobs] =
     await Promise.all([
       Job.aggregate([
         { $match: jobFilter },
@@ -1648,6 +1654,20 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
         .sort({ appliedAt: -1 })
         .limit(8)
         .lean(),
+      Application.find(applicationFilter)
+        .select("status appliedAt createdAt timeline recruiterActivity responseTracking jobSnapshot candidateSnapshot job")
+        .sort({ appliedAt: -1 })
+        .limit(500)
+        .lean(),
+      Job.find({
+        ...jobFilter,
+        status: "active",
+        expiresAt: { $gte: now, $lte: expiringBefore },
+      })
+        .select("title slug expiresAt applicationsCount")
+        .sort({ expiresAt: 1 })
+        .limit(10)
+        .lean(),
     ]);
 
   const jobStatsMap = jobStats.reduce((acc, item) => {
@@ -1665,6 +1685,24 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
     (sum, item) => sum + item.count,
     0
   );
+  const responseSummary = buildResponsivenessSummary(responsivenessApplications, now);
+  const attentionApplications = responsivenessApplications
+    .map((application) => ({
+      application,
+      responsiveness: getApplicationResponsiveness(application, now),
+    }))
+    .filter(({ responsiveness }) => responsiveness.awaitingResponse)
+    .sort((left, right) => right.responsiveness.elapsedHours - left.responsiveness.elapsedHours)
+    .slice(0, 10)
+    .map(({ application, responsiveness }) => ({
+      id: application._id,
+      jobId: application.job,
+      jobTitle: application.jobSnapshot?.title || "Job application",
+      candidateName: application.candidateSnapshot?.name || "Candidate",
+      appliedAt: application.appliedAt,
+      waitingHours: Math.floor(responsiveness.elapsedHours),
+      urgency: responsiveness.urgency,
+    }));
 
   res.status(200).json({
     success: true,
@@ -1695,6 +1733,17 @@ export const getRecruiterDashboard = asyncHandler(async (req, res) => {
       },
       recentJobs: recentJobs.map(formatRecentRecruiterJob),
       recentApplications: recentApplications.map(formatRecentRecruiterApplication),
+      responsiveness: {
+        ...responseSummary,
+        attentionApplications,
+        expiringJobs: expiringJobs.map((job) => ({
+          id: job._id,
+          title: job.title,
+          slug: job.slug,
+          expiresAt: job.expiresAt,
+          applicationsCount: job.applicationsCount || 0,
+        })),
+      },
     },
   });
 });
@@ -3226,7 +3275,18 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     }
   }
 
+  const responseAt = new Date();
   application.status = status;
+  application.responseTracking = application.responseTracking || {};
+  if (!application.responseTracking.firstRespondedAt && status !== "applied") {
+    application.responseTracking.firstRespondedAt = responseAt;
+  }
+  if (!application.responseTracking.firstViewedAt) {
+    application.responseTracking.firstViewedAt = responseAt;
+  }
+  if (["hired", "rejected"].includes(status)) {
+    application.responseTracking.closedAt = responseAt;
+  }
 
   if (status === "interview_scheduled" && interview) {
     const existingInterview = application.interview?.toObject?.() || application.interview || {};
@@ -3244,18 +3304,18 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
     status,
     label: statusLabels[status] || status,
     note,
-    at: new Date(),
+    at: responseAt,
     by: req.user._id,
   });
 
   application.recruiterActivity = {
     ...application.recruiterActivity,
-    lastActionAt: new Date(),
+    lastActionAt: responseAt,
     lastActionLabel: statusLabels[status] || status,
   };
 
   if (!application.recruiterActivity.lastViewedAt) {
-    application.recruiterActivity.lastViewedAt = new Date();
+    application.recruiterActivity.lastViewedAt = responseAt;
   }
 
   try {

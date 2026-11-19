@@ -293,6 +293,9 @@ export default function RecruiterDashboardPage() {
   const visibleJobs = jobs.filter((job) =>
     listingTab === "internships" ? job.jobType === "internship" : job.jobType !== "internship"
   );
+  const responsiveness = dashboard?.responsiveness || {};
+  const attentionApplications = responsiveness.attentionApplications || [];
+  const expiringJobs = responsiveness.expiringJobs || [];
 
   const toggleFeaturedJob = async (job) => {
     if (!job?._id || featureJobId) return;
@@ -387,6 +390,45 @@ export default function RecruiterDashboardPage() {
             </Link>
           ) : null}
         </div>
+      ) : null}
+
+      {!loading && hasDashboardData ? (
+        <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="response-attention-title">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-xs font-black uppercase tracking-[0.16em] text-orange-600">Hiring responsiveness</p>
+              <h2 id="response-attention-title" className="mt-1 text-lg font-black text-gray-950">Applications needing attention</h2>
+              <p className="mt-1 text-sm text-gray-500">Review older applications first. No automatic rejection or candidate promise is made.</p>
+            </div>
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <span className="rounded-full bg-orange-50 px-3 py-1.5 text-orange-700">{responsiveness.awaitingResponse || 0} waiting</span>
+              <span className="rounded-full bg-red-50 px-3 py-1.5 text-red-700">{responsiveness.overdue48Hours || 0} over 48h</span>
+              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-blue-700">{responsiveness.responseRate || 0}% response rate</span>
+            </div>
+          </div>
+
+          <div className="mt-5 grid gap-5 xl:grid-cols-2">
+            <div>
+              <h3 className="text-sm font-black text-gray-900">Oldest unanswered applications</h3>
+              <div className="mt-3 space-y-2">
+                {attentionApplications.length ? attentionApplications.slice(0, 5).map((application) => (
+                  <Link key={application.id} href={`/recruiter/applications/${application.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 transition hover:border-orange-200 hover:bg-orange-50/40">
+                    <span className="min-w-0"><strong className="block truncate text-sm text-gray-900">{application.candidateName}</strong><span className="block truncate text-xs text-gray-500">{application.jobTitle}</span></span>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-black ${application.urgency === "urgent" ? "bg-red-100 text-red-700" : application.urgency === "overdue" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-700"}`}>{application.waitingHours}h waiting</span>
+                  </Link>
+                )) : <p className="rounded-xl bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">No applications are waiting for a first response.</p>}
+              </div>
+            </div>
+            <div>
+              <h3 className="text-sm font-black text-gray-900">Jobs expiring within 7 days</h3>
+              <div className="mt-3 space-y-2">
+                {expiringJobs.length ? expiringJobs.slice(0, 5).map((job) => (
+                  <Link key={job.id} href={`/recruiter/dashboard/${job.id}`} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50 p-3 transition hover:border-orange-200 hover:bg-orange-50/40"><span className="min-w-0"><strong className="block truncate text-sm text-gray-900">{job.title}</strong><span className="block text-xs text-gray-500">{job.applicationsCount} application{job.applicationsCount === 1 ? "" : "s"}</span></span><span className="shrink-0 text-xs font-bold text-amber-700">Closes {formatDate(job.expiresAt)}</span></Link>
+                )) : <p className="rounded-xl bg-gray-50 p-4 text-sm text-gray-600">No active jobs expire in the next 7 days.</p>}
+              </div>
+            </div>
+          </div>
+        </section>
       ) : null}
 
       <div className="rounded-2xl border border-orange-100 bg-white shadow-sm">

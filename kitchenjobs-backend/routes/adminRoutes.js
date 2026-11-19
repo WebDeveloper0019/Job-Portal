@@ -96,6 +96,7 @@ import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromot
 import { getOperationalHealth } from "../controllers/operationalHealthController.js";
 import { getOperationalIncidents, updateOperationalIncident } from "../controllers/operationalIncidentController.js";
 import { getActivationFunnel } from "../controllers/activationFunnelController.js";
+import { getMarketplaceHealth } from "../controllers/marketplaceHealthController.js";
 
 const router = express.Router();
 
@@ -194,6 +195,7 @@ router.get("/delivery-logs", getAdminDeliveryLogs);
 router.get("/otp-logs", getAdminOtpLogs);
 router.get("/reports/users", getAdminUsersReport);
 router.get("/reports/activation", getActivationFunnel);
+router.get("/reports/marketplace-health", getMarketplaceHealth);
 router.get("/reports/jobs", getAdminJobsReport);
 router.get("/reports/revenue", getAdminRevenueReport);
 router.get("/plans", getAdminPlanCatalog);

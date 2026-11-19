@@ -100,6 +100,7 @@ const othersItems = [
       { name: "Revenue Reports", path: "/kj-ops-console/reports/revenue", pro: false },
       { name: "User Reports", path: "/kj-ops-console/reports/users", pro: false },
       { name: "Activation Funnel", path: "/kj-ops-console/reports/activation", pro: false },
+      { name: "Marketplace Health", path: "/kj-ops-console/reports/marketplace-health", pro: false },
       { name: "Job Reports", path: "/kj-ops-console/reports/jobs", pro: false },
     ],
   },

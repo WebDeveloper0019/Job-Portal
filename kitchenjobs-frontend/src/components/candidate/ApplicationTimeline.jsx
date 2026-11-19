@@ -43,7 +43,10 @@ export default function ApplicationTimeline({ application, t, language }) {
     ? application.timeline
     : [{ status: "applied", at: application.appliedDate }];
   const timeline = [...sourceTimeline].sort((left, right) => new Date(left.at || 0) - new Date(right.at || 0));
-  const nextStepKey = nextStepKeys[application.rawStatus] || "applicationNextWaitingDecision";
+  const waitingHours = Number(application.waitingHours || 0);
+  const nextStepKey = application.rawStatus === "applied" && waitingHours >= 48
+    ? "applicationNextWaitingLong"
+    : nextStepKeys[application.rawStatus] || "applicationNextWaitingDecision";
 
   return (
     <section className="mt-4 border-t border-orange-100 pt-4 sm:mt-6 sm:pt-5" aria-label={t("applicationTimelineTitle")}>
@@ -64,7 +67,7 @@ export default function ApplicationTimeline({ application, t, language }) {
         </div>
         <div className={`rounded-xl px-4 py-3 text-xs leading-5 lg:max-w-64 ${["rejected", "withdrawn"].includes(application.rawStatus) ? "bg-slate-100 text-slate-600" : "bg-orange-50 text-orange-800"}`}>
           <strong className="block font-black">{t("applicationWhatNext")}</strong>
-          {t(nextStepKey)}
+          {t(nextStepKey, { hours: waitingHours })}
         </div>
       </div>
     </section>
