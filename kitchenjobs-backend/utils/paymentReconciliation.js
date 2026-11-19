@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 import CandidateTransaction from "../models/CandidateTransaction.js";
 import RecruiterTransaction from "../models/RecruiterTransaction.js";
 import PaymentReconciliationAlert from "../models/PaymentReconciliationAlert.js";
@@ -233,9 +234,12 @@ export const runPaymentReconciliation = async ({
 };
 
 export const startPaymentReconciliation = () => {
-  if (task || process.env.PAYMENT_RECONCILIATION_ENABLED === "false") return task;
-  task = cron.schedule(process.env.PAYMENT_RECONCILIATION_CRON || "*/5 * * * *", () =>
-    runPaymentReconciliation().catch((error) =>
+  const enabled = process.env.PAYMENT_RECONCILIATION_ENABLED !== "false";
+  const schedule = process.env.PAYMENT_RECONCILIATION_CRON || "*/5 * * * *";
+  registerWorker("payment-reconciliation", { enabled, schedule, critical: true, staleAfterMs: 20 * 60_000 });
+  if (task || !enabled) return task;
+  task = cron.schedule(schedule, () =>
+    runTrackedWorker("payment-reconciliation", () => runPaymentReconciliation()).catch((error) =>
       console.error("Payment reconciliation sweep failed:", error.message)
     )
   );
@@ -245,4 +249,5 @@ export const startPaymentReconciliation = () => {
 export const stopPaymentReconciliation = () => {
   task?.stop();
   task = undefined;
+  markWorkerStopped("payment-reconciliation");
 };

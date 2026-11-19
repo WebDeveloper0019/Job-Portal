@@ -3,6 +3,7 @@ import Candidate from "../models/Candidate.js";
 import { createNotification } from "./createNotification.js";
 import { sendEmailSafely } from "./sendEmail.js";
 import { candidatePlanRenewalEmail } from "./emailTemplates.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 let task = null;
 let running = false;
@@ -29,9 +30,12 @@ export const runCandidatePlanOperations = async ({ now = new Date(), limit = 100
 };
 
 export const startCandidatePlanOperations = () => {
-  if (task || process.env.CANDIDATE_PLAN_OPERATIONS_ENABLED === "false") return task;
-  task = cron.schedule(process.env.CANDIDATE_PLAN_OPERATIONS_CRON || "15 9 * * *", () => runCandidatePlanOperations().catch((error) => console.error("Candidate plan operations failed:", error.message)));
+  const enabled = process.env.CANDIDATE_PLAN_OPERATIONS_ENABLED !== "false";
+  const schedule = process.env.CANDIDATE_PLAN_OPERATIONS_CRON || "15 9 * * *";
+  registerWorker("candidate-plan-operations", { enabled, schedule, staleAfterMs: 26 * 60 * 60 * 1000 });
+  if (task || !enabled) return task;
+  task = cron.schedule(schedule, () => runTrackedWorker("candidate-plan-operations", () => runCandidatePlanOperations()).catch((error) => console.error("Candidate plan operations failed:", error.message)));
   return task;
 };
 
-export const stopCandidatePlanOperations = () => { if (task) task.stop(); task = null; };
+export const stopCandidatePlanOperations = () => { if (task) task.stop(); task = null; markWorkerStopped("candidate-plan-operations"); };

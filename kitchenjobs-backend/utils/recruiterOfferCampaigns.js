@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 import PromotionCoupon from "../models/PromotionCoupon.js";
 import RecruiterOfferRecipient from "../models/RecruiterOfferRecipient.js";
 import Recruiter from "../models/Recruiter.js";
@@ -226,9 +227,12 @@ export const runRecruiterOfferCampaigns = async ({ now = new Date() } = {}) => {
 };
 
 export const startRecruiterOfferCampaigns = () => {
-  if (task || (process.env.PROMOTION_OFFER_EMAILS_ENABLED || process.env.RECRUITER_OFFER_EMAILS_ENABLED) === "false") return task;
-  task = cron.schedule(process.env.PROMOTION_OFFER_EMAILS_CRON || process.env.RECRUITER_OFFER_EMAILS_CRON || "*/2 * * * *", () => {
-    runRecruiterOfferCampaigns().catch((error) => console.error("Promotion offer campaigns failed:", error.message));
+  const enabled = (process.env.PROMOTION_OFFER_EMAILS_ENABLED || process.env.RECRUITER_OFFER_EMAILS_ENABLED) !== "false";
+  const schedule = process.env.PROMOTION_OFFER_EMAILS_CRON || process.env.RECRUITER_OFFER_EMAILS_CRON || "*/2 * * * *";
+  registerWorker("promotion-offer-campaigns", { enabled, schedule, critical: true, staleAfterMs: 10 * 60_000 });
+  if (task || !enabled) return task;
+  task = cron.schedule(schedule, () => {
+    runTrackedWorker("promotion-offer-campaigns", () => runRecruiterOfferCampaigns()).catch((error) => console.error("Promotion offer campaigns failed:", error.message));
   });
   return task;
 };
@@ -236,4 +240,5 @@ export const startRecruiterOfferCampaigns = () => {
 export const stopRecruiterOfferCampaigns = () => {
   if (task) task.stop();
   task = null;
+  markWorkerStopped("promotion-offer-campaigns");
 };

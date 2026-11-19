@@ -1,4 +1,5 @@
 import cron from "node-cron";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 import Job from "../models/Job.js";
 import { bumpCacheVersion } from "./cache.js";
 import { refreshCompanyActiveJobs } from "./companyWorkspace.js";
@@ -56,11 +57,14 @@ export const runJobExpiryOperations = async ({
 };
 
 export const startJobExpiryOperations = () => {
-  if (task || process.env.JOB_EXPIRY_OPERATIONS_ENABLED === "false") return task;
+  const enabled = process.env.JOB_EXPIRY_OPERATIONS_ENABLED !== "false";
+  const schedule = process.env.JOB_EXPIRY_OPERATIONS_CRON || "*/15 * * * *";
+  registerWorker("job-expiry", { enabled, schedule, critical: true, staleAfterMs: 45 * 60_000 });
+  if (task || !enabled) return task;
   task = cron.schedule(
-    process.env.JOB_EXPIRY_OPERATIONS_CRON || "*/15 * * * *",
+    schedule,
     () =>
-      runJobExpiryOperations().catch((error) =>
+      runTrackedWorker("job-expiry", () => runJobExpiryOperations()).catch((error) =>
         console.error("Job expiry operations failed:", error.message)
       )
   );
@@ -70,4 +74,5 @@ export const startJobExpiryOperations = () => {
 export const stopJobExpiryOperations = () => {
   if (task) task.stop();
   task = null;
+  markWorkerStopped("job-expiry");
 };

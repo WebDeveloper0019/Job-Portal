@@ -1,3 +1,5 @@
+import { recordOperationalIncident } from "../utils/operationalIncidents.js";
+
 export const errorMiddleware = (err, req, res, next) => {
   let statusCode = err.statusCode || 500;
   let code = err.code;
@@ -54,6 +56,11 @@ export const errorMiddleware = (err, req, res, next) => {
         stack: err.stack,
       })
     );
+    setImmediate(() => {
+      recordOperationalIncident({ error: err, req, statusCode, code }).catch((incidentError) => {
+        console.error("Operational incident persistence failed:", incidentError?.message || incidentError);
+      });
+    });
   }
 
   const retryAfter = Number(err.retryAfter);

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
@@ -13,6 +13,7 @@ import OtpBoxInput from "@/components/auth/OtpBoxInput";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
 import { useLanguage } from "@/i18n/useLanguage";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const namePattern = /^[A-Za-z][A-Za-z\s.'-]{1,79}$/;
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -44,6 +45,8 @@ const RegisterForm = () => {
   const [message, setMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const formRef = useRef(null);
+  const focusErrorsAfterRender = useRef(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "candidate",
     mode: "signup",
@@ -53,6 +56,12 @@ const RegisterForm = () => {
       jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent,
     },
   });
+
+  useEffect(() => {
+    if (!focusErrorsAfterRender.current) return;
+    focusErrorsAfterRender.current = false;
+    focusFirstInvalidField(formRef.current, formErrors);
+  }, [formErrors]);
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -102,7 +111,9 @@ const RegisterForm = () => {
 
     if (!formData.termsAccepted) errors.termsAccepted = t("termsRequired");
 
+    focusErrorsAfterRender.current = Object.keys(errors).length > 0;
     setFormErrors(errors);
+    if (Object.keys(errors).length) focusFirstInvalidField(formRef.current, errors);
     return Object.keys(errors).length === 0;
   };
 
@@ -115,7 +126,9 @@ const RegisterForm = () => {
       errors.otp = t("otpSixDigits");
     }
 
+    focusErrorsAfterRender.current = Object.keys(errors).length > 0;
     setFormErrors(errors);
+    if (Object.keys(errors).length) focusFirstInvalidField(formRef.current, errors);
     return Object.keys(errors).length === 0;
   };
 
@@ -155,7 +168,9 @@ const RegisterForm = () => {
       );
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {
+        focusErrorsAfterRender.current = true;
         setFormErrors((current) => ({ ...current, ...err.fieldErrors }));
+        focusFirstInvalidField(formRef.current, err.fieldErrors);
       }
       setError(
         getFriendlyErrorMessage(
@@ -194,7 +209,9 @@ const RegisterForm = () => {
       router.push(localeHref("/candidate/dashboard"));
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {
+        focusErrorsAfterRender.current = true;
         setFormErrors((current) => ({ ...current, ...err.fieldErrors }));
+        focusFirstInvalidField(formRef.current, err.fieldErrors);
       }
       setError(
         getFriendlyErrorMessage(
@@ -258,7 +275,7 @@ const RegisterForm = () => {
         ) : null}
 
         {step === "details" ? (
-          <form onSubmit={handleSendOtp} className="space-y-5">
+          <form ref={formRef} noValidate onSubmit={handleSendOtp} className="space-y-5">
             <div>
               <label
                 htmlFor="name"
@@ -442,7 +459,7 @@ const RegisterForm = () => {
             </button>
           </form>
         ) : (
-          <form onSubmit={handleVerifyOtp} className="space-y-5">
+          <form ref={formRef} noValidate onSubmit={handleVerifyOtp} className="space-y-5">
             <div className="rounded-2xl border border-orange-100 bg-orange-50/60 px-4 py-3 text-center">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#F97316]">
                 {t("smsVerification")}
@@ -531,7 +548,9 @@ const RegisterForm = () => {
           type="button"
           onClick={() => {
             if (!formData.termsAccepted) {
+              focusErrorsAfterRender.current = true;
               setFormErrors((current) => ({ ...current, termsAccepted: t("termsRequired") }));
+              focusFirstInvalidField(formRef.current, { termsAccepted: t("termsRequired") });
               return;
             }
             startGoogleAuth();

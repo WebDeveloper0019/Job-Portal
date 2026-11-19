@@ -2,6 +2,7 @@ import crypto from "crypto";
 import cron from "node-cron";
 import AdminAuditLog from "../models/AdminAuditLog.js";
 import AdminAuditOutbox from "../models/AdminAuditOutbox.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 let task;
 
@@ -114,10 +115,12 @@ export const runAdminAuditOutbox = async () => {
 
 export const startAdminAuditOutbox = () => {
   if (task) return;
+  const schedule = process.env.ADMIN_AUDIT_OUTBOX_CRON || "* * * * *";
+  registerWorker("admin-audit-outbox", { schedule, critical: true, staleAfterMs: 5 * 60_000 });
   task = cron.schedule(
-    process.env.ADMIN_AUDIT_OUTBOX_CRON || "* * * * *",
+    schedule,
     () =>
-      runAdminAuditOutbox().catch((error) =>
+      runTrackedWorker("admin-audit-outbox", () => runAdminAuditOutbox()).catch((error) =>
         console.error("Admin audit outbox sweep failed:", error.message)
       )
   );
@@ -126,4 +129,5 @@ export const startAdminAuditOutbox = () => {
 export const stopAdminAuditOutbox = () => {
   task?.stop();
   task = undefined;
+  markWorkerStopped("admin-audit-outbox");
 };

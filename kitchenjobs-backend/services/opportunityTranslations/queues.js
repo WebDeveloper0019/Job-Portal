@@ -1,5 +1,6 @@
 import { Queue, Worker } from "bullmq";
 import { isValkeyReady } from "../../config/valkey.js";
+import { markWorkerFailure, markWorkerStopped, markWorkerSuccess, registerWorker, runTrackedWorker } from "../../utils/workerHealth.js";
 
 let queue = null;
 let worker = null;
@@ -56,12 +57,15 @@ export const startOpportunityTranslationWorker = async () => {
     ({ data }) => processOpportunityTranslation(data),
     { ...options(), concurrency: Number(process.env.OPPORTUNITY_TRANSLATION_WORKER_CONCURRENCY || 2) }
   );
-  worker.on("failed", (job, error) => console.error(`[translation] ${job?.id || "job"} failed:`, error.message));
-  worker.on("error", (error) => console.error("[translation] worker unavailable:", error.message));
+  registerWorker("opportunity-translation", { schedule: "BullMQ", staleAfterMs: 0 });
+  registerWorker("opportunity-translation-reconciliation", { schedule: "every 60000ms", staleAfterMs: 180000 });
+  worker.on("completed", (_job, result) => markWorkerSuccess("opportunity-translation", result));
+  worker.on("failed", (job, error) => { markWorkerFailure("opportunity-translation", error); console.error(`[translation] ${job?.id || "job"} failed:`, error.message); });
+  worker.on("error", (error) => { markWorkerFailure("opportunity-translation", error); console.error("[translation] worker unavailable:", error.message); });
   const reconcile = async () => {
     if (reconciliationRunning || !isValkeyReady()) return;
     reconciliationRunning = true;
-    try { await reconcileOpportunityTranslations(); }
+    try { await runTrackedWorker("opportunity-translation-reconciliation", () => reconcileOpportunityTranslations()); }
     catch (error) { console.error("[translation] reconciliation failed:", error.message); }
     finally { reconciliationRunning = false; }
   };
@@ -75,6 +79,8 @@ export const stopOpportunityTranslationWorker = async () => {
   reconciliationTimer = null;
   if (worker) await worker.close();
   if (queue) await queue.close();
+  markWorkerStopped("opportunity-translation");
+  markWorkerStopped("opportunity-translation-reconciliation");
   worker = null;
   queue = null;
 };

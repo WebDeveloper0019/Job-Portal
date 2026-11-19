@@ -15,6 +15,8 @@ describe("database-backed authorization and quota integration", { skip: !enabled
   let generateAdminAccessToken;
   let claimCandidateAiUsage;
   let aiPolicyVersion;
+  let OperationalIncident;
+  let recordOperationalIncident;
 
   before(async () => {
     const uri = String(process.env.INTEGRATION_MONGO_URI || "").trim();
@@ -49,6 +51,8 @@ describe("database-backed authorization and quota integration", { skip: !enabled
       claimCandidateAiUsage,
       AI_PROCESSING_POLICY_VERSION: aiPolicyVersion,
     } = await import("../utils/candidateAiUsage.js"));
+    ({ default: OperationalIncident } = await import("../models/OperationalIncident.js"));
+    ({ recordOperationalIncident } = await import("../utils/operationalIncidents.js"));
   });
 
   after(async () => {
@@ -219,5 +223,40 @@ describe("database-backed authorization and quota integration", { skip: !enabled
       .set("Cookie", `kj_admin_access_token=${forgedPublicAdminToken}`);
     assert.equal(publicCookieResponse.status, 401);
     assert.equal(publicCookieResponse.body.code, "ADMIN_SESSION_INVALID");
+  });
+
+  test("production incidents are grouped atomically and redact personal data", async () => {
+    const error = new Error(
+      "Payment callback failed for candidate@example.test with token=top-secret"
+    );
+    const req = {
+      method: "POST",
+      originalUrl: "/api/v1/candidate/billing/ccavenue/return?order=private",
+      requestId: "integration-incident-request",
+    };
+
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        recordOperationalIncident({
+          error,
+          req,
+          statusCode: 503,
+          code: "PAYMENT_CALLBACK_FAILED",
+        })
+      )
+    );
+
+    const incidents = await OperationalIncident.find({
+      code: "PAYMENT_CALLBACK_FAILED",
+    }).lean();
+    assert.equal(incidents.length, 1);
+    assert.equal(incidents[0].count, 10);
+    assert.equal(incidents[0].severity, "critical");
+    assert.equal(
+      incidents[0].path,
+      "/api/v1/candidate/billing/ccavenue/return"
+    );
+    assert.doesNotMatch(incidents[0].message, /candidate@example\.test|top-secret/);
+    assert.match(incidents[0].message, /\[email\]|\[redacted\]/);
   });
 });

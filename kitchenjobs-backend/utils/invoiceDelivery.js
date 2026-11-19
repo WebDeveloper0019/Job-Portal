@@ -3,6 +3,7 @@ import InvoiceDelivery from "../models/InvoiceDelivery.js";
 import CandidateTransaction from "../models/CandidateTransaction.js";
 import RecruiterTransaction from "../models/RecruiterTransaction.js";
 import { sendInvoiceEmail } from "./invoiceEmail.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 let task;
 
@@ -115,8 +116,10 @@ export const runInvoiceDeliveryQueue = async () => {
 
 export const startInvoiceDeliveryScheduler = () => {
   if (task) return;
-  task = cron.schedule(process.env.INVOICE_DELIVERY_CRON || "* * * * *", () =>
-    runInvoiceDeliveryQueue().catch((error) =>
+  const schedule = process.env.INVOICE_DELIVERY_CRON || "* * * * *";
+  registerWorker("invoice-delivery", { schedule, critical: true, staleAfterMs: 5 * 60_000 });
+  task = cron.schedule(schedule, () =>
+    runTrackedWorker("invoice-delivery", () => runInvoiceDeliveryQueue()).catch((error) =>
       console.error("Invoice delivery queue failed:", error.message)
     )
   );
@@ -125,4 +128,5 @@ export const startInvoiceDeliveryScheduler = () => {
 export const stopInvoiceDeliveryScheduler = () => {
   task?.stop();
   task = undefined;
+  markWorkerStopped("invoice-delivery");
 };

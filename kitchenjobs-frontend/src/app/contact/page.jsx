@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   BriefcaseBusiness,
@@ -24,6 +24,7 @@ import {
 import { containsProhibitedFormContent } from "@/lib/formSecurity";
 import { useLanguage } from "@/i18n/useLanguage";
 import PlatformSocialLinks from "@/components/common/PlatformSocialLinks";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const namePattern = /^[\p{L}\p{M}][\p{L}\p{M}\s.'-]{1,79}$/u;
 const emailPattern = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
@@ -46,6 +47,14 @@ export default function ContactUsPage() {
   const [successMessage, setSuccessMessage] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef(null);
+  const focusErrorsAfterRender = useRef(false);
+
+  useEffect(() => {
+    if (!focusErrorsAfterRender.current) return;
+    focusErrorsAfterRender.current = false;
+    focusFirstInvalidField(formRef.current, formErrors);
+  }, [formErrors]);
 
   const getInputClass = (fieldName) =>
     `${inputClass} ${formErrors[fieldName] ? errorInputClass : ""}`;
@@ -100,7 +109,9 @@ export default function ContactUsPage() {
       errors.message = t("contactMessageInvalid");
     }
 
+    focusErrorsAfterRender.current = Object.keys(errors).length > 0;
     setFormErrors(errors);
+    if (Object.keys(errors).length) focusFirstInvalidField(formRef.current, errors);
     return Object.keys(errors).length === 0;
   };
 
@@ -135,7 +146,9 @@ export default function ContactUsPage() {
       });
     } catch (error) {
       if (Object.keys(error.fieldErrors || {}).length) {
+        focusErrorsAfterRender.current = true;
         setFormErrors((current) => ({ ...current, ...error.fieldErrors }));
+        focusFirstInvalidField(formRef.current, error.fieldErrors);
       }
       setSubmitError(
         getFriendlyErrorMessage(
@@ -330,7 +343,7 @@ export default function ContactUsPage() {
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form ref={formRef} noValidate onSubmit={handleSubmit} className="space-y-4">
             <input
               type="text"
               name="website"

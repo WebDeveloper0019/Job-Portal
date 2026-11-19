@@ -1,5 +1,6 @@
 import cron from "node-cron";
 import { releaseStaleCandidateAiReservations } from "./candidateAiUsage.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 let task;
 
@@ -18,11 +19,14 @@ export const runCandidateAiOperations = async () => {
 };
 
 export const startCandidateAiOperations = () => {
-  if (task || process.env.CANDIDATE_AI_OPERATIONS_ENABLED === "false") return;
+  const enabled = process.env.CANDIDATE_AI_OPERATIONS_ENABLED !== "false";
+  const schedule = process.env.CANDIDATE_AI_OPERATIONS_CRON || "* * * * *";
+  registerWorker("candidate-ai-operations", { enabled, schedule, staleAfterMs: 5 * 60_000 });
+  if (task || !enabled) return;
   task = cron.schedule(
-    process.env.CANDIDATE_AI_OPERATIONS_CRON || "* * * * *",
+    schedule,
     () =>
-      runCandidateAiOperations().catch((error) =>
+      runTrackedWorker("candidate-ai-operations", () => runCandidateAiOperations()).catch((error) =>
         console.error(
           JSON.stringify({
             level: "error",
@@ -37,4 +41,5 @@ export const startCandidateAiOperations = () => {
 export const stopCandidateAiOperations = () => {
   task?.stop();
   task = undefined;
+  markWorkerStopped("candidate-ai-operations");
 };

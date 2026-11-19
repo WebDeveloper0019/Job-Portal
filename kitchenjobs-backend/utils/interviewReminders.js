@@ -6,6 +6,7 @@ import { createNotification } from "./createNotification.js";
 import { sendEmailSafely } from "./sendEmail.js";
 import { interviewReminderEmail } from "./emailTemplates.js";
 import { sendInterviewReminderWhatsapp } from "./whatsappNotifications.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 const DEFAULT_REMINDER_WINDOW_HOURS = 24;
 const DEFAULT_CRON_EXPRESSION = "*/15 * * * *";
@@ -115,13 +116,15 @@ export const runInterviewReminderSweep = async ({
 
 export const startInterviewReminderScheduler = () => {
   if (reminderTask) return reminderTask;
-  if (process.env.INTERVIEW_REMINDERS_ENABLED === "false") return null;
+  const enabled = process.env.INTERVIEW_REMINDERS_ENABLED !== "false";
 
   const expression =
     process.env.INTERVIEW_REMINDER_CRON || DEFAULT_CRON_EXPRESSION;
+  registerWorker("interview-reminders", { enabled, schedule: expression, critical: true, staleAfterMs: 45 * 60_000 });
+  if (!enabled) return null;
 
   reminderTask = cron.schedule(expression, () => {
-    runInterviewReminderSweep().catch((error) => {
+    runTrackedWorker("interview-reminders", () => runInterviewReminderSweep()).catch((error) => {
       console.error("Interview reminder sweep failed:", error.message);
     });
   });
@@ -133,4 +136,5 @@ export const stopInterviewReminderScheduler = () => {
   if (!reminderTask) return;
   reminderTask.stop();
   reminderTask = null;
+  markWorkerStopped("interview-reminders");
 };

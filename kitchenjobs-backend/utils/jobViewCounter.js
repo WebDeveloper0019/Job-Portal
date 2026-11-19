@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import Job from "../models/Job.js";
 import { getValkeyClient, isValkeyReady } from "../config/valkey.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 const ACTIVE_KEY = "metrics:job-views";
 const PROCESSING_KEY = "metrics:job-views:processing";
@@ -70,9 +71,10 @@ export const startJobViewFlusher = () => {
     Number(process.env.JOB_VIEW_FLUSH_INTERVAL_MS || 60000),
     5000
   );
+  registerWorker("job-view-flusher", { schedule: `every ${intervalMilliseconds}ms`, staleAfterMs: intervalMilliseconds * 3 });
 
   flushTimer = setInterval(() => {
-    flushJobViews().catch((error) => {
+    runTrackedWorker("job-view-flusher", () => flushJobViews()).catch((error) => {
       console.error("Job view flush failed:", error.message);
     });
   }, intervalMilliseconds);
@@ -88,4 +90,5 @@ export const stopJobViewFlusher = async () => {
   }
 
   await flushJobViews();
+  markWorkerStopped("job-view-flusher");
 };

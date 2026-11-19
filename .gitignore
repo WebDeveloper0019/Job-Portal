@@ -27,3 +27,9 @@ build/
 
 # Logs
 *.log
+
+# Production recovery artifacts must never enter source control
+*.archive.gz
+*.archive.gz.enc
+*.archive.gz.enc.sha256
+.release-backups/

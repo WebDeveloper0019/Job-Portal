@@ -8,6 +8,33 @@ const isScanRequired = () =>
   String(process.env.MALWARE_SCAN_REQUIRED || "").toLowerCase() === "true" ||
   (process.env.NODE_ENV === "production" && String(process.env.MALWARE_SCAN_REQUIRED || "").toLowerCase() !== "false");
 
+export const checkClamAvHealth = async ({ timeoutMs = 3000 } = {}) => {
+  const host = process.env.CLAMAV_HOST?.trim();
+  const port = Number(process.env.CLAMAV_PORT || 3310);
+  if (!host) return { configured: false, ready: !isScanRequired(), status: "not_configured" };
+
+  return new Promise((resolve) => {
+    const socket = net.createConnection({ host, port });
+    let response = "";
+    let settled = false;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve({ configured: true, ...result });
+    };
+    socket.setTimeout(Math.max(250, Number(timeoutMs) || 3000));
+    socket.on("connect", () => socket.write("zPING\0"));
+    socket.on("data", (data) => {
+      response += data.toString("utf8");
+      if (/PONG/i.test(response)) finish({ ready: true, status: "ready" });
+    });
+    socket.on("end", () => finish({ ready: /PONG/i.test(response), status: /PONG/i.test(response) ? "ready" : "invalid_response" }));
+    socket.on("timeout", () => finish({ ready: false, status: "timeout" }));
+    socket.on("error", (error) => finish({ ready: false, status: error?.code || "unavailable" }));
+  });
+};
+
 export const scanBufferWithClamAv = async (buffer) => {
   const host = process.env.CLAMAV_HOST?.trim();
   const port = Number(process.env.CLAMAV_PORT || 3310);

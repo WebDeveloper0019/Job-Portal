@@ -6,6 +6,7 @@ import {
   claimExpiredAccountDeletion,
   finalizeAccountDeletion,
 } from "./accountDeletion.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 let task;
 let running = false;
@@ -94,11 +95,14 @@ export const runPrivacyOperations = async ({
 };
 
 export const startPrivacyOperations = () => {
-  if (task || process.env.PRIVACY_OPERATIONS_ENABLED === "false") return task;
+  const enabled = process.env.PRIVACY_OPERATIONS_ENABLED !== "false";
+  const schedule = process.env.PRIVACY_OPERATIONS_CRON || "*/15 * * * *";
+  registerWorker("privacy-operations", { enabled, schedule, critical: true, staleAfterMs: 45 * 60_000 });
+  if (task || !enabled) return task;
   task = cron.schedule(
-    process.env.PRIVACY_OPERATIONS_CRON || "*/15 * * * *",
+    schedule,
     () =>
-      runPrivacyOperations().catch((error) =>
+      runTrackedWorker("privacy-operations", () => runPrivacyOperations()).catch((error) =>
         console.error("Privacy operations failed:", error.message)
       )
   );
@@ -108,4 +112,5 @@ export const startPrivacyOperations = () => {
 export const stopPrivacyOperations = () => {
   task?.stop();
   task = undefined;
+  markWorkerStopped("privacy-operations");
 };

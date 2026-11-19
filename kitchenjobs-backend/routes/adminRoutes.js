@@ -93,6 +93,8 @@ import { valkeyRateLimit } from "../middlewares/valkeyRateLimit.js";
 import { getAdminJobAlertAnalytics, getAdminJobAlertConfig, updateAdminJobAlertConfig } from "../controllers/jobAlertController.js";
 import { getAdminNewsletterSubscriptions } from "../controllers/newsletterController.js";
 import { archiveAdminPromotionCoupon, createAdminPromotionCoupon, getAdminPromotionCoupons, previewPromotionOfferCampaign, scheduleRecruiterOfferCampaign, searchRecruiterOfferRecipients, updateAdminPromotionCoupon, updateRecruiterOfferCampaignStatus } from "../controllers/promotionCouponController.js";
+import { getOperationalHealth } from "../controllers/operationalHealthController.js";
+import { getOperationalIncidents, updateOperationalIncident } from "../controllers/operationalIncidentController.js";
 
 const router = express.Router();
 
@@ -137,6 +139,9 @@ router.get(
 );
 router.get("/activity-logs", getAdminActivityLogs);
 router.get("/settings", getAdminSettings);
+router.get("/settings/operational-health", getOperationalHealth);
+router.get("/settings/incidents", getOperationalIncidents);
+router.patch("/settings/incidents/:incidentId", updateOperationalIncident);
 router.patch("/settings/chatbot", updateAdminChatbotVisibility);
 router.patch("/settings/billing-tax", updateAdminBillingTax);
 router.patch("/settings/social-media", updateAdminSocialMedia);

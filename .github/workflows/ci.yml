@@ -1,0 +1,203 @@
+name: KitchenJobs CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kitchenjobs-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: kitchenjobs-backend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: kitchenjobs-backend/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run backend test suite
+        run: npm test
+
+  backend-integration:
+    name: MongoDB integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: kitchenjobs-backend
+    env:
+      RUN_DB_INTEGRATION: "true"
+      INTEGRATION_MONGO_URI: mongodb://127.0.0.1:27017/kitchenjobs_codex_test_ci
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: kitchenjobs-backend/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test real database authorization and concurrency
+        run: npm run test:integration
+
+  frontend:
+    name: Frontend tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: kitchenjobs-frontend
+    env:
+      NODE_ENV: production
+      BACKEND_API_URL: http://127.0.0.1:5000/api/v1
+      PROXY_SHARED_SECRET: ci-proxy-secret-that-is-longer-than-thirty-two-characters
+      NEXT_PUBLIC_SITE_URL: https://kitchenjobs.in
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: kitchenjobs-frontend/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Validate translations
+        run: npm run i18n:check
+
+      - name: Run frontend unit tests
+        run: npm test
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build production frontend
+        run: npm run build
+
+  browser-smoke:
+    name: Public browser smoke tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: kitchenjobs-frontend
+    env:
+      BACKEND_API_URL: http://127.0.0.1:5000/api/v1
+      PROXY_SHARED_SECRET: ci-proxy-secret-that-is-longer-than-thirty-two-characters
+      NEXT_PUBLIC_SITE_URL: http://127.0.0.1:3100
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: kitchenjobs-frontend/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run public authentication smoke tests
+        run: npx playwright test e2e/public-auth.spec.js
+
+      - name: Upload browser failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-smoke-failure
+          path: |
+            kitchenjobs-frontend/test-results
+            kitchenjobs-frontend/playwright-report
+          if-no-files-found: ignore
+          retention-days: 7
+
+  dependency-audit:
+    name: Dependency advisory report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [kitchenjobs-backend, kitchenjobs-frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Report high and critical production advisories
+        run: npm audit --omit=dev --audit-level=high
+
+  operations-validation:
+    name: Operations script validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate production shell scripts
+        run: |
+          bash -n ops/backup-mongodb.sh
+          bash -n ops/restore-drill.sh
+          bash -n ops/production-smoke.sh
+          shellcheck ops/backup-mongodb.sh ops/restore-drill.sh ops/production-smoke.sh

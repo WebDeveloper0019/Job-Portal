@@ -2,6 +2,7 @@ import cron from "node-cron";
 import ApiError from "./ApiError.js";
 import OfferCampaignReservation from "../models/OfferCampaignReservation.js";
 import { sessionOptions } from "./mongoTransaction.js";
+import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
 const RESERVATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 let task;
@@ -250,10 +251,12 @@ export const runExpiredOfferReservationCleanup = async ({
 
 export const startOfferReservationCleanup = () => {
   if (task) return;
+  const schedule = process.env.OFFER_RESERVATION_CLEANUP_CRON || "*/15 * * * *";
+  registerWorker("offer-reservation-cleanup", { schedule, critical: true, staleAfterMs: 45 * 60_000 });
   task = cron.schedule(
-    process.env.OFFER_RESERVATION_CLEANUP_CRON || "*/15 * * * *",
+    schedule,
     () =>
-      runExpiredOfferReservationCleanup().catch((error) =>
+      runTrackedWorker("offer-reservation-cleanup", () => runExpiredOfferReservationCleanup()).catch((error) =>
         console.error("Offer reservation cleanup failed:", error.message)
       )
   );
@@ -262,4 +265,5 @@ export const startOfferReservationCleanup = () => {
 export const stopOfferReservationCleanup = () => {
   task?.stop();
   task = undefined;
+  markWorkerStopped("offer-reservation-cleanup");
 };

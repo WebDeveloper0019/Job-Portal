@@ -1,5 +1,6 @@
 import { Queue, Worker } from "bullmq";
 import { isValkeyReady } from "../../config/valkey.js";
+import { markWorkerFailure, markWorkerStopped, markWorkerSuccess, registerWorker, runTrackedWorker } from "../../utils/workerHealth.js";
 
 let queue = null;
 let worker = null;
@@ -30,12 +31,15 @@ export const startCompanyTranslationWorker = async () => {
   if (!process.env.VALKEY_URL || !isValkeyReady() || worker) return;
   const { processCompanyTranslation, reconcileCompanyTranslations } = await import("./service.js");
   worker = new Worker("company-translation", ({ data }) => processCompanyTranslation(data), { ...options(), concurrency: Number(process.env.OPPORTUNITY_TRANSLATION_WORKER_CONCURRENCY || 2) });
-  worker.on("failed", (job, error) => console.error(`[company-translation] ${job?.id || "job"} failed:`, error.message));
-  worker.on("error", (error) => console.error("[company-translation] worker unavailable:", error.message));
+  registerWorker("company-translation", { schedule: "BullMQ", staleAfterMs: 0 });
+  registerWorker("company-translation-reconciliation", { schedule: "every 60000ms", staleAfterMs: 180000 });
+  worker.on("completed", (_job, result) => markWorkerSuccess("company-translation", result));
+  worker.on("failed", (job, error) => { markWorkerFailure("company-translation", error); console.error(`[company-translation] ${job?.id || "job"} failed:`, error.message); });
+  worker.on("error", (error) => { markWorkerFailure("company-translation", error); console.error("[company-translation] worker unavailable:", error.message); });
   const reconcile = async () => {
     if (reconciliationRunning || !isValkeyReady()) return;
     reconciliationRunning = true;
-    try { await reconcileCompanyTranslations(); } catch (error) { console.error("[company-translation] reconciliation failed:", error.message); } finally { reconciliationRunning = false; }
+    try { await runTrackedWorker("company-translation-reconciliation", () => reconcileCompanyTranslations()); } catch (error) { console.error("[company-translation] reconciliation failed:", error.message); } finally { reconciliationRunning = false; }
   };
   reconciliationTimer = setInterval(reconcile, 60_000);
   reconciliationTimer.unref();
@@ -47,6 +51,8 @@ export const stopCompanyTranslationWorker = async () => {
   reconciliationTimer = null;
   if (worker) await worker.close();
   if (queue) await queue.close();
+  markWorkerStopped("company-translation");
+  markWorkerStopped("company-translation-reconciliation");
   worker = null;
   queue = null;
 };

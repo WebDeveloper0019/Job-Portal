@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -27,6 +27,7 @@ import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import OtpBoxInput from "@/components/auth/OtpBoxInput";
 import { useAppDispatch } from "@/redux/hooks";
 import { setCredentials } from "@/redux/slices/authSlice";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const inputClass =
   "h-11 w-full rounded-lg border border-orange-100 bg-white px-4 py-2.5 text-sm text-gray-800 shadow-sm outline-none transition placeholder:text-gray-400 focus:border-[#F97316] focus:ring-4 focus:ring-orange-100";
@@ -80,11 +81,19 @@ export default function RecruiterRegisterPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
+  const formRef = useRef(null);
+  const focusErrorsAfterRender = useRef(false);
   const { googleError, isGoogleLoading, startGoogleAuth } = useGoogleAuth({
     role: "recruiter",
     mode: "signup",
     registrationConsents: { termsAccepted: formData.termsAccepted, contactConsent: formData.contactConsent, jobAlertsNewsletterConsent: formData.jobAlertsNewsletterConsent },
   });
+
+  useEffect(() => {
+    if (!focusErrorsAfterRender.current) return;
+    focusErrorsAfterRender.current = false;
+    focusFirstInvalidField(formRef.current, fieldErrors);
+  }, [fieldErrors]);
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
@@ -147,7 +156,9 @@ export default function RecruiterRegisterPage() {
     }
     if (!formData.termsAccepted) errors.termsAccepted = "Accept the Terms and Conditions to continue.";
 
+    focusErrorsAfterRender.current = Object.keys(errors).length > 0;
     setFieldErrors(errors);
+    if (Object.keys(errors).length) focusFirstInvalidField(formRef.current, errors);
     return Object.keys(errors).length === 0;
   };
 
@@ -160,7 +171,9 @@ export default function RecruiterRegisterPage() {
       errors.otp = "OTP must be exactly 6 digits.";
     }
 
+    focusErrorsAfterRender.current = Object.keys(errors).length > 0;
     setFieldErrors(errors);
+    if (Object.keys(errors).length) focusFirstInvalidField(formRef.current, errors);
     return Object.keys(errors).length === 0;
   };
 
@@ -201,7 +214,9 @@ export default function RecruiterRegisterPage() {
       );
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {
+        focusErrorsAfterRender.current = true;
         setFieldErrors((current) => ({ ...current, ...err.fieldErrors }));
+        focusFirstInvalidField(formRef.current, err.fieldErrors);
       }
       setError(
         getFriendlyErrorMessage(
@@ -239,7 +254,9 @@ export default function RecruiterRegisterPage() {
       router.push("/recruiter/onboarding");
     } catch (err) {
       if (Object.keys(err.fieldErrors || {}).length) {
+        focusErrorsAfterRender.current = true;
         setFieldErrors((current) => ({ ...current, ...err.fieldErrors }));
+        focusFirstInvalidField(formRef.current, err.fieldErrors);
       }
       setError(
         getFriendlyErrorMessage(
@@ -290,7 +307,13 @@ export default function RecruiterRegisterPage() {
             <button
               type="button"
               onClick={() => {
-                if (!formData.termsAccepted) { setFieldErrors((current) => ({ ...current, termsAccepted: "Accept the Terms and Conditions to continue with Google." })); return; }
+                if (!formData.termsAccepted) {
+                  const nextErrors = { termsAccepted: "Accept the Terms and Conditions to continue with Google." };
+                  focusErrorsAfterRender.current = true;
+                  setFieldErrors((current) => ({ ...current, ...nextErrors }));
+                  focusFirstInvalidField(formRef.current, nextErrors);
+                  return;
+                }
                 startGoogleAuth();
               }}
               disabled={isGoogleLoading}
@@ -318,6 +341,8 @@ export default function RecruiterRegisterPage() {
             </div>
 
             <form
+              ref={formRef}
+              noValidate
               onSubmit={otpSent ? handleVerifyOtp : handleSendOtp}
               className="space-y-4"
             >
