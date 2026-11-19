@@ -249,6 +249,24 @@ const jobSchema = new mongoose.Schema(
     },
     moderationNote: { type: String, trim: true, maxlength: 1000 },
     isFilled: { type: Boolean, default: false, index: true },
+    closureOutcome: {
+      reason: {
+        type: String,
+        enum: [
+          "position_filled",
+          "hiring_cancelled",
+          "requirement_changed",
+          "no_suitable_candidate",
+          "closed_without_hiring",
+        ],
+      },
+      hiredApplication: { type: mongoose.Schema.Types.ObjectId, ref: "Application" },
+      candidateMessage: { type: String, trim: true, maxlength: 500 },
+      closedAt: Date,
+      closedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      applicantsFinalizedAt: Date,
+      finalizedApplicationCount: { type: Number, min: 0, default: 0 },
+    },
     recruiterDescriptionEditedAt: { type: Date },
     recruiterDescriptionEditAttempts: { type: Number, min: 0, default: 1 },
     postingCreditChargedAt: { type: Date },
@@ -331,6 +349,7 @@ jobSchema.index({
   "internshipDetails.durationMonths": 1,
   publishedAt: -1,
 });
+jobSchema.index({ "closureOutcome.closedAt": -1, "closureOutcome.reason": 1 });
 
 jobSchema.pre("validate", async function () {
   if (!this.publicId) {

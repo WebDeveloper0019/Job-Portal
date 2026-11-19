@@ -43,6 +43,18 @@ const statusStyles = {
   withdrawn: "bg-gray-100 text-gray-600",
 };
 
+const rejectionReasons = [
+  ["skills_mismatch", "Skills did not match closely enough"],
+  ["experience_mismatch", "Experience did not match closely enough"],
+  ["availability_mismatch", "Availability did not match"],
+  ["location_mismatch", "Location requirements did not match"],
+  ["compensation_mismatch", "Compensation expectations did not align"],
+  ["position_filled", "Position was filled"],
+  ["hiring_cancelled", "Hiring was cancelled"],
+  ["requirement_changed", "Requirement changed"],
+  ["other", "Other candidate-safe reason"],
+];
+
 const formatDate = (value, withTime = false) => {
   if (!value) return "-";
   return new Intl.DateTimeFormat("en-IN", {
@@ -198,6 +210,9 @@ export default function RecruiterApplicationDetailPage() {
   const [form, setForm] = useState({
     status: "viewed",
     note: "",
+    reasonCode: "",
+    candidateMessage: "",
+    internalNote: "",
     interviewMode: "online",
     scheduledAt: "",
     location: "",
@@ -309,6 +324,13 @@ export default function RecruiterApplicationDetailPage() {
         note: form.note.trim(),
       };
 
+      if (selectedStatus === "rejected") {
+        if (!form.reasonCode) throw new Error("Choose a candidate-safe rejection reason.");
+        payload.reasonCode = form.reasonCode;
+        payload.candidateMessage = form.candidateMessage.trim();
+        payload.internalNote = form.internalNote.trim();
+      }
+
       if (needsInterviewFields) {
         if (!form.scheduledAt) {
           throw new Error("Choose interview date and time.");
@@ -335,7 +357,7 @@ export default function RecruiterApplicationDetailPage() {
       const result = await readApiJson(response, "Unable to update applicant status.");
       setApplication(result.data?.application || application);
       setMessage(result.message || "Applicant status updated.");
-      setForm((current) => ({ ...current, note: "" }));
+      setForm((current) => ({ ...current, note: "", reasonCode: "", candidateMessage: "", internalNote: "" }));
       setActionModal("");
     } catch (requestError) {
       setError(requestError.message || "Unable to update applicant status.");
@@ -457,6 +479,9 @@ export default function RecruiterApplicationDetailPage() {
       ...current,
       status,
       note: "",
+      reasonCode: "",
+      candidateMessage: "",
+      internalNote: "",
       scheduledAt: "",
       meetingLink: "",
       location: "",
@@ -612,6 +637,12 @@ export default function RecruiterApplicationDetailPage() {
                   {aiInsight.matchScore}%
                 </div>
                 <p className="max-w-4xl text-sm leading-6 text-slate-600">{aiInsight.resumeSummary}</p>
+              </div>
+            ) : actionModal === "rejected" ? (
+              <div className="mt-4 space-y-3">
+                <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-800">Candidate-safe reason</span><select required value={form.reasonCode} onChange={(event) => setForm((current) => ({ ...current, reasonCode: event.target.value }))} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400"><option value="">Choose a reason</option>{rejectionReasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-800">Optional message visible to candidate</span><textarea value={form.candidateMessage} onChange={(event) => setForm((current) => ({ ...current, candidateMessage: event.target.value }))} maxLength={500} placeholder="Use respectful language and avoid private assessment details." className="min-h-24 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400" /></label>
+                <label className="block"><span className="mb-2 block text-sm font-semibold text-slate-800">Private recruiter note</span><textarea value={form.internalNote} onChange={(event) => setForm((current) => ({ ...current, internalNote: event.target.value }))} maxLength={1000} className="min-h-20 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400" /><span className="mt-1 block text-xs text-slate-500">Never shown to the candidate.</span></label>
               </div>
             ) : (
               <p className="mt-1 text-sm text-slate-500">

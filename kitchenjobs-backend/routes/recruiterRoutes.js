@@ -24,6 +24,7 @@ import {
 } from "../controllers/recruiterCandidateController.js";
 import {
   closeRecruiterJob,
+  closeRecruiterJobWithOutcome,
   createRecruiterEmploymentEndorsement,
   createRecruiterJob,
   deleteRecruiterCompanyLogo,
@@ -158,6 +159,7 @@ router.post("/jobs", createRecruiterJob);
 router.get("/jobs/:jobId", getMyRecruiterJobById);
 router.patch("/jobs/:jobId", updateRecruiterJob);
 router.patch("/jobs/:jobId/close", closeRecruiterJob);
+router.patch("/jobs/:jobId/close-outcome", closeRecruiterJobWithOutcome);
 router.patch("/jobs/:jobId/featured", updateRecruiterJobFeaturedStatus);
 router.post("/jobs/:jobId/ai-ranking", getRecruiterJobAiRanking);
 router.get("/jobs/:jobId/applications", getRecruiterJobApplications);

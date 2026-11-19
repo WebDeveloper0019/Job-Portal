@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, Crown, Search, SlidersHorizontal, Sparkles } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, Crown, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import RecruiterJobTalentPool from "@/components/recruiters/RecruiterJobTalentPool";
 import ApplicantResumeSummary from "@/components/recruiters/ApplicantResumeSummary";
@@ -38,6 +38,26 @@ const statusStyles = {
 
 const TALENT_POOL_UNAVAILABLE_MESSAGE =
   "Talent Pool is temporarily closed due to a technical issue. Sorry for the inconvenience.";
+
+const closureReasons = [
+  ["position_filled", "Position filled"],
+  ["hiring_cancelled", "Hiring cancelled"],
+  ["requirement_changed", "Requirement changed"],
+  ["no_suitable_candidate", "No suitable candidate"],
+  ["closed_without_hiring", "Closed without hiring"],
+];
+
+const rejectionReasons = [
+  ["skills_mismatch", "Skills did not match closely enough"],
+  ["experience_mismatch", "Experience did not match closely enough"],
+  ["availability_mismatch", "Availability did not match"],
+  ["location_mismatch", "Location requirements did not match"],
+  ["compensation_mismatch", "Compensation expectations did not align"],
+  ["position_filled", "Position was filled"],
+  ["hiring_cancelled", "Hiring was cancelled"],
+  ["requirement_changed", "Requirement changed"],
+  ["other", "Other candidate-safe reason"],
+];
 
 const getJobStatusLabel = (job) => {
   if (job?.moderationStatus === "rejected") {
@@ -88,6 +108,12 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
   const [message, setMessage] = useState("");
   const [rankingLoading, setRankingLoading] = useState(false);
   const [aiRankings, setAiRankings] = useState({});
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [closureCandidates, setClosureCandidates] = useState([]);
+  const [closureForm, setClosureForm] = useState({ reason: "", hiredApplicationId: "", candidateMessage: "", confirmed: false });
+  const [closureBusy, setClosureBusy] = useState(false);
+  const [decisionApplication, setDecisionApplication] = useState(null);
+  const [decisionForm, setDecisionForm] = useState({ reasonCode: "", candidateMessage: "", internalNote: "" });
   const [filters, setFilters] = useState({
     topOnly: false,
     experience: "all",
@@ -168,14 +194,20 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
     });
   }, [aiRankings, applications, filters]);
 
-  const updateApplicationStatus = async (applicationId, nextStatus) => {
+  const updateApplicationStatus = async (applicationId, nextStatus, decision = {}) => {
     if (!applicationId || !nextStatus) return;
+    if (nextStatus === "rejected" && !decision.reasonCode) {
+      const selected = applications.find((application) => application.id === applicationId);
+      setDecisionApplication(selected || { id: applicationId, candidate: { name: "Candidate" } });
+      setDecisionForm({ reasonCode: "", candidateMessage: "", internalNote: "" });
+      return;
+    }
     setUpdatingId(applicationId);
     setMessage("");
     try {
       const response = await apiFetch(`/recruiter/applications/${applicationId}/status`, {
         method: "PATCH",
-        body: JSON.stringify({ status: nextStatus }),
+        body: JSON.stringify({ status: nextStatus, ...decision }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Unable to update application.");
@@ -186,6 +218,53 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
     } finally {
       setUpdatingId("");
     }
+  };
+
+  const openClosureDialog = async () => {
+    setCloseDialogOpen(true);
+    setClosureForm({ reason: "", hiredApplicationId: "", candidateMessage: "", confirmed: false });
+    setClosureCandidates([]);
+    setError("");
+    try {
+      const response = await apiFetch(`/recruiter/jobs/${jobId}/applications?limit=100`);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to load candidates for job closure.");
+      setClosureCandidates((result.data?.applications || []).filter((application) => !["withdrawn", "rejected"].includes(application.status)));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to load candidates for job closure.");
+      setCloseDialogOpen(false);
+    }
+  };
+
+  const submitClosureOutcome = async (event) => {
+    event.preventDefault();
+    if (!closureForm.reason || !closureForm.confirmed) return;
+    if (closureForm.reason === "position_filled" && !closureForm.hiredApplicationId) return;
+    setClosureBusy(true);
+    setError("");
+    try {
+      const response = await apiFetch(`/recruiter/jobs/${jobId}/close-outcome`, {
+        method: "PATCH",
+        body: JSON.stringify(closureForm),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.message || "Unable to close hiring.");
+      setMessage(result.message || "Hiring outcome recorded.");
+      setCloseDialogOpen(false);
+      await fetchApplications({ showLoading: false });
+    } catch (requestError) {
+      setError(requestError.message || "Unable to close hiring.");
+    } finally {
+      setClosureBusy(false);
+    }
+  };
+
+  const submitRejectionDecision = async (event) => {
+    event.preventDefault();
+    if (!decisionApplication?.id || !decisionForm.reasonCode) return;
+    const applicationId = decisionApplication.id;
+    setDecisionApplication(null);
+    await updateApplicationStatus(applicationId, "rejected", decisionForm);
   };
 
   const generateAiRanking = async () => {
@@ -244,6 +323,11 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
                 >
                   Edit job
                 </Link>
+              ) : null}
+              {job?.status === "active" ? (
+                <button type="button" onClick={openClosureDialog} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-50">
+                  <BriefcaseBusiness size={14} /> Close hiring
+                </button>
               ) : null}
             </div>
 
@@ -577,6 +661,31 @@ export default function JobInnerDashboardPage({ forcedView = "applications" }) {
           </>
         )}
       </div>
+
+      {closeDialogOpen ? (
+        <div className="fixed inset-0 z-[10000] grid place-items-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="close-hiring-title">
+          <form onSubmit={submitClosureOutcome} className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-4"><div><h2 id="close-hiring-title" className="text-xl font-black text-gray-950">Close hiring with an outcome</h2><p className="mt-1 text-sm leading-6 text-gray-500">This closes the job and finalizes only applications that are still open.</p></div><button type="button" onClick={() => setCloseDialogOpen(false)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gray-100" aria-label="Close dialog"><X size={18} /></button></div>
+            <label className="mt-5 block text-sm font-bold text-gray-800">Why is hiring closing?<select required value={closureForm.reason} onChange={(event) => setClosureForm((current) => ({ ...current, reason: event.target.value, hiredApplicationId: event.target.value === "position_filled" ? current.hiredApplicationId : "" }))} className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-orange-400"><option value="">Choose an outcome</option>{closureReasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            {closureForm.reason === "position_filled" ? <label className="mt-4 block text-sm font-bold text-gray-800">Who was hired?<select required value={closureForm.hiredApplicationId} onChange={(event) => setClosureForm((current) => ({ ...current, hiredApplicationId: event.target.value }))} className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-orange-400"><option value="">Select the hired candidate</option>{closureCandidates.filter((application) => ["interview_scheduled", "hired"].includes(application.status)).map((application) => <option key={application.id} value={application.id}>{application.candidate?.name || "Candidate"} · {application.statusLabel || application.status}</option>)}</select><span className="mt-1 block text-xs font-normal text-gray-500">A candidate must reach the interview stage before being recorded as hired.</span></label> : null}
+            <label className="mt-4 block text-sm font-bold text-gray-800">Optional message for candidates not selected<textarea value={closureForm.candidateMessage} maxLength={500} onChange={(event) => setClosureForm((current) => ({ ...current, candidateMessage: event.target.value }))} placeholder="Use respectful language. Do not include private evaluation notes." className="mt-2 min-h-28 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-orange-400" /><span className="mt-1 block text-xs font-normal text-gray-500">The hired candidate always receives a separate hiring confirmation.</span></label>
+            <label className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><input required type="checkbox" checked={closureForm.confirmed} onChange={(event) => setClosureForm((current) => ({ ...current, confirmed: event.target.checked }))} className="mt-1 h-4 w-4 accent-orange-600" /><span>I confirm this outcome is accurate. All still-open applicants will receive a final status, and this action cannot be silently undone.</span></label>
+            <button type="submit" disabled={closureBusy || !closureForm.reason || !closureForm.confirmed || (closureForm.reason === "position_filled" && !closureForm.hiredApplicationId)} className="mt-5 h-12 w-full rounded-xl bg-red-600 px-5 text-sm font-black text-white disabled:cursor-not-allowed disabled:opacity-50">{closureBusy ? "Recording outcome..." : "Confirm and close hiring"}</button>
+          </form>
+        </div>
+      ) : null}
+
+      {decisionApplication ? (
+        <div className="fixed inset-0 z-[10000] grid place-items-center bg-slate-950/55 p-4" role="dialog" aria-modal="true" aria-labelledby="rejection-reason-title">
+          <form onSubmit={submitRejectionDecision} className="w-full max-w-lg rounded-2xl bg-white p-5 shadow-2xl sm:p-6">
+            <div className="flex items-start justify-between gap-4"><div><h2 id="rejection-reason-title" className="text-xl font-black text-gray-950">Record a clear outcome</h2><p className="mt-1 text-sm text-gray-500">Candidate: {decisionApplication.candidate?.name || "Candidate"}</p></div><button type="button" onClick={() => setDecisionApplication(null)} className="grid h-10 w-10 place-items-center rounded-xl bg-gray-100" aria-label="Close dialog"><X size={18} /></button></div>
+            <label className="mt-5 block text-sm font-bold text-gray-800">Candidate-safe reason<select required value={decisionForm.reasonCode} onChange={(event) => setDecisionForm((current) => ({ ...current, reasonCode: event.target.value }))} className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-3 outline-none focus:border-orange-400"><option value="">Choose a reason</option>{rejectionReasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+            <label className="mt-4 block text-sm font-bold text-gray-800">Optional message visible to candidate<textarea value={decisionForm.candidateMessage} maxLength={500} onChange={(event) => setDecisionForm((current) => ({ ...current, candidateMessage: event.target.value }))} className="mt-2 min-h-24 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-orange-400" /></label>
+            <label className="mt-4 block text-sm font-bold text-gray-800">Private recruiter note<textarea value={decisionForm.internalNote} maxLength={1000} onChange={(event) => setDecisionForm((current) => ({ ...current, internalNote: event.target.value }))} className="mt-2 min-h-20 w-full rounded-xl border border-gray-200 p-3 text-sm outline-none focus:border-orange-400" /><span className="mt-1 block text-xs font-normal text-gray-500">Never shown to the candidate.</span></label>
+            <button type="submit" disabled={!decisionForm.reasonCode} className="mt-5 h-12 w-full rounded-xl bg-red-600 text-sm font-black text-white disabled:opacity-50">Record rejection and notify candidate</button>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

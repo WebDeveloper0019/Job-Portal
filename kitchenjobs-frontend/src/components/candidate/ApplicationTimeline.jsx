@@ -25,6 +25,21 @@ const nextStepKeys = {
   withdrawn: "applicationNextClosed",
 };
 
+const outcomeReasonKeys = {
+  hired: "applicationOutcomeHired",
+  position_filled: "applicationOutcomePositionFilled",
+  skills_mismatch: "applicationOutcomeSkillsMismatch",
+  experience_mismatch: "applicationOutcomeExperienceMismatch",
+  availability_mismatch: "applicationOutcomeAvailabilityMismatch",
+  location_mismatch: "applicationOutcomeLocationMismatch",
+  compensation_mismatch: "applicationOutcomeCompensationMismatch",
+  hiring_cancelled: "applicationOutcomeHiringCancelled",
+  requirement_changed: "applicationOutcomeRequirementChanged",
+  no_suitable_candidate: "applicationOutcomeNoSuitableCandidate",
+  closed_without_hiring: "applicationOutcomeClosedWithoutHiring",
+  other: "applicationOutcomeOther",
+};
+
 const timelineDate = (value, language) => {
   if (!value) return "";
   const date = new Date(value);
@@ -47,6 +62,12 @@ export default function ApplicationTimeline({ application, t, language }) {
   const nextStepKey = application.rawStatus === "applied" && waitingHours >= 48
     ? "applicationNextWaitingLong"
     : nextStepKeys[application.rawStatus] || "applicationNextWaitingDecision";
+  const decision = application.recruiterDecision;
+  const outcomeMessage = decision?.messageCustomized && decision?.candidateMessage
+    ? decision.candidateMessage
+    : decision?.reasonCode
+      ? t(outcomeReasonKeys[decision.reasonCode] || "applicationOutcomeOther")
+      : "";
 
   return (
     <section className="mt-4 border-t border-orange-100 pt-4 sm:mt-6 sm:pt-5" aria-label={t("applicationTimelineTitle")}>
@@ -70,6 +91,12 @@ export default function ApplicationTimeline({ application, t, language }) {
           {t(nextStepKey, { hours: waitingHours })}
         </div>
       </div>
+      {outcomeMessage ? (
+        <div className={`mt-4 rounded-xl border px-4 py-3 text-sm leading-6 ${application.rawStatus === "hired" ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-slate-50 text-slate-700"}`}>
+          <strong className="block font-black">{t("applicationOutcomeTitle")}</strong>
+          <span>{outcomeMessage}</span>
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -168,6 +168,31 @@ const applicationSchema = new mongoose.Schema(
       reminder24SentAt: Date,
       reminder48SentAt: Date,
     },
+    recruiterDecision: {
+      reasonCode: {
+        type: String,
+        enum: [
+          "hired",
+          "position_filled",
+          "skills_mismatch",
+          "experience_mismatch",
+          "availability_mismatch",
+          "location_mismatch",
+          "compensation_mismatch",
+          "hiring_cancelled",
+          "requirement_changed",
+          "no_suitable_candidate",
+          "closed_without_hiring",
+          "other",
+        ],
+      },
+      candidateMessage: { type: String, trim: true, maxlength: 500 },
+      messageCustomized: { type: Boolean, default: false },
+      internalNote: { type: String, trim: true, maxlength: 1000 },
+      decidedAt: Date,
+      decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      source: { type: String, enum: ["application_action", "job_closure"] },
+    },
     interview: interviewSchema,
     timeline: [applicationTimelineSchema],
     appliedAt: {
@@ -189,6 +214,7 @@ applicationSchema.index({ candidateUser: 1, "jobSnapshot.jobType": 1, appliedAt:
 applicationSchema.index({ job: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: 1, "responseTracking.firstRespondedAt": 1 });
+applicationSchema.index({ "recruiterDecision.source": 1, "recruiterDecision.decidedAt": -1 });
 
 const Application = mongoose.model("Application", applicationSchema);
 

@@ -72,6 +72,15 @@ import {
   buildResponsivenessSummary,
   getApplicationResponsiveness,
 } from "../utils/applicationResponsiveness.js";
+import { runMongoTransaction } from "../utils/mongoTransaction.js";
+import {
+  APPLICATION_REJECTION_REASONS,
+  JOB_CLOSURE_REASONS,
+  getCandidateOutcomeMessage,
+  getRemainingApplicationReason,
+  normalizeCandidateMessage,
+  normalizeInternalNote,
+} from "../utils/hiringOutcomes.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -722,6 +731,7 @@ const formatRecruiterApplication = (application) => ({
   recruiterActivity: application.recruiterActivity,
   interview: application.interview,
   timeline: application.timeline,
+  recruiterDecision: application.recruiterDecision,
   allowedNextStatuses: getAllowedApplicationTransitions(application.status),
 });
 
@@ -2578,7 +2588,25 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
 export const closeRecruiterJob = asyncHandler(async (req, res) => {
   const job = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
 
+  const openApplicationCount = await Application.countDocuments({
+    job: job._id,
+    status: { $in: ["applied", "viewed", "under_review", "shortlisted", "interview_scheduled"] },
+  });
+  if (openApplicationCount) {
+    throw new ApiError(409, "Choose a hiring outcome before closing a job with open applications.", {
+      code: "HIRING_OUTCOME_REQUIRED",
+    });
+  }
+
   job.status = "closed";
+  job.isFilled = await Application.exists({ job: job._id, status: "hired" }).then(Boolean);
+  job.closureOutcome = {
+    reason: job.isFilled ? "position_filled" : "closed_without_hiring",
+    closedAt: new Date(),
+    closedBy: req.user._id,
+    applicantsFinalizedAt: new Date(),
+    finalizedApplicationCount: 0,
+  };
   await job.save();
   await notifyGoogleOpportunityIndex(job, "URL_DELETED");
   await bumpCacheVersion("jobs");
@@ -2588,6 +2616,156 @@ export const closeRecruiterJob = asyncHandler(async (req, res) => {
     success: true,
     message: "Job post closed successfully.",
     data: { job },
+  });
+});
+
+export const closeRecruiterJobWithOutcome = asyncHandler(async (req, res) => {
+  const reason = String(req.body?.reason || "").trim();
+  const hiredApplicationId = String(req.body?.hiredApplicationId || "").trim();
+  const candidateMessage = normalizeCandidateMessage(req.body?.candidateMessage);
+  const confirmed = req.body?.confirmed === true;
+
+  if (!confirmed) {
+    throw new ApiError(400, "Confirm that applicants will receive the recorded outcome.", {
+      code: "OUTCOME_CONFIRMATION_REQUIRED",
+    });
+  }
+  if (!JOB_CLOSURE_REASONS.includes(reason)) {
+    throw new ApiError(400, "Choose a valid hiring outcome.");
+  }
+  if (reason === "position_filled" && !mongoose.isValidObjectId(hiredApplicationId)) {
+    throw new ApiError(400, "Select the candidate who was hired.");
+  }
+
+  const authorizedJob = await ensureRecruiterOwnsJob(req.params.jobId, req.user._id);
+  if (authorizedJob.closureOutcome?.closedAt) {
+    return res.status(200).json({
+      success: true,
+      message: "This hiring outcome was already recorded.",
+      data: { job: authorizedJob, alreadyFinalized: true },
+    });
+  }
+
+  const outcome = await runMongoTransaction(async (session) => {
+    const job = await Job.findById(authorizedJob._id).session(session);
+    if (job.closureOutcome?.closedAt) {
+      return { job, affectedApplications: [], alreadyFinalized: true };
+    }
+
+    const applications = await Application.find({ job: job._id }).session(session);
+    const selectedApplication = reason === "position_filled"
+      ? applications.find((application) => String(application._id) === hiredApplicationId)
+      : null;
+    if (reason === "position_filled" && !selectedApplication) {
+      throw new ApiError(400, "The selected hired candidate did not apply to this job.");
+    }
+    if (selectedApplication && ["withdrawn", "rejected"].includes(selectedApplication.status)) {
+      throw new ApiError(409, "A withdrawn or rejected application cannot be recorded as hired.");
+    }
+    if (
+      selectedApplication &&
+      selectedApplication.status !== "hired" &&
+      !getAllowedApplicationTransitions(selectedApplication.status).includes("hired")
+    ) {
+      throw new ApiError(409, "Move the selected candidate to an eligible hiring stage before recording a hire.");
+    }
+
+    const now = new Date();
+    const openStatuses = new Set(["applied", "viewed", "under_review", "shortlisted", "interview_scheduled"]);
+    const remainingReason = getRemainingApplicationReason(reason);
+    const affectedApplications = [];
+
+    for (const application of applications) {
+      const isSelected = selectedApplication && String(application._id) === String(selectedApplication._id);
+      const nextStatus = isSelected ? "hired" : openStatuses.has(application.status) ? "rejected" : null;
+      if (!nextStatus || application.status === nextStatus) continue;
+
+      const reasonCode = isSelected ? "hired" : remainingReason;
+      const customizedMessage = isSelected ? "" : candidateMessage;
+      const safeMessage = customizedMessage || getCandidateOutcomeMessage(reasonCode, "en");
+      application.status = nextStatus;
+      application.recruiterDecision = {
+        reasonCode,
+        candidateMessage: safeMessage,
+        messageCustomized: Boolean(customizedMessage),
+        decidedAt: now,
+        decidedBy: req.user._id,
+        source: "job_closure",
+      };
+      application.responseTracking ||= {};
+      application.responseTracking.firstViewedAt ||= now;
+      application.responseTracking.firstRespondedAt ||= now;
+      application.responseTracking.closedAt = now;
+      application.recruiterActivity = {
+        ...application.recruiterActivity,
+        lastViewedAt: application.recruiterActivity?.lastViewedAt || now,
+        lastActionAt: now,
+        lastActionLabel: statusLabels[nextStatus] || nextStatus,
+      };
+      application.timeline.push({
+        status: nextStatus,
+        label: statusLabels[nextStatus] || nextStatus,
+        note: safeMessage,
+        at: now,
+        by: req.user._id,
+      });
+      await application.save({ session });
+      affectedApplications.push({
+        id: application._id,
+        candidateUser: application.candidateUser,
+        jobTitle: application.jobSnapshot?.title || job.title,
+        status: nextStatus,
+        reasonCode,
+        message: safeMessage,
+      });
+    }
+
+    job.status = "closed";
+    job.isFilled = reason === "position_filled";
+    job.isFeatured = false;
+    job.closureOutcome = {
+      reason,
+      hiredApplication: selectedApplication?._id,
+      candidateMessage,
+      closedAt: now,
+      closedBy: req.user._id,
+      applicantsFinalizedAt: now,
+      finalizedApplicationCount: affectedApplications.length,
+    };
+    await job.save({ session });
+    return { job, affectedApplications, alreadyFinalized: false };
+  });
+
+  if (!outcome.alreadyFinalized) {
+    await Promise.allSettled(outcome.affectedApplications.map((application) =>
+      createNotification({
+        recipient: application.candidateUser,
+        type: "application_status_updated",
+        title: application.status === "hired" ? "Hiring outcome recorded" : "Application outcome recorded",
+        eventCode: application.status === "hired" ? "APPLICATION_HIRED" : "APPLICATION_CLOSED",
+        eventData: { jobTitle: application.jobTitle, status: application.status },
+        message: application.message,
+        entityType: "application",
+        entityId: application.id,
+        dedupe: true,
+        actionUrl: "/candidate/applications",
+      })
+    ));
+    await notifyGoogleOpportunityIndex(outcome.job, "URL_DELETED");
+    await bumpCacheVersion("jobs");
+    if (outcome.job.companyId) await refreshCompanyActiveJobs(outcome.job.companyId);
+  }
+
+  res.status(200).json({
+    success: true,
+    message: outcome.job.isFilled
+      ? "Position filled and every open application was finalized."
+      : "Hiring closed and every open application was finalized.",
+    data: {
+      job: outcome.job,
+      finalizedApplicationCount: outcome.affectedApplications.length,
+      alreadyFinalized: outcome.alreadyFinalized,
+    },
   });
 });
 
@@ -3223,9 +3401,17 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
 
 export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) => {
   const { status, note, interview } = req.body;
+  const reasonCode = String(req.body?.reasonCode || "").trim();
+  const candidateMessage = normalizeCandidateMessage(req.body?.candidateMessage);
+  const internalNote = normalizeInternalNote(req.body?.internalNote);
 
   if (!recruiterApplicationStatuses.includes(status)) {
     throw new ApiError(400, "Invalid application status.");
+  }
+  if (status === "rejected" && !APPLICATION_REJECTION_REASONS.includes(reasonCode)) {
+    throw new ApiError(400, "Choose a candidate-safe rejection reason.", {
+      code: "REJECTION_REASON_REQUIRED",
+    });
   }
 
   const application = await getRecruiterApplicationOrThrow(
@@ -3276,6 +3462,9 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   }
 
   const responseAt = new Date();
+  const candidateSafeNote = status === "rejected"
+    ? candidateMessage || getCandidateOutcomeMessage(reasonCode, "en")
+    : normalizeCandidateMessage(note);
   application.status = status;
   application.responseTracking = application.responseTracking || {};
   if (!application.responseTracking.firstRespondedAt && status !== "applied") {
@@ -3286,6 +3475,15 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   }
   if (["hired", "rejected"].includes(status)) {
     application.responseTracking.closedAt = responseAt;
+    application.recruiterDecision = {
+      reasonCode: status === "hired" ? "hired" : reasonCode,
+      candidateMessage: candidateSafeNote || getCandidateOutcomeMessage(status === "hired" ? "hired" : reasonCode, "en"),
+      messageCustomized: Boolean(candidateMessage || (status !== "rejected" && note)),
+      internalNote,
+      decidedAt: responseAt,
+      decidedBy: req.user._id,
+      source: "application_action",
+    };
   }
 
   if (status === "interview_scheduled" && interview) {
@@ -3303,7 +3501,7 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
   application.timeline.push({
     status,
     label: statusLabels[status] || status,
-    note,
+    note: candidateSafeNote,
     at: responseAt,
     by: req.user._id,
   });
@@ -3346,6 +3544,9 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
   const candidatePreference = await Candidate.findOne({ user: application.candidateUser }).select("settings.uiLanguage").lean();
   const candidateLocale = normalizeLocale(candidatePreference?.settings?.uiLanguage);
+  const candidateEmailNote = status === "rejected" && !candidateMessage
+    ? getCandidateOutcomeMessage(reasonCode, candidateLocale)
+    : candidateSafeNote;
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   const isInterviewScheduled = status === "interview_scheduled";
   await sendEmailSafely(
@@ -3359,7 +3560,7 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
             candidateName: application.candidateSnapshot.name,
             jobTitle: application.jobSnapshot.title,
             interview: application.interview,
-            note,
+            note: candidateSafeNote,
             dashboardUrl: clientUrl
               ? `${clientUrl}/${candidateLocale}/candidate/applications`
               : undefined,
@@ -3369,7 +3570,7 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
             candidateName: application.candidateSnapshot.name,
             jobTitle: application.jobSnapshot.title,
             status: statusLabels[status] || status,
-            note,
+            note: candidateEmailNote,
             dashboardUrl: clientUrl
               ? `${clientUrl}/${candidateLocale}/candidate/applications`
               : undefined,

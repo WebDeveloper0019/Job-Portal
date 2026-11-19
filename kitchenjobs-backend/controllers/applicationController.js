@@ -356,6 +356,13 @@ const formatApplicationCard = (application) => ({
   progress: getProgressStep(application.status),
   interview: application.interview,
   timeline: application.timeline,
+  recruiterDecision: application.recruiterDecision ? {
+    reasonCode: application.recruiterDecision.reasonCode,
+    candidateMessage: application.recruiterDecision.candidateMessage,
+    messageCustomized: Boolean(application.recruiterDecision.messageCustomized),
+    decidedAt: application.recruiterDecision.decidedAt,
+    source: application.recruiterDecision.source,
+  } : null,
   canWithdraw: !["hired", "rejected", "withdrawn"].includes(application.status),
 });
 

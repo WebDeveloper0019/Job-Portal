@@ -4,7 +4,9 @@
     "APPLICATION_STATUS_UPDATED": { "title": "Application status updated", "message": "Your application for {jobTitle}: {status}." },
     "INTERVIEW_UPDATED": { "title": "Interview updated", "message": "Your interview for {jobTitle} has been updated. Check your applications for the details." },
     "INTERVIEW_CANCELLED": { "title": "Interview cancelled", "message": "Your interview for {jobTitle} was cancelled." },
-    "INTERVIEW_REMINDER": { "title": "Interview reminder", "message": "Your interview for {jobTitle} is scheduled for {scheduledAt}." }
+    "INTERVIEW_REMINDER": { "title": "Interview reminder", "message": "Your interview for {jobTitle} is scheduled for {scheduledAt}." },
+    "APPLICATION_HIRED": { "title": "Hiring outcome recorded", "message": "The employer recorded you as hired for {jobTitle}. Open your applications for details." },
+    "APPLICATION_CLOSED": { "title": "Application outcome recorded", "message": "The employer recorded a final outcome for your {jobTitle} application. Open your applications for details." }
   },
   "statuses": { "applied": "Applied", "shortlisted": "Shortlisted", "interview_scheduled": "Interview scheduled", "hired": "Hired", "rejected": "Not selected", "withdrawn": "Withdrawn" }
 }
