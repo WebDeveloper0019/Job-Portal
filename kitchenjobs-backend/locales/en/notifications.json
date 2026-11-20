@@ -6,7 +6,10 @@
     "INTERVIEW_CANCELLED": { "title": "Interview cancelled", "message": "Your interview for {jobTitle} was cancelled." },
     "INTERVIEW_REMINDER": { "title": "Interview reminder", "message": "Your interview for {jobTitle} is scheduled for {scheduledAt}." },
     "APPLICATION_HIRED": { "title": "Hiring outcome recorded", "message": "The employer recorded you as hired for {jobTitle}. Open your applications for details." },
-    "APPLICATION_CLOSED": { "title": "Application outcome recorded", "message": "The employer recorded a final outcome for your {jobTitle} application. Open your applications for details." }
+    "APPLICATION_CLOSED": { "title": "Application outcome recorded", "message": "The employer recorded a final outcome for your {jobTitle} application. Open your applications for details." },
+    "PLACEMENT_OFFER_RECEIVED": { "title": "Employment offer recorded", "message": "An employment offer was recorded for {jobTitle}. Review it in your applications." },
+    "PLACEMENT_OUTCOME_UPDATED": { "title": "Placement outcome updated", "message": "The placement outcome for {jobTitle} is now {status}." },
+    "PLACEMENT_OUTCOME_DISPUTED": { "title": "Placement outcome needs review", "message": "The recorded outcome for {jobTitle} does not match both sides. Contact support if you need help." }
   },
   "statuses": { "applied": "Applied", "shortlisted": "Shortlisted", "interview_scheduled": "Interview scheduled", "hired": "Hired", "rejected": "Not selected", "withdrawn": "Withdrawn" }
 }

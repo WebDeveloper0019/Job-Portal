@@ -44,6 +44,7 @@ import {
   getMyRecruiterProfile,
   manageRecruiterApplicationInterview,
   updateRecruiterApplicationStatus,
+  updateRecruiterPlacementOutcome,
   updateRecruiterJobFeaturedStatus,
   updateMyRecruiterProfile,
   updateRecruiterJob,
@@ -190,6 +191,7 @@ router.patch(
   reviewCandidateAssignment
 );
 router.patch("/applications/:applicationId/status", updateRecruiterApplicationStatus);
+router.patch("/applications/:applicationId/placement-outcome", updateRecruiterPlacementOutcome);
 router.patch(
   "/applications/:applicationId/interview",
   manageRecruiterApplicationInterview

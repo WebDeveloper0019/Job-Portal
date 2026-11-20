@@ -484,6 +484,7 @@ const formatAdminApplication = (application) => ({
   screeningAnswers: application.screeningAnswers || [],
   coverNote: application.coverNote || "",
   interview: application.interview || {},
+  placementOutcome: application.placementOutcome || null,
   timeline: application.timeline || [],
   appliedAt: application.appliedAt,
   createdAt: application.createdAt,

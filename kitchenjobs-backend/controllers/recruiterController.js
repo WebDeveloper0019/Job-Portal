@@ -81,6 +81,14 @@ import {
   normalizeCandidateMessage,
   normalizeInternalNote,
 } from "../utils/hiringOutcomes.js";
+import {
+  FINAL_PLACEMENT_STATUSES,
+  RECRUITER_JOINING_RESPONSES,
+  RECRUITER_PLACEMENT_ACTIONS,
+  derivePlacementStatus,
+  normalizeJoiningDate,
+  normalizePlacementNote,
+} from "../utils/placementOutcomes.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -732,6 +740,7 @@ const formatRecruiterApplication = (application) => ({
   interview: application.interview,
   timeline: application.timeline,
   recruiterDecision: application.recruiterDecision,
+  placementOutcome: application.placementOutcome,
   allowedNextStatuses: getAllowedApplicationTransitions(application.status),
 });
 
@@ -3396,6 +3405,123 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
         totalPages: Math.ceil(total / limit),
       },
     },
+  });
+});
+
+export const updateRecruiterPlacementOutcome = asyncHandler(async (req, res) => {
+  const action = String(req.body?.action || "").trim();
+  const candidateMessage = normalizePlacementNote(req.body?.candidateMessage, 500);
+  const privateNote = normalizePlacementNote(req.body?.privateNote, 1000);
+  if (!RECRUITER_PLACEMENT_ACTIONS.includes(action)) {
+    throw new ApiError(400, "Choose a valid offer or joining action.");
+  }
+
+  const application = await getRecruiterApplicationOrThrow(
+    req.params.applicationId,
+    req.user._id,
+    "application:manage"
+  );
+  if (["withdrawn", "rejected"].includes(application.status)) {
+    throw new ApiError(409, "A withdrawn or rejected application cannot receive a placement outcome.");
+  }
+
+  const now = new Date();
+  if (action === "send_offer") {
+    if (!["interview_scheduled", "hired"].includes(application.status)) {
+      throw new ApiError(409, "Complete the interview stage before recording an employment offer.");
+    }
+    if (application.placementOutcome?.offer?.sentAt) {
+      throw new ApiError(409, "An offer is already recorded. Existing offer history cannot be overwritten.");
+    }
+    if (application.placementOutcome?.candidateResponse?.status &&
+        application.placementOutcome.candidateResponse.status !== "pending") {
+      throw new ApiError(409, "The candidate already responded. Existing offer history cannot be overwritten.");
+    }
+    const joiningDate = normalizeJoiningDate(req.body?.joiningDate, now);
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (!joiningDate || joiningDate < today) {
+      throw new ApiError(400, "Choose a valid joining date from today through the next 12 months.");
+    }
+
+    application.set("placementOutcome", {
+      status: "offer_sent",
+      offer: {
+        joiningDate,
+        candidateMessage,
+        privateRecruiterNote: privateNote,
+        sentAt: now,
+        sentBy: req.user._id,
+      },
+      candidateResponse: { status: "pending" },
+      candidateJoining: { status: "pending" },
+      recruiterJoining: { status: "pending" },
+      history: [{ action, actorRole: "recruiter", note: candidateMessage, at: now, by: req.user._id }],
+    });
+  } else {
+    const outcome = application.placementOutcome;
+    if (!outcome?.offer?.sentAt) throw new ApiError(409, "Record an offer before updating its outcome.");
+    if (FINAL_PLACEMENT_STATUSES.includes(outcome.status)) {
+      throw new ApiError(409, "This placement outcome is final. Contact support if a correction is required.");
+    }
+
+    if (action === "withdraw_offer") {
+      outcome.withdrawnAt = now;
+    } else {
+      const response = String(req.body?.response || "").trim();
+      if (!RECRUITER_JOINING_RESPONSES.includes(response)) {
+        throw new ApiError(400, "Choose joined, postponed, or did not join.");
+      }
+      if (outcome.candidateResponse?.status !== "accepted") {
+        throw new ApiError(409, "The candidate must accept the offer before joining can be confirmed.");
+      }
+      if (response === "postponed") {
+        const joiningDate = normalizeJoiningDate(req.body?.joiningDate, now);
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (!joiningDate || joiningDate < today) {
+          throw new ApiError(400, "Choose the revised joining date.");
+        }
+        outcome.offer.joiningDate = joiningDate;
+      }
+      outcome.recruiterJoining = {
+        status: response,
+        privateNote,
+        confirmedAt: now,
+        confirmedBy: req.user._id,
+      };
+    }
+
+    outcome.status = derivePlacementStatus(outcome);
+    if (outcome.status === "verified") {
+      outcome.verifiedAt ||= now;
+      application.status = "hired";
+    }
+    if (outcome.status === "disputed") outcome.disputedAt ||= now;
+    outcome.history.push({ action, actorRole: "recruiter", note: candidateMessage, at: now, by: req.user._id });
+    application.markModified("placementOutcome");
+  }
+
+  await application.save();
+  const outcome = application.placementOutcome;
+  await createNotification({
+    recipient: application.candidateUser,
+    type: "application_status_updated",
+    title: action === "send_offer" ? "Employment offer recorded" : "Placement outcome updated",
+    message: action === "send_offer"
+      ? `An employment offer was recorded for ${application.jobSnapshot?.title || "your application"}. Review and respond in Applications.`
+      : `The employer updated the placement outcome for ${application.jobSnapshot?.title || "your application"}.`,
+    entityType: "application",
+    entityId: application._id,
+    actionUrl: "/candidate/applications",
+    eventCode: action === "send_offer" ? "PLACEMENT_OFFER_RECEIVED" : outcome.status === "disputed" ? "PLACEMENT_OUTCOME_DISPUTED" : "PLACEMENT_OUTCOME_UPDATED",
+    eventData: { jobTitle: application.jobSnapshot?.title, status: outcome.status },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: outcome.status === "verified"
+      ? "Joining verified by the candidate and recruiter."
+      : action === "send_offer" ? "Offer recorded and candidate notified." : "Placement outcome updated.",
+    data: { application: formatRecruiterApplicationDetail(application) },
   });
 });
 

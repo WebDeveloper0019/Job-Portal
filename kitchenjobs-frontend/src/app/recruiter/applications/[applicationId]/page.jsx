@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Download,
+  Handshake,
   Loader2,
   Mail,
   MessageSquare,
@@ -83,6 +84,12 @@ const toDateTimeLocalValue = (value) => {
   if (Number.isNaN(date.getTime())) return "";
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().slice(0, 16);
+};
+
+const toDateInputValue = (value) => {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 };
 
 const formatMonthYear = (value) => {
@@ -207,6 +214,8 @@ export default function RecruiterApplicationDetailPage() {
   const [resumeLoading, setResumeLoading] = useState(false);
   const [actionModal, setActionModal] = useState("");
   const [interviewAction, setInterviewAction] = useState("");
+  const [placementBusy, setPlacementBusy] = useState(false);
+  const [placementForm, setPlacementForm] = useState({ joiningDate: "", candidateMessage: "", privateNote: "", response: "joined" });
   const [form, setForm] = useState({
     status: "viewed",
     note: "",
@@ -242,6 +251,12 @@ export default function RecruiterApplicationDetailPage() {
         const result = await readApiJson(response, "Unable to load applicant details.");
         const loadedApplication = result.data?.application || null;
         setApplication(loadedApplication);
+        setPlacementForm((current) => ({
+          ...current,
+          joiningDate: toDateInputValue(loadedApplication?.placementOutcome?.offer?.joiningDate),
+          candidateMessage: loadedApplication?.placementOutcome?.offer?.candidateMessage || "",
+          privateNote: loadedApplication?.placementOutcome?.offer?.privateRecruiterNote || "",
+        }));
         setForm((current) => ({
           ...current,
           status: loadedApplication?.allowedNextStatuses?.[0] || "",
@@ -445,6 +460,35 @@ export default function RecruiterApplicationDetailPage() {
     }
   };
 
+  const updatePlacement = async (action) => {
+    if (!applicationId || placementBusy) return;
+    setPlacementBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const payload = {
+        action,
+        joiningDate: placementForm.joiningDate || undefined,
+        candidateMessage: placementForm.candidateMessage.trim(),
+        privateNote: placementForm.privateNote.trim(),
+      };
+      if (action === "confirm_joining") payload.response = placementForm.response;
+      const response = await apiFetch(`/recruiter/applications/${applicationId}/placement-outcome`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      });
+      const result = await readApiJson(response, "Unable to update the placement outcome.");
+      const updated = result.data?.application || application;
+      setApplication(updated);
+      setPlacementForm((current) => ({ ...current, joiningDate: toDateInputValue(updated?.placementOutcome?.offer?.joiningDate), privateNote: "" }));
+      setMessage(result.message || "Placement outcome updated.");
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update the placement outcome.");
+    } finally {
+      setPlacementBusy(false);
+    }
+  };
+
   const generateAiInsight = async () => {
     if (!applicationId || aiLoading) return;
     setAiLoading(true);
@@ -624,6 +668,27 @@ export default function RecruiterApplicationDetailPage() {
           ) : null}
         </div>
       ) : null}
+
+      <section className="rounded-2xl border border-orange-200 bg-white p-5 shadow-sm" aria-labelledby="placement-outcome-heading">
+        <div className="flex items-start gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-orange-50 text-orange-600"><Handshake size={21} /></span>
+          <div><p className="text-xs font-black uppercase tracking-[0.16em] text-orange-600">Verified placement</p><h2 id="placement-outcome-heading" className="mt-1 text-xl font-black text-slate-950">Offer and joining outcome</h2><p className="mt-1 text-sm text-slate-500">Candidate and recruiter confirmations remain separate until both sides agree.</p></div>
+        </div>
+        {!application.placementOutcome?.offer?.sentAt ? (
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-bold text-slate-800">Expected joining date<input type="date" min={new Date().toISOString().slice(0, 10)} value={placementForm.joiningDate} onChange={(event) => setPlacementForm((current) => ({ ...current, joiningDate: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-orange-400" /></label>
+            <label className="text-sm font-bold text-slate-800">Candidate-visible message<input value={placementForm.candidateMessage} maxLength={500} onChange={(event) => setPlacementForm((current) => ({ ...current, candidateMessage: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-orange-400" /></label>
+            <label className="text-sm font-bold text-slate-800 sm:col-span-2">Private recruiter note<textarea value={placementForm.privateNote} maxLength={1000} onChange={(event) => setPlacementForm((current) => ({ ...current, privateNote: event.target.value }))} className="mt-2 min-h-20 w-full rounded-xl border border-slate-200 p-3 outline-none focus:border-orange-400" /><span className="mt-1 block text-xs font-normal text-slate-500">Never shown to the candidate.</span></label>
+            <button type="button" disabled={placementBusy || !placementForm.joiningDate || !["interview_scheduled", "hired"].includes(application.status)} onClick={() => updatePlacement("send_offer")} className="h-11 rounded-xl bg-orange-600 px-5 text-sm font-black text-white disabled:opacity-50 sm:col-span-2">{placementBusy ? "Recording offer..." : "Record offer and notify candidate"}</button>
+          </div>
+        ) : (
+          <div className="mt-5">
+            <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-bold uppercase text-slate-400">Current outcome</p><p className="mt-1 font-black text-slate-900">{humanize(application.placementOutcome.status)}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-bold uppercase text-slate-400">Joining date</p><p className="mt-1 font-black text-slate-900">{formatDate(application.placementOutcome.offer?.joiningDate)}</p></div><div className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-bold uppercase text-slate-400">Candidate response</p><p className="mt-1 font-black text-slate-900">{humanize(application.placementOutcome.candidateResponse?.status || "pending")}</p></div></div>
+            {application.placementOutcome.candidateResponse?.status === "accepted" && !["verified", "did_not_join", "disputed", "offer_withdrawn"].includes(application.placementOutcome.status) ? <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="text-sm font-bold text-slate-800">Recruiter joining confirmation<select value={placementForm.response} onChange={(event) => setPlacementForm((current) => ({ ...current, response: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3"><option value="joined">Candidate joined</option><option value="postponed">Joining postponed</option><option value="not_joined">Candidate did not join</option></select></label>{placementForm.response === "postponed" ? <label className="text-sm font-bold text-slate-800">Revised joining date<input type="date" min={new Date().toISOString().slice(0, 10)} value={placementForm.joiningDate} onChange={(event) => setPlacementForm((current) => ({ ...current, joiningDate: event.target.value }))} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label> : null}<label className="text-sm font-bold text-slate-800 sm:col-span-2">Private note<textarea value={placementForm.privateNote} maxLength={1000} onChange={(event) => setPlacementForm((current) => ({ ...current, privateNote: event.target.value }))} className="mt-2 min-h-20 w-full rounded-xl border border-slate-200 p-3" /></label><button type="button" disabled={placementBusy} onClick={() => updatePlacement("confirm_joining")} className="h-11 rounded-xl bg-emerald-600 text-sm font-black text-white disabled:opacity-50 sm:col-span-2">Confirm joining outcome</button></div> : null}
+            {["offer_sent", "offer_accepted", "joining_scheduled"].includes(application.placementOutcome.status) ? <button type="button" disabled={placementBusy} onClick={() => { if (window.confirm("Withdraw this offer? The action will remain in the placement history.")) updatePlacement("withdraw_offer"); }} className="mt-4 h-10 rounded-xl border border-red-200 px-4 text-sm font-bold text-red-700 disabled:opacity-50">Withdraw offer</button> : null}
+          </div>
+        )}
+      </section>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

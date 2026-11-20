@@ -24,6 +24,8 @@ import {
   translateOpportunityText,
 } from "@/lib/opportunityTranslation";
 import ApplicationTimeline from "@/components/candidate/ApplicationTimeline";
+import PlacementOutcomeCard from "@/components/candidate/PlacementOutcomeCard";
+import { readApiJson } from "@/lib/apiErrors";
 
 const statusTabs = [
   { labelKey: "all", value: "all" },
@@ -103,6 +105,7 @@ export default function CandidateApplicationsPage() {
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, total: 0 });
   const [upcomingInterview, setUpcomingInterview] = useState(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
+  const [placementBusy, setPlacementBusy] = useState({ applicationId: "", action: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(0);
@@ -110,6 +113,25 @@ export default function CandidateApplicationsPage() {
   const activeTab = tabSelection?.sourceStatus === safeRequestedStatus
     ? tabSelection.value
     : safeRequestedStatus;
+
+  const updatePlacementOutcome = async (applicationId, action) => {
+    if (!applicationId || placementBusy.action) return;
+    setPlacementBusy({ applicationId, action });
+    setError("");
+    try {
+      const response = await apiFetch(`/candidate/applications/${applicationId}/placement-outcome`, {
+        method: "PATCH",
+        body: JSON.stringify({ action }),
+      });
+      const result = await readApiJson(response, t("placementUpdateFailed"));
+      const updated = result.data?.application;
+      if (updated) setApplications((current) => current.map((item) => item.id === applicationId ? updated : item));
+    } catch (requestError) {
+      setError(requestError.message || t("placementUpdateFailed"));
+    } finally {
+      setPlacementBusy({ applicationId: "", action: "" });
+    }
+  };
 
   const formatKnownLabel = (value) => {
     const key = {
@@ -487,6 +509,14 @@ export default function CandidateApplicationsPage() {
                   )}
                 </div>
               ) : null}
+
+              <PlacementOutcomeCard
+                application={item}
+                t={t}
+                language={language}
+                busyAction={placementBusy.applicationId === item.id ? placementBusy.action : ""}
+                onAction={updatePlacementOutcome}
+              />
 
               <ApplicationTimeline application={item} t={t} language={language} />
             </div>

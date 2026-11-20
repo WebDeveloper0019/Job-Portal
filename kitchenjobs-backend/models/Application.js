@@ -80,6 +80,17 @@ const applicationAnswerSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const placementHistorySchema = new mongoose.Schema(
+  {
+    action: { type: String, required: true, trim: true, maxlength: 80 },
+    actorRole: { type: String, enum: ["candidate", "recruiter", "system"], required: true },
+    note: { type: String, trim: true, maxlength: 500 },
+    at: { type: Date, default: Date.now },
+    by: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+  },
+  { _id: false }
+);
+
 const applicationSchema = new mongoose.Schema(
   {
     candidate: {
@@ -193,6 +204,52 @@ const applicationSchema = new mongoose.Schema(
       decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
       source: { type: String, enum: ["application_action", "job_closure"] },
     },
+    placementOutcome: {
+      status: {
+        type: String,
+        enum: [
+          "not_started",
+          "offer_sent",
+          "offer_accepted",
+          "offer_declined",
+          "joining_scheduled",
+          "candidate_confirmed",
+          "recruiter_confirmed",
+          "verified",
+          "did_not_join",
+          "offer_withdrawn",
+          "disputed",
+        ],
+        default: "not_started",
+      },
+      offer: {
+        joiningDate: Date,
+        candidateMessage: { type: String, trim: true, maxlength: 500 },
+        privateRecruiterNote: { type: String, trim: true, maxlength: 1000 },
+        sentAt: Date,
+        sentBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      },
+      candidateResponse: {
+        status: { type: String, enum: ["pending", "accepted", "declined", "details_incorrect"], default: "pending" },
+        note: { type: String, trim: true, maxlength: 500 },
+        respondedAt: Date,
+      },
+      candidateJoining: {
+        status: { type: String, enum: ["pending", "joined", "postponed", "not_joined", "employer_did_not_honour"], default: "pending" },
+        note: { type: String, trim: true, maxlength: 500 },
+        confirmedAt: Date,
+      },
+      recruiterJoining: {
+        status: { type: String, enum: ["pending", "joined", "postponed", "not_joined"], default: "pending" },
+        privateNote: { type: String, trim: true, maxlength: 1000 },
+        confirmedAt: Date,
+        confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      },
+      withdrawnAt: Date,
+      verifiedAt: Date,
+      disputedAt: Date,
+      history: [placementHistorySchema],
+    },
     interview: interviewSchema,
     timeline: [applicationTimelineSchema],
     appliedAt: {
@@ -215,6 +272,7 @@ applicationSchema.index({ job: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: 1, "responseTracking.firstRespondedAt": 1 });
 applicationSchema.index({ "recruiterDecision.source": 1, "recruiterDecision.decidedAt": -1 });
+applicationSchema.index({ "placementOutcome.status": 1, "placementOutcome.offer.sentAt": -1 });
 
 const Application = mongoose.model("Application", applicationSchema);
 

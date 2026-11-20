@@ -24,6 +24,12 @@ import {
   isSupportedOpportunityLanguage,
   translateOpportunityCards,
 } from "../utils/opportunityTranslator.js";
+import {
+  CANDIDATE_OFFER_ACTIONS,
+  candidatePlacementView,
+  derivePlacementStatus,
+  normalizePlacementNote,
+} from "../utils/placementOutcomes.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -363,6 +369,7 @@ const formatApplicationCard = (application) => ({
     decidedAt: application.recruiterDecision.decidedAt,
     source: application.recruiterDecision.source,
   } : null,
+  placementOutcome: candidatePlacementView(application.placementOutcome),
   canWithdraw: !["hired", "rejected", "withdrawn"].includes(application.status),
 });
 
@@ -774,6 +781,93 @@ export const withdrawMyApplication = asyncHandler(async (req, res) => {
     await createNotification({ recipient: application.recruiter, type: "application_status_updated", title: "Application withdrawn", message: `${application.candidateSnapshot.name || "A candidate"} withdrew their application for ${application.jobSnapshot.title}.`, entityType: "application", entityId: application._id, actionUrl: "/recruiter/applications" });
   }
   res.status(200).json({ success: true, message: "Application withdrawn successfully.", data: { application: formatApplicationCard(application) } });
+});
+
+export const updateMyPlacementOutcome = asyncHandler(async (req, res) => {
+  const action = String(req.body?.action || "").trim();
+  const note = normalizePlacementNote(req.body?.note);
+  if (!CANDIDATE_OFFER_ACTIONS.includes(action)) {
+    throw new ApiError(400, "Choose a valid offer or joining response.");
+  }
+
+  const application = await Application.findOne({
+    _id: req.params.applicationId,
+    candidateUser: req.user._id,
+  });
+  if (!application) throw new ApiError(404, "Application not found.");
+  const outcome = application.placementOutcome;
+  if (!outcome?.offer?.sentAt || outcome.withdrawnAt) {
+    throw new ApiError(409, "There is no active employment offer to respond to.");
+  }
+  if (outcome.status === "verified") {
+    throw new ApiError(409, "This joining outcome is already verified. Contact support if it is incorrect.");
+  }
+
+  const now = new Date();
+  const responseActions = {
+    accept_offer: "accepted",
+    decline_offer: "declined",
+    report_incorrect: "details_incorrect",
+  };
+  const joiningActions = {
+    confirm_joined: "joined",
+    joining_postponed: "postponed",
+    did_not_join: "not_joined",
+    employer_did_not_honour: "employer_did_not_honour",
+  };
+
+  if (responseActions[action]) {
+    if (outcome.candidateResponse?.status && outcome.candidateResponse.status !== "pending") {
+      throw new ApiError(409, "Your offer response is already recorded. Contact support to correct it.");
+    }
+    outcome.candidateResponse = {
+      status: responseActions[action],
+      note,
+      respondedAt: now,
+    };
+  } else {
+    if (outcome.candidateResponse?.status !== "accepted") {
+      throw new ApiError(409, "Accept the offer before confirming the joining outcome.");
+    }
+    outcome.candidateJoining = {
+      status: joiningActions[action],
+      note,
+      confirmedAt: now,
+    };
+  }
+
+  outcome.status = derivePlacementStatus(outcome);
+  if (outcome.status === "verified") {
+    outcome.verifiedAt ||= now;
+    application.status = "hired";
+  }
+  if (outcome.status === "disputed") outcome.disputedAt ||= now;
+  outcome.history.push({ action, actorRole: "candidate", note, at: now, by: req.user._id });
+  application.markModified("placementOutcome");
+  await application.save();
+
+  if (application.recruiter) {
+    const statusLabel = outcome.status.replaceAll("_", " ");
+    await createNotification({
+      recipient: application.recruiter,
+      type: "application_status_updated",
+      title: "Candidate updated the placement outcome",
+      message: `${application.candidateSnapshot?.name || "The candidate"} recorded ${statusLabel} for ${application.jobSnapshot?.title || "the position"}.`,
+      entityType: "application",
+      entityId: application._id,
+      actionUrl: `/recruiter/applications/${application._id}`,
+      eventCode: outcome.status === "disputed" ? "PLACEMENT_OUTCOME_DISPUTED" : "PLACEMENT_OUTCOME_UPDATED",
+      eventData: { jobTitle: application.jobSnapshot?.title, status: outcome.status },
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: outcome.status === "verified"
+      ? "Your joining has been verified by both sides."
+      : "Your response was recorded successfully.",
+    data: { application: formatApplicationCard(application) },
+  });
 });
 
 export const getMyApplicationById = asyncHandler(async (req, res) => {

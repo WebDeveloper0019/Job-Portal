@@ -6,7 +6,10 @@
     "INTERVIEW_CANCELLED": { "title": "इंटरव्यू रद्द हुआ", "message": "{jobTitle} के लिए आपका इंटरव्यू रद्द कर दिया गया है।" },
     "INTERVIEW_REMINDER": { "title": "इंटरव्यू की याद दिलाएँ", "message": "{jobTitle} के लिए आपका इंटरव्यू {scheduledAt} को है।" },
     "APPLICATION_HIRED": { "title": "भर्ती का निर्णय दर्ज हुआ", "message": "नियोक्ता ने {jobTitle} के लिए आपको नियुक्त दर्ज किया है। पूरी जानकारी अपने आवेदन में देखें।" },
-    "APPLICATION_CLOSED": { "title": "आवेदन का निर्णय दर्ज हुआ", "message": "नियोक्ता ने {jobTitle} के आपके आवेदन पर अंतिम निर्णय दर्ज किया है। पूरी जानकारी अपने आवेदन में देखें।" }
+    "APPLICATION_CLOSED": { "title": "आवेदन का निर्णय दर्ज हुआ", "message": "नियोक्ता ने {jobTitle} के आपके आवेदन पर अंतिम निर्णय दर्ज किया है। पूरी जानकारी अपने आवेदन में देखें।" },
+    "PLACEMENT_OFFER_RECEIVED": { "title": "नौकरी का ऑफर दर्ज हुआ", "message": "{jobTitle} के लिए नौकरी का ऑफर दर्ज हुआ है। अपने आवेदन में इसे देखें।" },
+    "PLACEMENT_OUTCOME_UPDATED": { "title": "नियुक्ति की स्थिति बदली है", "message": "{jobTitle} के लिए नियुक्ति की स्थिति अब {status} है।" },
+    "PLACEMENT_OUTCOME_DISPUTED": { "title": "नियुक्ति की जानकारी की जाँच जरूरी है", "message": "{jobTitle} के लिए दर्ज जानकारी दोनों पक्षों से मेल नहीं खाती। जरूरत हो तो सहायता टीम से संपर्क करें।" }
   },
   "statuses": { "applied": "आवेदन किया", "shortlisted": "अगले चरण के लिए चुना गया", "interview_scheduled": "इंटरव्यू तय है", "hired": "नौकरी के लिए चुना गया", "rejected": "चयन नहीं हुआ", "withdrawn": "आवेदन वापस लिया" }
 }

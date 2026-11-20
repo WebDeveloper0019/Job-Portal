@@ -9,7 +9,7 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
   const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const next7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-  const [applications, activeJobs, expiringJobs, staleActiveJobs, closureRows, waitingAfterClosure, applicantsInformed] = await Promise.all([
+  const [applications, activeJobs, expiringJobs, staleActiveJobs, closureRows, waitingAfterClosure, applicantsInformed, placementRows, placementDisputes] = await Promise.all([
     Application.aggregate([
       { $match: { appliedAt: { $gte: last30Days }, recruiter: { $ne: null }, privacyAnonymizedAt: { $exists: false } } },
       { $lookup: { from: User.collection.name, localField: "recruiter", foreignField: "_id", as: "marketRecruiter" } },
@@ -53,16 +53,44 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
       "recruiterDecision.source": "job_closure",
       "recruiterDecision.decidedAt": { $gte: last30Days },
     }),
+    Application.aggregate([
+      { $match: { "placementOutcome.offer.sentAt": { $gte: last30Days } } },
+      {
+        $group: {
+          _id: null,
+          offersSent: { $sum: 1 },
+          accepted: { $sum: { $cond: [{ $in: ["$placementOutcome.candidateResponse.status", ["accepted"]] }, 1, 0] } },
+          verified: { $sum: { $cond: [{ $eq: ["$placementOutcome.status", "verified"] }, 1, 0] } },
+          disputed: { $sum: { $cond: [{ $eq: ["$placementOutcome.status", "disputed"] }, 1, 0] } },
+          didNotJoin: { $sum: { $cond: [{ $eq: ["$placementOutcome.status", "did_not_join"] }, 1, 0] } },
+          averageOfferToVerifiedMs: {
+            $avg: {
+              $cond: [
+                { $and: [{ $eq: ["$placementOutcome.status", "verified"] }, { $ne: ["$placementOutcome.verifiedAt", null] }] },
+                { $subtract: ["$placementOutcome.verifiedAt", "$placementOutcome.offer.sentAt"] },
+                null,
+              ],
+            },
+          },
+        },
+      },
+    ]),
+    Application.find({ "placementOutcome.status": "disputed" })
+      .select("jobSnapshot.title jobSnapshot.companyName placementOutcome.disputedAt placementOutcome.candidateJoining.status placementOutcome.recruiterJoining.status")
+      .sort({ "placementOutcome.disputedAt": -1 })
+      .limit(50)
+      .lean(),
   ]);
 
   const response = buildResponsivenessSummary(applications, now);
   const closure = closureRows[0] || {};
+  const placement = placementRows[0] || {};
   res.status(200).json({
     success: true,
     data: {
       generatedAt: now,
       periodDays: 30,
-      privacy: "Aggregate marketplace operations only. Candidate names, contact details, messages and document contents are excluded.",
+      privacy: "Marketplace metrics and operational dispute records exclude candidate names, contact details, messages, private notes and document contents.",
       applications: {
         total: applications.length,
         ...response,
@@ -82,6 +110,24 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
           ? Math.round((closure.averageTimeToHireMs / 3_600_000) * 10) / 10
           : null,
       },
+      placements: {
+        offersSent: Number(placement.offersSent || 0),
+        accepted: Number(placement.accepted || 0),
+        verified: Number(placement.verified || 0),
+        disputed: Number(placement.disputed || 0),
+        didNotJoin: Number(placement.didNotJoin || 0),
+        averageOfferToVerifiedHours: placement.averageOfferToVerifiedMs
+          ? Math.round((placement.averageOfferToVerifiedMs / 3_600_000) * 10) / 10
+          : null,
+      },
+      placementDisputes: placementDisputes.map((application) => ({
+        applicationId: application._id,
+        jobTitle: application.jobSnapshot?.title || "Opportunity",
+        companyName: application.jobSnapshot?.companyName || "Employer",
+        disputedAt: application.placementOutcome?.disputedAt,
+        candidateResponse: application.placementOutcome?.candidateJoining?.status || "pending",
+        recruiterResponse: application.placementOutcome?.recruiterJoining?.status || "pending",
+      })),
     },
   });
 });

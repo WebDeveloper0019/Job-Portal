@@ -194,6 +194,19 @@ export default function AdminApplicationDetailPage() {
         )}
       </SectionCard>
 
+      {application.placementOutcome?.offer?.sentAt ? (
+        <SectionCard title="Offer and joining outcome" description="Independent candidate and recruiter confirmations. Conflicting answers must not be silently changed.">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Outcome</p><p className="mt-1 font-black text-gray-900">{formatStatus(application.placementOutcome.status)}</p></div>
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Joining date</p><p className="mt-1 font-black text-gray-900">{formatDate(application.placementOutcome.offer?.joiningDate)}</p></div>
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Candidate answer</p><p className="mt-1 font-black text-gray-900">{formatStatus(application.placementOutcome.candidateJoining?.status || application.placementOutcome.candidateResponse?.status || "pending")}</p></div>
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Recruiter answer</p><p className="mt-1 font-black text-gray-900">{formatStatus(application.placementOutcome.recruiterJoining?.status || "pending")}</p></div>
+          </div>
+          {application.placementOutcome.offer?.privateRecruiterNote || application.placementOutcome.recruiterJoining?.privateNote ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-black uppercase text-amber-700">Authorized admin only · recruiter private note</p><p className="mt-2 text-sm text-amber-900">{application.placementOutcome.recruiterJoining?.privateNote || application.placementOutcome.offer?.privateRecruiterNote}</p></div> : null}
+          <div className="mt-4 space-y-2">{(application.placementOutcome.history || []).map((item, index) => <div key={`${item.action}-${index}`} className="rounded-xl border border-gray-100 p-3"><p className="text-sm font-bold text-gray-900">{formatStatus(item.action)} · {formatStatus(item.actorRole)}</p><p className="mt-1 text-xs text-gray-500">{formatDate(item.at)}</p>{item.note ? <p className="mt-2 text-sm text-gray-700">{item.note}</p> : null}</div>)}</div>
+        </SectionCard>
+      ) : null}
+
       <SectionCard title="Timeline" description="Application status history.">
         {(application.timeline || []).length === 0 ? (
           <p className="text-sm text-gray-500">No timeline yet.</p>
