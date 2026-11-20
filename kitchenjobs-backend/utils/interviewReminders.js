@@ -8,26 +8,17 @@ import { interviewReminderEmail } from "./emailTemplates.js";
 import { sendInterviewReminderWhatsapp } from "./whatsappNotifications.js";
 import { markWorkerStopped, registerWorker, runTrackedWorker } from "./workerHealth.js";
 
-const DEFAULT_REMINDER_WINDOW_HOURS = 24;
 const DEFAULT_CRON_EXPRESSION = "*/15 * * * *";
 
 let reminderTask = null;
 let sweepInProgress = false;
-
-const getReminderWindowMs = () => {
-  const hours = Number(
-    process.env.INTERVIEW_REMINDER_WINDOW_HOURS ||
-      DEFAULT_REMINDER_WINDOW_HOURS
-  );
-  return Math.max(1, hours) * 60 * 60 * 1000;
-};
 
 const getClientApplicationsUrl = (locale = "en") => {
   const clientUrl = process.env.CLIENT_URL?.replace(/\/$/, "");
   return clientUrl ? `${clientUrl}/${normalizeLocale(locale)}/candidate/applications` : undefined;
 };
 
-const buildReminderMessage = (application) => {
+const buildReminderMessage = (application, stage) => {
   const scheduledAt = application.interview?.scheduledAt
     ? new Intl.DateTimeFormat("en-IN", {
         day: "2-digit",
@@ -38,7 +29,10 @@ const buildReminderMessage = (application) => {
       }).format(new Date(application.interview.scheduledAt))
     : "soon";
 
-  return `Reminder: your interview for ${application.jobSnapshot?.title} is scheduled on ${scheduledAt}.`;
+  if (stage === "followup") {
+    return `Please record what happened in your interview for ${application.jobSnapshot?.title}. Your answer is checked independently from the recruiter.`;
+  }
+  return `${stage === "2h" ? "Your interview is coming up soon" : "Interview reminder"}: ${application.jobSnapshot?.title} is scheduled on ${scheduledAt}.`;
 };
 
 export const runInterviewReminderSweep = async ({
@@ -48,26 +42,38 @@ export const runInterviewReminderSweep = async ({
   if (sweepInProgress) return { scanned: 0, sent: 0, skipped: true };
 
   sweepInProgress = true;
-  const windowEnd = new Date(now.getTime() + getReminderWindowMs());
+  const window24Start = new Date(now.getTime() + 23 * 60 * 60 * 1000);
+  const window24End = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const window2Start = new Date(now.getTime() + 90 * 60 * 1000);
+  const window2End = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+  const followupStart = new Date(now.getTime() - 6 * 60 * 60 * 1000);
   let sent = 0;
 
   try {
     const applications = await Application.find({
       status: "interview_scheduled",
       candidateUser: { $exists: true },
-      "interview.scheduledAt": { $gte: now, $lte: windowEnd },
-      "interview.reminderSentAt": { $exists: false },
+      "interview.status": { $in: ["scheduled", "rescheduled"] },
+      $or: [
+        { "interview.scheduledAt": { $gte: window24Start, $lte: window24End }, "interview.reminder24SentAt": { $exists: false } },
+        { "interview.scheduledAt": { $gte: window2Start, $lte: window2End }, "interview.reminder2SentAt": { $exists: false } },
+        { "interview.scheduledAt": { $gte: followupStart, $lte: now }, "interview.followupSentAt": { $exists: false } },
+      ],
     })
       .sort({ "interview.scheduledAt": 1, _id: 1 })
       .limit(limit);
 
     for (const application of applications) {
+      const scheduledAt = new Date(application.interview.scheduledAt);
+      const untilMs = scheduledAt.getTime() - now.getTime();
+      const stage = untilMs <= 0 ? "followup" : untilMs <= 2 * 60 * 60 * 1000 ? "2h" : "24h";
+      const claimField = stage === "followup" ? "interview.followupSentAt" : stage === "2h" ? "interview.reminder2SentAt" : "interview.reminder24SentAt";
       const claim = await Application.updateOne(
         {
           _id: application._id,
-          "interview.reminderSentAt": { $exists: false },
+          [claimField]: { $exists: false },
         },
-        { $set: { "interview.reminderSentAt": new Date() } }
+        { $set: { [claimField]: new Date(), ...(stage === "24h" ? { "interview.reminderSentAt": new Date() } : {}) } }
       );
 
       if (!claim.modifiedCount) continue;
@@ -79,19 +85,21 @@ export const runInterviewReminderSweep = async ({
       await createNotification({
         recipient: application.candidateUser,
         type: "interview_reminder",
-        title: "Interview reminder",
-        eventCode: "INTERVIEW_REMINDER",
-        eventData: { jobTitle: application.jobSnapshot?.title, scheduledAt: application.interview?.scheduledAt?.toISOString() },
-        message: buildReminderMessage(application),
+        title: stage === "followup" ? "How did your interview go?" : "Interview reminder",
+        eventCode: stage === "followup" ? "INTERVIEW_FOLLOWUP" : `INTERVIEW_REMINDER_${stage.toUpperCase()}`,
+        eventData: { jobTitle: application.jobSnapshot?.title, scheduledAt: application.interview?.scheduledAt?.toISOString(), stage },
+        message: buildReminderMessage(application, stage),
         entityType: "application",
         entityId: application._id,
-        actionUrl: "/candidate/applications",
+        actionUrl: `/candidate/applications?application=${application._id}`,
       });
 
       await sendEmailSafely(
         {
           to: application.candidateSnapshot?.email,
-          subject: locale === "hi" ? `इंटरव्यू की याद: ${application.jobSnapshot?.title}` : `Interview reminder: ${application.jobSnapshot?.title}`,
+          subject: stage === "followup"
+            ? (locale === "hi" ? `आपका इंटरव्यू कैसा रहा: ${application.jobSnapshot?.title}` : `How did your interview go: ${application.jobSnapshot?.title}`)
+            : (locale === "hi" ? `इंटरव्यू की याद: ${application.jobSnapshot?.title}` : `Interview reminder: ${application.jobSnapshot?.title}`),
           html: interviewReminderEmail({
             candidateName: application.candidateSnapshot?.name,
             jobTitle: application.jobSnapshot?.title,
@@ -103,7 +111,7 @@ export const runInterviewReminderSweep = async ({
         },
         "interview reminder notification"
       );
-      await sendInterviewReminderWhatsapp(application);
+      if (stage !== "followup") await sendInterviewReminderWhatsapp(application);
 
       sent += 1;
     }

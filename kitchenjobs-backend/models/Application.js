@@ -33,6 +33,71 @@ const interviewSchema = new mongoose.Schema(
     location: { type: String, trim: true },
     meetingLink: { type: String, trim: true },
     notes: { type: String, trim: true, maxlength: 1000 },
+    contactName: { type: String, trim: true, maxlength: 120 },
+    contactInstructions: { type: String, trim: true, maxlength: 500 },
+    scheduleVersion: { type: Number, min: 1, default: 1 },
+    coordinationStatus: {
+      type: String,
+      enum: [
+        "awaiting_confirmation",
+        "rescheduled",
+        "confirmed",
+        "reschedule_requested",
+        "cannot_attend",
+        "location_help",
+        "attendance_pending_confirmation",
+        "completed",
+        "candidate_no_show",
+        "recruiter_no_show",
+        "postponed",
+        "disputed",
+        "cancelled",
+      ],
+      default: "awaiting_confirmation",
+      index: true,
+    },
+    candidateResponse: {
+      status: {
+        type: String,
+        enum: ["pending", "confirmed", "reschedule_requested", "cannot_attend", "location_help"],
+        default: "pending",
+      },
+      note: { type: String, trim: true, maxlength: 500 },
+      respondedAt: Date,
+      scheduleVersion: { type: Number, min: 1 },
+    },
+    attendance: {
+      candidate: {
+        status: {
+          type: String,
+          enum: ["pending", "attended", "candidate_no_show", "recruiter_no_show", "postponed"],
+          default: "pending",
+        },
+        note: { type: String, trim: true, maxlength: 500 },
+        recordedAt: Date,
+      },
+      recruiter: {
+        status: {
+          type: String,
+          enum: ["pending", "attended", "candidate_no_show", "recruiter_no_show", "postponed"],
+          default: "pending",
+        },
+        privateNote: { type: String, trim: true, maxlength: 1000 },
+        recordedAt: Date,
+        recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      },
+    },
+    scheduleHistory: [
+      {
+        _id: false,
+        scheduledAt: Date,
+        mode: { type: String, enum: ["online", "in_person", "phone"] },
+        location: { type: String, trim: true, maxlength: 300 },
+        meetingLink: { type: String, trim: true, maxlength: 500 },
+        changedAt: { type: Date, default: Date.now },
+        changedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      },
+    ],
     cancellationReason: { type: String, trim: true, maxlength: 500 },
     cancelledAt: Date,
     rescheduledAt: Date,
@@ -54,6 +119,9 @@ const interviewSchema = new mongoose.Schema(
       },
     },
     reminderSentAt: Date,
+    reminder24SentAt: Date,
+    reminder2SentAt: Date,
+    followupSentAt: Date,
   },
   { _id: false }
 );
@@ -273,6 +341,7 @@ applicationSchema.index({ recruiter: 1, status: 1, appliedAt: -1 });
 applicationSchema.index({ recruiter: 1, status: 1, appliedAt: 1, "responseTracking.firstRespondedAt": 1 });
 applicationSchema.index({ "recruiterDecision.source": 1, "recruiterDecision.decidedAt": -1 });
 applicationSchema.index({ "placementOutcome.status": 1, "placementOutcome.offer.sentAt": -1 });
+applicationSchema.index({ "interview.coordinationStatus": 1, "interview.scheduledAt": -1 });
 
 const Application = mongoose.model("Application", applicationSchema);
 

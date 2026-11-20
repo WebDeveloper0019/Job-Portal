@@ -227,6 +227,8 @@ export default function RecruiterApplicationDetailPage() {
     location: "",
     meetingLink: "",
     interviewNotes: "",
+    interviewContactName: "",
+    interviewContactInstructions: "",
     rescheduleMode: "online",
     rescheduleAt: "",
     rescheduleLocation: "",
@@ -362,6 +364,8 @@ export default function RecruiterApplicationDetailPage() {
           location: form.location.trim(),
           meetingLink: form.meetingLink.trim(),
           notes: form.interviewNotes.trim(),
+          contactName: form.interviewContactName.trim(),
+          contactInstructions: form.interviewContactInstructions.trim(),
         };
       }
 
@@ -1609,6 +1613,16 @@ export default function RecruiterApplicationDetailPage() {
                     className="min-h-20 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"
                   />
                 </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-semibold text-slate-800">Contact person</span>
+                    <input value={form.interviewContactName} onChange={(event) => setForm((current) => ({ ...current, interviewContactName: event.target.value }))} maxLength={120} placeholder="Name candidate can ask for" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
+                  </label>
+                  <label className="block">
+                    <span className="mb-2 block text-sm font-semibold text-slate-800">Arrival instructions</span>
+                    <input value={form.interviewContactInstructions} onChange={(event) => setForm((current) => ({ ...current, interviewContactInstructions: event.target.value }))} maxLength={500} placeholder="Reception, floor, landmark, or call instructions" className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
+                  </label>
+                </div>
               </div>
             ) : (
               <label className="mt-4 block">

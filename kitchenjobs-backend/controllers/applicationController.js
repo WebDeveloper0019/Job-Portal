@@ -30,6 +30,12 @@ import {
   derivePlacementStatus,
   normalizePlacementNote,
 } from "../utils/placementOutcomes.js";
+import {
+  CANDIDATE_INTERVIEW_ACTIONS,
+  candidateInterviewView,
+  deriveInterviewCoordinationStatus,
+  normalizeInterviewNote,
+} from "../utils/interviewCoordination.js";
 
 const jobTypeLabels = {
   full_time: "Full Time",
@@ -360,7 +366,7 @@ const formatApplicationCard = (application) => ({
     application.recruiterActivity?.lastActionLabel ||
     "Application submitted successfully",
   progress: getProgressStep(application.status),
-  interview: application.interview,
+  interview: candidateInterviewView(application.interview),
   timeline: application.timeline,
   recruiterDecision: application.recruiterDecision ? {
     reasonCode: application.recruiterDecision.reasonCode,
@@ -866,6 +872,99 @@ export const updateMyPlacementOutcome = asyncHandler(async (req, res) => {
     message: outcome.status === "verified"
       ? "Your joining has been verified by both sides."
       : "Your response was recorded successfully.",
+    data: { application: formatApplicationCard(application) },
+  });
+});
+
+export const updateMyInterviewCoordination = asyncHandler(async (req, res) => {
+  const action = String(req.body?.action || "").trim().toLowerCase();
+  const note = normalizeInterviewNote(req.body?.note);
+  if (!CANDIDATE_INTERVIEW_ACTIONS.includes(action)) {
+    throw new ApiError(400, "Choose a valid interview response.");
+  }
+
+  const application = await Application.findOne({
+    _id: req.params.applicationId,
+    candidateUser: req.user._id,
+  });
+  if (!application) throw new ApiError(404, "Application not found.");
+  const interview = application.interview;
+  if (!interview?.scheduledAt || interview.status === "cancelled") {
+    throw new ApiError(409, "There is no active interview to update.");
+  }
+
+  const now = new Date();
+  const responseStatuses = {
+    confirm: "confirmed",
+    request_reschedule: "reschedule_requested",
+    cannot_attend: "cannot_attend",
+    need_location_help: "location_help",
+  };
+  const attendanceStatuses = {
+    attended: "attended",
+    recruiter_did_not_attend: "recruiter_no_show",
+    interview_postponed: "postponed",
+  };
+
+  if (responseStatuses[action]) {
+    if (["request_reschedule", "cannot_attend", "need_location_help"].includes(action) && !note) {
+      throw new ApiError(400, "Add a short note so the recruiter can help you.");
+    }
+    interview.candidateResponse = {
+      status: responseStatuses[action],
+      note,
+      respondedAt: now,
+      scheduleVersion: interview.scheduleVersion || 1,
+    };
+  } else {
+    if (now < new Date(interview.scheduledAt)) {
+      throw new ApiError(409, "Attendance can be recorded after the interview start time.");
+    }
+    if (interview.attendance?.candidate?.status && interview.attendance.candidate.status !== "pending") {
+      throw new ApiError(409, "Your attendance is already recorded. Contact support if it needs correction.");
+    }
+    interview.attendance ||= {};
+    interview.attendance.candidate = {
+      status: attendanceStatuses[action],
+      note,
+      recordedAt: now,
+    };
+  }
+
+  interview.coordinationStatus = deriveInterviewCoordinationStatus(interview);
+  if (interview.coordinationStatus === "completed") {
+    interview.status = "completed";
+    interview.completedAt ||= now;
+  }
+  application.timeline.push({
+    status: application.status,
+    label: responseStatuses[action] ? "Candidate Interview Response" : "Candidate Attendance Recorded",
+    note: note || action.replaceAll("_", " "),
+    at: now,
+    by: req.user._id,
+  });
+  application.markModified("interview");
+  await application.save();
+
+  if (application.recruiter) {
+    await createNotification({
+      recipient: application.recruiter,
+      type: "application_status_updated",
+      title: "Candidate updated the interview",
+      message: `${application.candidateSnapshot?.name || "The candidate"} recorded ${action.replaceAll("_", " ")} for ${application.jobSnapshot?.title || "the interview"}.`,
+      entityType: "application",
+      entityId: application._id,
+      actionUrl: `/recruiter/applications/${application._id}`,
+      eventCode: interview.coordinationStatus === "disputed" ? "INTERVIEW_ATTENDANCE_DISPUTED" : "INTERVIEW_COORDINATION_UPDATED",
+      eventData: { status: interview.coordinationStatus },
+    });
+  }
+
+  res.status(200).json({
+    success: true,
+    message: interview.coordinationStatus === "disputed"
+      ? "Your update was recorded. The support team can review the different attendance records."
+      : "Your interview update was recorded successfully.",
     data: { application: formatApplicationCard(application) },
   });
 });

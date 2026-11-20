@@ -25,6 +25,7 @@ import {
 } from "@/lib/opportunityTranslation";
 import ApplicationTimeline from "@/components/candidate/ApplicationTimeline";
 import PlacementOutcomeCard from "@/components/candidate/PlacementOutcomeCard";
+import InterviewCoordinationCard from "@/components/candidate/InterviewCoordinationCard";
 import { readApiJson } from "@/lib/apiErrors";
 
 const statusTabs = [
@@ -64,12 +65,6 @@ const formatDateTime = (value, language) => {
   }).format(new Date(value));
 };
 
-const getLatestInterviewNote = (item) =>
-  [...(item.timeline || [])]
-    .reverse()
-    .find((entry) => entry.status === "interview_scheduled" && entry.note)
-    ?.note || "";
-
 function getStatusClass(status) {
   switch (status) {
     case "Applied":
@@ -106,6 +101,7 @@ export default function CandidateApplicationsPage() {
   const [upcomingInterview, setUpcomingInterview] = useState(null);
   const [withdrawBusy, setWithdrawBusy] = useState(false);
   const [placementBusy, setPlacementBusy] = useState({ applicationId: "", action: "" });
+  const [interviewBusy, setInterviewBusy] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [requestKey, setRequestKey] = useState(0);
@@ -130,6 +126,28 @@ export default function CandidateApplicationsPage() {
       setError(requestError.message || t("placementUpdateFailed"));
     } finally {
       setPlacementBusy({ applicationId: "", action: "" });
+    }
+  };
+
+  const updateInterview = async (applicationId, action, note = "") => {
+    if (!applicationId || interviewBusy) return;
+    setInterviewBusy(applicationId);
+    setError("");
+    try {
+      const response = await apiFetch(`/candidate/applications/${applicationId}/interview-coordination`, {
+        method: "PATCH",
+        body: JSON.stringify({ action, note }),
+      });
+      const result = await readApiJson(response, "Unable to update the interview.");
+      const updated = result.data?.application;
+      if (updated) {
+        setApplications((current) => current.map((item) => item.id === applicationId ? updated : item));
+        if (upcomingInterview?.id === applicationId) setUpcomingInterview(updated);
+      }
+    } catch (requestError) {
+      setError(requestError.message || "Unable to update the interview.");
+    } finally {
+      setInterviewBusy("");
     }
   };
 
@@ -467,48 +485,7 @@ export default function CandidateApplicationsPage() {
                 </div>
               </div>
 
-              {item.rawStatus === "interview_scheduled" && item.interview ? (
-                <div className="mt-6 rounded-[24px] border border-emerald-100 bg-emerald-50/80 p-5">
-                  <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                    <div>
-                      <div className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-emerald-700 shadow-sm">
-                        <Video size={14} />
-                        {t("interviewScheduled")}
-                      </div>
-                      <h4 className="mt-3 text-lg font-bold text-[#1F2937]">
-                        {formatDateTime(item.interview.scheduledAt, language) ||
-                          t("dateTimeSharedSoon")}
-                      </h4>
-                      <p className="mt-2 text-sm text-gray-600">
-                        {t(modeLabels[item.interview.mode] || "interview")}
-                        {item.interview.location
-                          ? ` • ${item.interview.location}`
-                          : ""}
-                      </p>
-                    </div>
-
-                    {item.interview.meetingLink ? (
-                      <a
-                        href={item.interview.meetingLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-11 items-center justify-center rounded-xl bg-white px-5 text-sm font-bold text-emerald-700 shadow-sm transition hover:bg-emerald-100"
-                      >
-                        {t("openMeetingLink")}
-                      </a>
-                    ) : null}
-                  </div>
-
-                  {(item.interview.notes || getLatestInterviewNote(item)) && (
-                    <div className="mt-4 rounded-2xl bg-white p-4 text-sm leading-6 text-gray-600">
-                      <span className="font-bold text-gray-800">
-                        {t("recruiterNote")}: {" "}
-                      </span>
-                      {item.interview.notes || getLatestInterviewNote(item)}
-                    </div>
-                  )}
-                </div>
-              ) : null}
+              {item.rawStatus === "interview_scheduled" && item.interview ? <InterviewCoordinationCard interview={item.interview} language={language} localeTag={getLocaleConfig(language).tag} t={t} busy={interviewBusy === item.id} onAction={(action, note) => updateInterview(item.id, action, note)} formatDateTime={formatDateTime} /> : null}
 
               <PlacementOutcomeCard
                 application={item}

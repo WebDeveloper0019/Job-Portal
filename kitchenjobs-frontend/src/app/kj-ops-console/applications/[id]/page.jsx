@@ -194,6 +194,19 @@ export default function AdminApplicationDetailPage() {
         )}
       </SectionCard>
 
+      {application.interview?.scheduledAt ? (
+        <SectionCard title="Interview coordination" description="Candidate and recruiter attendance are stored independently. A disagreement requires review and does not trigger an automatic penalty.">
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Schedule</p><p className="mt-1 font-black text-gray-900">{formatDate(application.interview.scheduledAt)}</p></div>
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Coordination</p><p className="mt-1 font-black text-gray-900">{formatStatus(application.interview.coordinationStatus || application.interview.status)}</p></div>
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Candidate attendance</p><p className="mt-1 font-black text-gray-900">{formatStatus(application.interview.attendance?.candidate?.status || "pending")}</p></div>
+            <div className="rounded-xl bg-gray-50 p-4"><p className="text-xs font-bold uppercase text-gray-400">Recruiter attendance</p><p className="mt-1 font-black text-gray-900">{formatStatus(application.interview.attendance?.recruiter?.status || "pending")}</p></div>
+          </div>
+          {application.interview.candidateResponse?.note ? <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4"><p className="text-xs font-black uppercase text-blue-700">Candidate coordination note</p><p className="mt-2 text-sm text-blue-900">{application.interview.candidateResponse.note}</p></div> : null}
+          {application.interview.attendance?.recruiter?.privateNote ? <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4"><p className="text-xs font-black uppercase text-amber-700">Authorized admin only · recruiter private note</p><p className="mt-2 text-sm text-amber-900">{application.interview.attendance.recruiter.privateNote}</p></div> : null}
+        </SectionCard>
+      ) : null}
+
       {application.placementOutcome?.offer?.sentAt ? (
         <SectionCard title="Offer and joining outcome" description="Independent candidate and recruiter confirmations. Conflicting answers must not be silently changed.">
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

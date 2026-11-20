@@ -90,6 +90,12 @@ import {
   normalizePlacementNote,
 } from "../utils/placementOutcomes.js";
 import { assessJobRisk } from "../utils/trustSafety.js";
+import {
+  RECRUITER_INTERVIEW_ATTENDANCE_ACTIONS,
+  applyInterviewSchedule,
+  deriveInterviewCoordinationStatus,
+  normalizeInterviewNote,
+} from "../utils/interviewCoordination.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -813,7 +819,10 @@ const formatRecruiterInterview = (application) => ({
     skills: application.candidateSnapshot?.skills || [],
   },
   job: application.jobSnapshot,
-  interview: application.interview,
+  interview: application.interview ? {
+    ...application.interview,
+    coordinationStatus: application.interview.coordinationStatus || deriveInterviewCoordinationStatus(application.interview),
+  } : null,
   recruiterActivity: application.recruiterActivity,
 });
 
@@ -834,6 +843,8 @@ const normalizeInterviewPayload = (payload = {}) => {
     location: sanitizeText(payload.location, 300),
     meetingLink: sanitizeText(payload.meetingLink, 500),
     notes: sanitizeText(payload.notes, 1000),
+    contactName: sanitizeText(payload.contactName, 120),
+    contactInstructions: sanitizeText(payload.contactInstructions, 500),
   };
 };
 
@@ -3378,8 +3389,8 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
   const ownershipFilter = { job: { $in: accessibleJobIds } };
   const filter = {
     ...ownershipFilter,
-    status: "interview_scheduled",
     "interview.scheduledAt": { $exists: true },
+    "interview.status": { $in: ["scheduled", "rescheduled", "completed"] },
   };
 
   if (scope === "today") {
@@ -3390,6 +3401,15 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
     filter["interview.scheduledAt"] = { $gte: start, $lte: end };
   } else if (scope === "past") {
     filter["interview.scheduledAt"] = { $lt: now };
+  } else if (scope === "pending") {
+    filter["interview.coordinationStatus"] = { $in: [null, "awaiting_confirmation", "rescheduled", "attendance_pending_confirmation"] };
+  } else if (scope === "reschedule") {
+    filter["interview.coordinationStatus"] = { $in: ["reschedule_requested", "cannot_attend", "location_help"] };
+  } else if (scope === "completed") {
+    filter["interview.coordinationStatus"] = "completed";
+  } else if (scope === "followup") {
+    filter["interview.scheduledAt"] = { $lt: now };
+    filter["interview.coordinationStatus"] = { $in: ["attendance_pending_confirmation", "disputed", "candidate_no_show", "recruiter_no_show", "postponed"] };
   } else if (scope !== "all") {
     filter["interview.scheduledAt"] = { $gte: now };
   }
@@ -3417,8 +3437,8 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
       {
         $match: {
           ...ownershipFilter,
-          status: "interview_scheduled",
           "interview.scheduledAt": { $exists: true },
+          "interview.status": { $in: ["scheduled", "rescheduled", "completed"] },
         },
       },
       {
@@ -3442,6 +3462,22 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
             },
             { $count: "count" },
           ],
+          pending: [
+            { $match: { "interview.coordinationStatus": { $in: [null, "awaiting_confirmation", "rescheduled", "attendance_pending_confirmation"] } } },
+            { $count: "count" },
+          ],
+          reschedule: [
+            { $match: { "interview.coordinationStatus": { $in: ["reschedule_requested", "cannot_attend", "location_help"] } } },
+            { $count: "count" },
+          ],
+          completed: [
+            { $match: { "interview.coordinationStatus": "completed" } },
+            { $count: "count" },
+          ],
+          followup: [
+            { $match: { "interview.scheduledAt": { $lt: now }, "interview.coordinationStatus": { $in: ["attendance_pending_confirmation", "disputed", "candidate_no_show", "recruiter_no_show", "postponed"] } } },
+            { $count: "count" },
+          ],
         },
       },
     ]),
@@ -3458,6 +3494,10 @@ export const getRecruiterInterviews = asyncHandler(async (req, res) => {
         upcoming: countValue("upcoming"),
         today: countValue("today"),
         past: countValue("past"),
+        pending: countValue("pending"),
+        reschedule: countValue("reschedule"),
+        completed: countValue("completed"),
+        followup: countValue("followup"),
       },
       pagination: {
         page,
@@ -3675,14 +3715,12 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
   if (status === "interview_scheduled" && interview) {
     const existingInterview = application.interview?.toObject?.() || application.interview || {};
-    application.interview = {
-      ...existingInterview,
-      ...interview,
-      status: existingInterview.scheduledAt ? "rescheduled" : "scheduled",
-      rescheduledAt: existingInterview.scheduledAt ? new Date() : undefined,
-      cancelledAt: undefined,
-      cancellationReason: undefined,
-    };
+    application.interview = applyInterviewSchedule({
+      existing: existingInterview,
+      schedule: normalizeInterviewPayload(interview),
+      changedBy: req.user._id,
+      now: responseAt,
+    });
   }
 
   application.timeline.push({
@@ -3790,7 +3828,7 @@ export const updateRecruiterApplicationStatus = asyncHandler(async (req, res) =>
 
 export const manageRecruiterApplicationInterview = asyncHandler(async (req, res) => {
   const action = String(req.body?.action || "").trim().toLowerCase();
-  if (!["reschedule", "cancel", "feedback"].includes(action)) {
+  if (!["reschedule", "cancel", "feedback", "attendance"].includes(action)) {
     throw new ApiError(400, "Choose a valid interview action.");
   }
 
@@ -3826,14 +3864,11 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
       application.interview?.toObject?.() || application.interview || {};
 
     application.status = "interview_scheduled";
-    application.interview = {
-      ...existingInterview,
-      ...interviewPayload,
-      status: hadInterview ? "rescheduled" : "scheduled",
-      rescheduledAt: hadInterview ? new Date() : undefined,
-      cancelledAt: undefined,
-      cancellationReason: undefined,
-    };
+    application.interview = applyInterviewSchedule({
+      existing: existingInterview,
+      schedule: interviewPayload,
+      changedBy: req.user._id,
+    });
 
     const label = hadInterview ? "Interview Rescheduled" : "Interview Scheduled";
     const note =
@@ -3881,6 +3916,7 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
     application.interview = {
       ...existingInterview,
       status: "cancelled",
+      coordinationStatus: "cancelled",
       cancelledAt: new Date(),
       cancellationReason: reason,
     };
@@ -3927,10 +3963,18 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
     const existingInterview =
       application.interview?.toObject?.() || application.interview || {};
 
-    application.interview = {
+    const canRecordCompletion = feedback.markCompleted && (!existingInterview.attendance?.recruiter?.status || existingInterview.attendance.recruiter.status === "pending");
+    const nextInterview = {
       ...existingInterview,
-      status: feedback.markCompleted ? "completed" : existingInterview.status || "scheduled",
-      completedAt: feedback.markCompleted ? new Date() : existingInterview.completedAt,
+      attendance: canRecordCompletion ? {
+        ...(existingInterview.attendance || {}),
+        recruiter: {
+          status: "attended",
+          privateNote: sanitizeText(feedback.notes, 1000),
+          recordedAt: new Date(),
+          recordedBy: req.user._id,
+        },
+      } : existingInterview.attendance,
       feedback: {
         rating,
         recommendation,
@@ -3941,6 +3985,12 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
         submittedBy: req.user._id,
       },
     };
+    nextInterview.coordinationStatus = deriveInterviewCoordinationStatus(nextInterview);
+    if (nextInterview.coordinationStatus === "completed") {
+      nextInterview.status = "completed";
+      nextInterview.completedAt ||= new Date();
+    }
+    application.interview = nextInterview;
 
     application.timeline.push({
       status: application.status,
@@ -3960,6 +4010,54 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
       lastActionLabel: "Interview Feedback Added",
       lastViewedAt: application.recruiterActivity?.lastViewedAt || new Date(),
     };
+  }
+
+  if (action === "attendance") {
+    if (!application.interview?.scheduledAt) {
+      throw new ApiError(400, "Schedule an interview before recording attendance.");
+    }
+    const attendanceAction = String(req.body?.attendance || "").trim().toLowerCase();
+    if (!RECRUITER_INTERVIEW_ATTENDANCE_ACTIONS.includes(attendanceAction)) {
+      throw new ApiError(400, "Choose a valid attendance outcome.");
+    }
+    if (new Date() < new Date(application.interview.scheduledAt)) {
+      throw new ApiError(409, "Attendance can be recorded after the interview start time.");
+    }
+    const statusMap = {
+      attended: "attended",
+      candidate_did_not_attend: "candidate_no_show",
+      recruiter_did_not_attend: "recruiter_no_show",
+      interview_postponed: "postponed",
+    };
+    const existingInterview = application.interview?.toObject?.() || application.interview || {};
+    if (existingInterview.attendance?.recruiter?.status && existingInterview.attendance.recruiter.status !== "pending") {
+      throw new ApiError(409, "Recruiter attendance is already recorded. Contact support if it needs correction.");
+    }
+    const nextInterview = {
+      ...existingInterview,
+      attendance: {
+        ...(existingInterview.attendance || {}),
+        recruiter: {
+          status: statusMap[attendanceAction],
+          privateNote: normalizeInterviewNote(req.body?.note, 1000),
+          recordedAt: new Date(),
+          recordedBy: req.user._id,
+        },
+      },
+    };
+    nextInterview.coordinationStatus = deriveInterviewCoordinationStatus(nextInterview);
+    if (nextInterview.coordinationStatus === "completed") {
+      nextInterview.status = "completed";
+      nextInterview.completedAt ||= new Date();
+    }
+    application.interview = nextInterview;
+    application.timeline.push({
+      status: application.status,
+      label: "Recruiter Attendance Recorded",
+      note: attendanceAction.replaceAll("_", " "),
+      at: new Date(),
+      by: req.user._id,
+    });
   }
 
   try {
@@ -4011,6 +4109,20 @@ export const manageRecruiterApplicationInterview = asyncHandler(async (req, res)
     );
     if (action === "reschedule") await sendInterviewScheduledWhatsapp(application);
     if (action === "cancel") await sendApplicationStatusWhatsapp(application, "Interview Cancelled");
+  }
+
+  if (action === "attendance") {
+    await createNotification({
+      recipient: application.candidateUser,
+      type: "application_status_updated",
+      title: "Recruiter recorded interview attendance",
+      message: `The recruiter recorded an interview outcome for ${application.jobSnapshot.title}. Please record what happened from your side.`,
+      entityType: "application",
+      entityId: application._id,
+      actionUrl: `/candidate/applications?application=${application._id}`,
+      eventCode: application.interview?.coordinationStatus === "disputed" ? "INTERVIEW_ATTENDANCE_DISPUTED" : "INTERVIEW_ATTENDANCE_UPDATED",
+      eventData: { status: application.interview?.coordinationStatus },
+    });
   }
 
   res.status(200).json({

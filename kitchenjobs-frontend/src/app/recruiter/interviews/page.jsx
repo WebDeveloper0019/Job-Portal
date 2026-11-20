@@ -18,6 +18,10 @@ import { SimpleLoader } from "@/components/ui/kitchen";
 const scopeOptions = [
   ["upcoming", "Upcoming"],
   ["today", "Today"],
+  ["pending", "Awaiting reply"],
+  ["reschedule", "Needs action"],
+  ["followup", "Follow-up"],
+  ["completed", "Completed"],
   ["past", "Past"],
   ["all", "All"],
 ];
@@ -76,6 +80,8 @@ export default function RecruiterInterviewsPage() {
   const [pagination, setPagination] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attendanceBusy, setAttendanceBusy] = useState("");
+  const [renderedAt] = useState(() => Date.now());
 
   const fetchInterviews = useCallback(async () => {
     setLoading(true);
@@ -101,6 +107,25 @@ export default function RecruiterInterviewsPage() {
     const timer = window.setTimeout(fetchInterviews, 250);
     return () => window.clearTimeout(timer);
   }, [fetchInterviews]);
+
+  const recordAttendance = async (applicationId, attendance) => {
+    if (attendanceBusy) return;
+    const note = window.prompt("Optional private note for your team", "");
+    if (note === null) return;
+    setAttendanceBusy(applicationId);
+    try {
+      const response = await apiFetch(`/recruiter/applications/${applicationId}/interview`, {
+        method: "PATCH",
+        body: JSON.stringify({ action: "attendance", attendance, note }),
+      });
+      await readApiJson(response, "Unable to record attendance.");
+      await fetchInterviews();
+    } catch (requestError) {
+      setError(requestError.message || "Unable to record attendance.");
+    } finally {
+      setAttendanceBusy("");
+    }
+  };
 
   const visibleCountLabel = useMemo(() => {
     if (loading) return "Loading interviews...";
@@ -132,10 +157,12 @@ export default function RecruiterInterviewsPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label="Upcoming" value={counts.upcoming} />
         <StatCard label="Today" value={counts.today} tone="green" />
-        <StatCard label="Past" value={counts.past} tone="slate" />
+        <StatCard label="Awaiting reply" value={counts.pending} tone="slate" />
+        <StatCard label="Needs action" value={counts.reschedule} />
+        <StatCard label="Follow-up" value={counts.followup} tone="slate" />
       </div>
 
       <div className="rounded-[28px] border border-orange-100 bg-white p-4 shadow-sm">
@@ -204,6 +231,7 @@ export default function RecruiterInterviewsPage() {
                 const candidate = item.candidate || {};
                 const interview = item.interview || {};
                 const isOnline = interview.mode === "online";
+                const started = interview.scheduledAt && renderedAt >= new Date(interview.scheduledAt).getTime();
 
                 return (
                   <article key={item.id} className="p-5 transition hover:bg-orange-50/30 sm:p-6">
@@ -222,6 +250,7 @@ export default function RecruiterInterviewsPage() {
                             <Video className="h-3.5 w-3.5" />
                             {modeLabels[interview.mode] || "Interview"}
                           </span>
+                          <span className="inline-flex w-fit rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold capitalize text-emerald-700">{String(interview.coordinationStatus || "awaiting confirmation").replaceAll("_", " ")}</span>
                         </div>
 
                         <div className="mt-4 grid gap-3 md:grid-cols-3">
@@ -259,6 +288,7 @@ export default function RecruiterInterviewsPage() {
                             {interview.notes}
                           </p>
                         ) : null}
+                        {interview.candidateResponse?.note ? <p className="mt-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-900"><strong>Candidate:</strong> {interview.candidateResponse.note}</p> : null}
                       </div>
 
                       <div className="flex flex-col gap-2 xl:items-end xl:justify-center">
@@ -279,6 +309,11 @@ export default function RecruiterInterviewsPage() {
                           View Applicant
                           <ArrowRight className="h-4 w-4" />
                         </Link>
+                        {started && interview.coordinationStatus !== "completed" ? <div className="grid w-full gap-2 xl:w-[220px]">
+                          <button disabled={attendanceBusy === item.id} onClick={() => recordAttendance(item.id, "attended")} className="h-10 rounded-xl bg-emerald-600 px-3 text-xs font-bold text-white disabled:opacity-50">Interview completed</button>
+                          <button disabled={attendanceBusy === item.id} onClick={() => recordAttendance(item.id, "candidate_did_not_attend")} className="h-10 rounded-xl border border-red-200 px-3 text-xs font-bold text-red-700 disabled:opacity-50">Candidate did not attend</button>
+                          <button disabled={attendanceBusy === item.id} onClick={() => recordAttendance(item.id, "interview_postponed")} className="h-10 rounded-xl border border-amber-200 px-3 text-xs font-bold text-amber-800 disabled:opacity-50">Interview postponed</button>
+                        </div> : null}
                       </div>
                     </div>
                   </article>

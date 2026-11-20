@@ -85,6 +85,29 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
   const response = buildResponsivenessSummary(applications, now);
   const closure = closureRows[0] || {};
   const placement = placementRows[0] || {};
+  const [interviewRows, interviewDisputes] = await Promise.all([
+    Application.aggregate([
+      { $match: { "interview.scheduledAt": { $gte: last30Days } } },
+      {
+        $group: {
+          _id: null,
+          scheduled: { $sum: 1 },
+          confirmed: { $sum: { $cond: [{ $eq: ["$interview.candidateResponse.status", "confirmed"] }, 1, 0] } },
+          completed: { $sum: { $cond: [{ $eq: ["$interview.coordinationStatus", "completed"] }, 1, 0] } },
+          rescheduleRequests: { $sum: { $cond: [{ $eq: ["$interview.coordinationStatus", "reschedule_requested"] }, 1, 0] } },
+          noShows: { $sum: { $cond: [{ $in: ["$interview.coordinationStatus", ["candidate_no_show", "recruiter_no_show"]] }, 1, 0] } },
+          disputed: { $sum: { $cond: [{ $eq: ["$interview.coordinationStatus", "disputed"] }, 1, 0] } },
+          averageScheduleLeadMs: { $avg: { $subtract: ["$interview.scheduledAt", "$appliedAt"] } },
+        },
+      },
+    ]),
+    Application.find({ "interview.coordinationStatus": "disputed" })
+      .select("jobSnapshot.title jobSnapshot.companyName interview.scheduledAt interview.attendance interview.coordinationStatus")
+      .sort({ "interview.scheduledAt": -1 })
+      .limit(50)
+      .lean(),
+  ]);
+  const interview = interviewRows[0] || {};
   res.status(200).json({
     success: true,
     data: {
@@ -120,6 +143,27 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
           ? Math.round((placement.averageOfferToVerifiedMs / 3_600_000) * 10) / 10
           : null,
       },
+      interviews: {
+        scheduled: Number(interview.scheduled || 0),
+        confirmed: Number(interview.confirmed || 0),
+        completed: Number(interview.completed || 0),
+        rescheduleRequests: Number(interview.rescheduleRequests || 0),
+        noShows: Number(interview.noShows || 0),
+        disputed: Number(interview.disputed || 0),
+        confirmationRate: interview.scheduled ? Math.round((Number(interview.confirmed || 0) / interview.scheduled) * 1000) / 10 : 0,
+        completionRate: interview.scheduled ? Math.round((Number(interview.completed || 0) / interview.scheduled) * 1000) / 10 : 0,
+        averageScheduleLeadHours: interview.averageScheduleLeadMs
+          ? Math.max(0, Math.round((interview.averageScheduleLeadMs / 3_600_000) * 10) / 10)
+          : null,
+      },
+      interviewDisputes: interviewDisputes.map((application) => ({
+        applicationId: application._id,
+        jobTitle: application.jobSnapshot?.title || "Opportunity",
+        companyName: application.jobSnapshot?.companyName || "Employer",
+        scheduledAt: application.interview?.scheduledAt,
+        candidateResponse: application.interview?.attendance?.candidate?.status || "pending",
+        recruiterResponse: application.interview?.attendance?.recruiter?.status || "pending",
+      })),
       placementDisputes: placementDisputes.map((application) => ({
         applicationId: application._id,
         jobTitle: application.jobSnapshot?.title || "Opportunity",
