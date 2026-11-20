@@ -24,6 +24,7 @@ import {
   getAdminCandidateById,
   getAdminCandidates,
   getAdminComplaintById,
+  getAdminComplaintAttachment,
   getAdminComplaints,
   getAdminDeliveryLogs,
   getAdminEmploymentEndorsements,
@@ -220,6 +221,7 @@ router.patch(
 );
 router.get("/complaints", getAdminComplaints);
 router.get("/complaints/:complaintId", getAdminComplaintById);
+router.get("/complaints/:complaintId/attachments/:attachmentId", getAdminComplaintAttachment);
 router.patch("/complaints/:complaintId", updateAdminComplaint);
 router.get("/endorsements", getAdminEmploymentEndorsements);
 router.patch("/endorsements/:endorsementId", updateAdminEmploymentEndorsement);

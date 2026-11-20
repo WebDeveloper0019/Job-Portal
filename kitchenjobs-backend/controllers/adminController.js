@@ -50,6 +50,7 @@ import {
 import { asyncHandler } from "../utils/asyncHandler.js";
 import ApiError from "../utils/ApiError.js";
 import { createNotification } from "../utils/createNotification.js";
+import { bumpCacheVersion } from "../utils/cache.js";
 import {
   buildJobSocialDestinationUrl,
   buildLinkedInJobCaption,
@@ -83,6 +84,7 @@ import {
   sanitizeEmail,
 } from "../utils/sanitizeAuthInput.js";
 import { hashPassword } from "../utils/passwordSecurity.js";
+import { ENFORCEMENT_ACTIONS } from "../utils/trustSafety.js";
 import {
   getSafePagination,
   getSafeSearchRegex,
@@ -418,6 +420,7 @@ const formatAdminJob = (job) => ({
   status: job.status,
   moderationStatus: job.moderationStatus || "not_submitted",
   moderationNote: job.moderationNote || "",
+  riskAssessment: job.riskAssessment || { score: 0, level: "low", requiresReview: false, findings: [] },
   isFeatured: Boolean(job.isFeatured),
   isUrgent: Boolean(job.isUrgent),
   isFilled: Boolean(job.isFilled),
@@ -3233,6 +3236,18 @@ const formatComplaint = (complaint) => ({
   status: complaint.status,
   assignedTo: formatUserSummary(complaint.assignedTo),
   resolutionNote: complaint.resolutionNote,
+  publicReason: complaint.publicReason || "",
+  evidence: complaint.evidence ? {
+    ...complaint.evidence,
+    attachments: (complaint.evidence.attachments || []).map((attachment) => ({
+      _id: attachment._id,
+      name: attachment.name,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+    })),
+  } : {},
+  decision: complaint.decision || {},
+  appeal: complaint.appeal || {},
   resolvedAt: complaint.resolvedAt,
   timeline: complaint.timeline || [],
   createdAt: complaint.createdAt,
@@ -3259,7 +3274,7 @@ export const getAdminComplaints = asyncHandler(async (req, res) => {
     ];
   }
 
-  const [complaints, total, statsRows] = await Promise.all([
+  const [complaints, total, statsRows, outcomeRows] = await Promise.all([
     Complaint.find(filter)
       .populate("complainant", "name email phone role status")
       .populate("againstUser", "name email phone role status")
@@ -3270,6 +3285,17 @@ export const getAdminComplaints = asyncHandler(async (req, res) => {
       .lean(),
     Complaint.countDocuments(filter),
     Complaint.aggregate([{ $group: { _id: "$status", count: { $sum: 1 } } }]),
+    Complaint.aggregate([
+      { $match: { "decision.decidedAt": { $exists: true } } },
+      { $group: {
+        _id: null,
+        averageResolutionMs: { $avg: { $subtract: ["$decision.decidedAt", "$createdAt"] } },
+        warnings: { $sum: { $cond: [{ $eq: ["$decision.enforcement", "warning"] }, 1, 0] } },
+        jobsHidden: { $sum: { $cond: [{ $eq: ["$decision.enforcement", "hide_job"] }, 1, 0] } },
+        accountsRestricted: { $sum: { $cond: [{ $in: ["$decision.enforcement", ["suspend_posting", "temporary_block", "permanent_block"]] }, 1, 0] } },
+        overturnedAppeals: { $sum: { $cond: [{ $eq: ["$appeal.outcome", "overturned"] }, 1, 0] } },
+      } },
+    ]),
   ]);
 
   const stats = statsRows.reduce(
@@ -3278,8 +3304,16 @@ export const getAdminComplaints = asyncHandler(async (req, res) => {
       acc[row._id || "unknown"] = row.count;
       return acc;
     },
-    { total: 0, open: 0, in_review: 0, resolved: 0, dismissed: 0 }
+    { total: 0, open: 0, in_review: 0, appeal_pending: 0, resolved: 0, dismissed: 0 }
   );
+  const outcomes = outcomeRows[0] || {};
+  stats.averageResolutionHours = outcomes.averageResolutionMs
+    ? Math.round((outcomes.averageResolutionMs / 3_600_000) * 10) / 10
+    : 0;
+  stats.warnings = outcomes.warnings || 0;
+  stats.jobsHidden = outcomes.jobsHidden || 0;
+  stats.accountsRestricted = outcomes.accountsRestricted || 0;
+  stats.overturnedAppeals = outcomes.overturnedAppeals || 0;
 
   res.status(200).json({
     success: true,
@@ -3311,10 +3345,25 @@ export const getAdminComplaintById = asyncHandler(async (req, res) => {
   });
 });
 
+export const getAdminComplaintAttachment = asyncHandler(async (req, res) => {
+  const complaint = await Complaint.findById(req.params.complaintId).lean();
+  const attachment = complaint?.evidence?.attachments?.find(
+    (item) => String(item._id) === String(req.params.attachmentId)
+  );
+  if (!attachment) throw new ApiError(404, "Evidence attachment not found.");
+  const url = await getR2SignedUrl(attachment.key, 5 * 60, { access: "private" });
+  res.status(200).json({ success: true, data: { url, expiresInSeconds: 300 } });
+});
+
 export const updateAdminComplaint = asyncHandler(async (req, res) => {
-  const allowedStatuses = new Set(["open", "in_review", "resolved", "dismissed"]);
+  const allowedStatuses = new Set(["open", "in_review", "appeal_pending", "resolved", "dismissed"]);
   const status = String(req.body?.status || "").trim();
   const note = String(req.body?.note || "").trim().slice(0, 1000);
+  const publicReason = String(req.body?.publicReason || "").trim().slice(0, 500);
+  const outcome = String(req.body?.outcome || "").trim();
+  const enforcement = String(req.body?.enforcement || "none").trim();
+  const confirmed = req.body?.confirmed === true;
+  const appealOutcome = String(req.body?.appealOutcome || "").trim();
 
   if (!allowedStatuses.has(status)) {
     throw new ApiError(400, "Select a valid complaint status.");
@@ -3322,14 +3371,127 @@ export const updateAdminComplaint = asyncHandler(async (req, res) => {
   if (["resolved", "dismissed"].includes(status) && !note) {
     throw new ApiError(400, "Resolution note is required.");
   }
+  if (["resolved", "dismissed"].includes(status) && !publicReason) {
+    throw new ApiError(400, "Add a short user-visible reason for the decision.");
+  }
 
   const complaint = await Complaint.findById(req.params.complaintId);
   if (!complaint) throw new ApiError(404, "Complaint not found.");
 
+  if (["resolved", "dismissed"].includes(complaint.status) && complaint.decision?.decidedAt) {
+    throw new ApiError(409, "This safety decision is final. The affected user may submit an appeal.");
+  }
+
+  if (complaint.status === "appeal_pending" && String(complaint.decision?.decidedBy || "") === String(req.user._id)) {
+    throw new ApiError(409, "A different admin must review this appeal.");
+  }
+  const isAppealReview = complaint.status === "appeal_pending";
+  if (enforcement && !ENFORCEMENT_ACTIONS.includes(enforcement)) {
+    throw new ApiError(400, "Select a valid enforcement action.");
+  }
+  if (enforcement !== "none" && enforcement !== "escalate" && !confirmed) {
+    throw new ApiError(400, "Confirm the enforcement action after reviewing the evidence.");
+  }
+  if (!["resolved", "dismissed"].includes(status) && !["none", "escalate"].includes(enforcement)) {
+    throw new ApiError(400, "Account or listing enforcement requires a completed investigation decision.");
+  }
+  if (status === "dismissed" && (outcome !== "no_violation" || enforcement !== "none")) {
+    throw new ApiError(400, "A dismissed case must record no violation and no enforcement.");
+  }
+  if (["resolved", "dismissed"].includes(status) && !["no_violation", "violation_confirmed", "needs_more_review"].includes(outcome)) {
+    throw new ApiError(400, "Record the investigation outcome.");
+  }
+  if (appealOutcome && (complaint.status !== "appeal_pending" || !complaint.appeal?.submittedAt)) {
+    throw new ApiError(400, "This case does not have a pending appeal.");
+  }
+  if (complaint.status === "appeal_pending" && ["resolved", "dismissed"].includes(status) && !["upheld", "overturned"].includes(appealOutcome)) {
+    throw new ApiError(400, "Record whether the appeal is upheld or overturned.");
+  }
+
+  const targetUser = complaint.againstUser
+    ? await User.findById(complaint.againstUser).select("+tokenVersion")
+    : null;
+  const now = new Date();
+  if (appealOutcome === "overturned") {
+    const originalEnforcement = complaint.decision?.enforcement;
+    const actionBelongsToCase =
+      targetUser?.trustSafety?.lastActionAt &&
+      complaint.decision?.decidedAt &&
+      new Date(targetUser.trustSafety.lastActionAt).getTime() === new Date(complaint.decision.decidedAt).getTime();
+    if (targetUser && actionBelongsToCase) {
+      if (["temporary_block", "permanent_block"].includes(originalEnforcement) && targetUser.status === "blocked") {
+        targetUser.status = "active";
+        targetUser.trustSafety.blockType = undefined;
+        targetUser.trustSafety.blockedUntil = undefined;
+        targetUser.tokenVersion = Number(targetUser.tokenVersion || 0) + 1;
+      }
+      if (originalEnforcement === "suspend_posting") targetUser.trustSafety.postingRestrictedUntil = undefined;
+      if (originalEnforcement === "warning") targetUser.trustSafety.warningCount = Math.max(Number(targetUser.trustSafety.warningCount || 0) - 1, 0);
+      targetUser.trustSafety.reason = "Decision overturned on appeal.";
+      targetUser.trustSafety.lastActionAt = now;
+      targetUser.trustSafety.lastActionBy = req.user._id;
+      await targetUser.save();
+    }
+    if (originalEnforcement === "hide_job") {
+      const jobId = complaint.evidence?.job || (complaint.entityType === "job" ? complaint.entityId : null);
+      if (jobId) {
+        await Job.updateOne(
+          { _id: jobId, moderationStatus: "flagged" },
+          { $set: { status: "draft", moderationStatus: "pending", moderationNote: "Previous safety decision overturned; fresh review required." } }
+        );
+        await bumpCacheVersion("jobs");
+      }
+    }
+  } else if (!isAppealReview && targetUser && enforcement !== "none" && enforcement !== "hide_job" && enforcement !== "escalate") {
+    targetUser.trustSafety ||= {};
+    targetUser.trustSafety.reason = note;
+    targetUser.trustSafety.lastActionAt = now;
+    targetUser.trustSafety.lastActionBy = req.user._id;
+    if (enforcement === "warning") targetUser.trustSafety.warningCount = Number(targetUser.trustSafety.warningCount || 0) + 1;
+    if (enforcement === "suspend_posting") targetUser.trustSafety.postingRestrictedUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    if (enforcement === "temporary_block") {
+      targetUser.status = "blocked";
+      targetUser.trustSafety.blockType = "temporary";
+      targetUser.trustSafety.blockedUntil = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      targetUser.tokenVersion = Number(targetUser.tokenVersion || 0) + 1;
+    }
+    if (enforcement === "permanent_block") {
+      targetUser.status = "blocked";
+      targetUser.trustSafety.blockType = "permanent";
+      targetUser.trustSafety.blockedUntil = undefined;
+      targetUser.tokenVersion = Number(targetUser.tokenVersion || 0) + 1;
+    }
+    await targetUser.save();
+  }
+
+  if (!isAppealReview && enforcement === "hide_job") {
+    const jobId = complaint.evidence?.job || (complaint.entityType === "job" ? complaint.entityId : null);
+    if (!jobId) throw new ApiError(400, "This case is not linked to a job that can be hidden.");
+    await Job.updateOne(
+      { _id: jobId },
+      { $set: { status: "paused", moderationStatus: "flagged", moderationNote: note } }
+    );
+    await bumpCacheVersion("jobs");
+  }
+
   complaint.status = status;
   complaint.assignedTo = req.user._id;
   complaint.resolutionNote = ["resolved", "dismissed"].includes(status) ? note : complaint.resolutionNote;
+  complaint.publicReason = ["resolved", "dismissed"].includes(status) ? publicReason : complaint.publicReason;
   complaint.resolvedAt = status === "resolved" ? new Date() : complaint.resolvedAt;
+  if (["resolved", "dismissed"].includes(status) && !isAppealReview) {
+    complaint.decision = {
+      outcome,
+      enforcement,
+      decidedBy: req.user._id,
+      decidedAt: now,
+    };
+  }
+  if (complaint.appeal?.submittedAt && ["upheld", "overturned"].includes(appealOutcome)) {
+    complaint.appeal.reviewedBy = req.user._id;
+    complaint.appeal.reviewedAt = now;
+    complaint.appeal.outcome = appealOutcome;
+  }
   complaint.timeline.push({
     action: "status_changed",
     label: `Status changed to ${formatStatus(status)}`,
@@ -3338,11 +3500,28 @@ export const updateAdminComplaint = asyncHandler(async (req, res) => {
   });
   await complaint.save();
 
+  if (targetUser && ["resolved", "dismissed"].includes(status)) {
+    await createNotification({
+      recipient: targetUser._id,
+      type: "system",
+      title: "Safety review updated",
+      message: isAppealReview
+        ? `Your safety appeal was ${appealOutcome}. Open your safety cases for the updated reason.`
+        : enforcement === "none"
+          ? "The safety review is complete. No account restriction was applied."
+          : `The safety review is complete. Action: ${enforcement.replaceAll("_", " ")}. Open your safety cases for details or appeal.`,
+      entityType: "complaint",
+      entityId: complaint._id,
+      actionUrl: "/en/safety-cases",
+    });
+  }
+
   await writeAdminAuditLog(req, {
     action: "complaint_status_updated",
     entityType: "complaint",
     entityId: complaint._id,
     message: `Complaint status changed to ${status}.`,
+    metadata: { outcome, enforcement, appealOutcome, publicReason },
   });
 
   res.status(200).json({

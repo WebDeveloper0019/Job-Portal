@@ -32,6 +32,9 @@ import { getUserSafeErrorMessage } from "@/lib/apiErrors";
 import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
 import SpeakTextButton from "@/components/localization/SpeakTextButton";
+import ReportOpportunityButton from "@/components/safety/ReportOpportunityButton";
+import SafetyGuidanceCard from "@/components/safety/SafetyGuidanceCard";
+import EmployerTrustSignals from "@/components/safety/EmployerTrustSignals";
 
 const fallbackJob = {
   title: "Sous Chef",
@@ -450,7 +453,13 @@ export default function JobDetailsPage({ initialJob = null }) {
               <p className="mt-4 text-center text-xs text-gray-400">
                 {message || t("applySafely")}
               </p>
+              <div className="mt-4">
+                <ReportOpportunityButton opportunityId={jobData.id} opportunityTitle={job.title} />
+              </div>
             </section>
+
+            <SafetyGuidanceCard />
+            <EmployerTrustSignals companyVerified={Boolean(job.companyVerified)} />
 
           <section className="rounded-2xl border border-orange-100 bg-white p-4 shadow-sm sm:rounded-[28px] sm:p-6">
   <h3 className="heading-font text-lg font-bold text-[#1F2937]">

@@ -89,6 +89,7 @@ import {
   normalizeJoiningDate,
   normalizePlacementNote,
 } from "../utils/placementOutcomes.js";
+import { assessJobRisk } from "../utils/trustSafety.js";
 
 const allowedProfileFields = [
   "companyName",
@@ -2167,6 +2168,15 @@ export const getMyRecruiterJobs = asyncHandler(async (req, res) => {
 });
 
 export const createRecruiterJob = asyncHandler(async (req, res) => {
+  if (
+    req.user.trustSafety?.postingRestrictedUntil &&
+    new Date(req.user.trustSafety.postingRestrictedUntil) > new Date()
+  ) {
+    throw new ApiError(403, "Job posting is temporarily restricted. Review your safety notice or contact support.", {
+      code: "POSTING_RESTRICTED",
+      restrictedUntil: req.user.trustSafety.postingRestrictedUntil,
+    });
+  }
   const recruiter = await getOrCreateRecruiter(req.user);
   const company = await syncCompanyFromRecruiter(recruiter, req.user);
   const entitlementRecruiter = await getEntitlementRecruiter(recruiter);
@@ -2215,6 +2225,22 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
   }
 
   if (shouldPublish) validatePublishableJob(jobData);
+  const recentWindow = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const [duplicateRecently, recentPostingCount] = shouldPublish
+    ? await Promise.all([
+        Job.exists({
+          companyId: company._id,
+          title: jobData.title,
+          createdAt: { $gte: recentWindow },
+          status: { $in: ["draft", "active", "paused"] },
+          moderationStatus: { $in: ["pending", "approved", "flagged"] },
+        }),
+        Job.countDocuments({ companyId: company._id, createdAt: { $gte: recentWindow } }),
+      ])
+    : [false, 0];
+  const riskAssessment = shouldPublish
+    ? assessJobRisk(jobData, { duplicateRecently: Boolean(duplicateRecently), recentPostingCount })
+    : undefined;
 
   assertUniqueScreeningQuestions(jobData.screeningQuestions, jobData.jobType);
 
@@ -2235,6 +2261,7 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
       company: buildCanonicalCompanySnapshot(company, recruiter),
       status: "draft",
       moderationStatus: shouldPublish ? "pending" : "not_submitted",
+      riskAssessment,
       postingCreditChargedAt: shouldPublish ? new Date() : undefined,
       postingDurationDays: shouldPublish ? entitlements.jobDurationDays : undefined,
       isFeatured: false,
@@ -2309,7 +2336,9 @@ export const createRecruiterJob = asyncHandler(async (req, res) => {
   res.status(201).json({
     success: true,
     message: shouldPublish
-      ? "Job submitted for review successfully."
+      ? riskAssessment?.requiresReview
+        ? "Job submitted for an additional safety review. You will be notified after review."
+        : "Job submitted for review successfully."
       : "Job draft saved successfully.",
     data: {
       job,
@@ -2474,9 +2503,20 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
     );
   }
   const shouldPublish = req.body?.publish === true && job.status !== "active";
+  if (
+    shouldPublish &&
+    req.user.trustSafety?.postingRestrictedUntil &&
+    new Date(req.user.trustSafety.postingRestrictedUntil) > new Date()
+  ) {
+    throw new ApiError(403, "Job posting is temporarily restricted. Review your safety notice or contact support.", {
+      code: "POSTING_RESTRICTED",
+      restrictedUntil: req.user.trustSafety.postingRestrictedUntil,
+    });
+  }
   const shouldChargeCredit = shouldPublish && !job.postingCreditChargedAt;
   let creditUpdate = null;
   let entitlements = null;
+  let publishRiskAssessment;
 
   const titleFieldsSupplied = ["title", "canonicalRoleId", "titleMode", "customTitle"]
     .some((field) => req.body?.[field] !== undefined);
@@ -2507,6 +2547,24 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
           ? updateData.internshipDetails ?? job.internshipDetails
           : undefined,
     });
+    const recentWindow = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [duplicateRecently, recentPostingCount] = await Promise.all([
+      Job.exists({
+        _id: { $ne: job._id },
+        companyId: job.companyId,
+        title: updateData.title || job.title,
+        createdAt: { $gte: recentWindow },
+        status: { $in: ["draft", "active", "paused"] },
+        moderationStatus: { $in: ["pending", "approved", "flagged"] },
+      }),
+      Job.countDocuments({ companyId: job.companyId, _id: { $ne: job._id }, createdAt: { $gte: recentWindow } }),
+    ]);
+    publishRiskAssessment = assessJobRisk({
+      ...job.toObject(),
+      ...updateData,
+      location: updateData.location ?? job.location,
+      salary: updateData.salary ?? job.salary,
+    }, { duplicateRecently: Boolean(duplicateRecently), recentPostingCount });
   }
 
   if (shouldPublish) {
@@ -2565,6 +2623,7 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
       updateData.expiresAt ||
       job.expiresAt ||
       new Date(Date.now() + entitlements.jobDurationDays * 24 * 60 * 60 * 1000);
+    job.riskAssessment = publishRiskAssessment;
   }
 
   try {
@@ -2588,7 +2647,9 @@ export const updateRecruiterJob = asyncHandler(async (req, res) => {
   res.status(200).json({
     success: true,
     message: shouldPublish
-      ? "Job is processing for publish."
+      ? job.riskAssessment?.requiresReview
+        ? "Job is in an additional safety review."
+        : "Job is processing for publish."
       : "Job post updated successfully.",
     data: { job, plan: creditUpdate?.plan },
   });

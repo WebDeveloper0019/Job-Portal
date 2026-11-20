@@ -261,6 +261,12 @@ export default function AdminJobDetailPage() {
       {message ? <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-bold text-emerald-700">{message}</div> : null}
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
 
+      <section className={`rounded-2xl border p-5 shadow-sm ${job.riskAssessment?.requiresReview ? "border-red-200 bg-red-50" : "border-emerald-200 bg-emerald-50"}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-black uppercase tracking-wider text-gray-500">Rule-based safety screening</p><h2 className="mt-1 text-lg font-black text-gray-900">{job.riskAssessment?.requiresReview ? "Human review required" : "No elevated automated risk"}</h2></div><span className="rounded-full bg-white px-3 py-1 text-xs font-black uppercase text-gray-700">{job.riskAssessment?.level || "low"} · score {job.riskAssessment?.score || 0}</span></div>
+        <p className="mt-3 text-sm leading-6 text-gray-700">These checks only prioritize review. They never reject a listing or punish a recruiter automatically.</p>
+        {job.riskAssessment?.findings?.length ? <div className="mt-4 space-y-2">{job.riskAssessment.findings.map((finding) => <div key={finding.code} className="rounded-xl border border-white bg-white/80 p-3 text-sm font-bold text-gray-800">{finding.label}<span className="ml-2 text-xs uppercase text-red-600">{finding.severity}</span></div>)}</div> : null}
+      </section>
+
       <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5 shadow-sm">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div><div className="flex items-center gap-2 text-sky-800"><FaLinkedinIn size={20} /><h2 className="font-black">LinkedIn promotion</h2></div><p className="mt-2 text-sm text-sky-900/70">KitchenJobs prepares the post and tracked application link. An admin reviews and publishes it manually from the official KitchenJobs LinkedIn Page.</p></div>

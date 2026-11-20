@@ -45,6 +45,19 @@ export const protect = async (req, res, next) => {
       });
     }
 
+    if (
+      user.status === "blocked" &&
+      user.trustSafety?.blockType === "temporary" &&
+      user.trustSafety?.blockedUntil &&
+      new Date(user.trustSafety.blockedUntil) <= new Date()
+    ) {
+      user.status = "active";
+      user.trustSafety.blockType = undefined;
+      user.trustSafety.blockedUntil = undefined;
+      user.trustSafety.reason = undefined;
+      await user.save();
+    }
+
     if (user.status === "blocked") {
       clearAccessCookie(res);
       return res.status(403).json({

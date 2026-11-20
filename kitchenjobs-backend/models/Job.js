@@ -248,6 +248,18 @@ const jobSchema = new mongoose.Schema(
       index: true,
     },
     moderationNote: { type: String, trim: true, maxlength: 1000 },
+    riskAssessment: {
+      score: { type: Number, min: 0, max: 20, default: 0 },
+      level: { type: String, enum: ["low", "medium", "high", "critical"], default: "low", index: true },
+      requiresReview: { type: Boolean, default: false, index: true },
+      findings: [{
+        code: { type: String, trim: true, maxlength: 80 },
+        severity: { type: String, enum: ["low", "medium", "high", "critical"] },
+        label: { type: String, trim: true, maxlength: 240 },
+      }],
+      assessedAt: Date,
+      version: { type: Number, min: 1, default: 1 },
+    },
     isFilled: { type: Boolean, default: false, index: true },
     closureOutcome: {
       reason: {
@@ -350,6 +362,7 @@ jobSchema.index({
   publishedAt: -1,
 });
 jobSchema.index({ "closureOutcome.closedAt": -1, "closureOutcome.reason": 1 });
+jobSchema.index({ "riskAssessment.requiresReview": 1, "riskAssessment.level": 1, createdAt: -1 });
 
 jobSchema.pre("validate", async function () {
   if (!this.publicId) {

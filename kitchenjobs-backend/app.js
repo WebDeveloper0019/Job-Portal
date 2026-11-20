@@ -25,6 +25,7 @@ import siteSettingsRoutes from "./routes/siteSettingsRoutes.js";
 import helpArticleRoutes from "./routes/helpArticleRoutes.js";
 import supportTicketRoutes from "./routes/supportTicketRoutes.js";
 import supportAdminRoutes from "./routes/supportAdminRoutes.js";
+import trustSafetyRoutes from "./routes/trustSafetyRoutes.js";
 import {
   getRecruiterBillingCatalog,
   handleRecruiterCcavenueReturn,
@@ -261,6 +262,7 @@ app.use("/api/v1/promotions", promotionRoutes);
 app.use("/api/v1/site-settings", siteSettingsRoutes);
 app.use("/api/v1/help-articles", helpArticleRoutes);
 app.use("/api/v1/support", supportTicketRoutes);
+app.use("/api/v1/trust-safety", trustSafetyRoutes);
 app.use("/api/v1/recruiter", recruiterRoutes);
 app.use("/api/v1/notifications", notificationRoutes);
 app.use("/api/v1/inquiries", inquiryRoutes);

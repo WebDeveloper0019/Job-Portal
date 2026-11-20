@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ExternalLink, Loader2, ShieldAlert, XCircle } from "lucide-react";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
 
@@ -19,6 +19,11 @@ export default function AdminComplaintDetailPage() {
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [outcome, setOutcome] = useState("needs_more_review");
+  const [enforcement, setEnforcement] = useState("none");
+  const [confirmed, setConfirmed] = useState(false);
+  const [appealOutcome, setAppealOutcome] = useState("");
+  const [publicReason, setPublicReason] = useState("");
 
   const loadComplaint = useCallback(async () => {
     if (!complaintId) return;
@@ -48,11 +53,13 @@ export default function AdminComplaintDetailPage() {
     try {
       const response = await apiFetch(`/admin/complaints/${complaintId}`, {
         method: "PATCH",
-        body: JSON.stringify({ status, note: note || `Marked ${status} by admin.` }),
+        body: JSON.stringify({ status, note: note || `Marked ${status} by admin.`, publicReason, outcome, enforcement, confirmed, appealOutcome }),
       });
       const result = await readApiJson(response, "Unable to update complaint.");
       setMessage(result.message || "Complaint updated.");
       setNote("");
+      setConfirmed(false);
+      setPublicReason("");
       await loadComplaint();
     } catch (requestError) {
       setError(requestError.message || "Unable to update complaint.");
@@ -97,18 +104,31 @@ export default function AdminComplaintDetailPage() {
             <p>Against: <span className="font-black">{complaint.againstLabel || complaint.againstUser?.email || "-"}</span></p>
             <p>Created: <span className="font-black">{formatDate(complaint.createdAt)}</span></p>
             <p className="leading-6">{complaint.message}</p>
+            {complaint.evidence?.snapshot ? <div className="rounded-xl bg-slate-50 p-4"><p className="font-black">Evidence snapshot</p><p className="mt-2">Job: {complaint.evidence.snapshot.title || "-"}</p><p>Company: {complaint.evidence.snapshot.company || "-"}</p><p>Listing status: {complaint.evidence.snapshot.listingStatus || "-"}</p></div> : null}
+            {complaint.evidence?.automatedFindings?.length ? <div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><p className="font-black text-amber-900">Automated checks (review only)</p>{complaint.evidence.automatedFindings.map((finding) => <p key={finding.code} className="mt-2 text-amber-900">• {finding.label}</p>)}</div> : null}
+            {complaint.evidence?.attachments?.length ? <div><p className="font-black">Private evidence</p>{complaint.evidence.attachments.map((attachment) => <button key={attachment._id} type="button" onClick={async () => { const response = await apiFetch(`/admin/complaints/${complaintId}/attachments/${attachment._id}`); const result = await readApiJson(response, "Unable to open evidence."); window.open(result.data.url, "_blank", "noopener,noreferrer"); }} className="mt-2 flex items-center gap-2 text-orange-700 underline"><ExternalLink size={14} />{attachment.name}</button>)}</div> : null}
+            {complaint.appeal?.submittedAt ? <div className="rounded-xl border border-violet-100 bg-violet-50 p-4"><p className="font-black text-violet-900">Appeal awaiting independent review</p><p className="mt-2 leading-6 text-violet-800">{complaint.appeal.message}</p></div> : null}
           </div>
         </div>
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 className="text-lg font-black text-gray-900">Admin action</h2>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-bold text-gray-700">Investigation outcome<select value={outcome} onChange={(event) => setOutcome(event.target.value)} className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-3"><option value="needs_more_review">Needs more review</option><option value="no_violation">No violation</option><option value="violation_confirmed">Violation confirmed</option></select></label>
+            <label className="text-sm font-bold text-gray-700">Enforcement<select value={enforcement} onChange={(event) => setEnforcement(event.target.value)} className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-3"><option value="none">No restriction</option><option value="warning">Warning</option><option value="hide_job">Hide job</option><option value="suspend_posting">Suspend posting for 30 days</option><option value="temporary_block">Block account for 7 days</option><option value="permanent_block">Permanent block</option><option value="escalate">Escalate</option></select></label>
+          </div>
           <textarea value={note} onChange={(event) => setNote(event.target.value)} rows={5} placeholder="Add note or resolution..." className="mt-5 w-full rounded-xl border border-gray-200 px-4 py-3 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />
+          <label className="mt-4 block text-sm font-bold text-gray-700">User-visible reason<input value={publicReason} onChange={(event) => setPublicReason(event.target.value)} maxLength={500} placeholder="Explain the decision without exposing internal evidence or another user." className="mt-2 h-12 w-full rounded-xl border border-gray-200 px-4 text-sm outline-none focus:border-orange-400" /></label>
+          {complaint.status === "appeal_pending" ? <label className="mt-4 block text-sm font-bold text-violet-800">Appeal decision<select value={appealOutcome} onChange={(event) => setAppealOutcome(event.target.value)} className="mt-2 w-full rounded-xl border border-violet-200 px-3 py-3"><option value="">Choose decision</option><option value="upheld">Uphold original decision</option><option value="overturned">Overturn original decision</option></select></label> : null}
+          {!["none", "escalate"].includes(enforcement) ? <label className="mt-4 flex items-start gap-3 rounded-xl border border-red-100 bg-red-50 p-3 text-sm font-bold text-red-800"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-1" />I reviewed the evidence and confirm this enforcement action.</label> : null}
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
             <button onClick={() => updateStatus("in_review")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-amber-100 px-5 text-sm font-black text-amber-700 hover:bg-amber-50 disabled:opacity-60">In review</button>
-            <button onClick={() => updateStatus("resolved")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60"><CheckCircle2 size={16} /> Resolve</button>
+            <button onClick={() => updateStatus("resolved")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-sm font-black text-white hover:bg-emerald-700 disabled:opacity-60"><CheckCircle2 size={16} /> Record decision</button>
             <button onClick={() => updateStatus("dismissed")} disabled={Boolean(saving)} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-red-100 px-5 text-sm font-black text-red-600 hover:bg-red-50 disabled:opacity-60"><XCircle size={16} /> Dismiss</button>
           </div>
         </div>
       </div>
+
+      <div className="rounded-2xl border border-sky-100 bg-sky-50 p-5 text-sm text-sky-900"><div className="flex items-center gap-2 font-black"><ShieldAlert size={18} />Decision safeguards</div><p className="mt-2 leading-6">One report never applies an automatic penalty. Use the least restrictive proportionate action, record the evidence, and allow an appeal. Permanent blocks are for confirmed fraud, impersonation or serious abuse.</p></div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <h2 className="text-lg font-black text-gray-900">Timeline</h2>

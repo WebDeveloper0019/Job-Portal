@@ -151,6 +151,16 @@ const userSchema = new mongoose.Schema(
       default: "active",
     },
 
+    trustSafety: {
+      warningCount: { type: Number, min: 0, default: 0 },
+      postingRestrictedUntil: Date,
+      blockedUntil: Date,
+      blockType: { type: String, enum: ["temporary", "permanent"] },
+      reason: { type: String, trim: true, maxlength: 500 },
+      lastActionAt: Date,
+      lastActionBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    },
+
     deletionRequestedAt: {
       type: Date,
       default: undefined,

@@ -48,10 +48,13 @@ export default function AdminComplaintsPage() {
         <p className="mt-2 max-w-2xl text-sm text-gray-500">Review user reports, fake job complaints and trust/safety cases.</p>
       </div>
 
-      <div className="grid gap-5 sm:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-6">
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><AlertTriangle className="text-orange-600" /><p className="mt-4 text-sm text-gray-500">Total</p><p className="text-2xl font-black">{stats?.total || 0}</p></div>
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><Clock3 className="text-orange-600" /><p className="mt-4 text-sm text-gray-500">Open</p><p className="text-2xl font-black">{stats?.open || 0}</p></div>
         <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><CheckCircle2 className="text-orange-600" /><p className="mt-4 text-sm text-gray-500">Resolved</p><p className="text-2xl font-black">{stats?.resolved || 0}</p></div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><Clock3 className="text-violet-600" /><p className="mt-4 text-sm text-gray-500">Appeals</p><p className="text-2xl font-black">{stats?.appeal_pending || 0}</p></div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><AlertTriangle className="text-red-600" /><p className="mt-4 text-sm text-gray-500">Restricted</p><p className="text-2xl font-black">{stats?.accountsRestricted || 0}</p></div>
+        <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"><Clock3 className="text-sky-600" /><p className="mt-4 text-sm text-gray-500">Avg. review</p><p className="text-2xl font-black">{stats?.averageResolutionHours || 0}h</p></div>
       </div>
 
       {error ? <div className="rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">{error}</div> : null}
@@ -66,6 +69,7 @@ export default function AdminComplaintsPage() {
             <option value="all">All status</option>
             <option value="open">Open</option>
             <option value="in_review">In review</option>
+            <option value="appeal_pending">Appeal pending</option>
             <option value="resolved">Resolved</option>
             <option value="dismissed">Dismissed</option>
           </select>
