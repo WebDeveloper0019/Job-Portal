@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, FileUp, Loader2, Send, ShieldCheck } from "lucide-react";
+import { BadgeCheck, FileUp, Loader2, Send, ShieldCheck, Trash2 } from "lucide-react";
 import ConnectedLocationFields from "@/components/location/ConnectedLocationFields";
 import { apiFetch } from "@/lib/apiClient";
 import { readApiJson } from "@/lib/apiErrors";
@@ -41,6 +41,7 @@ const documentSlots = [
     hint: "Optional supporting document.",
   },
 ];
+const MAX_OTHER_DOCUMENTS = 5;
 
 const emptyForm = {
   verificationMethod: "manual",
@@ -105,6 +106,7 @@ export default function RecruiterOnboardingVerificationForm() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [verifyingGstin, setVerifyingGstin] = useState(false);
+  const [deletingDocumentId, setDeletingDocumentId] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
@@ -117,6 +119,17 @@ export default function RecruiterOnboardingVerificationForm() {
         return map;
       }, {}),
     [documents]
+  );
+  const otherDocuments = useMemo(
+    () =>
+      documents.filter(
+        (document) => (document.documentType || "other") === "other"
+      ),
+    [documents]
+  );
+  const selectedOtherDocuments = useMemo(
+    () => (Array.isArray(files.other) ? files.other : []),
+    [files.other]
   );
   const locationValue = useMemo(
     () => ({
@@ -261,20 +274,79 @@ export default function RecruiterOnboardingVerificationForm() {
     if (!uploadedByType.address_proof && !files.address_proof) {
       errors.addressProof = "Upload address proof.";
     }
+    if (otherDocuments.length + selectedOtherDocuments.length > MAX_OTHER_DOCUMENTS) {
+      errors.otherDocuments = `You can upload a maximum of ${MAX_OTHER_DOCUMENTS} other documents.`;
+    }
+    if (otherDocuments.length > MAX_OTHER_DOCUMENTS) {
+      const excess = otherDocuments.length - MAX_OTHER_DOCUMENTS;
+      errors.otherDocuments = `Delete ${excess} other document${excess === 1 ? "" : "s"} to continue.`;
+    }
     return errors;
   };
 
   const uploadSelectedDocuments = async () => {
-    const entries = Object.entries(files).filter(([, file]) => Boolean(file));
-    for (const [documentType, file] of entries) {
-      const formData = new FormData();
-      formData.set("documentType", documentType);
-      formData.set("document", file);
-      const response = await apiFetch("/recruiter/verification/documents", {
-        method: "POST",
-        body: formData,
-      });
-      await readApiJson(response, `Unable to upload ${file.name}.`);
+    const entries = Object.entries(files).flatMap(([documentType, value]) => {
+      const selectedFiles = Array.isArray(value) ? value : value ? [value] : [];
+      return selectedFiles.map((file) => ({ documentType, file }));
+    });
+    for (const { documentType, file } of entries) {
+      try {
+        const formData = new FormData();
+        formData.set("documentType", documentType);
+        formData.set("document", file);
+        const response = await apiFetch("/recruiter/verification/documents", {
+          method: "POST",
+          body: formData,
+        });
+        const result = await readApiJson(response, `Unable to upload ${file.name}.`);
+        const uploadedDocument = result.data?.document;
+        if (uploadedDocument) {
+          setDocuments((current) => [...current, uploadedDocument]);
+        }
+        setFiles((current) => {
+          if (documentType !== "other") {
+            return { ...current, [documentType]: null };
+          }
+          return {
+            ...current,
+            other: (Array.isArray(current.other) ? current.other : []).filter(
+              (selectedFile) => selectedFile !== file
+            ),
+          };
+        });
+      } catch (requestError) {
+        if (requestError.fieldErrors?.otherDocuments) {
+          setFieldErrors((current) => ({
+            ...current,
+            otherDocuments: requestError.fieldErrors.otherDocuments,
+          }));
+        }
+        throw requestError;
+      }
+    }
+  };
+
+  const deleteOtherDocument = async (document) => {
+    const documentId = document?._id;
+    if (!documentId || deletingDocumentId) return;
+    if (!window.confirm(`Delete ${document.originalName || "this document"}?`)) return;
+
+    setDeletingDocumentId(documentId);
+    setError("");
+    try {
+      const response = await apiFetch(
+        `/recruiter/verification/documents/${documentId}`,
+        { method: "DELETE" }
+      );
+      await readApiJson(response, "Unable to delete the document.");
+      setDocuments((current) =>
+        current.filter((item) => String(item._id) !== String(documentId))
+      );
+      setFieldErrors((current) => ({ ...current, otherDocuments: undefined }));
+    } catch (requestError) {
+      setError(requestError.message || "Unable to delete the document.");
+    } finally {
+      setDeletingDocumentId("");
     }
   };
 
@@ -494,48 +566,122 @@ export default function RecruiterOnboardingVerificationForm() {
 
           <div className="grid gap-4">
             {documentSlots.map((slot) => {
+              const isOther = slot.key === "other";
               const uploaded = uploadedByType[slot.key];
-              const selected = files[slot.key];
+              const selected = isOther ? selectedOtherDocuments : files[slot.key];
+              const selectedFiles = isOther
+                ? selectedOtherDocuments
+                : selected
+                  ? [selected]
+                  : [];
+              const remainingOtherSlots = Math.max(
+                0,
+                MAX_OTHER_DOCUMENTS - otherDocuments.length
+              );
+              const otherLimitReached =
+                isOther && selectedOtherDocuments.length >= remainingOtherSlots;
               return (
-                <div key={slot.key} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div
+                  key={slot.key}
+                  data-validation-field={isOther ? true : undefined}
+                  data-validation-error={isOther && fieldErrors.otherDocuments ? "true" : undefined}
+                  className={`rounded-xl border bg-slate-50 p-4 ${
+                    isOther && fieldErrors.otherDocuments
+                      ? "border-red-300 ring-2 ring-red-100"
+                      : "border-slate-200"
+                  }`}
+                >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="text-sm font-black text-slate-900">
                         {slot.label}
                         {slot.required ? <span className="text-orange-600"> *</span> : null}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-slate-500">
-                        {slot.hint} Max file size: 10MB.
+                        {slot.hint} Max file size: 10MB.{isOther ? ` Maximum ${MAX_OTHER_DOCUMENTS} files.` : ""}
                       </p>
-                      {uploaded ? (
+                      {isOther ? (
+                        <p className={`mt-1 text-xs font-bold ${otherDocuments.length >= MAX_OTHER_DOCUMENTS ? "text-amber-700" : "text-emerald-700"}`}>
+                          {otherDocuments.length} of {MAX_OTHER_DOCUMENTS} uploaded
+                        </p>
+                      ) : uploaded ? (
                         <p className="mt-1 text-xs font-bold text-emerald-700">
                           Uploaded: {uploaded.originalName || "Document"}
                         </p>
                       ) : null}
-                      {selected ? (
-                        <p className="mt-1 text-xs font-bold text-slate-700">
-                          Selected: {selected.name}
+                      {selectedFiles.map((file) => (
+                        <p key={`${file.name}-${file.lastModified}`} className="mt-1 truncate text-xs font-bold text-slate-700">
+                          Selected: {file.name}
                         </p>
-                      ) : null}
+                      ))}
                     </div>
-                    <label className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-orange-200 bg-white px-4 text-sm font-black text-orange-600 transition hover:bg-orange-50">
+                    <label className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-black transition ${
+                      otherLimitReached
+                        ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400"
+                        : "cursor-pointer border-orange-200 bg-white text-orange-600 hover:bg-orange-50"
+                    }`}>
                       <FileUp size={17} />
-                      Choose file
+                      {isOther ? "Choose files" : "Choose file"}
                       <input
                         type="file"
                         className="sr-only"
                         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                        multiple={isOther}
+                        disabled={otherLimitReached}
                         onChange={(event) => {
-                          const file = event.target.files?.[0] || null;
-                          setFiles((current) => ({ ...current, [slot.key]: file }));
+                          if (isOther) {
+                            const chosenFiles = Array.from(event.target.files || []);
+                            const acceptedFiles = chosenFiles.slice(0, remainingOtherSlots);
+                            setFiles((current) => ({ ...current, other: acceptedFiles }));
+                            setFieldErrors((current) => ({
+                              ...current,
+                              otherDocuments:
+                                chosenFiles.length > remainingOtherSlots
+                                  ? `Only ${remainingOtherSlots} more other document${remainingOtherSlots === 1 ? "" : "s"} can be uploaded.`
+                                  : undefined,
+                            }));
+                          } else {
+                            const file = event.target.files?.[0] || null;
+                            setFiles((current) => ({ ...current, [slot.key]: file }));
+                          }
                           setFieldErrors((current) => ({
                             ...current,
                             addressProof: undefined,
                           }));
+                          event.target.value = "";
                         }}
                       />
                     </label>
                   </div>
+                  {isOther && otherDocuments.length ? (
+                    <div className="mt-3 max-h-56 space-y-2 overflow-y-auto border-t border-slate-200 pt-3">
+                      {otherDocuments.map((document) => (
+                        <div key={document._id || document.key} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-2">
+                          <span className="min-w-0 truncate text-xs font-bold text-slate-700">
+                            {document.originalName || "Other document"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => deleteOtherDocument(document)}
+                            disabled={deletingDocumentId === document._id || submitting}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-black text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                          >
+                            {deletingDocumentId === document._id ? (
+                              <Loader2 size={14} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={14} />
+                            )}
+                            Delete
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {isOther && fieldErrors.otherDocuments ? (
+                    <p role="alert" className="mt-2 text-xs font-bold text-red-600">
+                      {fieldErrors.otherDocuments}
+                    </p>
+                  ) : null}
                 </div>
               );
             })}

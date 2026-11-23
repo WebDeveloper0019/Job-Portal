@@ -165,6 +165,12 @@ const verificationDocumentTypes = new Set([
   "address_proof",
   "other",
 ]);
+const MAX_OTHER_VERIFICATION_DOCUMENTS = 5;
+
+const countOtherVerificationDocuments = (documents = []) =>
+  documents.filter(
+    (document) => (document?.documentType || "other") === "other"
+  ).length;
 
 const safeDownloadName = (value = "file") =>
   String(value || "file")
@@ -1382,6 +1388,23 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
     assertRecruiterCanEditVerification(recruiter);
     const documentType = normalizeVerificationDocumentType(req.body?.documentType);
 
+    if (
+      documentType === "other" &&
+      countOtherVerificationDocuments(recruiter.verification?.documents) >=
+        MAX_OTHER_VERIFICATION_DOCUMENTS
+    ) {
+      throw new ApiError(
+        400,
+        `You can upload a maximum of ${MAX_OTHER_VERIFICATION_DOCUMENTS} other documents. Delete an existing other document before uploading another.`,
+        {
+          code: "OTHER_DOCUMENT_LIMIT_REACHED",
+          fieldErrors: {
+            otherDocuments: `Maximum ${MAX_OTHER_VERIFICATION_DOCUMENTS} other documents allowed.`,
+          },
+        }
+      );
+    }
+
     const key = buildR2Key({
       folder: "recruiters/verification",
       ownerId: recruiter._id,
@@ -1412,6 +1435,7 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
     });
 
     const document = {
+      _id: new mongoose.Types.ObjectId(),
       url: "",
       key: uploadedFile.key,
       documentType,
@@ -1421,8 +1445,48 @@ export const uploadRecruiterVerificationDocument = asyncHandler(
       uploadedAt: new Date(),
     };
 
-    recruiter.verification.documents.push(document);
-    await recruiter.save();
+    const updateFilter = { _id: recruiter._id };
+    if (documentType === "other") {
+      updateFilter.$expr = {
+        $lt: [
+          {
+            $size: {
+              $filter: {
+                input: { $ifNull: ["$verification.documents", []] },
+                as: "document",
+                cond: {
+                  $eq: [
+                    { $ifNull: ["$$document.documentType", "other"] },
+                    "other",
+                  ],
+                },
+              },
+            },
+          },
+          MAX_OTHER_VERIFICATION_DOCUMENTS,
+        ],
+      };
+    }
+
+    const updatedRecruiter = await Recruiter.findOneAndUpdate(
+      updateFilter,
+      { $push: { "verification.documents": document } },
+      { returnDocument: "after", runValidators: true }
+    );
+
+    if (!updatedRecruiter) {
+      await deleteFromR2(uploadedFile.key).catch(() => {});
+      throw new ApiError(
+        409,
+        `You can upload a maximum of ${MAX_OTHER_VERIFICATION_DOCUMENTS} other documents. Delete an existing other document before uploading another.`,
+        {
+          code: "OTHER_DOCUMENT_LIMIT_REACHED",
+          fieldErrors: {
+            otherDocuments: `Maximum ${MAX_OTHER_VERIFICATION_DOCUMENTS} other documents allowed.`,
+          },
+        }
+      );
+    }
 
     res.status(200).json({
       success: true,
@@ -1464,6 +1528,27 @@ export const deleteRecruiterVerificationDocument = asyncHandler(
 export const submitRecruiterVerification = asyncHandler(async (req, res) => {
   const recruiter = await getOrCreateRecruiter(req.user);
   assertRecruiterCanEditVerification(recruiter);
+  const otherDocumentCount = countOtherVerificationDocuments(
+    recruiter.verification?.documents
+  );
+  if (otherDocumentCount > MAX_OTHER_VERIFICATION_DOCUMENTS) {
+    throw new ApiError(
+      400,
+      `Keep no more than ${MAX_OTHER_VERIFICATION_DOCUMENTS} other documents before submitting verification.`,
+      {
+        code: "OTHER_DOCUMENT_LIMIT_EXCEEDED",
+        fieldErrors: {
+          otherDocuments: `Delete ${
+            otherDocumentCount - MAX_OTHER_VERIFICATION_DOCUMENTS
+          } other document${
+            otherDocumentCount - MAX_OTHER_VERIFICATION_DOCUMENTS === 1
+              ? ""
+              : "s"
+          } to continue.`,
+        },
+      }
+    );
+  }
   const {
     verificationMethod,
     companyName,
