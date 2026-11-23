@@ -5,15 +5,21 @@ import CompanyLogo from "@/components/company/CompanyLogo";
 import { ArrowRight, BriefcaseBusiness, Clock3, MapPin } from "lucide-react";
 import { useLanguage } from "@/i18n/useLanguage";
 import { translateOpportunityText } from "@/lib/opportunityTranslation";
+import { getLocaleConfig } from "@/i18n/localeRegistry";
 
 export default function OpportunityNotFound({
   type,
+  archived = null,
   similar = [],
 }) {
   const { t, language, localeHref } = useLanguage();
   const isInternship = type === "internship";
   const listingHref = isInternship ? "/internships" : "/jobs";
   const noun = isInternship ? t("internship") : t("job");
+  const closedDateValue = archived?.closedAt || archived?.internshipDeadline || archived?.expiresAt;
+  const closedDate = closedDateValue && Number.isFinite(Date.parse(closedDateValue))
+    ? new Intl.DateTimeFormat(getLocaleConfig(language).tag, { day: "numeric", month: "long", year: "numeric" }).format(new Date(closedDateValue))
+    : "";
 
   return (
     <main className="min-h-screen bg-[#F6FBFF]">
@@ -22,11 +28,9 @@ export default function OpportunityNotFound({
           <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-orange-50 text-[#F97316]">
             <BriefcaseBusiness size={26} />
           </span>
-          <h1 className="heading-font mt-5 text-3xl font-bold text-[#1F2937]">
-            {t("opportunityExpired", { opportunity: noun })}
-          </h1>
+          {archived ? <><span className="mt-5 inline-flex rounded-full bg-red-50 px-3 py-1 text-xs font-black uppercase tracking-wide text-red-700">{t("applicationsClosed")}</span><h1 className="heading-font mt-4 text-3xl font-bold text-[#1F2937]">{translateOpportunityText(archived.title, language)}</h1><p className="mt-2 text-sm font-semibold text-gray-700">{archived.company}{archived.location ? ` · ${translateOpportunityText(archived.location, language)}` : ""}</p></> : <h1 className="heading-font mt-5 text-3xl font-bold text-[#1F2937]">{t("opportunityExpired", { opportunity: noun })}</h1>}
           <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-gray-500">
-            {t("opportunityExpiredText")}
+            {archived ? t("archivedOpportunityText", { date: closedDate || t("recently") }) : t("opportunityExpiredText")}
           </p>
           <Link
             href={localeHref(listingHref)}
@@ -35,6 +39,7 @@ export default function OpportunityNotFound({
             {t(isInternship ? "browseAllInternships" : "browseAllJobs")}
             <ArrowRight size={17} />
           </Link>
+          {archived ? <p className="mt-4 text-xs font-semibold text-gray-500">{t("archivedOpportunitySafety")}</p> : null}
         </div>
 
         {similar.length > 0 && (

@@ -22,7 +22,10 @@ export const getPublicOpportunity = cache(async (slug, requestedLocale = default
     headers: { Accept: "application/json" },
   });
 
-  if (response.status === 404) return null;
+  if (response.status === 404) {
+    const payload = await response.json().catch(() => ({}));
+    return payload.data?.archived || null;
+  }
   if (!response.ok) {
     throw new Error(`Public opportunity request failed with status ${response.status}.`);
   }
@@ -72,12 +75,17 @@ export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultL
     alternates.languages = { en: alternates.languages.en, "x-default": alternates.languages["x-default"] };
   }
   const canonical = alternates.canonical;
-  const unavailable = !job || isWrongSection(job, section) || (effectiveExpiry(job)?.getTime() || Infinity) <= Date.now();
+  const unavailable = !job || isWrongSection(job, section) || job.isArchived === true || (effectiveExpiry(job)?.getTime() || Infinity) <= Date.now();
   if (unavailable) {
+    const archivedTitle = job?.isArchived && job?.title
+      ? `${job.title} at ${job.company} — applications closed`
+      : "Opportunity unavailable";
     return {
-      title: "Opportunity unavailable",
-      description: "This opportunity is no longer available on KitchenJobs.in.",
-      robots: { index: false, follow: false },
+      title: archivedTitle,
+      description: job?.isArchived
+        ? `Applications are closed for ${job.title} at ${job.company}. Explore similar active opportunities on KitchenJobs.in.`
+        : "This opportunity is no longer available on KitchenJobs.in.",
+      robots: { index: false, follow: true },
       alternates,
     };
   }
@@ -119,7 +127,7 @@ export const buildOpportunityMetadata = ({ job, slug, section, locale = defaultL
 };
 
 export const buildJobPostingJsonLd = ({ job, slug, section, locale = defaultLocale }) => {
-  if (!job) return null;
+  if (!job || job.isArchived === true) return null;
   const isInternship = job.jobType === "internship";
   if ((section === "internships") !== isInternship || (effectiveExpiry(job)?.getTime() || Infinity) <= Date.now()) return null;
   const canonical = opportunityAlternates(section, slug, locale, job.availableLocales).canonical;

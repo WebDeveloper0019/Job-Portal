@@ -224,6 +224,7 @@ export default function InternshipDetailsPage({ initialInternship = null }) {
     return (
       <OpportunityNotFound
         type="internship"
+        archived={notFoundData.archived || null}
         similar={notFoundData.similar || []}
       />
     );

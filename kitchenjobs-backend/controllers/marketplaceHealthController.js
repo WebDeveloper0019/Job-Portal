@@ -1,6 +1,9 @@
 import Application from "../models/Application.js";
 import Job from "../models/Job.js";
 import User from "../models/user.model.js";
+import GoogleIndexingSubmission from "../models/GoogleIndexingSubmission.js";
+import CandidateSavedSearch from "../models/CandidateSavedSearch.js";
+import JobAlert from "../models/JobAlert.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { buildResponsivenessSummary } from "../utils/applicationResponsiveness.js";
 
@@ -9,13 +12,13 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
   const last30Days = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
   const next7Days = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-  const [applications, activeJobs, expiringJobs, staleActiveJobs, closureRows, waitingAfterClosure, applicantsInformed, placementRows, placementDisputes] = await Promise.all([
+  const [applications, activeJobs, expiringJobs, staleActiveJobs, closureRows, waitingAfterClosure, applicantsInformed, placementRows, placementDisputes, archivedJobs, indexingRows, indexingFailures, alertRows, savedSearchRows] = await Promise.all([
     Application.aggregate([
       { $match: { appliedAt: { $gte: last30Days }, recruiter: { $ne: null }, privacyAnonymizedAt: { $exists: false } } },
       { $lookup: { from: User.collection.name, localField: "recruiter", foreignField: "_id", as: "marketRecruiter" } },
       { $unwind: "$marketRecruiter" },
       { $match: { "marketRecruiter.role": "recruiter", "marketRecruiter.status": { $nin: ["deleted", "pending_deletion", "blocked"] } } },
-      { $project: { status: 1, appliedAt: 1, createdAt: 1, timeline: 1, recruiterActivity: 1, responseTracking: 1 } },
+      { $project: { status: 1, appliedAt: 1, createdAt: 1, timeline: 1, recruiterActivity: 1, responseTracking: 1, interview: 1, placementOutcome: 1 } },
       { $sort: { appliedAt: -1 } },
       { $limit: 10_000 },
     ]),
@@ -80,11 +83,48 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
       .sort({ "placementOutcome.disputedAt": -1 })
       .limit(50)
       .lean(),
+    Job.countDocuments({ status: { $in: ["closed", "expired"] }, moderationStatus: { $in: ["approved", null] } }),
+    GoogleIndexingSubmission.aggregate([
+      { $match: { createdAt: { $gte: last30Days } } },
+      { $group: { _id: "$status", total: { $sum: 1 } } },
+    ]),
+    GoogleIndexingSubmission.find({ status: "failed", createdAt: { $gte: last30Days } })
+      .select("publicId url notificationType errorCode errorMessage createdAt")
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .lean(),
+    JobAlert.aggregate([
+      { $match: { createdAt: { $gte: last30Days } } },
+      {
+        $group: {
+          _id: null,
+          generated: { $sum: 1 },
+          delivered: { $sum: { $cond: [{ $or: [{ $in: ["$email.status", ["sent", "delivered"]] }, { $in: ["$whatsapp.status", ["sent", "delivered"]] }] }, 1, 0] } },
+          viewed: { $sum: { $cond: ["$engagement.viewed", 1, 0] } },
+          saved: { $sum: { $cond: ["$engagement.saved", 1, 0] } },
+          applied: { $sum: { $cond: ["$engagement.applied", 1, 0] } },
+        },
+      },
+    ]),
+    CandidateSavedSearch.aggregate([
+      { $group: { _id: null, total: { $sum: 1 }, candidates: { $addToSet: "$candidateUser" } } },
+      { $project: { _id: 0, total: 1, candidateCount: { $size: "$candidates" } } },
+    ]),
   ]);
 
   const response = buildResponsivenessSummary(applications, now);
   const closure = closureRows[0] || {};
   const placement = placementRows[0] || {};
+  const indexing = Object.fromEntries(indexingRows.map((row) => [row._id, Number(row.total || 0)]));
+  const reviewedApplications = applications.filter((application) => application.status !== "applied").length;
+  const shortlistedApplications = applications.filter((application) => ["shortlisted", "interview_scheduled", "interviewed", "offered", "hired", "joined"].includes(application.status)).length;
+  const interviewedApplications = applications.filter((application) => Boolean(application.interview?.scheduledAt)).length;
+  const offeredApplications = applications.filter((application) => Boolean(application.placementOutcome?.offer?.sentAt)).length;
+  const joinedApplications = applications.filter((application) => application.placementOutcome?.status === "verified").length;
+  const conversionRate = (value) => applications.length ? Math.round((value / applications.length) * 1000) / 10 : 0;
+  const alerts = alertRows[0] || {};
+  const savedSearches = savedSearchRows[0] || {};
+  const alertRate = (value) => alerts.generated ? Math.round((Number(value || 0) / alerts.generated) * 1000) / 10 : 0;
   const [interviewRows, interviewDisputes] = await Promise.all([
     Application.aggregate([
       { $match: { "interview.scheduledAt": { $gte: last30Days } } },
@@ -120,8 +160,51 @@ export const getMarketplaceHealth = asyncHandler(async (_req, res) => {
       },
       jobs: {
         active: activeJobs,
+        archived: archivedJobs,
         expiringWithin7Days: expiringJobs,
         staleActive: staleActiveJobs,
+      },
+      growthFunnel: {
+        applications: applications.length,
+        reviewed: reviewedApplications,
+        shortlisted: shortlistedApplications,
+        interviewsScheduled: interviewedApplications,
+        offersSent: offeredApplications,
+        verifiedJoins: joinedApplications,
+        reviewRate: conversionRate(reviewedApplications),
+        shortlistRate: conversionRate(shortlistedApplications),
+        interviewRate: conversionRate(interviewedApplications),
+        offerRate: conversionRate(offeredApplications),
+        joiningRate: conversionRate(joinedApplications),
+      },
+      searchDiscovery: {
+        periodDays: 30,
+        submitted: indexing.submitted || 0,
+        failed: indexing.failed || 0,
+        skipped: indexing.skipped || 0,
+        configured: (indexing.submitted || 0) + (indexing.failed || 0) > 0,
+        archivedPagePolicy: "noindex_follow_without_jobposting",
+        failedDeliveries: indexingFailures.map((entry) => ({
+          id: entry._id,
+          publicId: entry.publicId,
+          url: entry.url,
+          notificationType: entry.notificationType,
+          errorCode: entry.errorCode,
+          errorMessage: entry.errorMessage,
+          createdAt: entry.createdAt,
+        })),
+      },
+      retention: {
+        savedSearches: Number(savedSearches.total || 0),
+        candidatesWithSavedSearches: Number(savedSearches.candidateCount || 0),
+        alertsGenerated: Number(alerts.generated || 0),
+        alertsDelivered: Number(alerts.delivered || 0),
+        alertsViewed: Number(alerts.viewed || 0),
+        jobsSavedFromAlerts: Number(alerts.saved || 0),
+        applicationsFromAlerts: Number(alerts.applied || 0),
+        deliveryRate: alertRate(alerts.delivered),
+        viewRate: alertRate(alerts.viewed),
+        applicationRate: alertRate(alerts.applied),
       },
       outcomes: {
         closedJobs: Number(closure.closed || 0),

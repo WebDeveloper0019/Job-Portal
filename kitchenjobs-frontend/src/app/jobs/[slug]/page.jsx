@@ -252,6 +252,7 @@ export default function JobDetailsPage({ initialJob = null }) {
     return (
       <OpportunityNotFound
         type="job"
+        archived={notFoundData.archived || null}
         similar={notFoundData.similar || []}
       />
     );

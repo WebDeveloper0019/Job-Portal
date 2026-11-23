@@ -283,6 +283,16 @@ const formatJobDetails = (job) => ({
   internshipDetails: job.internshipDetails || null,
 });
 
+const formatArchivedOpportunity = (job, similar = []) => ({
+  ...formatJobCard(job),
+  isArchived: true,
+  archiveStatus: job.status,
+  closedAt: job.closureOutcome?.closedAt || null,
+  expiresAt: job.expiresAt || null,
+  internshipDeadline: job.internshipDetails?.applicationDeadline || null,
+  similar,
+});
+
 const allowedJobTypes = new Set([
   "full_time",
   "part_time",
@@ -868,7 +878,6 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
   if (!job) {
     const expectedType = getPublicIdType(publicId);
     const unavailableJob = await Job.findOne({ publicId })
-      .select("_id canonicalRoleKey category")
       .lean();
     const similarFilter = {
       status: "active",
@@ -903,6 +912,11 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
       .limit(6)
       .lean();
 
+    const mayShowArchive = unavailableJob
+      && ["closed", "expired"].includes(unavailableJob.status)
+      && ["approved", null, undefined].includes(unavailableJob.moderationStatus);
+    const formattedSimilar = similarJobs.map(formatJobCard);
+
     return res.status(404).json({
       success: false,
       code: "OPPORTUNITY_EXPIRED_OR_NOT_FOUND",
@@ -912,7 +926,10 @@ export const getJobBySlug = asyncHandler(async (req, res) => {
           : "Job expired or not found.",
       data: {
         type: expectedType,
-        similar: similarJobs.map(formatJobCard),
+        similar: formattedSimilar,
+        archived: mayShowArchive
+          ? formatArchivedOpportunity(unavailableJob, formattedSimilar)
+          : null,
       },
     });
   }
