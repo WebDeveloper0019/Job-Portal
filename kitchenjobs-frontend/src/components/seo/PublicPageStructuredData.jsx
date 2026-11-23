@@ -9,7 +9,7 @@ export default async function PublicPageStructuredData({ page, locale }) {
   const siteSettings = await getPublicSiteSettings();
   const url = publicAlternates(`/${page}`, locale).canonical;
   const socialUrls = configuredSocialUrls(siteSettings);
-  const organization = { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", url: siteUrl, logo: `${siteUrl}/images/logo/logo-icon.svg`, ...(socialUrls.length ? { sameAs: socialUrls } : {}) };
+  const organization = { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", url: siteUrl, logo: { "@type": "ImageObject", url: `${siteUrl}/images/logo/logo-icon-512.png`, width: 512, height: 512 }, ...(socialUrls.length ? { sameAs: socialUrls } : {}) };
   const graph = [organization, {
     "@type": "WebPage", "@id": `${url}#webpage`, url,
     name: t("title"), description: t("description"), inLanguage: getLocaleConfig(locale).tag,

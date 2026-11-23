@@ -84,7 +84,12 @@ const page = async ({ params } = {}) => {
         "@id": `${siteBase}/#organization`,
         name: "KitchenJobs.in",
         url: siteBase,
-        logo: `${siteBase}/images/logo/logo-icon.svg`,
+        logo: {
+          "@type": "ImageObject",
+          url: `${siteBase}/images/logo/logo-icon-512.png`,
+          width: 512,
+          height: 512,
+        },
         email: "support@kitchenjobs.in",
         ...(socialUrls.length ? { sameAs: socialUrls } : {}),
       },

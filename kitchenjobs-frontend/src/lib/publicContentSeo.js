@@ -189,7 +189,7 @@ export function blogPostStructuredData({ data, slug, locale }) {
     author: { "@type": "Organization", name: post.editorial?.authorName || post.author || "KitchenJobs Editorial Team", url: siteUrl },
     reviewedBy: post.editorial?.reviewerName ? { "@type": "Person", name: post.editorial.reviewerName } : undefined,
     citation: post.editorial?.sources?.map((source) => source.url).filter(Boolean) || undefined,
-    publisher: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", logo: { "@type": "ImageObject", url: `${siteUrl}/images/logo/logo-icon.svg` } },
+    publisher: { "@type": "Organization", "@id": `${siteUrl}/#organization`, name: "KitchenJobs.in", logo: { "@type": "ImageObject", url: `${siteUrl}/images/logo/logo-icon-512.png`, width: 512, height: 512 } },
     inLanguage: getLocaleConfig(post.contentLanguage).tag,
     mainEntityOfPage: { "@id": `${url}#webpage` },
   };

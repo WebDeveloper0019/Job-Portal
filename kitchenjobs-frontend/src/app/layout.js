@@ -29,9 +29,12 @@ export const metadata = {
     "google-adsense-account": "ca-pub-9012720481321002",
   },
   icons: {
-    icon: [{ url: "/images/logo/logo-icon.svg?v=2", type: "image/svg+xml" }],
-    shortcut: "/images/logo/logo-icon.svg?v=2",
-    apple: "/images/logo/logo-icon.svg?v=2",
+    icon: [
+      { url: "/images/logo/favicon-32.png?v=3", sizes: "32x32", type: "image/png" },
+      { url: "/images/logo/favicon-48.png?v=3", sizes: "48x48", type: "image/png" },
+    ],
+    shortcut: [{ url: "/images/logo/favicon-32.png?v=3", type: "image/png" }],
+    apple: [{ url: "/images/logo/apple-touch-icon.png?v=3", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
     title: "KitchenJobs.in - Kitchen Jobs & Hiring",
