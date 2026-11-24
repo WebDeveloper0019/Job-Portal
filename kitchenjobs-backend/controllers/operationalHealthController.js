@@ -4,6 +4,8 @@ import { isValkeyReady } from "../config/valkey.js";
 import { isMongoTransactionReady } from "../config/mongoTransactionCapability.js";
 import { checkClamAvHealth } from "../utils/clamAvScanner.js";
 import { getWorkerHealthSnapshot } from "../utils/workerHealth.js";
+import { isMsg91OtpConfigured } from "../utils/msg91.js";
+import { getCcavenueApiUrl, getCcavenueConfig } from "../utils/ccavenue.js";
 import OperationalIncident from "../models/OperationalIncident.js";
 
 const configured = (...names) => names.every((name) => {
@@ -69,6 +71,23 @@ export const getOperationalHealth = asyncHandler(async (_req, res) => {
     })),
   ].sort((left, right) => left.name.localeCompare(right.name));
 
+  // Use the same configuration rules as the live integrations. Keeping a
+  // second list of environment-variable names here caused false alarms when
+  // OTP templates were split by purpose and CCAvenue added safe defaults.
+  const msg91OtpReady = ["registration", "login", "reset_password"]
+    .every((purpose) => isMsg91OtpConfigured(purpose));
+  let ccavenueReady = false;
+  let ccavenueStatus = "not_configured";
+  try {
+    const ccavenueConfig = getCcavenueConfig();
+    getCcavenueApiUrl(ccavenueConfig);
+    ccavenueReady = true;
+    ccavenueStatus = `configured_${ccavenueConfig.mode}`;
+  } catch {
+    // Operational health reports readiness without exposing credential or
+    // validation details to the admin response.
+  }
+
   const integrations = [
     integration("MongoDB", mongoose.connection.readyState === 1, mongoose.connection.readyState === 1 ? "ready" : "unavailable"),
     integration("MongoDB transactions", isMongoTransactionReady(), isMongoTransactionReady() ? "ready" : "unavailable"),
@@ -77,8 +96,8 @@ export const getOperationalHealth = asyncHandler(async (_req, res) => {
     integration("R2 public storage", configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_BUCKET", "R2_PUBLIC_URL"), configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_BUCKET", "R2_PUBLIC_URL") ? "configured" : "not_configured"),
     integration("R2 private storage", configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PRIVATE_BUCKET"), configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PRIVATE_BUCKET") ? "configured" : "not_configured"),
     integration("Resend email", configured("RESEND_API_KEY", "EMAIL_FROM"), configured("RESEND_API_KEY", "EMAIL_FROM") ? "configured" : "not_configured"),
-    integration("MSG91 OTP", configured("MSG91_AUTH_KEY", "MSG91_OTP_TEMPLATE_ID"), configured("MSG91_AUTH_KEY", "MSG91_OTP_TEMPLATE_ID") ? "configured" : "not_configured"),
-    integration("CCAvenue", configured("CCAVENUE_MERCHANT_ID", "CCAVENUE_ACCESS_CODE", "CCAVENUE_WORKING_KEY", "CCAVENUE_PAYMENT_URL", "CCAVENUE_API_URL"), configured("CCAVENUE_MERCHANT_ID", "CCAVENUE_ACCESS_CODE", "CCAVENUE_WORKING_KEY", "CCAVENUE_PAYMENT_URL", "CCAVENUE_API_URL") ? `configured_${String(process.env.CCAVENUE_MODE || "unknown").toLowerCase()}` : "not_configured"),
+    integration("MSG91 OTP", msg91OtpReady, msg91OtpReady ? "configured" : "not_configured"),
+    integration("CCAvenue", ccavenueReady, ccavenueStatus),
     integration("GST verification", configured("GSTVERIFY_API_KEY", "GSTVERIFY_API_URL"), configured("GSTVERIFY_API_KEY", "GSTVERIFY_API_URL") ? "configured" : "not_configured", false),
   ];
 

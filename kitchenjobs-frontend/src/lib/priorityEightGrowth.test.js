@@ -16,7 +16,7 @@ test("archived opportunities remain useful but cannot enter Google Jobs", async 
   assert.match(seo, /robots: \{ index: false, follow: true \}/);
   assert.match(seo, /if \(!job \|\| job\.isArchived === true\) return null/);
   assert.match(archive, /applicationsClosed/);
-  assert.match(archive, /archivedOpportunitySafety/);
+  assert.doesNotMatch(archive, /archivedOpportunitySafety|Google Jobs/);
   for (const page of [jobPage, internshipPage]) {
     assert.match(page, /initial.*\.isArchived/s);
     assert.match(page, /OpportunityNotFound/);
