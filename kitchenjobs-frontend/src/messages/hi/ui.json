@@ -1699,7 +1699,7 @@
     "assistantThinking": "आपका सवाल समझ रहा हूँ…",
     "assistantChatFailure": "अभी मैं इसका सुरक्षित उत्तर नहीं दे सका। दोबारा कोशिश करें या सहायता टीम से संपर्क करें।",
     "assistantVerifiedSources": "सत्यापित KitchenJobs स्रोत",
-    "guidedAssistantDisclaimer": "निर्देशित उत्तर हर समस्या को कवर नहीं कर सकते। पासवर्ड, OTP, PIN या बैंक जानकारी कभी साझा न करें।",
+    "guidedAssistantDisclaimer": "AI से मिले उत्तर में गलती हो सकती है। पासवर्ड, OTP, PIN या बैंक जानकारी कभी साझा न करें।",
     "assistantStarterFindJob": "मेरे लिए जॉब खोजने में मदद करें",
     "assistantStarterApply": "जॉब के लिए आवेदन कैसे करूँ?",
     "assistantStarterSafety": "नकली जॉब कैसे पहचानूँ?",

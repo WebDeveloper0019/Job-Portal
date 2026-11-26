@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import HelpArticle from "../models/HelpArticle.js";
 import SupportTicket from "../models/SupportTicket.js";
 import Notification from "../models/Notification.js";
-import { detectAssistantIntent, guidedAssistantReply, socialAssistantReply } from "../controllers/helpArticleController.js";
+import { assistantAction, detectAssistantIntent, extractAssistantJobSearch, guidedAssistantReply, socialAssistantReply } from "../controllers/helpArticleController.js";
 
 test("support chatbot treats greetings as conversation instead of unrelated article searches", () => {
   const greeting = socialAssistantReply({ message: "hello buddy", language: "en", role: "candidate" });
@@ -27,9 +27,30 @@ test("guided support recognizes core intents without recommending unrelated arti
     role: "candidate",
     articles: [{ slug: "recognize-job-payment-scams", category: "safety" }],
   });
-  assert.equal(fallback.action, "jobs");
+  assert.equal(fallback.action, null);
   assert.deepEqual(fallback.citedSlugs, []);
   assert.match(fallback.answer, /role and city/i);
+});
+
+test("job-search support preserves role and location instead of repeating a generic menu", () => {
+  const first = extractAssistantJobSearch({ message: "Chef jobs in Delhi" });
+  assert.deepEqual(first, { keyword: "Chef", location: "Delhi", nearby: false });
+  const direct = guidedAssistantReply({ intent: "job_search", language: "en", role: "candidate", jobSearch: first });
+  assert.match(direct.answer, /Chef jobs in Delhi/);
+  assert.equal(direct.action, "jobs");
+  assert.deepEqual(direct.suggestedReplies, []);
+  assert.equal(assistantAction(direct.action, "candidate", first).href, "/jobs?keyword=Chef&location=Delhi");
+
+  const nearby = extractAssistantJobSearch({ message: "Kitchen helper jobs near me" });
+  const clarification = guidedAssistantReply({ intent: "job_search", language: "en", role: "candidate", jobSearch: nearby });
+  assert.match(clarification.answer, /cannot detect your city automatically/i);
+  assert.equal(clarification.action, null);
+
+  const continued = extractAssistantJobSearch({
+    message: "Delhi",
+    history: [{ role: "user", text: "Kitchen helper jobs near me" }],
+  });
+  assert.deepEqual(continued, { keyword: "Kitchen helper", location: "Delhi", nearby: false });
 });
 
 test("support tickets belong to an authenticated candidate or recruiter and keep internal notes private", async () => {
@@ -53,14 +74,24 @@ test("public help APIs expose only published articles and admin support uses mod
   assert.match(adminRoutes, /requireAdminEditor/);
 });
 
-test("support chatbot uses local guided replies and exposes only approved actions", async () => {
-  const [controller, routes] = await Promise.all([
+test("support chatbot uses Cloudflare AI with a local guided fallback and approved actions", async () => {
+  const [controller, provider, routes] = await Promise.all([
     readFile(new URL("../controllers/helpArticleController.js", import.meta.url), "utf8"),
+    readFile(new URL("../utils/supportAiProvider.js", import.meta.url), "utf8"),
     readFile(new URL("../routes/helpArticleRoutes.js", import.meta.url), "utf8"),
   ]);
   assert.match(routes, /router\.post\("\/assistant", answerSupportAssistant\)/);
   assert.doesNotMatch(controller, /generateCandidateAiJson/);
   assert.doesNotMatch(controller, /candidateAiProvider/);
+  assert.doesNotMatch(provider, /gemini/i);
+  assert.match(controller, /generateCloudflareSupportReply/);
+  assert.match(controller, /\|\| guidedResult/);
+  assert.match(provider, /api\.cloudflare\.com/);
+  assert.match(provider, /VERIFIED_REFERENCES/);
+  assert.match(provider, /actual goal/);
+  assert.match(provider, /numbered steps/);
+  assert.match(provider, /clarification question/);
+  assert.match(provider, /Hinglish/);
   assert.match(controller, /guidedAssistantReply/);
   assert.match(controller, /const assistantAction/);
   assert.match(controller, /allowedSlugs/);

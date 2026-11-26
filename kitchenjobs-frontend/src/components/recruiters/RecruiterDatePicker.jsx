@@ -34,8 +34,8 @@ export default function RecruiterDatePicker({
       minDate,
       maxDate,
       monthSelectorType: "dropdown",
-      nextArrow: "&#8250;",
-      prevArrow: "&#8249;",
+      nextArrow: "›",
+      prevArrow: "‹",
       onChange: (selectedDates, _dateString, instance) => {
         const selectedDate = selectedDates[0];
         onChangeRef.current?.(

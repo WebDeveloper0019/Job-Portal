@@ -4,6 +4,20 @@ import test from "node:test";
 
 const layout = readFileSync(new URL("../app/layout.js", import.meta.url), "utf8");
 const policy = readFileSync(new URL("./contentSecurityPolicy.mjs", import.meta.url), "utf8");
+const adsTxt = readFileSync(new URL("../../public/ads.txt", import.meta.url), "utf8");
+
+test("AdSense publisher identity is emitted once and matches ads.txt", () => {
+  assert.equal((layout.match(/google-adsense-account/g) || []).length, 1);
+  assert.equal((layout.match(/ca-pub-9012720481321002/g) || []).length, 1);
+  assert.match(
+    layout,
+    /<meta\s+name="google-adsense-account"\s+content="ca-pub-9012720481321002"\s*\/>/,
+  );
+  assert.equal(
+    adsTxt.trim(),
+    "google.com, pub-9012720481321002, DIRECT, f08c47fec0942fa0",
+  );
+});
 
 test("Google Tag Manager and GA4 are installed once with the noscript fallback", () => {
   assert.equal((layout.match(/GTM-NF2HMJ5V/g) || []).length, 1);

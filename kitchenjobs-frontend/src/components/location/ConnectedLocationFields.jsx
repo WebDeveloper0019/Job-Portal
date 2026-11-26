@@ -78,7 +78,7 @@ function SuggestionBox({ items, typedValue, onPick, getLabel, getMeta, emptyText
           onClick={() => onPick({ name: typedValue.trim(), custom: true })}
           className="block w-full rounded-lg px-3 py-2 text-left text-sm font-bold text-orange-600 hover:bg-orange-50"
         >
-          Use &quot;{typedValue.trim()}&quot;
+          Use “{typedValue.trim()}”
         </button>
       ) : null}
     </div>

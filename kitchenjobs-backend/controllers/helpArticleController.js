@@ -4,6 +4,7 @@ import crypto from "node:crypto";
 import ApiError from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { getVerifiedRequestIp } from "../middlewares/verifiedProxyIp.js";
+import { generateCloudflareSupportReply } from "../utils/supportAiProvider.js";
 
 const safeRegex = (value) => String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const publicFields = "title slug summary content category audience keywords faqs coverImage seo relatedArticles publishedAt lastReviewedAt updatedAt";
@@ -92,7 +93,7 @@ export const submitHelpArticleFeedback = asyncHandler(async (req, res) => {
   res.json({ success: true, message: result.upsertedCount ? "Thank you for your feedback." : "Your feedback was already recorded." });
 });
 
-const assistantAction = (action, role) => {
+export const assistantAction = (action, role, jobSearch = null) => {
   const paths = {
     jobs: "/jobs",
     applications: role === "recruiter" ? "/recruiter/dashboard" : "/candidate/applications",
@@ -107,6 +108,10 @@ const assistantAction = (action, role) => {
     jobs: "Search jobs", applications: "Open applications", profile: "Open profile", resume: "Open resume",
     billing: "Open plans and billing", post_job: "Create a job post", verification: "Open verification", support: "Contact support",
   };
+  if (action === "jobs" && jobSearch?.keyword && jobSearch?.location) {
+    const params = new URLSearchParams({ keyword: jobSearch.keyword, location: jobSearch.location });
+    return { type: action, href: `/jobs?${params.toString()}`, label: labels[action] };
+  }
   return paths[action] ? { type: action, href: paths[action], label: labels[action] } : null;
 };
 
@@ -143,6 +148,49 @@ const normalizeAssistantText = (value) => String(value || "")
   .replace(/\s+/g, " ")
   .trim();
 
+const cleanJobSearchPart = (value) => String(value || "")
+  .replace(/\b(?:please|kindly|help me|can you|could you|show me|find me|i want|i need|looking for|search for|find|search)\b/gi, " ")
+  .replace(/\b(?:a|an|the|some|any)\b/gi, " ")
+  .replace(/\b(?:jobs?|vacanc(?:y|ies)|work|openings?|internships?)\b/gi, " ")
+  .replace(/\b(?:in|at|around|near me|nearby)\b/gi, " ")
+  .replace(/[?,.!]+/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .slice(0, 80);
+
+export const extractAssistantJobSearch = ({ message, history = [] }) => {
+  const source = String(message || "").replace(/\s+/g, " ").trim().slice(0, 180);
+  const nearby = /\b(?:near me|nearby)\b/i.test(source) || /मेरे पास|आस\s*पास/u.test(source);
+  const locationMatch = source.match(/\b(?:in|at|around)\s+([\p{L}\p{M}][\p{L}\p{M}\s-]{1,60})$/iu);
+  const hindiLocationMatch = source.match(/([\p{L}\p{M}][\p{L}\p{M}\s-]{1,60})\s+में\s+(?:नौकरी|जॉब|काम)/u);
+  const location = cleanJobSearchPart(locationMatch?.[1] || hindiLocationMatch?.[1] || "");
+  const roleSource = source
+    .replace(/\b(?:in|at|around)\s+[\p{L}\p{M}][\p{L}\p{M}\s-]{1,60}$/iu, " ")
+    .replace(/\b(?:near me|nearby)\b/gi, " ");
+  let keyword = cleanJobSearchPart(roleSource);
+  const hasOpportunityWord = /\b(?:jobs?|vacanc(?:y|ies)|work|openings?|internships?)\b/i.test(source)
+    || /नौकरी|जॉब|काम|इंटर्नशिप/u.test(source);
+  if (!hasOpportunityWord) keyword = "";
+
+  const previousUser = [...history].reverse().find((item) => item?.role === "user")?.text;
+  const previous = previousUser
+    ? extractAssistantJobSearch({ message: previousUser, history: [] })
+    : { keyword: "", location: "", nearby: false };
+  const shortReply = source.split(/\s+/).length <= 4 && !hasOpportunityWord;
+  if (shortReply && previous.keyword && (!previous.location || previous.nearby)) {
+    return { keyword: previous.keyword, location: cleanJobSearchPart(source), nearby: false };
+  }
+  if (shortReply && !previous.keyword && !previous.location && source.includes(",")) {
+    const [role, city] = source.split(",", 2).map(cleanJobSearchPart);
+    return { keyword: role, location: city, nearby: false };
+  }
+  return {
+    keyword: keyword || previous.keyword || "",
+    location: location || previous.location || "",
+    nearby,
+  };
+};
+
 export const detectAssistantIntent = ({ message, history = [], role = "visitor" }) => {
   const current = normalizeAssistantText(message);
   const previousUserMessage = [...history].reverse().find((item) => item?.role === "user")?.text || "";
@@ -167,17 +215,39 @@ export const detectAssistantIntent = ({ message, history = [], role = "visitor" 
 
 const firstArticleFor = (articles, categories) => articles.find((article) => categories.includes(article.category));
 
-export const guidedAssistantReply = ({ intent, language, role, articles = [] }) => {
+export const guidedAssistantReply = ({ intent, language, role, articles = [], jobSearch = null }) => {
   const hi = language === "hi";
   const relevant = firstArticleFor(articles, intentCategories[intent] || []);
   const withCitation = (reply) => ({ ...reply, citedSlugs: relevant ? [relevant.slug] : [] });
   const replies = {
-    job_search: {
-      answer: hi
-        ? "मैं नौकरी खोजने में आपकी मदद कर सकता हूँ। ‘जॉब खोजें’ खोलें, अपना काम और शहर लिखें, फिर अनुभव और वेतन के फ़िल्टर लगाएँ। आप किस पद और किस शहर में नौकरी चाहते हैं?"
-        : "I can help you find a job. Open Job Search, enter the role and city you want, then use filters such as experience and salary. What role and city are you looking for?",
-      action: "jobs", suggestedReplies: hi ? ["दिल्ली में शेफ की नौकरी", "मेरे पास किचन हेल्पर की नौकरी"] : ["Chef jobs in Delhi", "Kitchen helper jobs near me"],
-    },
+    job_search: (() => {
+      const keyword = jobSearch?.keyword || "";
+      const location = jobSearch?.location || "";
+      if (keyword && location) return {
+        answer: hi
+          ? `समझ गया—आप ${location} में ${keyword} की नौकरी चाहते हैं। नीचे “जॉब खोजें” दबाएँ; खोज में पद और शहर पहले से भरे होंगे। नौकरी खोलकर वेतन, शिफ्ट और कंपनी जाँचें, फिर सही लगे तो आवेदन करें।`
+          : `Understood—you want ${keyword} jobs in ${location}. Select Search jobs below; the role and city are already included. Open a listing to check the employer, salary and shift, then apply if it suits you.`,
+        action: "jobs", suggestedReplies: [],
+      };
+      if (keyword && jobSearch?.nearby) return {
+        answer: hi
+          ? `मैं ${keyword} की नज़दीकी नौकरियाँ खोज सकता हूँ, लेकिन मुझे आपका शहर या इलाका अपने-आप नहीं मिलता। अपना शहर लिखें—जैसे “दिल्ली”—ताकि मैं सही खोज तैयार कर सकूँ।`
+          : `I can search for ${keyword} jobs near you, but I cannot detect your city automatically. Tell me your city or area—for example, “Delhi”—and I’ll prepare the correct search.`,
+        action: null, suggestedReplies: hi ? ["दिल्ली", "मुंबई", "बेंगलुरु"] : ["Delhi", "Mumbai", "Bengaluru"],
+      };
+      if (keyword) return {
+        answer: hi ? `आप ${keyword} की नौकरी खोज रहे हैं। किस शहर या इलाके में?` : `You’re looking for ${keyword} jobs. Which city or area should I search?`,
+        action: null, suggestedReplies: hi ? ["दिल्ली", "मुंबई", "बेंगलुरु"] : ["Delhi", "Mumbai", "Bengaluru"],
+      };
+      if (location) return {
+        answer: hi ? `आप ${location} में नौकरी चाहते हैं। कौन-सा पद—जैसे शेफ, कुक या किचन हेल्पर?` : `You want a job in ${location}. Which role should I search for—for example, Chef, Cook or Kitchen Helper?`,
+        action: null, suggestedReplies: hi ? ["शेफ", "कुक", "किचन हेल्पर"] : ["Chef", "Cook", "Kitchen Helper"],
+      };
+      return {
+        answer: hi ? "ज़रूर। एक ही संदेश में पद और शहर लिखें—जैसे “दिल्ली में शेफ की नौकरी”—ताकि मैं आपके लिए सही खोज खोल सकूँ।" : "Sure. Tell me the role and city in one message—for example, “Chef jobs in Delhi”—so I can prepare the right search for you.",
+        action: null, suggestedReplies: hi ? ["दिल्ली में शेफ की नौकरी", "मुंबई में कुक की नौकरी"] : ["Chef jobs in Delhi", "Cook jobs in Mumbai"],
+      };
+    })(),
     apply: {
       answer: hi ? "जॉब खोलें, उसकी जानकारी ध्यान से पढ़ें और ‘अप्लाई’ दबाएँ। आवेदन भेजने से पहले अपनी प्रोफाइल पूरी रखें।" : "Open the job, read its details carefully and select Apply. Complete your profile before submitting so the recruiter receives the required information.",
       action: "jobs", suggestedReplies: hi ? ["मेरा आवेदन कहाँ दिखेगा?"] : ["Where can I see my application?"],
@@ -236,7 +306,7 @@ export const answerSupportAssistant = asyncHandler(async (req, res) => {
   const message = String(req.body?.message || "").replace(/\s+/g, " ").trim().slice(0, 500);
   if (message.length < 2) throw new ApiError(400, "Please enter a clear question.", { code: "ASSISTANT_QUESTION_REQUIRED" });
   const role = ["candidate", "recruiter"].includes(req.body?.role) ? req.body.role : "visitor";
-  const language = req.body?.language === "hi" ? "hi" : "en";
+  const language = req.body?.language === "hi" || /\p{Script=Devanagari}/u.test(message) ? "hi" : "en";
   const history = Array.isArray(req.body?.history) ? req.body.history.slice(-6).map((item) => ({
     role: item?.role === "assistant" ? "assistant" : "user",
     text: String(item?.text || "").replace(/\s+/g, " ").trim().slice(0, 500),
@@ -246,21 +316,40 @@ export const answerSupportAssistant = asyncHandler(async (req, res) => {
     return res.json({ success: true, data: { answer: socialReply.answer, action: null, suggestedReplies: socialReply.suggestions, citations: [] } });
   }
   const intent = detectAssistantIntent({ message, history, role });
+  const jobSearch = intent === "job_search" ? extractAssistantJobSearch({ message, history }) : null;
   const searchText = [...history.filter((item) => item.role === "user").map((item) => item.text), message].join(" ").slice(-1500);
   const terms = normalizedSearchTerms(searchText);
   const query = { status: "published" };
   if (role !== "visitor") query.audience = { $in: [role, "both"] };
   if (intentCategories[intent]) query.category = { $in: intentCategories[intent] };
   let articles = await HelpArticle.find(query).select("title slug summary content category audience keywords").sort({ publishedAt: -1 }).limit(50).lean();
-  articles = articles.map((article) => ({ article, score: articleSearchScore(article, searchText, terms) }))
-    .filter(({ score }) => score > 0).sort((left, right) => right.score - left.score).slice(0, 5).map(({ article }) => article);
-  const result = guidedAssistantReply({ intent, language, role, articles });
+  const scoredArticles = articles
+    .map((article) => ({ article, score: articleSearchScore(article, searchText, terms) }))
+    .sort((left, right) => right.score - left.score);
+  const matchedArticles = scoredArticles.filter(({ score }) => score > 0);
+  articles = (matchedArticles.length > 0
+    ? matchedArticles
+    : (intentCategories[intent] ? scoredArticles.slice(0, 3) : []))
+    .slice(0, 5)
+    .map(({ article }) => article);
+  const guidedResult = guidedAssistantReply({ intent, language, role, articles, jobSearch });
+  const result = await generateCloudflareSupportReply({
+    message,
+    history,
+    language,
+    role,
+    page: String(req.body?.page || "").slice(0, 300),
+    intent,
+    articles,
+    guidedReply: guidedResult,
+    jobSearch,
+  }) || guidedResult;
   const allowedSlugs = new Set(articles.map((article) => article.slug));
   const citations = (result.citedSlugs || []).filter((slug) => allowedSlugs.has(slug)).slice(0, 3)
     .map((slug) => { const article = articles.find((item) => item.slug === slug); return { slug, title: article.title }; });
   res.json({ success: true, data: {
     answer: String(result.answer || "").trim().slice(0, 1800),
-    action: assistantAction(result.action, role),
+    action: assistantAction(result.action, role, jobSearch),
     suggestedReplies: (result.suggestedReplies || []).map((value) => String(value).trim().slice(0, 100)).filter(Boolean).slice(0, 3),
     citations,
   } });

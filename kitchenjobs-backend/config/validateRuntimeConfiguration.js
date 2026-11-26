@@ -5,6 +5,8 @@ import {
 
 const MIN_SECRET_LENGTH = 32;
 const GEMINI_MODEL_PATTERN = /^[a-z0-9][a-z0-9._-]{1,80}$/;
+const CLOUDFLARE_AI_MODEL_PATTERN = /^@cf\/[a-z0-9][a-z0-9._/-]{1,120}$/i;
+const CLOUDFLARE_ACCOUNT_ID_PATTERN = /^[a-f0-9]{32}$/i;
 const GSTIN_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
 const assertSecret = (name, value) => {
@@ -118,6 +120,25 @@ export const validateRuntimeConfiguration = () => {
   assertHttpsOrigin("SERVER_URL", process.env.SERVER_URL);
   assertHttpsUrl("API_PUBLIC_URL", process.env.API_PUBLIC_URL);
   validateCandidateAiRuntimeConfiguration();
+
+  const supportAiProvider = String(process.env.SUPPORT_AI_PROVIDER || "local").trim().toLowerCase();
+  if (!['local', 'cloudflare'].includes(supportAiProvider)) {
+    throw new Error("SUPPORT_AI_PROVIDER must be local or cloudflare.");
+  }
+  if (supportAiProvider === "cloudflare") {
+    const accountId = assertConfigured(
+      "CLOUDFLARE_AI_ACCOUNT_ID",
+      process.env.CLOUDFLARE_AI_ACCOUNT_ID || process.env.R2_ACCOUNT_ID
+    );
+    if (!CLOUDFLARE_ACCOUNT_ID_PATTERN.test(accountId)) {
+      throw new Error("CLOUDFLARE_AI_ACCOUNT_ID is invalid.");
+    }
+    assertSecret("CLOUDFLARE_AI_API_TOKEN", process.env.CLOUDFLARE_AI_API_TOKEN);
+    const model = String(process.env.CLOUDFLARE_SUPPORT_AI_MODEL || "@cf/meta/llama-3.1-8b-instruct").trim();
+    if (!CLOUDFLARE_AI_MODEL_PATTERN.test(model)) {
+      throw new Error("CLOUDFLARE_SUPPORT_AI_MODEL is invalid.");
+    }
+  }
 
   const mongoUri = assertConfigured("MONGO_URI", process.env.MONGO_URI);
   if (!/^mongodb(?:\+srv)?:\/\//i.test(mongoUri)) {

@@ -170,7 +170,7 @@ export default function OpportunityTitleCombobox({
             }`}
           >
             <Plus className="h-4 w-4" />
-            Can&apos;t find the title? Add another title
+            Can’t find the title? Add another title
           </button>
         </div>
       ) : null}

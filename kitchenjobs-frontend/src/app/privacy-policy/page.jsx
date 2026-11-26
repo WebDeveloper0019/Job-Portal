@@ -148,12 +148,13 @@ export default async function PrivacyPolicy() {
           </div>
 
           <div className="mt-8 rounded-3xl border border-violet-100 bg-violet-50 p-6 text-sm leading-7 text-violet-950">
-            {t("privacy_policy_40f3bbbd99")}{" "}
-            <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="font-bold underline">{t("privacy_policy_3cf3526bcc")}</a>
-            {t("privacy_policy_af64fa1e3a")}{" "}
-            <a href="https://ai.google.dev/gemini-api/docs/usage-policies" target="_blank" rel="noreferrer" className="font-bold underline">{t("privacy_policy_3c907c426b")}</a>
-            {" "}{t("privacy_policy_44359e2149")}{" "}
-            <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="font-bold underline">{t("privacy_policy_3699afae55")}</a>.
+            <h3 className="heading-font text-lg font-bold">{t("privacy_policy_provider_information")}</h3>
+            <p className="mt-2">
+              {t("privacy_policy_40f3bbbd99")} {" "}
+              <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noreferrer" className="font-bold underline">{t("privacy_policy_3cf3526bcc")}</a>
+              {t("privacy_policy_af64fa1e3a")}
+              <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" target="_blank" rel="noreferrer" className="font-bold underline">{t("privacy_policy_cloudflare_data_usage")}</a>.
+            </p>
           </div>
 
           <div className="mt-10 rounded-[2rem] bg-[#111827] p-8 text-white">

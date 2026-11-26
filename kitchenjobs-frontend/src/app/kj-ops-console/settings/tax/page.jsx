@@ -79,7 +79,7 @@ export default function AdminTaxSettingsPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">Supreme Admin only</p>
-            <h1 className="mt-1 text-2xl font-black text-gray-900">Tax &amp; Invoice Settings</h1>
+            <h1 className="mt-1 text-2xl font-black text-gray-900">Tax & Invoice Settings</h1>
             <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-500">
               Control the GST rate added to future KitchenJobs candidate and recruiter purchases. Every completed checkout stores its own tax snapshot, so later changes cannot rewrite an old transaction or invoice.
             </p>

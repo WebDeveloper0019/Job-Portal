@@ -182,7 +182,7 @@ export default function RecruitersLandingPage() {
       </h2>
 
       <p className="mx-auto mt-4 max-w-2xl text-gray-500">
-        Whether you&apos;re hiring one chef or building teams across multiple locations,
+        Whether you’re hiring one chef or building teams across multiple locations,
         KitchenJobs helps hospitality businesses find the right talent faster.
       </p>
     </div>

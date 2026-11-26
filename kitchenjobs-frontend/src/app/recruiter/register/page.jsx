@@ -527,7 +527,7 @@ export default function RecruiterRegisterPage() {
                         onChange={handleChange}
                         className="h-4 w-4 shrink-0 accent-orange-500"
                       />
-                      <span>Phone &amp; email contact</span>
+                      <span>Phone & email contact</span>
                     </label>
                     <label className="flex min-h-14 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-2.5 py-2 transition hover:border-orange-200 hover:bg-orange-50/40 has-[:checked]:border-orange-300 has-[:checked]:bg-orange-50/70 has-[:checked]:text-gray-800">
                       <input
@@ -537,7 +537,7 @@ export default function RecruiterRegisterPage() {
                         onChange={handleChange}
                         className="h-4 w-4 shrink-0 accent-orange-500"
                       />
-                      <span>Hiring tips &amp; newsletter</span>
+                      <span>Hiring tips & newsletter</span>
                     </label>
                     </div>
                   </div>

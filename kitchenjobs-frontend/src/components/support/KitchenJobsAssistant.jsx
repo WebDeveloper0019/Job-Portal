@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, BookOpen, Bot, Headphones, LoaderCircle, MessageCircleQuestion, Mic, MicOff, Send, Sparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, Headphones, MessageCircleQuestion, Mic, MicOff, Send, Sparkles, X } from "lucide-react";
 import { useAppSelector } from "@/redux/hooks";
 import { apiFetch } from "@/lib/apiClient";
 import { useLanguage } from "@/i18n/useLanguage";
@@ -33,6 +33,29 @@ const ACTION_LABELS = {
 };
 
 const cleanSubject = (value) => String(value || "KitchenJobs support").replace(/\s+/g, " ").trim().slice(0, 180);
+
+function TypingText({ text, animate = false }) {
+  const content = String(text || "");
+  const [visible, setVisible] = useState(animate ? "" : content);
+
+  useEffect(() => {
+    if (!animate) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const reducedMotionTimer = window.setTimeout(() => setVisible(content), 0);
+      return () => window.clearTimeout(reducedMotionTimer);
+    }
+    let offset = 0;
+    const charactersPerTick = Math.max(2, Math.ceil(content.length / 120));
+    const timer = window.setInterval(() => {
+      offset = Math.min(content.length, offset + charactersPerTick);
+      setVisible(content.slice(0, offset));
+      if (offset >= content.length) window.clearInterval(timer);
+    }, 18);
+    return () => window.clearInterval(timer);
+  }, [animate, content]);
+
+  return <p className="whitespace-pre-line" aria-label={content}><span aria-hidden="true">{animate ? visible : content}</span></p>;
+}
 
 export default function KitchenJobsAssistant() {
   const pathname = usePathname();
@@ -103,9 +126,9 @@ export default function KitchenJobsAssistant() {
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || t("assistantChatFailure"));
-      addMessage({ role: "assistant", text: result.data?.answer || t("assistantChatFailure"), action: result.data?.action || null, replies: result.data?.suggestedReplies || [], citations: result.data?.citations || [], question });
+      addMessage({ role: "assistant", text: result.data?.answer || t("assistantChatFailure"), action: result.data?.action || null, replies: result.data?.suggestedReplies || [], citations: result.data?.citations || [], question, animate: true });
     } catch {
-      addMessage({ role: "assistant", text: t("assistantChatFailure"), action: { type: "support", href: "/support/new", label: t("assistantCreateTicket") }, replies: [], citations: [], question });
+      addMessage({ role: "assistant", text: t("assistantChatFailure"), action: { type: "support", href: "/support/new", label: t("assistantCreateTicket") }, replies: [], citations: [], question, animate: true });
     } finally {
       setSending(false);
     }
@@ -154,8 +177,8 @@ export default function KitchenJobsAssistant() {
       <div ref={scrollRef} className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-5" aria-live="polite">
         <div className="flex items-start gap-2.5"><span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-500 text-white"><Sparkles size={15} /></span><div className="max-w-[84%] rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700 shadow-sm"><p>{t(role === "candidate" ? "guidedAssistantCandidateGreeting" : role === "recruiter" ? "guidedAssistantRecruiterGreeting" : "guidedAssistantGreeting")}</p></div></div>
         {!messages.length ? <div className="ml-10 flex flex-wrap gap-2">{starters.map((key) => <button key={key} type="button" onClick={() => sendMessage(t(key))} className="rounded-full border border-orange-200 bg-white px-3 py-2 text-left text-xs font-bold text-orange-700 hover:bg-orange-50">{t(key)}</button>)}</div> : null}
-        {messages.map((message) => message.role === "user" ? <div key={message.id} className="flex justify-end"><div className="max-w-[84%] rounded-2xl rounded-br-md bg-[#17233f] px-4 py-3 text-sm leading-6 text-white">{message.text}</div></div> : <div key={message.id} className="flex items-start gap-2.5"><span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-500 text-white"><Bot size={15} /></span><div className="max-w-[88%] rounded-2xl rounded-bl-md border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700 shadow-sm"><p className="whitespace-pre-line">{message.text}</p>{message.citations?.length ? <div className="mt-3 border-t border-slate-100 pt-3"><p className="text-[10px] font-black uppercase tracking-wide text-slate-400">{t("assistantVerifiedSources")}</p>{message.citations.map((citation) => <Link key={citation.slug} href={localeHref(`/help-center/${citation.slug}`)} onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2 text-xs font-bold text-orange-700 hover:underline"><BookOpen size={13} />{citation.title}</Link>)}</div> : null}{message.action ? <button type="button" onClick={() => followAction(message)} className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 text-xs font-black text-white hover:bg-orange-600">{message.action.type === "support" ? <Headphones size={15} /> : <ArrowRight size={15} />}{ACTION_LABELS[message.action.type] ? t(ACTION_LABELS[message.action.type]) : message.action.label}</button> : null}{message.replies?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.replies.map((reply) => <button key={reply} type="button" onClick={() => sendMessage(reply)} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-[11px] font-bold text-slate-700 hover:border-orange-300">{reply}</button>)}</div> : null}</div></div>)}
-        {sending ? <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-full bg-orange-500 text-white"><Bot size={15} /></span><div className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-500"><LoaderCircle size={15} className="animate-spin text-orange-500" />{t("assistantThinking")}</div></div> : null}
+        {messages.map((message) => message.role === "user" ? <div key={message.id} className="flex justify-end"><div className="max-w-[84%] rounded-2xl rounded-br-md bg-[#17233f] px-4 py-3 text-sm leading-6 text-white">{message.text}</div></div> : <div key={message.id} className="flex items-start gap-2.5"><span className="mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-orange-500 text-white"><Bot size={15} /></span><div className="max-w-[88%] rounded-2xl rounded-bl-md border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700 shadow-sm"><TypingText text={message.text} animate={message.animate} />{message.citations?.length ? <div className="mt-3 border-t border-slate-100 pt-3"><p className="text-[10px] font-black uppercase tracking-wide text-slate-400">{t("assistantVerifiedSources")}</p>{message.citations.map((citation) => <Link key={citation.slug} href={localeHref(`/help-center/${citation.slug}`)} onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2 text-xs font-bold text-orange-700 hover:underline"><BookOpen size={13} />{citation.title}</Link>)}</div> : null}{message.action ? <button type="button" onClick={() => followAction(message)} className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-3 text-xs font-black text-white hover:bg-orange-600">{message.action.type === "support" ? <Headphones size={15} /> : <ArrowRight size={15} />}{ACTION_LABELS[message.action.type] ? t(ACTION_LABELS[message.action.type]) : message.action.label}</button> : null}{message.replies?.length ? <div className="mt-3 flex flex-wrap gap-2">{message.replies.map((reply) => <button key={reply} type="button" onClick={() => sendMessage(reply)} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-left text-[11px] font-bold text-slate-700 hover:border-orange-300">{reply}</button>)}</div> : null}</div></div>)}
+        {sending ? <div className="flex items-center gap-2.5"><span className="grid h-8 w-8 place-items-center rounded-full bg-orange-500 text-white"><Bot size={15} /></span><div role="status" aria-label={t("assistantThinking")} className="flex items-center gap-2 rounded-2xl rounded-bl-md border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-500"><span>{t("assistantThinking")}</span><span className="flex items-center gap-1" aria-hidden="true"><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orange-400 [animation-delay:-0.3s]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orange-500 [animation-delay:-0.15s]" /><span className="h-1.5 w-1.5 animate-bounce rounded-full bg-orange-600" /></span></div></div> : null}
       </div>
       <footer className="border-t border-slate-200 bg-white p-3"><form onSubmit={(event) => { event.preventDefault(); sendMessage(text); }} className="flex items-end gap-2"><label className="sr-only" htmlFor="kitchenjobs-assistant-message">{t("assistantChatPlaceholder")}</label><textarea id="kitchenjobs-assistant-message" ref={inputRef} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(text); } }} rows={1} maxLength={500} placeholder={t("assistantChatPlaceholder")} className="max-h-24 min-h-12 flex-1 resize-none rounded-2xl border border-slate-200 px-4 py-3 text-sm outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /><button type="button" onClick={listening ? () => recognitionRef.current?.stop?.() : startVoice} aria-label={t("assistantSpeakChoice")} className={`grid h-12 w-12 shrink-0 place-items-center rounded-full border ${listening ? "border-red-200 bg-red-50 text-red-600" : "border-slate-200 text-slate-600 hover:border-orange-300"}`}>{listening ? <MicOff size={18} /> : <Mic size={18} />}</button><button type="submit" disabled={text.trim().length < 2 || sending} aria-label={t("assistantSend")} className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-orange-500 text-white hover:bg-orange-600 disabled:opacity-40"><Send size={18} /></button></form><div className="mt-2 flex items-center justify-between gap-3 px-1"><p className="text-[9px] leading-4 text-slate-400">{t("guidedAssistantDisclaimer")}</p><Link href={localeHref("/help-center")} onClick={() => setOpen(false)} className="shrink-0 text-[10px] font-black text-orange-600">{t("assistantAllArticles")}</Link></div></footer>
     </section> : <button type="button" onClick={() => setOpen(true)} aria-label={t("assistantButton")} className="group relative flex h-14 items-center gap-2 rounded-full border-2 border-white bg-orange-500 px-4 font-black text-white shadow-xl shadow-orange-900/20 transition hover:-translate-y-0.5 hover:bg-orange-600 focus:outline-none focus:ring-4 focus:ring-orange-200"><MessageCircleQuestion size={22} /><span className="hidden sm:inline">{t("assistantButton")}</span><span className="absolute right-0 top-0 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" /></button>}

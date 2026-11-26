@@ -25,9 +25,6 @@ export const metadata = {
     "Explore kitchen and hospitality jobs in India, or register as an employer to publish vacancies and manage applications.",
   applicationName: "KitchenJobs.in",
   manifest: "/manifest.webmanifest",
-  other: {
-    "google-adsense-account": "ca-pub-9012720481321002",
-  },
   icons: {
     icon: [
       { url: "/images/logo/favicon-32.png?v=3", sizes: "32x32", type: "image/png" },
@@ -65,6 +62,10 @@ export default async function RootLayout({
   return (
     <html lang={localeConfig.tag} dir={localeConfig.direction} suppressHydrationWarning>
       <head>
+        <meta
+          name="google-adsense-account"
+          content="ca-pub-9012720481321002"
+        />
         <Script id="google-consent-default" strategy="afterInteractive">
           {`window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}

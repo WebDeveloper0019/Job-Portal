@@ -83,7 +83,7 @@ function ShellContent({ children, initialAdmin }) {
           </div>
           <h1 className="mt-5 text-2xl font-black text-slate-950">Access Denied</h1>
           <p className="mt-3 text-sm font-semibold leading-6 text-slate-600">
-            You don&apos;t have permission to access this section. The Supreme Admin has not assigned this module to your account.
+            You don’t have permission to access this section. The Supreme Admin has not assigned this module to your account.
           </p>
           <Link href={getAdminHomePath(admin)} className="mt-6 inline-flex rounded-xl bg-orange-600 px-5 py-3 text-sm font-black text-white hover:bg-orange-700">
             Go to Dashboard

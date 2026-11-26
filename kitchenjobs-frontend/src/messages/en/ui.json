@@ -1699,7 +1699,7 @@
     "assistantThinking": "Understanding your question…",
     "assistantChatFailure": "I could not answer that safely right now. Please try again or contact support.",
     "assistantVerifiedSources": "Verified KitchenJobs sources",
-    "guidedAssistantDisclaimer": "Guided answers may not cover every issue. Never share passwords, OTPs, PINs or bank details.",
+    "guidedAssistantDisclaimer": "AI-assisted answers may make mistakes. Never share passwords, OTPs, PINs or bank details.",
     "assistantStarterFindJob": "Help me find a job",
     "assistantStarterApply": "How do I apply?",
     "assistantStarterSafety": "How do I spot a fake job?",

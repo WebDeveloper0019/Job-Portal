@@ -45,6 +45,10 @@ test("role-aware guided assistant supports safe support handoff without AI claim
   assert.match(assistant, /messages\.slice\(-6\)/);
   assert.match(assistant, /window\.SpeechRecognition \|\| window\.webkitSpeechRecognition/);
   assert.match(assistant, /<textarea/);
+  assert.match(assistant, /function TypingText/);
+  assert.match(assistant, /prefers-reduced-motion: reduce/);
+  assert.match(assistant, /animate-bounce/);
+  assert.match(assistant, /role="status"/);
   assert.match(assistant, /kitchenjobs_support_handoff/);
   assert.match(assistant, /source: "kitchenjobs_assistant"/);
   assert.match(ticketForm, /draft\?\.source !== "kitchenjobs_assistant"/);

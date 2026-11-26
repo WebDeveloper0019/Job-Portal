@@ -6,6 +6,7 @@ import { checkClamAvHealth } from "../utils/clamAvScanner.js";
 import { getWorkerHealthSnapshot } from "../utils/workerHealth.js";
 import { isMsg91OtpConfigured } from "../utils/msg91.js";
 import { getCcavenueApiUrl, getCcavenueConfig } from "../utils/ccavenue.js";
+import { isCloudflareSupportAiConfigured } from "../utils/supportAiProvider.js";
 import OperationalIncident from "../models/OperationalIncident.js";
 
 const configured = (...names) => names.every((name) => {
@@ -87,6 +88,8 @@ export const getOperationalHealth = asyncHandler(async (_req, res) => {
     // Operational health reports readiness without exposing credential or
     // validation details to the admin response.
   }
+  const supportAiProvider = String(process.env.SUPPORT_AI_PROVIDER || "local").toLowerCase();
+  const supportAiReady = supportAiProvider !== "cloudflare" || isCloudflareSupportAiConfigured();
 
   const integrations = [
     integration("MongoDB", mongoose.connection.readyState === 1, mongoose.connection.readyState === 1 ? "ready" : "unavailable"),
@@ -96,6 +99,12 @@ export const getOperationalHealth = asyncHandler(async (_req, res) => {
     integration("R2 public storage", configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_BUCKET", "R2_PUBLIC_URL"), configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PUBLIC_BUCKET", "R2_PUBLIC_URL") ? "configured" : "not_configured"),
     integration("R2 private storage", configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PRIVATE_BUCKET"), configured("R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_PRIVATE_BUCKET") ? "configured" : "not_configured"),
     integration("Resend email", configured("RESEND_API_KEY", "EMAIL_FROM"), configured("RESEND_API_KEY", "EMAIL_FROM") ? "configured" : "not_configured"),
+    integration(
+      "Support assistant AI",
+      supportAiReady,
+      supportAiProvider === "cloudflare" ? (supportAiReady ? "configured_cloudflare" : "not_configured") : "local_fallback",
+      supportAiProvider === "cloudflare"
+    ),
     integration("MSG91 OTP", msg91OtpReady, msg91OtpReady ? "configured" : "not_configured"),
     integration("CCAvenue", ccavenueReady, ccavenueStatus),
     integration("GST verification", configured("GSTVERIFY_API_KEY", "GSTVERIFY_API_URL"), configured("GSTVERIFY_API_KEY", "GSTVERIFY_API_URL") ? "configured" : "not_configured", false),
