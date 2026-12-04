@@ -3788,8 +3788,7 @@ const pickBlogPayload = (body = {}) => {
         title: String(source?.title || "").trim().slice(0, 180),
         url: String(source?.url || "").trim().slice(0, 600),
       }))
-      .filter((source) => source.title && /^https:\/\//i.test(source.url))
-      .slice(0, 20),
+      .filter((source) => source.title || source.url),
     originalWorkConfirmed: body.editorial?.originalWorkConfirmed === true || body.originalWorkConfirmed === true,
     correctionNote: String(body.editorial?.correctionNote || body.editorialCorrectionNote || "").trim().slice(0, 1000),
   },
@@ -3807,20 +3806,58 @@ const pickBlogPayload = (body = {}) => {
           .filter(Boolean)
           .slice(0, 20),
     focusKeyword: String(body.seo?.focusKeyword || body.focusKeyword || "").trim().slice(0, 120),
-    canonicalUrl: (() => {
-      const value = String(body.seo?.canonicalUrl || body.canonicalUrl || "").trim().slice(0, 600);
-      if (!value) return "";
-      try {
-        const url = new URL(value, "https://kitchenjobs.in");
-        return url.protocol === "https:" ? url.toString() : "";
-      } catch {
-        return "";
-      }
-    })(),
+    canonicalUrl: String(body.seo?.canonicalUrl || body.canonicalUrl || "").trim().slice(0, 600),
     robotsIndex: body.seo?.robotsIndex ?? body.robotsIndex ?? true,
     robotsFollow: body.seo?.robotsFollow ?? body.robotsFollow ?? true,
   },
   });
+};
+
+const isPublicHttpsUrl = (value) => {
+  try {
+    const url = new URL(String(value || "").trim());
+    const hostname = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || !hostname) return false;
+    if (hostname === "localhost" || hostname.endsWith(".localhost") || hostname.endsWith(".local")) return false;
+    if (["::1", "[::1]"].includes(hostname)) return false;
+    if (/^(?:127\.|10\.|192\.168\.|169\.254\.)/.test(hostname)) return false;
+    const private172 = hostname.match(/^172\.(\d{1,3})\./);
+    return !(private172 && Number(private172[1]) >= 16 && Number(private172[1]) <= 31);
+  } catch {
+    return false;
+  }
+};
+
+const validateBlogLinks = (payload) => {
+  const fieldErrors = {};
+  const sources = payload.editorial.sources;
+  if (sources.length > 20) {
+    fieldErrors.editorialSources = "Add no more than 20 sources.";
+  } else if (sources.some((source) => !source.title || !source.url)) {
+    fieldErrors.editorialSources = "Complete both the source title and HTTPS URL, or remove the incomplete source.";
+  } else if (sources.some((source) => !isPublicHttpsUrl(source.url))) {
+    fieldErrors.editorialSources = "Every source must use a complete public HTTPS URL.";
+  } else if (new Set(sources.map((source) => source.url.toLowerCase())).size !== sources.length) {
+    fieldErrors.editorialSources = "Remove duplicate source URLs.";
+  }
+
+  if (payload.seo.canonicalUrl) {
+    try {
+      const canonical = new URL(payload.seo.canonicalUrl);
+      if (canonical.protocol !== "https:" || !["kitchenjobs.in", "www.kitchenjobs.in"].includes(canonical.hostname.toLowerCase())) {
+        fieldErrors.canonicalUrl = "Use an HTTPS KitchenJobs URL, or leave this advanced field blank for the automatic canonical URL.";
+      }
+    } catch {
+      fieldErrors.canonicalUrl = "Use an HTTPS KitchenJobs URL, or leave this advanced field blank for the automatic canonical URL.";
+    }
+  }
+
+  if (Object.keys(fieldErrors).length) {
+    throw new ApiError(400, "Correct the invalid blog links before saving.", {
+      code: "BLOG_LINK_VALIDATION_FAILED",
+      fieldErrors,
+    });
+  }
 };
 
 const validateBlogPublishingQuality = async (payload, excludedPostId = null) => {
@@ -3834,8 +3871,10 @@ const validateBlogPublishingQuality = async (payload, excludedPostId = null) => 
   if (!payload.editorial.authorName) fieldErrors.editorialAuthorName = "Identify the responsible author or editorial team.";
   if (!payload.editorial.authorBio) fieldErrors.editorialAuthorBio = "Explain the author or editorial team's relevant responsibility.";
   if (!payload.editorial.reviewerName) fieldErrors.editorialReviewerName = "Identify the person responsible for editorial review.";
+  else if (payload.editorial.reviewerName.toLowerCase() === payload.editorial.authorName.toLowerCase()) fieldErrors.editorialReviewerName = "The editorial reviewer must be different from the responsible author or team.";
   if (!payload.editorial.reviewedAt || !Number.isFinite(Date.parse(payload.editorial.reviewedAt))) fieldErrors.editorialReviewedAt = "Enter the date this article was reviewed.";
-  if (!payload.editorial.sources.length) fieldErrors.editorialSources = "Add at least one trustworthy HTTPS source.";
+  else if (payload.editorial.reviewedAt > new Date()) fieldErrors.editorialReviewedAt = "The manual review date cannot be in the future.";
+  if (!payload.editorial.sources.length) fieldErrors.editorialSources = "Add at least one relevant supporting source with a public HTTPS URL.";
   if (!payload.editorial.originalWorkConfirmed) fieldErrors.originalWorkConfirmed = "Confirm that the article is original and has been manually reviewed.";
   const duplicate = await BlogPost.exists({
     ...(excludedPostId ? { _id: { $ne: excludedPostId } } : {}),
@@ -4044,8 +4083,15 @@ export const createAdminBlogPost = asyncHandler(async (req, res) => {
       },
     });
   }
+  validateBlogLinks(payload);
   const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
   if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
+  if (payload.slug && await BlogPost.exists({ slug: payload.slug })) {
+    throw new ApiError(409, "A blog already uses this URL slug.", {
+      code: "BLOG_SLUG_CONFLICT",
+      fieldErrors: { slug: "Choose a unique URL slug for this article." },
+    });
+  }
   await validateBlogPublishingQuality(payload);
   const post = await BlogPost.create({ ...payload, author: req.user._id, ...(payload.status === "published" ? { publishedAt: new Date() } : {}) });
   void prepareBlogTranslations(post._id).catch((error) =>
@@ -4079,11 +4125,19 @@ export const updateAdminBlogPost = asyncHandler(async (req, res) => {
     });
   }
 
+  validateBlogLinks(payload);
+
   const categoryExists = await BlogCategory.exists({ slug: payload.category, status: "active" });
   if (!categoryExists) throw new ApiError(400, "Select an active blog category.", { code: "VALIDATION_FAILED", fieldErrors: { category: "Select an active blog category." } });
 
   const existingPost = await BlogPost.findById(req.params.postId).select("status publishedAt").lean();
   if (!existingPost) throw new ApiError(404, "Blog post not found.");
+  if (payload.slug && await BlogPost.exists({ slug: payload.slug, _id: { $ne: existingPost._id } })) {
+    throw new ApiError(409, "A blog already uses this URL slug.", {
+      code: "BLOG_SLUG_CONFLICT",
+      fieldErrors: { slug: "Choose a unique URL slug for this article." },
+    });
+  }
   await validateBlogPublishingQuality(payload, existingPost._id);
   if (payload.status === "published" && !existingPost.publishedAt) payload.publishedAt = new Date();
   const post = await BlogPost.findByIdAndUpdate(req.params.postId, payload, {

@@ -80,7 +80,9 @@ test("published articles require and display accountable editorial review", asyn
   assert.match(form, /Editorial responsibility/);
   assert.match(form, /editorialReviewerName/);
   assert.match(form, /originalWorkConfirmed/);
-  assert.match(form, /title \| https:\/\/source/);
+  assert.match(form, /Supporting sources/);
+  assert.match(form, /National Career Service/);
+  assert.match(form, /1600 × 900 px/);
   assert.match(article, /editorial\.authorName/);
   assert.match(article, /editorial\.reviewerName/);
   assert.match(article, /editorial\.sources/);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -22,10 +22,12 @@ import RichBlogEditor from "@/components/admin/RichBlogEditor";
 import MarkdownArticle from "@/components/blog/MarkdownArticle";
 import {
   BLOG_FIELD_LIMITS,
+  BLOG_PUBLISHING_LIMITS,
   blogFieldLabel,
   normalizeBlogFieldErrors,
   validateBlogForm,
 } from "@/lib/blogFormValidation";
+import { focusFirstInvalidField } from "@/lib/formValidation";
 
 const defaultForm = {
   title: "",
@@ -53,7 +55,7 @@ const defaultForm = {
   editorialAuthorBio: "KitchenJobs editors review practical hospitality career guidance for accuracy, clarity and reader safety.",
   editorialReviewerName: "",
   editorialReviewedAt: "",
-  editorialSources: "",
+  editorialSources: [{ title: "", url: "" }],
   originalWorkConfirmed: false,
   editorialCorrectionNote: "",
 };
@@ -66,6 +68,12 @@ const createSlug = (value = "") =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 120);
+
+const localDateInputValue = (date = new Date()) => [
+  date.getFullYear(),
+  String(date.getMonth() + 1).padStart(2, "0"),
+  String(date.getDate()).padStart(2, "0"),
+].join("-");
 
 export default function AdminAddBlogPage() {
   const router = useRouter();
@@ -80,6 +88,7 @@ export default function AdminAddBlogPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [slugTouched, setSlugTouched] = useState(Boolean(postId));
   const [showPreview, setShowPreview] = useState(false);
+  const formRef = useRef(null);
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -138,7 +147,9 @@ export default function AdminAddBlogPage() {
           editorialAuthorBio: post?.editorial?.authorBio || "KitchenJobs editors review practical hospitality career guidance for accuracy, clarity and reader safety.",
           editorialReviewerName: post?.editorial?.reviewerName || "",
           editorialReviewedAt: post?.editorial?.reviewedAt ? String(post.editorial.reviewedAt).slice(0, 10) : "",
-          editorialSources: (post?.editorial?.sources || []).map((source) => `${source.title} | ${source.url}`).join("\n"),
+          editorialSources: post?.editorial?.sources?.length
+            ? post.editorial.sources.map((source) => ({ title: source.title || "", url: source.url || "" }))
+            : [{ title: "", url: "" }],
           originalWorkConfirmed: Boolean(post?.editorial?.originalWorkConfirmed),
           editorialCorrectionNote: post?.editorial?.correctionNote || "",
         });
@@ -152,6 +163,7 @@ export default function AdminAddBlogPage() {
   }, [postId]);
 
   const update = (field, value) => {
+    setError("");
     setFieldErrors((current) => {
       if (!current[field]) return current;
       const next = { ...current };
@@ -209,19 +221,14 @@ export default function AdminAddBlogPage() {
     setFieldErrors(validationErrors);
     if (Object.keys(validationErrors).length) {
       setError("The blog was not saved. Fix the exact fields listed below and try again.");
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      focusFirstInvalidField(formRef.current, validationErrors);
       return;
     }
     setSaving(true);
     try {
       const editorialSources = form.editorialSources
-        .split(/\r?\n/)
-        .map((line) => {
-          const separator = line.lastIndexOf("|");
-          if (separator < 0) return null;
-          return { title: line.slice(0, separator).trim(), url: line.slice(separator + 1).trim() };
-        })
-        .filter((source) => source?.title && /^https:\/\//i.test(source.url));
+        .map((source) => ({ title: source.title.trim(), url: source.url.trim() }))
+        .filter((source) => source.title || source.url);
       const payload = {
         ...form,
         editorial: {
@@ -242,8 +249,9 @@ export default function AdminAddBlogPage() {
       router.push("/kj-ops-console/cms/blogs");
     } catch (requestError) {
       setError(requestError.message || "Unable to save blog post.");
-      setFieldErrors(normalizeBlogFieldErrors(requestError.fieldErrors));
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      const normalizedErrors = normalizeBlogFieldErrors(requestError.fieldErrors);
+      setFieldErrors(normalizedErrors);
+      focusFirstInvalidField(formRef.current, normalizedErrors);
     } finally {
       setSaving(false);
     }
@@ -262,16 +270,16 @@ export default function AdminAddBlogPage() {
       {!loading && showPreview ? <BlogPreview form={form} categories={categories} /> : null}
 
       {!loading ? (
-        <form onSubmit={submit} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+        <form ref={formRef} onSubmit={submit} className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div className="grid gap-5 lg:grid-cols-2">
-            <label className="space-y-2 text-sm font-bold text-gray-700">Title<input value={form.title} onChange={(event) => update("title", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" required /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Slug<input value={form.slug} onChange={(event) => updateSlug(event.target.value)} placeholder="auto-created-from-title" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Category<select value={form.category} onChange={(event) => update("category", event.target.value)} aria-invalid={Boolean(fieldErrors.category)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.category ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`}><option value="" disabled>Select category</option>{categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select>{fieldErrors.category ? <span className="block text-xs text-red-600">{fieldErrors.category}</span> : null}</label>
+            <label data-validation-field data-validation-error={fieldErrors.title ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Title<input name="title" value={form.title} onChange={(event) => update("title", event.target.value)} aria-invalid={Boolean(fieldErrors.title)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" required />{fieldErrors.title ? <span className="block text-xs text-red-600">{fieldErrors.title}</span> : null}</label>
+            <label data-validation-field data-validation-error={fieldErrors.slug ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Slug<input name="slug" value={form.slug} onChange={(event) => updateSlug(event.target.value)} placeholder="restaurant-jobs-in-delhi" aria-invalid={Boolean(fieldErrors.slug)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />{fieldErrors.slug ? <span className="block text-xs text-red-600">{fieldErrors.slug}</span> : null}</label>
+            <label data-validation-field data-validation-error={fieldErrors.category ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Category<select name="category" value={form.category} onChange={(event) => update("category", event.target.value)} aria-invalid={Boolean(fieldErrors.category)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.category ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`}><option value="" disabled>Select category</option>{categories.map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}</select>{fieldErrors.category ? <span className="block text-xs text-red-600">{fieldErrors.category}</span> : null}</label>
             <label className="space-y-2 text-sm font-bold text-gray-700">Status<select value={form.status} onChange={(event) => update("status", event.target.value)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100"><option value="draft">Draft</option><option value="published">Published</option><option value="archived">Archived</option></select><span className="block text-xs font-medium text-gray-500">Published makes the English article live after a successful save. Automatic translations continue separately.</span></label>
             <label className="flex items-center gap-3 rounded-xl border border-orange-100 bg-orange-50/50 px-4 py-3 text-sm font-bold text-gray-700 lg:col-span-2"><input type="checkbox" checked={form.isFeatured} onChange={(event) => update("isFeatured", event.target.checked)} className="h-4 w-4 accent-orange-500" />Feature this article above other published posts</label>
-            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between gap-3"><span>Excerpt <span className="font-normal text-gray-400">— short preview used on blog cards</span></span><span className={form.excerpt.length > BLOG_FIELD_LIMITS.excerpt ? "text-red-600" : "font-medium text-gray-400"}>{form.excerpt.length}/{BLOG_FIELD_LIMITS.excerpt}</span></span><textarea value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} rows={3} aria-invalid={Boolean(fieldErrors.excerpt)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.excerpt ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`} />{fieldErrors.excerpt ? <span className="block text-xs text-red-600">{fieldErrors.excerpt}</span> : null}</label>
-            <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between gap-3"><span>Article summary <span className="font-normal text-gray-400">— optional overview shown before the article</span></span><span className={form.summary.length > BLOG_FIELD_LIMITS.summary ? "text-red-600" : "font-medium text-gray-400"}>{form.summary.length}/{BLOG_FIELD_LIMITS.summary}</span></span><textarea value={form.summary} onChange={(event) => update("summary", event.target.value)} rows={4} aria-invalid={Boolean(fieldErrors.summary)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.summary ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`} />{fieldErrors.summary ? <span className="block text-xs text-red-600">{fieldErrors.summary}</span> : null}</label>
-            <div className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
+            <label data-validation-field data-validation-error={fieldErrors.excerpt ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between gap-3"><span>Excerpt <span className="font-normal text-gray-400">— minimum {BLOG_PUBLISHING_LIMITS.excerptMin} characters when published</span></span><span className={form.excerpt.length > BLOG_FIELD_LIMITS.excerpt ? "text-red-600" : "font-medium text-gray-400"}>{form.excerpt.length}/{BLOG_FIELD_LIMITS.excerpt}</span></span><textarea name="excerpt" value={form.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="Summarize the practical value readers will get from this article." rows={3} aria-invalid={Boolean(fieldErrors.excerpt)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.excerpt ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`} />{fieldErrors.excerpt ? <span className="block text-xs text-red-600">{fieldErrors.excerpt}</span> : null}</label>
+            <label data-validation-field data-validation-error={fieldErrors.summary ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between gap-3"><span>Article summary <span className="font-normal text-gray-400">— optional for drafts; minimum {BLOG_PUBLISHING_LIMITS.summaryMin} characters when published</span></span><span className={form.summary.length > BLOG_FIELD_LIMITS.summary ? "text-red-600" : "font-medium text-gray-400"}>{form.summary.length}/{BLOG_FIELD_LIMITS.summary}</span></span><textarea name="summary" value={form.summary} onChange={(event) => update("summary", event.target.value)} placeholder="Give readers an original overview of the article and who it will help." rows={4} aria-invalid={Boolean(fieldErrors.summary)} className={`w-full rounded-xl border px-4 py-3 font-normal outline-none focus:ring-4 ${fieldErrors.summary ? "border-red-400 focus:border-red-500 focus:ring-red-100" : "border-gray-200 focus:border-orange-400 focus:ring-orange-100"}`} />{fieldErrors.summary ? <span className="block text-xs text-red-600">{fieldErrors.summary}</span> : null}</label>
+            <div data-validation-field data-validation-error={fieldErrors.content ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">
               <span className="flex justify-between gap-3"><span>Content</span><span className={form.content.length > BLOG_FIELD_LIMITS.content ? "text-red-600" : "font-medium text-gray-400"}>{form.content.length}/{BLOG_FIELD_LIMITS.content}</span></span><div className={fieldErrors.content ? "rounded-xl ring-2 ring-red-300" : ""}><RichBlogEditor value={form.content} onChange={(value) => update("content", value)} onUploadImage={uploadBlogImage} /></div>
               {fieldErrors.content ? <p className="text-xs text-red-600">{fieldErrors.content}</p> : null}
               <p className="text-xs font-medium text-gray-500">Formatting is applied visually. Clean portable content is stored automatically.</p>
@@ -282,13 +290,13 @@ export default function AdminAddBlogPage() {
             <section className="space-y-5 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 lg:col-span-2">
               <div><h2 className="text-lg font-black text-gray-900">Editorial responsibility</h2><p className="mt-1 text-xs font-medium leading-5 text-gray-600">Publishing requires a named author, a separate manual review, trustworthy sources and original-work confirmation. These details are shown to readers.</p></div>
               <div className="grid gap-5 lg:grid-cols-2">
-                <label className="space-y-2 text-sm font-bold text-gray-700">Responsible author or team<input value={form.editorialAuthorName} onChange={(event) => update("editorialAuthorName", event.target.value)} aria-invalid={Boolean(fieldErrors.editorialAuthorName)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialAuthorName ? <span className="block text-xs text-red-600">{fieldErrors.editorialAuthorName}</span> : null}</label>
-                <label className="space-y-2 text-sm font-bold text-gray-700">Editorial reviewer<input value={form.editorialReviewerName} onChange={(event) => update("editorialReviewerName", event.target.value)} aria-invalid={Boolean(fieldErrors.editorialReviewerName)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialReviewerName ? <span className="block text-xs text-red-600">{fieldErrors.editorialReviewerName}</span> : null}</label>
-                <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Author responsibility / expertise<textarea rows={3} value={form.editorialAuthorBio} onChange={(event) => update("editorialAuthorBio", event.target.value)} aria-invalid={Boolean(fieldErrors.editorialAuthorBio)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialAuthorBio ? <span className="block text-xs text-red-600">{fieldErrors.editorialAuthorBio}</span> : null}</label>
-                <label className="space-y-2 text-sm font-bold text-gray-700">Manual review date<input type="date" value={form.editorialReviewedAt} onChange={(event) => update("editorialReviewedAt", event.target.value)} aria-invalid={Boolean(fieldErrors.editorialReviewedAt)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialReviewedAt ? <span className="block text-xs text-red-600">{fieldErrors.editorialReviewedAt}</span> : null}</label>
-                <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Sources <span className="font-normal text-gray-500">— one per line: title | https://source</span><textarea rows={5} value={form.editorialSources} onChange={(event) => update("editorialSources", event.target.value)} placeholder="Government guidance | https://example.gov.in/guidance" aria-invalid={Boolean(fieldErrors.editorialSources)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-mono text-xs font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialSources ? <span className="block text-xs text-red-600">{fieldErrors.editorialSources}</span> : null}</label>
+                <label data-validation-field data-validation-error={fieldErrors.editorialAuthorName ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Responsible author or team <span className="font-normal text-gray-500">— required to publish</span><input name="editorialAuthorName" value={form.editorialAuthorName} onChange={(event) => update("editorialAuthorName", event.target.value)} placeholder="Example: KitchenJobs Editorial Team" aria-invalid={Boolean(fieldErrors.editorialAuthorName)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialAuthorName ? <span className="block text-xs text-red-600">{fieldErrors.editorialAuthorName}</span> : null}</label>
+                <label data-validation-field data-validation-error={fieldErrors.editorialReviewerName ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Editorial reviewer <span className="font-normal text-gray-500">— required to publish</span><input name="editorialReviewerName" value={form.editorialReviewerName} onChange={(event) => update("editorialReviewerName", event.target.value)} placeholder="Example: Raju Kumar" aria-invalid={Boolean(fieldErrors.editorialReviewerName)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialReviewerName ? <span className="block text-xs text-red-600">{fieldErrors.editorialReviewerName}</span> : null}</label>
+                <label data-validation-field data-validation-error={fieldErrors.editorialAuthorBio ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Author responsibility / expertise <span className="font-normal text-gray-500">— required to publish</span><textarea name="editorialAuthorBio" rows={3} value={form.editorialAuthorBio} onChange={(event) => update("editorialAuthorBio", event.target.value)} placeholder="Explain why this author or team is responsible for reviewing this hospitality career guidance." aria-invalid={Boolean(fieldErrors.editorialAuthorBio)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialAuthorBio ? <span className="block text-xs text-red-600">{fieldErrors.editorialAuthorBio}</span> : null}</label>
+                <label data-validation-field data-validation-error={fieldErrors.editorialReviewedAt ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Manual review date <span className="font-normal text-gray-500">— required to publish</span><input name="editorialReviewedAt" type="date" max={localDateInputValue()} value={form.editorialReviewedAt} onChange={(event) => update("editorialReviewedAt", event.target.value)} aria-invalid={Boolean(fieldErrors.editorialReviewedAt)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" />{fieldErrors.editorialReviewedAt ? <span className="block text-xs text-red-600">{fieldErrors.editorialReviewedAt}</span> : null}</label>
+                <EditorialSourcesEditor sources={form.editorialSources} error={fieldErrors.editorialSources} onChange={(sources) => update("editorialSources", sources)} />
                 <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Correction note <span className="font-normal text-gray-500">— optional, shown publicly</span><textarea rows={2} value={form.editorialCorrectionNote} onChange={(event) => update("editorialCorrectionNote", event.target.value)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-emerald-500" /></label>
-                <label className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 text-sm font-bold text-gray-700 lg:col-span-2"><input type="checkbox" checked={form.originalWorkConfirmed} onChange={(event) => update("originalWorkConfirmed", event.target.checked)} className="mt-0.5 h-4 w-4 accent-emerald-600" /><span>I confirm this is original, useful KitchenJobs content and a person has checked every factual claim and source.{fieldErrors.originalWorkConfirmed ? <span className="mt-1 block text-xs text-red-600">{fieldErrors.originalWorkConfirmed}</span> : null}</span></label>
+                <label data-validation-field data-validation-error={fieldErrors.originalWorkConfirmed ? "true" : undefined} className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-white p-4 text-sm font-bold text-gray-700 lg:col-span-2"><input name="originalWorkConfirmed" type="checkbox" checked={form.originalWorkConfirmed} onChange={(event) => update("originalWorkConfirmed", event.target.checked)} aria-invalid={Boolean(fieldErrors.originalWorkConfirmed)} className="mt-0.5 h-4 w-4 accent-emerald-600" /><span>I confirm this is original, useful KitchenJobs content and a person has checked every factual claim and source.{fieldErrors.originalWorkConfirmed ? <span className="mt-1 block text-xs text-red-600">{fieldErrors.originalWorkConfirmed}</span> : null}</span></label>
               </div>
             </section>
             <div className="space-y-2 text-sm font-bold text-gray-700">
@@ -298,7 +306,7 @@ export default function AdminAddBlogPage() {
                 <span className="text-sm font-black text-gray-800">
                   {uploadingCover ? "Uploading..." : "Upload cover image"}
                 </span>
-                <span className="mt-1 text-xs font-medium text-gray-500">JPG, PNG or WebP up to 800KB</span>
+                <span className="mt-1 text-xs font-medium leading-5 text-gray-500">Recommended: 1600 × 900 px (16:9). Minimum: 1200 × 675 px. JPG, PNG or WebP up to 800 KB.</span>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -318,8 +326,8 @@ export default function AdminAddBlogPage() {
                 </div>
               ) : null}
             </div>
-            <label className="space-y-2 text-sm font-bold text-gray-700">Cover image alt text<input value={form.coverImageAlt} onChange={(event) => update("coverImageAlt", event.target.value)} placeholder="Describe image for accessibility" className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-            <SeoWorkspace form={form} update={update} />
+            <label data-validation-field data-validation-error={fieldErrors.coverImageAlt ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700">Cover image alt text <span className="font-normal text-gray-500">— required to publish</span><input name="coverImageAlt" value={form.coverImageAlt} onChange={(event) => update("coverImageAlt", event.target.value)} placeholder="Example: Chefs preparing dishes in a professional Delhi restaurant kitchen" aria-invalid={Boolean(fieldErrors.coverImageAlt)} className="w-full rounded-xl border border-gray-200 px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />{fieldErrors.coverImageAlt ? <span className="block text-xs text-red-600">{fieldErrors.coverImageAlt}</span> : null}</label>
+            <SeoWorkspace form={form} update={update} fieldErrors={fieldErrors} />
           </div>
           <div className="mt-6 flex justify-end">
             <button disabled={saving} className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 text-sm font-black text-white hover:bg-orange-600 disabled:opacity-60">
@@ -333,6 +341,35 @@ export default function AdminAddBlogPage() {
   );
 }
 
+function EditorialSourcesEditor({ sources = [], error, onChange }) {
+  const rows = sources.length ? sources : [{ title: "", url: "" }];
+  const updateSource = (index, field, value) => {
+    onChange(rows.map((source, sourceIndex) => sourceIndex === index ? { ...source, [field]: value } : source));
+  };
+  const removeSource = (index) => {
+    const next = rows.filter((_, sourceIndex) => sourceIndex !== index);
+    onChange(next.length ? next : [{ title: "", url: "" }]);
+  };
+
+  return <fieldset data-validation-field data-validation-error={error ? "true" : undefined} className={`space-y-3 lg:col-span-2 ${error ? "rounded-xl ring-2 ring-red-200" : ""}`}>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <legend className="text-sm font-bold text-gray-700">Supporting sources <span className="font-normal text-gray-500">— at least one required to publish</span></legend>
+        <p className="mt-1 text-xs font-medium text-gray-500">Add relevant public HTTPS pages that support factual claims. KitchenJobs does not automatically certify a source as trustworthy.</p>
+      </div>
+      <button type="button" disabled={rows.length >= BLOG_PUBLISHING_LIMITS.sourcesMax} onClick={() => onChange([...rows, { title: "", url: "" }])} className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-200 bg-white px-4 text-xs font-black text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"><Plus size={15} />Add source</button>
+    </div>
+    <div className="space-y-3">
+      {rows.map((source, index) => <div key={index} className="grid gap-3 rounded-xl border border-emerald-100 bg-white p-4 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)_auto]">
+        <label className="space-y-1 text-xs font-bold text-gray-600">Source title<input name={index === 0 ? "editorialSources" : undefined} maxLength={180} value={source.title} onChange={(event) => updateSource(index, "title", event.target.value)} placeholder="Example: National Career Service" aria-invalid={Boolean(error)} className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-emerald-500" /></label>
+        <label className="space-y-1 text-xs font-bold text-gray-600">Public HTTPS URL<input type="url" maxLength={600} value={source.url} onChange={(event) => updateSource(index, "url", event.target.value)} placeholder="https://www.ncs.gov.in/" aria-invalid={Boolean(error)} className="w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm font-normal text-gray-900 outline-none focus:border-emerald-500" /></label>
+        <button type="button" onClick={() => removeSource(index)} aria-label={`Remove source ${index + 1}`} className="mt-5 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-red-100 text-red-600 hover:bg-red-50"><Trash2 size={16} /></button>
+      </div>)}
+    </div>
+    {error ? <p className="text-xs font-bold text-red-600">{error}</p> : null}
+  </fieldset>;
+}
+
 const markdownText = (value = "") => String(value)
   .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
   .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
@@ -340,7 +377,7 @@ const markdownText = (value = "") => String(value)
   .replace(/\s+/g, " ")
   .trim();
 
-function SeoWorkspace({ form, update }) {
+function SeoWorkspace({ form, update, fieldErrors = {} }) {
   const title = form.seoTitle.trim() || form.title.trim();
   const description = form.seoDescription.trim() || form.excerpt.trim() || form.summary.trim();
   const focusKeyword = form.focusKeyword.trim().toLowerCase();
@@ -374,7 +411,7 @@ function SeoWorkspace({ form, update }) {
       <label className="space-y-2 text-sm font-bold text-gray-700">SEO keywords <span className="font-normal text-gray-400">— comma separated</span><input value={form.seoKeywords} onChange={(event) => update("seoKeywords", event.target.value)} placeholder="hospitality jobs, chef career, resume tips" className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
       <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between"><span>SEO title</span><span className={title.length > 60 ? "text-red-600" : "font-medium text-gray-400"}>{form.seoTitle.length}/60</span></span><input value={form.seoTitle} maxLength={60} onChange={(event) => update("seoTitle", event.target.value)} placeholder={form.title || "Search result title"} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
       <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2"><span className="flex justify-between"><span>Meta description</span><span className={description.length > 160 ? "text-red-600" : "font-medium text-gray-400"}>{form.seoDescription.length}/160</span></span><textarea value={form.seoDescription} maxLength={160} onChange={(event) => update("seoDescription", event.target.value)} rows={3} placeholder={form.excerpt || "Describe why someone should read this article."} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
-      <label className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Custom canonical URL <span className="font-normal text-gray-400">— advanced; leave blank for the automatic localized canonical</span><input type="url" value={form.canonicalUrl} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder={canonicalPreview} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" /></label>
+      <label data-validation-field data-validation-error={fieldErrors.canonicalUrl ? "true" : undefined} className="space-y-2 text-sm font-bold text-gray-700 lg:col-span-2">Custom canonical URL <span className="font-normal text-gray-400">— advanced; leave blank for the automatic localized canonical</span><input name="canonicalUrl" type="url" value={form.canonicalUrl} onChange={(event) => update("canonicalUrl", event.target.value)} placeholder={canonicalPreview} aria-invalid={Boolean(fieldErrors.canonicalUrl)} className="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 font-normal outline-none focus:border-orange-400 focus:ring-4 focus:ring-orange-100" />{fieldErrors.canonicalUrl ? <span className="block text-xs text-red-600">{fieldErrors.canonicalUrl}</span> : null}</label>
       <div className="flex flex-wrap gap-3 lg:col-span-2">
         <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700"><input type="checkbox" checked={form.robotsIndex} onChange={(event) => update("robotsIndex", event.target.checked)} className="h-4 w-4 accent-orange-500" />Allow search engines to index this article</label>
         <label className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-700"><input type="checkbox" checked={form.robotsFollow} onChange={(event) => update("robotsFollow", event.target.checked)} className="h-4 w-4 accent-orange-500" />Allow search engines to follow its links</label>
