@@ -6,6 +6,7 @@ import { isValidOpportunityDetailSlug } from "@/lib/opportunityUrl";
 import { createContentSecurityPolicy } from "@/lib/contentSecurityPolicy.mjs";
 import { assertFrontendRuntimeConfiguration } from "@/lib/frontendRuntimeConfig.mjs";
 import { resolveLocalizedOpportunityRoute } from "@/lib/localizedOpportunityRoute";
+import { createInternalRewriteUrl } from "@/lib/internalRewriteUrl";
 import { accessTokenNeedsRefresh } from "@/lib/sessionExpiry";
 import { isCandidateAllowedPath } from "@/lib/candidateNavigation";
 import { resolvePreference } from "@/i18n/resolvePreference";
@@ -75,8 +76,11 @@ export async function proxy(request) {
     );
   const redirect = (path) =>
     secure(NextResponse.redirect(new URL(path, request.url)));
-  const notFound = () =>
-    secure(NextResponse.rewrite(new URL("/__not-found", request.url)));
+  const notFound = () => {
+    const url = createInternalRewriteUrl(request.nextUrl);
+    url.pathname = "/__not-found";
+    return secure(NextResponse.rewrite(url));
+  };
 
   const candidateLocale = getCandidateLocaleFromPathname(pathname);
   // Apply the same navigation policy before either localized or legacy routing.
@@ -138,7 +142,7 @@ export async function proxy(request) {
     candidateLocale &&
     (isLocalizedPublicOpportunityPath(pathname) || new RegExp(`^/(?:${CANDIDATE_LOCALE_PATTERN})/?$`).test(pathname))
   ) {
-    const url = request.nextUrl.clone();
+    const url = createInternalRewriteUrl(request.nextUrl);
     const localizedRoute = resolveLocalizedOpportunityRoute(pathname);
     url.pathname = localizeExperiencePath(localizedRoute.pathname, candidateLocale);
     if (localizedRoute.prettyPath) {
@@ -241,7 +245,7 @@ export async function proxy(request) {
     return next();
   }
 
-  const url = request.nextUrl.clone();
+  const url = createInternalRewriteUrl(request.nextUrl);
   url.pathname = pathname.startsWith("/internships")
     ? "/internships"
     : "/jobs";
