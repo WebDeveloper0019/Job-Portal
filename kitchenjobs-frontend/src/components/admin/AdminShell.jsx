@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ShieldX } from "lucide-react";
@@ -23,6 +23,8 @@ function ShellContent({ children, initialAdmin }) {
   const pathname = usePathname();
   const [admin, setAdmin] = useState(initialAdmin);
   const [isCheckingAdmin, setIsCheckingAdmin] = useState(true);
+  const lastSessionExtensionAt = useRef(0);
+  const sessionExtensionPending = useRef(false);
 
   const mainContentMargin = isMobileOpen
     ? "ml-0"
@@ -56,6 +58,45 @@ function ShellContent({ children, initialAdmin }) {
 
     return () => {
       active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const minimumExtensionIntervalMs = 5 * 60 * 1000;
+    lastSessionExtensionAt.current = Date.now();
+
+    const extendActiveSession = async () => {
+      const now = Date.now();
+      if (
+        sessionExtensionPending.current ||
+        now - lastSessionExtensionAt.current < minimumExtensionIntervalMs
+      ) return;
+
+      sessionExtensionPending.current = true;
+      try {
+        const response = await apiFetch("/admin-auth/session/extend", {
+          method: "POST",
+          body: JSON.stringify({ lastActivityAt: now }),
+        });
+        if (!response.ok) {
+          if ([401, 403].includes(response.status)) window.location.replace("/kj-ops-access");
+          return;
+        }
+        lastSessionExtensionAt.current = now;
+      } catch {
+        // A temporary network error must not interrupt active admin work. The
+        // next real interaction will retry while the current cookie is valid.
+      } finally {
+        sessionExtensionPending.current = false;
+      }
+    };
+
+    const activityEvents = ["pointerdown", "keydown", "touchstart"];
+    const onActivity = () => void extendActiveSession();
+    activityEvents.forEach((eventName) => window.addEventListener(eventName, onActivity, { passive: true }));
+
+    return () => {
+      activityEvents.forEach((eventName) => window.removeEventListener(eventName, onActivity));
     };
   }, []);
 

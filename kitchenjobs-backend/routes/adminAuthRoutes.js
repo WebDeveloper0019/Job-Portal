@@ -2,6 +2,7 @@ import express from "express";
 import {
   adminLogin,
   adminLogout,
+  extendAdminSession,
   getAdminMe,
   resetAdminPasswordWithOtp,
   sendAdminPasswordResetOtp,
@@ -25,6 +26,7 @@ router.post("/login/passkey/verify", verifyAdminLoginPasskey);
 router.post("/password/send-reset-otp", sendAdminPasswordResetOtp);
 router.post("/password/reset-with-otp", resetAdminPasswordWithOtp);
 router.get("/me", protectAdmin, getAdminMe);
+router.post("/session/extend", protectAdmin, extendAdminSession);
 router.patch("/me", protectAdmin, updateAdminMe);
 router.post("/me/verify-contact-change", protectAdmin, verifyAdminProfileChange);
 router.post("/me/2fa/authenticator/start", protectAdmin, startAdminAuthenticatorSetup);

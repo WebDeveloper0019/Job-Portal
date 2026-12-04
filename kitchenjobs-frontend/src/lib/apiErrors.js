@@ -17,6 +17,7 @@ const friendlyMessagesByCode = {
   ADMIN_ACCESS_DENIED: "This account does not have admin access.",
   ADMIN_LOGIN_INVALID: "The admin email or password is incorrect.",
   ADMIN_SESSION_EXPIRED: "Your admin session has expired. Please sign in again.",
+  ADMIN_SESSION_ABSOLUTE_EXPIRED: "Your admin work session has ended. Please sign in again.",
   ADMIN_SESSION_INVALID: "We could not verify your admin session. Please sign in again.",
   ADMIN_SESSION_REVOKED: "Your admin session is no longer active. Please sign in again.",
   ADMIN_ACCOUNT_UNAVAILABLE: "This admin account is not active.",

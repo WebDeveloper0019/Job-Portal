@@ -45,6 +45,14 @@ const TOTP_PERIOD_SECONDS = 30;
 const TOTP_WINDOW = 1;
 const ADMIN_PASSKEY_CHALLENGE_MINUTES = 5;
 const ADMIN_2FA_METHODS = ["sms", "authenticator", "passkey"];
+const ADMIN_SESSION_IDLE_TIMEOUT_MS = Math.min(
+  Math.max(Number(process.env.ADMIN_SESSION_IDLE_TIMEOUT_MS || 30 * 60 * 1000), 15 * 60 * 1000),
+  60 * 60 * 1000
+);
+const ADMIN_SESSION_ABSOLUTE_MAX_AGE_MS = Math.max(
+  ADMIN_SESSION_IDLE_TIMEOUT_MS,
+  Number(process.env.ADMIN_SESSION_ABSOLUTE_MAX_AGE_MS || 8 * 60 * 60 * 1000)
+);
 
 const getPasskeyRpId = () => {
   if (process.env.ADMIN_PASSKEY_RP_ID) return process.env.ADMIN_PASSKEY_RP_ID;
@@ -214,9 +222,12 @@ const buildAdminPayloadWithAccess = async (user) => {
   };
 };
 
-const issueAdminSession = (res, user) => {
-  const accessToken = generateAdminAccessToken(user);
-  setAdminAccessCookie(res, accessToken);
+const issueAdminSession = (res, user, { sessionStartedAt, maxAgeMs = ADMIN_SESSION_IDLE_TIMEOUT_MS } = {}) => {
+  const accessToken = generateAdminAccessToken(user, {
+    sessionStartedAt,
+    expiresIn: `${Math.max(1, maxAgeMs)}ms`,
+  });
+  setAdminAccessCookie(res, accessToken, { maxAgeMs });
 };
 
 const sanitizeAdminName = (value) =>
@@ -789,6 +800,38 @@ export const getAdminMe = asyncHandler(async (req, res) => {
     success: true,
     data: {
       admin: payload,
+    },
+  });
+});
+
+export const extendAdminSession = asyncHandler(async (req, res) => {
+  const now = Date.now();
+  const lastActivityAt = Number(req.body?.lastActivityAt || 0);
+  if (!Number.isFinite(lastActivityAt) || lastActivityAt < now - 2 * 60 * 1000 || lastActivityAt > now + 30 * 1000) {
+    throw new ApiError(400, "Recent admin activity is required to extend this session.", {
+      code: "ADMIN_ACTIVITY_REQUIRED",
+    });
+  }
+
+  const sessionStartedAt = Number(req.adminSession?.sessionStartedAt || 0);
+  const absoluteExpiresAt = sessionStartedAt * 1000 + ADMIN_SESSION_ABSOLUTE_MAX_AGE_MS;
+  const remainingAbsoluteMs = absoluteExpiresAt - now;
+  if (!sessionStartedAt || remainingAbsoluteMs <= 0) {
+    clearAdminAccessCookie(res);
+    throw new ApiError(401, "Your admin work session has ended. Please sign in again.", {
+      code: "ADMIN_SESSION_ABSOLUTE_EXPIRED",
+    });
+  }
+
+  const nextMaxAgeMs = Math.min(ADMIN_SESSION_IDLE_TIMEOUT_MS, remainingAbsoluteMs);
+  issueAdminSession(res, req.user, { sessionStartedAt, maxAgeMs: nextMaxAgeMs });
+
+  res.status(200).json({
+    success: true,
+    data: {
+      idleTimeoutMinutes: Math.round(ADMIN_SESSION_IDLE_TIMEOUT_MS / 60_000),
+      expiresAt: new Date(now + nextMaxAgeMs).toISOString(),
+      absoluteExpiresAt: new Date(absoluteExpiresAt).toISOString(),
     },
   });
 });

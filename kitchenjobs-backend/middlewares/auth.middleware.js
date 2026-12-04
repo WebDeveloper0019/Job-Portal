@@ -156,6 +156,21 @@ export const protectAdmin = async (req, res, next) => {
       });
     }
 
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    const sessionStartedAt = Number(decoded.sessionStartedAt || decoded.iat || 0);
+    const absoluteMaxAgeMs = Math.max(
+      30 * 60 * 1000,
+      Number(process.env.ADMIN_SESSION_ABSOLUTE_MAX_AGE_MS || 8 * 60 * 60 * 1000)
+    );
+    if (!sessionStartedAt || (nowSeconds - sessionStartedAt) * 1000 >= absoluteMaxAgeMs) {
+      clearAdminAccessCookie(res);
+      return res.status(401).json({
+        success: false,
+        code: "ADMIN_SESSION_ABSOLUTE_EXPIRED",
+        message: "Your admin work session has ended. Please sign in again.",
+      });
+    }
+
     const user = await User.findById(decoded.userId).select("+tokenVersion +avatarKey");
 
     if (!user || user.role !== "admin") {
@@ -186,6 +201,10 @@ export const protectAdmin = async (req, res, next) => {
     }
 
     req.user = user;
+    req.adminSession = {
+      sessionStartedAt,
+      expiresAt: Number(decoded.exp || 0),
+    };
     next();
   } catch (error) {
     clearAdminAccessCookie(res);
