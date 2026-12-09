@@ -82,6 +82,7 @@ test("shared login and footer components reference existing UI messages", () => 
 test("shared candidate navigation preserves the active locale", () => {
   const files = {
     desktop: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "DesktopNav.jsx"), "utf8"),
+    registration: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "RegistrationDropdown.jsx"), "utf8"),
     mobile: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "MobileNav.jsx"), "utf8"),
     logo: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "Logo.jsx"), "utf8"),
     profile: readFileSync(join(frontendRoot, "src", "components", "common", "Navbar", "AuthProfileMenu.jsx"), "utf8"),
@@ -89,7 +90,7 @@ test("shared candidate navigation preserves the active locale", () => {
   };
 
   assert.match(files.desktop, /href=\{localeHref\("\/login"\)\}/);
-  assert.match(files.desktop, /href=\{localeHref\("\/register"\)\}/);
+  assert.match(files.registration, /href=\{localeHref\("\/register"\)\}/);
   assert.match(files.mobile, /href=\{localeHref\("\/login"\)\}/);
   assert.match(files.mobile, /href=\{localeHref\("\/register"\)\}/);
   assert.match(files.logo, /href=\{localeHref\("\/"\)\}/);

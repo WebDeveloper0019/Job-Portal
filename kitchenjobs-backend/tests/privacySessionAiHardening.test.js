@@ -316,9 +316,17 @@ test("account deletion is scheduled, recoverable, finalized and retained-data aw
   assert.match(deletion, /finalizeAccountDeletion/);
   assert.match(deletion, /anonymizeApplications/);
   assert.match(deletion, /deleteFromR2/);
+  assert.match(deletion, /CandidateAssignment\.deleteMany/);
+  assert.match(deletion, /CandidateSavedSearch\.deleteMany/);
+  assert.match(deletion, /RecruiterSavedSearch\.deleteMany/);
+  assert.match(deletion, /HiringMessage\.deleteMany/);
+  assert.match(deletion, /RecruiterOfferRecipient\.deleteMany/);
+  assert.match(deletion, /status:\s*"cancelled"/);
+  assert.match(deletion, /requesterState\.deliveryAvailable/);
   assert.match(deletion, /Transfer ownership.*company/i);
   assert.match(operations, /APPLICATION_PII_RETENTION_DAYS/);
   assert.match(operations, /claimExpiredAccountDeletion/);
+  assert.match(operations, /SupportTicket\.updateMany/);
   assert.match(server, /startPrivacyOperations\(\)/);
   assert.match(server, /stopPrivacyOperations\(\)/);
   assert.match(recruiterRoutes, /router\.delete\("\/account"/);

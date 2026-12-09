@@ -26,7 +26,8 @@
     "seed:admin": "node utils/seedAdmin.js",
     "seed:help": "node utils/seedHelpArticles.js",
     "migrate:admin-rbac": "node utils/migrateAdminRbac.js",
-    "migrate:clean-billing-prices": "node utils/migrateCleanBillingPrices.js"
+    "migrate:clean-billing-prices": "node utils/migrateCleanBillingPrices.js",
+    "privacy:reconcile-deleted": "node scripts/reconcile-deleted-account-data.js"
   },
   "keywords": [],
   "author": "",

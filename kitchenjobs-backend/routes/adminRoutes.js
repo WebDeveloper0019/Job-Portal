@@ -81,6 +81,8 @@ import {
   moderateCompanyMedia,
   moderateCompanyReview,
   uploadAdminBlogCoverImage,
+  searchDirectEmailRecipients,
+  sendDirectAdminEmail,
 } from "../controllers/adminController.js";
 import { protectAdmin } from "../middlewares/auth.middleware.js";
 import {
@@ -109,12 +111,21 @@ const adminCredentialControlRateLimit = valkeyRateLimit({
   message: "Too many admin security changes. Please wait and try again.",
 });
 
+const directEmailRateLimit = valkeyRateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 30,
+  keyPrefix: "rate-limit:admin-direct-email",
+  requireDistributed: true,
+  message: "Direct email limit reached. Please wait before sending another message.",
+});
+
 router.use(protectAdmin);
 
 router.use("/activity-logs", requireSupremeAdmin);
 router.use("/settings", requireSupremeAdmin);
 router.use("/assignments", requireSupremeAdmin);
 router.use("/users/admins", requireSupremeAdmin);
+router.use("/communications/email", requireSupremeAdmin);
 router.use("/users/admins/:userId", adminCredentialControlRateLimit);
 router.use("/jobs", requireAdminAccess("jobs"));
 router.use("/applications", requireAdminAccess("applications"));
@@ -152,6 +163,8 @@ router.get("/settings/roles", getAdminRoles);
 router.get("/assignments", getAdminAssignments);
 router.post("/assignments", saveAdminAssignment);
 router.delete("/assignments/:assignmentId", deleteAdminAssignment);
+router.get("/communications/email/recipients", searchDirectEmailRecipients);
+router.post("/communications/email", directEmailRateLimit, sendDirectAdminEmail);
 router.get("/users/deleted", requireAnyAdminAccess("candidates", "recruiters"), getAdminDeletedUsers);
 router.patch("/users/:userId/restore", requireAnyAdminAccess("candidates", "recruiters"), restoreAdminDeletedUser);
 router.delete("/users/:userId/permanent", requireSupremeAdmin, permanentlyDeleteAdminDeletedUser);

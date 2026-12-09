@@ -120,14 +120,14 @@ export default function AdminCandidatesPage() {
 
   const deleteUser = async (candidate) => {
     const userId = candidate.user?.id || candidate.user?._id;
-    if (!userId || !window.confirm(`Move ${candidate.user?.email || "this candidate"} to Deleted Users? They can be restored for 10 days.`)) return;
+    if (!userId || !window.confirm(`Move ${candidate.user?.email || "this candidate"} to Deletion Recovery? They can be restored for 10 days.`)) return;
     setActionId(`${candidate.id}-delete`);
     setError("");
     setMessage("");
     try {
       const response = await apiFetch(`/admin/users/${userId}`, { method: "DELETE", body: JSON.stringify({ reason: "Deleted from candidate management" }) });
       const result = await readApiJson(response, "Unable to delete candidate.");
-      setMessage(result.message || "Candidate moved to Deleted Users.");
+      setMessage(result.message || "Candidate moved to Deletion Recovery.");
       await loadCandidates();
     } catch (requestError) {
       setError(requestError.message || "Unable to delete candidate.");

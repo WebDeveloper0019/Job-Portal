@@ -18,6 +18,13 @@ const supportMessageSchema = new mongoose.Schema(
     author: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     authorRole: { type: String, enum: ["customer", "support"], required: true },
     internal: { type: Boolean, default: false },
+    deliveryStatus: {
+      type: String,
+      enum: ["not_applicable", "queued", "sent", "failed", "unavailable"],
+      default: "not_applicable",
+    },
+    deliveryError: { type: String, trim: true, maxlength: 500 },
+    deliveredAt: Date,
     attachments: { type: [supportAttachmentSchema], default: [] },
   },
   { timestamps: true }
@@ -63,6 +70,15 @@ const supportTicketSchema = new mongoose.Schema(
     closedAt: Date,
     lastCustomerMessageAt: Date,
     lastSupportMessageAt: Date,
+    requesterState: {
+      deliveryAvailable: { type: Boolean, default: true },
+      deletedAt: Date,
+    },
+    retention: {
+      anonymizeAt: Date,
+      anonymizedAt: Date,
+      legalHold: { type: Boolean, default: false },
+    },
   },
   { timestamps: true }
 );
@@ -70,6 +86,7 @@ const supportTicketSchema = new mongoose.Schema(
 supportTicketSchema.index({ user: 1, updatedAt: -1 });
 supportTicketSchema.index({ status: 1, priority: -1, updatedAt: -1 });
 supportTicketSchema.index({ assignedTo: 1, status: 1, updatedAt: -1 });
+supportTicketSchema.index({ "retention.anonymizeAt": 1, "retention.legalHold": 1 });
 supportTicketSchema.index({ ticketNumber: "text", subject: "text", description: "text" });
 
 export default mongoose.model("SupportTicket", supportTicketSchema);

@@ -28,6 +28,7 @@ import BlogCategory from "../models/BlogCategory.js";
 import BlogPost from "../models/BlogPost.js";
 import BlogTranslation from "../models/BlogTranslation.js";
 import SiteSettings from "../models/SiteSettings.js";
+import SupportTicket from "../models/SupportTicket.js";
 import { prepareBlogTranslations } from "../services/blogTranslations/service.js";
 import DeliveryLog from "../models/DeliveryLog.js";
 import AdminAssignment, {
@@ -584,7 +585,7 @@ export const getRecruiterVerificationById = asyncHandler(async (req, res) => {
     .populate("user", "name email phone role status isEmailVerified isPhoneVerified consents createdAt")
     .lean();
 
-  if (!recruiter) {
+  if (!recruiter || !recruiter.user || !["active", "blocked"].includes(recruiter.user.status)) {
     throw new ApiError(404, "Recruiter not found.");
   }
 
@@ -1071,6 +1072,7 @@ const formatAdminTransaction = (transaction) => ({
   },
   refund: transaction.refund || {},
   pricing: transaction.metadata?.pricing || {},
+  billingRecord: transaction.metadata?.billingSnapshot || transaction.metadata?.request?.billing || transaction.invoice?.details?.customer || {},
   refundEligible: transaction.status === "refund_requested" && transaction.provider !== "promotion" && Number(transaction.amount || 0) > 0,
   recruiter: transaction.recruiter,
   user: formatAdminBillingUser(transaction.user),
@@ -1137,6 +1139,105 @@ const dashboardRevenuePipeline = (paidAt) => [
 ];
 
 const PLATFORM_USER_ROLES = ["candidate", "recruiter"];
+
+const escapeEmailHtml = (value = "") => String(value)
+  .replaceAll("&", "&amp;")
+  .replaceAll("<", "&lt;")
+  .replaceAll(">", "&gt;")
+  .replaceAll('"', "&quot;")
+  .replaceAll("'", "&#39;");
+
+export const searchDirectEmailRecipients = asyncHandler(async (req, res) => {
+  const query = String(req.query.q || "").trim();
+  if (query.length < 2) {
+    return res.json({ success: true, data: { recipients: [] } });
+  }
+  const pattern = getSafeSearchRegex(query, 80);
+  const recipients = await User.find({
+    role: { $in: PLATFORM_USER_ROLES },
+    status: { $in: ["active", "blocked", "pending_deletion"] },
+    $or: [{ name: pattern }, { email: pattern }, { phone: pattern }],
+  })
+    .select("name email role status")
+    .sort({ updatedAt: -1 })
+    .limit(20)
+    .lean();
+  res.json({
+    success: true,
+    data: {
+      recipients: recipients.map((user) => ({
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        status: user.status,
+      })),
+    },
+  });
+});
+
+export const sendDirectAdminEmail = asyncHandler(async (req, res) => {
+  const subject = String(req.body.subject || "").replace(/[\r\n]+/g, " ").trim().slice(0, 180);
+  const message = String(req.body.message || "").trim();
+  const purpose = ["support", "account", "billing", "other"].includes(req.body.purpose)
+    ? req.body.purpose
+    : "other";
+  if (subject.length < 3) throw new ApiError(400, "Enter an email subject.");
+  if (message.length < 10 || message.length > 5000) {
+    throw new ApiError(400, "Email message must be between 10 and 5000 characters.");
+  }
+
+  let recipientUser;
+  let recipientEmail = sanitizeEmail(req.body.email);
+  if (req.body.userId) {
+    recipientUser = await User.findOne({
+      _id: req.body.userId,
+      role: { $in: PLATFORM_USER_ROLES },
+      status: { $in: ["active", "blocked", "pending_deletion"] },
+    }).select("name email role status");
+    if (!recipientUser) {
+      throw new ApiError(409, "This registered account cannot receive email.", {
+        code: "DIRECT_EMAIL_RECIPIENT_UNAVAILABLE",
+      });
+    }
+    recipientEmail = recipientUser.email;
+  }
+  if (!isValidEmail(recipientEmail) || recipientEmail.endsWith("@privacy.invalid")) {
+    throw new ApiError(400, "Enter an available recipient email address.", {
+      code: "DIRECT_EMAIL_RECIPIENT_INVALID",
+    });
+  }
+
+  const result = await sendEmail({
+    to: recipientEmail,
+    subject,
+    text: message,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.65;color:#111827"><p>${escapeEmailHtml(message).replaceAll("\n", "<br />")}</p><p style="margin-top:24px;color:#4b5563">Regards,<br /><strong>KitchenJobs Team</strong></p></div>`,
+    replyTo: process.env.EMAIL_SUPPORT_TO?.split(",")[0]?.trim() || process.env.EMAIL_FROM,
+    tags: [{ name: "category", value: `admin_direct_${purpose}` }],
+    idempotencyKey: `admin-direct-${req.user._id}-${crypto.randomUUID()}`,
+  });
+
+  await writeAdminAuditLog(req, {
+    action: "admin_direct_email_sent",
+    entityType: recipientUser ? "user" : "external_email",
+    entityId: recipientUser?._id,
+    message: `Supreme Admin sent a direct ${purpose} email.`,
+    metadata: {
+      recipientUserId: recipientUser ? String(recipientUser._id) : "",
+      recipientRole: recipientUser?.role || "external",
+      recipientDomain: recipientEmail.split("@")[1] || "",
+      subject,
+      providerMessageId: result?.id || "",
+    },
+  });
+
+  res.status(201).json({
+    success: true,
+    message: "Email accepted for delivery.",
+    data: { providerMessageId: result?.id || "", recipientType: recipientUser ? recipientUser.role : "external" },
+  });
+});
 
 export const getAdminDashboardOverview = asyncHandler(async (req, res) => {
   const today = startOfDay();
@@ -1391,7 +1492,7 @@ export const getAdminCandidateById = asyncHandler(async (req, res) => {
     .populate("avatarReview.reviewedBy", "name email phone role status")
     .lean();
 
-  if (!candidate) {
+  if (!candidate || !candidate.user || !["active", "blocked"].includes(candidate.user.status)) {
     throw new ApiError(404, "Candidate not found.");
   }
 
@@ -3913,16 +4014,33 @@ export const scheduleAdminUserDeletion = asyncHandler(async (req, res) => {
     action: "user_deletion_scheduled",
     entityType: "user",
     entityId: user._id,
-    message: `${user.role} ${user.email} moved to Deleted Users for 10 days.`,
+    message: `${user.role} ${user.email} moved to Deletion Recovery for 10 days.`,
     metadata: { role: user.role, deletionScheduledAt },
   });
 
   res.status(200).json({
     success: true,
-    message: "User moved to Deleted Users. It can be restored for 10 days.",
+    message: "User moved to Deletion Recovery. It can be restored for 10 days.",
     data: { userId: user._id, deletionScheduledAt },
   });
 });
+
+const assertNoOpenSupportTickets = async (userId) => {
+  const openTicket = await SupportTicket.findOne({
+    user: userId,
+    status: { $in: ["new", "in_progress", "waiting_on_user", "waiting_on_support"] },
+  }).select("ticketNumber status").lean();
+  if (openTicket) {
+    throw new ApiError(
+      409,
+      `Resolve support request ${openTicket.ticketNumber} before permanently deleting this account.`,
+      {
+        code: "OPEN_SUPPORT_TICKET_REQUIRES_RESOLUTION",
+        details: { ticketId: openTicket._id, ticketNumber: openTicket.ticketNumber, status: openTicket.status },
+      }
+    );
+  }
+};
 
 export const getAdminDeletedUsers = asyncHandler(async (req, res) => {
   const { page, limit, skip } = getSafePagination(req.query, { defaultLimit: 20, maxLimit: 100 });
@@ -3977,7 +4095,7 @@ export const restoreAdminDeletedUser = asyncHandler(async (req, res) => {
     action: "user_deletion_restored",
     entityType: "user",
     entityId: user._id,
-    message: `${user.role} ${user.email} restored from Deleted Users.`,
+    message: `${user.role} ${user.email} restored from Deletion Recovery.`,
     metadata: { role: user.role },
   });
 
@@ -3998,6 +4116,8 @@ export const permanentlyDeleteAdminDeletedUser = asyncHandler(async (req, res) =
   if (!req.adminAssignment?.isOwner) {
     throw new ApiError(403, "Only the Supreme Admin can permanently delete users.");
   }
+
+  await assertNoOpenSupportTickets(user._id);
 
   const now = new Date();
   user.deletionScheduledAt = now;
@@ -5573,6 +5693,8 @@ export const forceDeleteAdminCandidate = asyncHandler(async (req, res) => {
   if (candidate.user.role !== "candidate") {
     throw new ApiError(400, "Only candidate accounts can be deleted from this action.");
   }
+
+  await assertNoOpenSupportTickets(candidate.user._id);
 
   await writeAdminAuditLog(req, {
     action: "candidate_force_delete_started",

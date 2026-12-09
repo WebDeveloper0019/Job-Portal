@@ -198,6 +198,14 @@ const userSchema = new mongoose.Schema(
         enum: ["public", "only_applied_jobs", "private"],
       },
       openToWork: Boolean,
+      recruiterJobs: [{
+        job: { type: mongoose.Schema.Types.ObjectId, ref: "Job" },
+        status: { type: String, enum: ["draft", "active", "paused", "closed", "expired"] },
+      }],
+      recruiterCompanies: [{
+        company: { type: mongoose.Schema.Types.ObjectId, ref: "Company" },
+        visibility: { type: String, enum: ["public", "hidden"] },
+      }],
     },
     deletionProcessingAt: {
       type: Date,

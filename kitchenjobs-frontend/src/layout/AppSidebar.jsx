@@ -34,7 +34,7 @@ const navItems = [
     subItems: [
       { name: "Candidates", path: "/kj-ops-console/users/candidates", module: "candidates", pro: false },
       { name: "Recruiters", path: "/kj-ops-console/users/recruiters", module: "recruiters", pro: false },
-      { name: "Deleted Users", path: "/kj-ops-console/users/deleted", modules: ["candidates", "recruiters"], pro: false },
+      { name: "Deletion Recovery", path: "/kj-ops-console/users/deleted", modules: ["candidates", "recruiters"], pro: false },
       { name: "Admin Users", path: "/kj-ops-console/users/admin-users", module: "admin_management", pro: false },
     ],
   },
@@ -125,6 +125,7 @@ const othersItems = [
       { name: "Operational Health", path: "/kj-ops-console/settings/operational-health", module: "settings", pro: false },
       { name: "Production Incidents", path: "/kj-ops-console/settings/incidents", module: "settings", pro: false },
       { name: "Tax & Invoices", path: "/kj-ops-console/settings/tax", module: "settings", pro: false },
+      { name: "Send Email", path: "/kj-ops-console/settings/direct-email", module: "settings", pro: false },
       { name: "Roles & Permissions", path: "/kj-ops-console/settings/roles", module: "settings", pro: false },
       { name: "Master Data", path: "/kj-ops-console/settings/master-data", module: "master_data", pro: false },
       { name: "Audit Logs", path: "/kj-ops-console/activity-logs", module: "audit_logs", pro: false },

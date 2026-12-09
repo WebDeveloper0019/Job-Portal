@@ -2,6 +2,7 @@ import cron from "node-cron";
 import Application from "../models/Application.js";
 import JobAlert from "../models/JobAlert.js";
 import Notification from "../models/Notification.js";
+import SupportTicket from "../models/SupportTicket.js";
 import {
   claimExpiredAccountDeletion,
   finalizeAccountDeletion,
@@ -82,6 +83,40 @@ export const runPrivacyOperations = async ({
         createdAt: { $lte: activityCutoff },
         status: { $in: ["completed", "cancelled", "failed"] },
       }),
+      SupportTicket.updateMany(
+        {
+          "requesterState.deliveryAvailable": false,
+          "retention.legalHold": { $ne: true },
+          "retention.anonymizedAt": { $exists: false },
+          "retention.anonymizeAt": { $lte: now },
+        },
+        [
+          {
+            $set: {
+              description: "Support request content removed after the retention period.",
+              messages: {
+                $map: {
+                  input: "$messages",
+                  as: "message",
+                  in: {
+                    $mergeObjects: [
+                      "$$message",
+                      {
+                        body: "Message removed after the retention period.",
+                        attachments: [],
+                        deliveryError: "",
+                      },
+                    ],
+                  },
+                },
+              },
+              "satisfaction.comment": "",
+              "relatedRecord.label": "",
+              "retention.anonymizedAt": now,
+            },
+          },
+        ]
+      ),
     ]);
 
     return {

@@ -7,6 +7,7 @@ import CategoryMegaMenu from "./mega-menu/CategoryMegaMenu";
 import MegaMenu from "./mega-menu/MegaMenu";
 import Dropdown from "./dropdowns/Dropdown";
 import AuthProfileMenu from "./AuthProfileMenu";
+import RegistrationDropdown from "./RegistrationDropdown";
 import { useAppSelector } from "@/redux/hooks";
 import { LanguageSelector, useLanguage } from "@/i18n/useLanguage";
 
@@ -85,12 +86,7 @@ export default function DesktopNav() {
           {t("login")}
         </Link>
 
-            <Link
-          href={localeHref("/register")}
-          className="hidden items-center justify-center rounded-xl border border-orange-200 px-5 py-2.5 font-medium transition-all hover:bg-orange-50 xl:flex"
-        >
-          {t("register")}
-        </Link>
+            <RegistrationDropdown />
 
             <Link
           href="/recruiter"

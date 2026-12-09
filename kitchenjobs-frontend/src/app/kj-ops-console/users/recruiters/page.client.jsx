@@ -213,14 +213,14 @@ export default function AdminRecruitersPage() {
 
   const deleteUser = async (recruiter) => {
     const userId = recruiter.user?.id || recruiter.user?._id;
-    if (!userId || !window.confirm(`Move ${recruiter.user?.email || "this recruiter"} to Deleted Users? They can be restored for 10 days.`)) return;
+    if (!userId || !window.confirm(`Move ${recruiter.user?.email || "this recruiter"} to Deletion Recovery? They can be restored for 10 days.`)) return;
     setActionId(`${recruiter.id}-delete`);
     setError("");
     setMessage("");
     try {
       const response = await apiFetch(`/admin/users/${userId}`, { method: "DELETE", body: JSON.stringify({ reason: "Deleted from recruiter management" }) });
       const result = await readApiJson(response, "Unable to delete recruiter.");
-      setMessage(result.message || "Recruiter moved to Deleted Users.");
+      setMessage(result.message || "Recruiter moved to Deletion Recovery.");
       await fetchRecruiters();
     } catch (requestError) {
       setError(requestError.message || "Unable to delete recruiter.");

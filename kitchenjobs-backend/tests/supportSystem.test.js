@@ -157,7 +157,10 @@ test("support replies create customer notifications, emails and ticket-specific 
 
   assert.match(adminController, /notifySupportCustomer/);
   assert.match(notifier, /createNotification/);
-  assert.match(notifier, /sendEmailSafely/);
+  assert.match(notifier, /await sendEmail/);
+  assert.match(notifier, /@privacy\.invalid/);
+  assert.match(adminController, /SUPPORT_RECIPIENT_UNAVAILABLE/);
+  assert.match(adminController, /support_reply_failed/);
   assert.match(notifier, /dedupe:\s*true/);
   assert.match(customerController, /type:\s*"support_ticket"[\s\S]*isRead:\s*false/);
   assert.match(notificationController, /filter\.type = req\.query\.type/);

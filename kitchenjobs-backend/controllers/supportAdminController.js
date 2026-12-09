@@ -57,7 +57,7 @@ export const getAdminSupportTickets = asyncHandler(async (req, res) => {
     SupportTicket.countDocuments(query),
   ]);
   const tickets = await SupportTicket.populate(ticketRows, [
-    { path: "user", select: "name email role" },
+    { path: "user", select: "name email role status deletionCompletedAt" },
     { path: "assignedTo", select: "name email" },
   ]);
   res.json({ success: true, data: { tickets, pagination: { page, limit, total, pages: Math.ceil(total / limit) } } });
@@ -78,7 +78,7 @@ export const getAdminSupportAgents = asyncHandler(async (_req, res) => {
 });
 
 export const getAdminSupportTicket = asyncHandler(async (req, res) => {
-  const ticket = await SupportTicket.findById(req.params.ticketId).select("+messages.attachments.key").populate("user", "name email phone role").populate("assignedTo", "name email");
+  const ticket = await SupportTicket.findById(req.params.ticketId).select("+messages.attachments.key").populate("user", "name email phone role status deletionCompletedAt").populate("assignedTo", "name email");
   if (!ticket) throw new ApiError(404, "Support request not found.");
   res.json({ success: true, data: { ticket: await withSupportAttachmentUrls(ticket) } });
 });
@@ -118,7 +118,7 @@ export const updateAdminSupportTicket = asyncHandler(async (req, res) => {
   }
   await ticket.save();
   if (ticket.status !== previousStatus && ticket.status !== "spam") {
-    await ticket.populate("user", "name email");
+    await ticket.populate("user", "name email status deletionCompletedAt");
     await notifySupportCustomer({
       ticket,
       user: ticket.user,
@@ -134,7 +134,7 @@ export const updateAdminSupportTicket = asyncHandler(async (req, res) => {
     previousAssignee,
     assignedTo: ticket.assignedTo ? String(ticket.assignedTo) : "",
   });
-  await ticket.populate([{ path: "user", select: "name email phone role" }, { path: "assignedTo", select: "name email" }]);
+  await ticket.populate([{ path: "user", select: "name email phone role status deletionCompletedAt" }, { path: "assignedTo", select: "name email" }]);
   res.json({ success: true, message: "Support request updated.", data: { ticket: await withSupportAttachmentUrls(ticket) } });
 });
 
@@ -144,8 +144,28 @@ export const addAdminSupportMessage = asyncHandler(async (req, res) => {
   const ticket = await SupportTicket.findById(req.params.ticketId).select("+messages.attachments.key");
   if (!ticket) throw new ApiError(404, "Support request not found.");
   const internal = req.body.internal === true || req.body.internal === "true";
+  if (!internal) {
+    await ticket.populate("user", "name email status deletionCompletedAt");
+    const recipientUnavailable =
+      ticket.requesterState?.deliveryAvailable === false ||
+      !ticket.user ||
+      ticket.user.status === "deleted" ||
+      String(ticket.user.email || "").endsWith("@privacy.invalid");
+    if (recipientUnavailable) {
+      throw new ApiError(409, "This account has been deleted. Add an internal note instead.", {
+        code: "SUPPORT_RECIPIENT_UNAVAILABLE",
+      });
+    }
+  }
   const attachments = await storeSupportAttachments({ files: req.files, ticketId: ticket._id, uploaderId: req.user._id });
-  ticket.messages.push({ body, author: req.user._id, authorRole: "support", internal, attachments });
+  ticket.messages.push({
+    body,
+    author: req.user._id,
+    authorRole: "support",
+    internal,
+    attachments,
+    deliveryStatus: internal ? "not_applicable" : "queued",
+  });
   ticket.assignedTo ||= req.user._id;
   if (!internal) {
     ticket.status = "waiting_on_user";
@@ -153,19 +173,35 @@ export const addAdminSupportMessage = asyncHandler(async (req, res) => {
     ticket.lastSupportMessageAt = new Date();
   }
   await ticket.save();
-  await auditSupportAction(req, ticket, internal ? "support_internal_note_added" : "support_reply_sent", internal ? `Internal note added to ${ticket.ticketNumber}.` : `Reply sent on ${ticket.ticketNumber}.`);
+  let responseMessage = internal ? "Internal note added." : "Reply sent.";
+  let auditAction = internal ? "support_internal_note_added" : "support_reply_sent";
   if (!internal) {
-    await ticket.populate("user", "name email");
     const latestMessage = ticket.messages[ticket.messages.length - 1];
-    await notifySupportCustomer({
+    const delivery = await notifySupportCustomer({
       ticket,
       user: ticket.user,
       kind: "reply",
       marker: latestMessage?._id,
     });
+    if (delivery?.email === "sent") {
+      latestMessage.deliveryStatus = "sent";
+      latestMessage.deliveredAt = new Date();
+    } else if (delivery?.email === "unavailable") {
+      latestMessage.deliveryStatus = "unavailable";
+      latestMessage.deliveryError = "Customer delivery is unavailable.";
+      responseMessage = "Reply saved, but customer delivery is unavailable.";
+      auditAction = "support_reply_delivery_unavailable";
+    } else {
+      latestMessage.deliveryStatus = "failed";
+      latestMessage.deliveryError = "Email provider did not accept the message.";
+      responseMessage = "Reply saved, but email delivery failed.";
+      auditAction = "support_reply_failed";
+    }
+    await ticket.save();
   }
-  await ticket.populate([{ path: "user", select: "name email phone role" }, { path: "assignedTo", select: "name email" }]);
-  res.status(201).json({ success: true, message: internal ? "Internal note added." : "Reply sent.", data: { ticket: await withSupportAttachmentUrls(ticket) } });
+  await auditSupportAction(req, ticket, auditAction, responseMessage);
+  await ticket.populate([{ path: "user", select: "name email phone role status deletionCompletedAt" }, { path: "assignedTo", select: "name email" }]);
+  res.status(201).json({ success: true, message: responseMessage, data: { ticket: await withSupportAttachmentUrls(ticket) } });
 });
 
 export const getAdminHelpArticles = asyncHandler(async (req, res) => {

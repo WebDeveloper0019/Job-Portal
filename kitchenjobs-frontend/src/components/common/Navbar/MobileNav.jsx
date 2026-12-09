@@ -105,6 +105,7 @@ export default function MobileNav() {
   const [internshipOpen, setInternshipOpen] = useState(false);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [employersOpen, setEmployersOpen] = useState(false);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
 
   const jobsLinks = getMegaMenuLinks(JOBS_MENU, "featured");
   const internshipLinks = getMegaMenuLinks(
@@ -477,13 +478,27 @@ lg:hidden
                 >
                   {t("login")}
                 </Link>
-                <Link
-                  href={localeHref("/register")}
-                  onClick={closeMenu}
-                  className="block py-3"
+                <button
+                  type="button"
+                  aria-expanded={registrationOpen}
+                  onClick={() => setRegistrationOpen((current) => !current)}
+                  className="flex w-full items-center justify-between py-3 text-left"
                 >
                   {t("register")}
-                </Link>
+                  {registrationOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                </button>
+                {registrationOpen ? (
+                  <div className="mb-3 ml-3 space-y-2 border-l-2 border-orange-100 pl-4">
+                    <Link href={localeHref("/register")} onClick={closeMenu} className="block rounded-lg py-2">
+                      <strong className="block text-sm">{t("lookingForJob")}</strong>
+                      <span className="text-xs text-gray-500">{t("candidateRegistrationHelp")}</span>
+                    </Link>
+                    <Link href="/recruiter/register" onClick={closeMenu} className="block rounded-lg py-2">
+                      <strong className="block text-sm">{t("hiringStaff")}</strong>
+                      <span className="text-xs text-gray-500">{t("recruiterRegistrationHelp")}</span>
+                    </Link>
+                  </div>
+                ) : null}
                 <Link
                   href="/recruiter"
                   onClick={closeMenu}

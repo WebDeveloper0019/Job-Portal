@@ -27,10 +27,10 @@ export default function DeletedUsersPage() {
       const query = new URLSearchParams({ limit: "100" });
       if (keyword.trim()) query.set("keyword", keyword.trim());
       const response = await apiFetch(`/admin/users/deleted?${query}`);
-      const result = await readApiJson(response, "Unable to load deleted users.");
+      const result = await readApiJson(response, "Unable to load the deletion recovery queue.");
       setUsers(result.data?.users || []);
     } catch (requestError) {
-      setError(requestError.message || "Unable to load deleted users.");
+      setError(requestError.message || "Unable to load the deletion recovery queue.");
     } finally {
       setLoading(false);
     }
@@ -94,7 +94,7 @@ export default function DeletedUsersPage() {
     <div className="space-y-6">
       <header className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <p className="text-sm font-bold uppercase tracking-[0.18em] text-orange-600">User Management</p>
-        <h1 className="mt-1 text-2xl font-black text-gray-950">Deleted Users</h1>
+        <h1 className="mt-1 text-2xl font-black text-gray-950">Deletion Recovery</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-500">Candidates and recruiters remain recoverable here for 10 days. After the deadline, the deletion worker permanently erases or anonymizes their data. Admin accounts are not placed here.</p>
       </header>
 
@@ -104,7 +104,7 @@ export default function DeletedUsersPage() {
       <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3"><Trash2 className="text-orange-600" /><div><h2 className="font-black text-gray-950">Recovery queue</h2><p className="text-sm text-gray-500">{users.length} recoverable users</p></div></div>
-          <label className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Search deleted users" className="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-orange-400 sm:w-80" /></label>
+          <label className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="Search recoverable accounts" className="w-full rounded-xl border border-gray-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-orange-400 sm:w-80" /></label>
         </div>
 
         <div className="mt-5 overflow-x-auto">
